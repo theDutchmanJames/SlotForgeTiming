@@ -23,7 +23,7 @@ const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringi
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: string, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
@@ -121,11 +121,11 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   // ---------- the race window ----------
   store.racesetups = [setupTw];
   await openRace(setupTw, store.tracks[0], rows(1, 2)); await wait(50);
-  say('a race with a tyre wear system gets its settings in the engine', !!eng().tyrewear && eng().tyrewear.unit === 'lap' && eng().tyrewear.zero === 'points' && eng().tyrewear.zeroPoints === 2 && eng().tyrewear.changeMs === 0 && eng().tyrewear.tyres.S.wear === 4.5 && eng().cars.every((c: any) => c.twLife === 100));
+  say('a race with a tyre wear system gets its settings in the engine', !!eng().tyrewear && eng().tyrewear.unit === 'lap' && eng().tyrewear.zero === 'points' && eng().tyrewear.zeroPoints === 2 && eng().tyrewear.changeMs === 0 && eng().tyrewear.tyres.S.wear === 4.5 && eng().cars.every((c: SF.Car) => c.twLife === 100));
   say('...the lane lengths and the distance unit of the app go with it (for a system that counts per distance)', Array.isArray(eng().tyrewear.laneLen) && eng().tyrewear.laneLen.length === 2 && eng().tyrewear.disp === 'm');
   say('...the Tyre Change folder shows the life, what is left, the grip effect and the state', E('typanel').hidden === false && ['<th>Life</th>', '<th>Left</th>', '<th>Grip effect</th>', '<th>State</th>'].every(x => E('typanel').innerHTML.includes(x)) && E('typanel').innerHTML.includes('data-ty="bar"'));
   { const off = { ...setupTw, tyreWear: '' }; await openRace(off, store.tracks[0], rows(1, 2)); await wait(30);
-    say('a race setup with no tyre wear has none: nothing in the engine, the folder is as it was (no life columns)', eng().tyrewear === null && !E('typanel').innerHTML.includes('<th>Life</th>') && eng().cars.every((c: any) => c.tw === 0));
+    say('a race setup with no tyre wear has none: nothing in the engine, the folder is as it was (no life columns)', eng().tyrewear === null && !E('typanel').innerHTML.includes('<th>Life</th>') && eng().cars.every((c: SF.Car) => c.tw === 0));
     const prac = { ...setupTw, sessionType: 'practice' }; await openRace(prac, store.tracks[0], rows(1, 2)); await wait(30);
     say('...practice has none, unless the system says so', eng().tyrewear === null);
     store.tyrewearsystems = [{ ...rec, practice: 'on' }]; await openRace(prac, store.tracks[0], rows(1, 2)); await wait(30);
@@ -136,7 +136,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     const timed = { ...setupTw, sessionType: 'timed', duration: 5 }; await openRace(timed, store.tracks[0], rows(1, 2)); await wait(30);
     say('...a timed race has it', eng().tyrewear !== null);
     const nofuel = { ...setupTw, fuelRules: '' }; await openRace(nofuel, store.tracks[0], rows(1, 2)); await wait(30);
-    say('...a race without a fuel system has it too (the 0% rule and the display need no fuel; the grip effect is off)', eng().tyrewear !== null && eng().fuel.on === false && eng().cars.every((c: any) => c.tw === 0));
+    say('...a race without a fuel system has it too (the 0% rule and the display need no fuel; the grip effect is off)', eng().tyrewear !== null && eng().fuel.on === false && eng().cars.every((c: SF.Car) => c.tw === 0));
     const gone = { ...setupTw, tyreWear: 'tw-deleted' }; await openRace(gone, store.tracks[0], rows(1, 2)); await wait(30);
     say('...a race setup whose system is gone has none', eng().tyrewear === null);
     const tok = { ...setupTw, sessionType: 'tokens' }; await openRace(tok, store.tracks[0], rows(1, 2)); await wait(30);
@@ -155,7 +155,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   say('...the grip curve works through the fuel levers: a Soft that is new gives +5% (fading), so the car is helped', car(0).tw >= 3 && car(0).tw <= 5 && car(1).tw >= 1);
   await wait(300);
   say('...what is shared with the other windows: the settings, and the life, the effect and the stops of every car', !!sent.stat!.cfg.tyrewear && sent.stat!.cfg.tyrewear.tyres.S.wear === 4.5 && sent.dyn && sent.dyn.cars.every((c: any) => typeof c.twLife === 'number' && c.twStops === 0 && c.twDoneAt !== undefined) && Math.abs(sent.dyn.cars[0].twLife - 91) < 1e-6);
-  { const viewer = vm.runInContext('RaceEngine', ctx).createRace({ ...sent.stat!.cfg, entries: sent.stat!.cfg.entries.map((e: any) => ({ ...e })) });
+  { const viewer = vm.runInContext('RaceEngine', ctx).createRace({ ...sent.stat!.cfg, entries: sent.stat!.cfg.entries.map((e: SF.RaceEntry) => ({ ...e })) });
     say('...a window that follows rebuilds the same tyre wear from them', !!viewer.tyrewear && viewer.twOf(0, 0) !== null); }
   { // the folder's table, drawn from the live engine (a stand-in for the page)
     const parts = {}; const part = () => ({ textContent: '', style: {}, dataset: {}, className: '', classList: { add() {}, remove() {} } });
@@ -190,7 +190,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     { const q = eng().cars[1]; q.twSets.H = 0; run('live.actions.tyreNext')(1, 'H'); say('...a tyre with no sets left can not be queued', !q.twNext); q.twSets.H = 2; }
     await wait(400); // (the race window shares its state at most about ten times a second: wait for the message that has the queue)
     say('what is shared with the other windows: the box of every car and what is queued', sent.dyn && sent.dyn.cars.every((c: any) => c.twSets && typeof c.twSets.S === 'number') && sent.dyn.cars[0].twNext === 'SS' && 'twTeams' in sent.dyn);
-    { const viewer = vm.runInContext('RaceEngine', ctx).createRace({ ...sent.stat!.cfg, entries: sent.stat!.cfg.entries.map((e: any) => ({ ...e })) });
+    { const viewer = vm.runInContext('RaceEngine', ctx).createRace({ ...sent.stat!.cfg, entries: sent.stat!.cfg.entries.map((e: SF.RaceEntry) => ({ ...e })) });
       say('...a window that follows rebuilds the sets from the settings', !!viewer.tyrewear && viewer.tyrewear.sets.mode === 'car' && !!viewer.twOf(0, 0).sets); }
     { // the folder's table with sets, drawn from the live engine (a stand-in for the page)
       const queued: any[] = [], fixed: any[] = []; const part = () => ({ textContent: '', style: {}, dataset: {}, className: '', classList: { add() {}, remove() {} } });
@@ -255,7 +255,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     let after1 = null;
     for (let h = 1; h <= 2; h++) {
       key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-      const sl = eng().cars.findIndex((c: any) => c.tyre === 'S'), ol = 1 - sl; // (the lane of the Soft car in this heat: the cars swap lanes in heat 2)
+      const sl = eng().cars.findIndex((c: SF.Car) => c.tyre === 'S'), ol = 1 - sl; // (the lane of the Soft car in this heat: the cars swap lanes in heat 2)
       for (let n = 0; n < 3; n++) { await lapOn(sl); await lapOn(ol); }
       const e = eng(); e.block(sl, run('performance.now()')); await wait(500); e.unblock(sl, run('performance.now()')); await wait(60); // (the Soft car stops: its 4th lap, on worn out tyres, then a fresh set)
       await lapOn(ol); await lapOn(sl); await lapOn(ol);

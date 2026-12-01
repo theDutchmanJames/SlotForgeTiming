@@ -4,9 +4,9 @@ let groups=0;const test=(name: string,fn: any)=>{fn();groups++;console.log('ok '
 const entries=[{lane:0,driverId:'a',driverName:'Alex'},{lane:1,driverId:'b',driverName:'Sam'}];
 const fuel={on:true,tank:100,perLap:10,rate:20,pitHold:1000,empty:'warn'};
 const create=(extra?: any)=>{const e=E.createRace({type:'timed',duration:60,firstLap:'count',minLap:100,entries,fuel,damage:D.clean(D.defaults()),penalty:{on:true,perPoint:5},tyrewear:Tw.clean({}),...extra});e.start(0);return e;};
-const context=(eng: any,now=20000)=>({raceId:'pit-widget-test',eng,now,phase:eng.status,setup:{sessionType:'timed'},layout:{widgets:[],laneColors:[]},track:{},lanes:2,base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity});
-const shared=(e: any,now?: number)=>Share.makeShared(context(e,now));
-const read=(type: string,e: any,opt={},now=20000)=>P.content(type,shared(e,now),opt).html;
+const context=(eng: SF.Race,now=20000)=>({raceId:'pit-widget-test',eng,now,phase:eng.status,setup:{sessionType:'timed'},layout:{widgets:[],laneColors:[]},track:{},lanes:2,base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity});
+const shared=(e: SF.Race,now?: number)=>Share.makeShared(context(e,now));
+const read=(type: string,e: SF.Race,opt={},now=20000)=>P.content(type,shared(e,now),opt).html;
 test('two independent race-wide widgets are registered in Pit Stops and have production previews',()=>{
  for(const type of P.TYPES){const d=W.def(type);assert.equal(d.group,'Pit Stops');assert.equal(d.perLane,false);assert.equal(d.layout,'pitcontrol');assert(Preview.content({type}).html.includes('pcw-row'));assert(d.options.some((o: any)=>o.key==='lanes'));}
 });
@@ -31,15 +31,15 @@ test('completed repairs clear damage alerts through the real service engine',()=
 });
 test('fuel warnings are recorded once per transition with audio and widgets absent',()=>{
  const e=create({damage:undefined,tyrewear:undefined});for(let n=1;n<=8;n++)e.cross(0,n*1000);
- assert.equal(e.events.filter((x: any)=>x.type==='fuelwarning').length,1);for(let n=0;n<40;n++)e.tick(8000+n);
- assert.equal(e.events.filter((x: any)=>x.type==='fuelwarning').length,1);e.cross(0,9000);assert.equal(e.events.filter((x: any)=>x.type==='fuelwarning').length,2);
- const restored=E.createRace(e.cfg);assert(restored.restore(e.snapshot(9000)));restored.tick(9000);assert.equal(restored.events.filter((x: any)=>x.type==='fuelwarning').length,2);
- e.block(0,10000);e.tick(11000);e.tick(15000);assert(e.events.some((x: any)=>x.type==='fuelrecovered'));
+ assert.equal(e.events.filter((x: SF.RaceEvent)=>x.type==='fuelwarning').length,1);for(let n=0;n<40;n++)e.tick(8000+n);
+ assert.equal(e.events.filter((x: SF.RaceEvent)=>x.type==='fuelwarning').length,1);e.cross(0,9000);assert.equal(e.events.filter((x: SF.RaceEvent)=>x.type==='fuelwarning').length,2);
+ const restored=E.createRace(e.cfg);assert(restored.restore(e.snapshot(9000)));restored.tick(9000);assert.equal(restored.events.filter((x: SF.RaceEvent)=>x.type==='fuelwarning').length,2);
+ e.block(0,10000);e.tick(11000);e.tick(15000);assert(e.events.some((x: SF.RaceEvent)=>x.type==='fuelrecovered'));
  assert.equal(P.describe({type:'fuelrecovered',level:1,percent:15})[1],'Fuel level improving');assert.equal(P.describe({type:'fuelrecovered',level:0,percent:50})[1],'Fuel warning cleared');
 });
 test('flag records and timestamps remain accurate across yellow, red, resume, snapshots and driver changes',()=>{
  const e=create();e.setFlag('yellow',10000);e.setFlag('yellow',11000);e.setFlag('red',12000);e.resume(62000);e.addDamage(0,3,65000);
- const flags=e.events.filter((x: any)=>x.type==='raceflag');assert.deepEqual(flags.map((x: any)=>x.flag),['yellow','','red','']);assert.deepEqual(flags.map((x: any)=>x.raceMs),[10000,11000,12000,12000]);
+ const flags=e.events.filter((x: SF.RaceEvent)=>x.type==='raceflag');assert.deepEqual(flags.map((x: SF.RaceEvent)=>x.flag),['yellow','','red','']);assert.deepEqual(flags.map((x: SF.RaceEvent)=>x.raceMs),[10000,11000,12000,12000]);
  const damage=e.events.find((x: any)=>x.type==='damage');assert.equal(damage.raceMs,15000);e.cars[0].driverName='Replacement';assert(P.recent(shared(e,65000)).rows.some((x: any)=>x.name==='Alex'&&x.category==='damage'));
  const restored=E.createRace(e.cfg);assert(restored.restore(e.snapshot(65000)));assert.deepEqual(P.recent(shared(restored,65000)).rows,P.recent(shared(e,65000)).rows);
 });
@@ -76,7 +76,7 @@ test('untrusted labels are escaped; malformed limits are bounded and legacy time
  e.flag='red" onclick="evil()';assert(!read('needsattention',e).includes('onclick='));
 });
 const Wx=require('../renderer/weather'),En=require('../renderer/endurance'),Res=require('../renderer/resources');
-const parity=(e: any,now: number)=>{
+const parity=(e: SF.Race,now: number)=>{
  const ctx=context(e,now),v=Share.viewer(),before=JSON.stringify(e.snapshot(now));
  v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),90000);
  for(const type of P.TYPES)assert.equal(T.content({type},Share.makeShared(ctx)).html,T.content({type},v.shared(90000)).html,type+' display parity');
@@ -132,14 +132,14 @@ test('Service Stop shows manual release, return-to-sensor, pause and Random Flag
 });
 test('yellow pace infractions use frozen journal metadata and the system switch category is independent',()=>{
  const e=create({yellow:{target:2000,points:1}});e.setFlag('yellow',500);e.cross(0,1000);e.cross(0,2000);
- const event=e.events.find((x: any)=>x.type==='yellowfast');assert(event);assert.equal(event.raceMs,2000);assert.equal(event.driverName,'Alex');
+ const event=e.events.find((x: SF.RaceEvent)=>x.type==='yellowfast');assert(event);assert.equal(event.raceMs,2000);assert.equal(event.driverName,'Alex');
  assert(P.recent(shared(e,2000)).rows.some((r: any)=>r.title==='Too fast under yellow'));
  e.setSystem('fuel',false,3000);assert(P.recent(shared(e,3000)).rows.some((r: any)=>r.title==='Fuel disabled'));
  assert(!P.recent(shared(e,3000),{showsystems:false}).rows.some((r: any)=>r.category==='systems'));parity(e,3000);
 });
 test('refuelling between timer ticks clears the warning; a restarted lane does not inherit the former warning',()=>{
  const e=create({tyrewear:null,damage:null});e.cars[0].fuel=15;e.tick(1000);e.block(0,2000);e.tick(3000);
- e.unblock(0,8000);assert(e.events.some((x: any)=>x.type==='fuelrecovered'&&x.raceMs===8000));
+ e.unblock(0,8000);assert(e.events.some((x: SF.RaceEvent)=>x.type==='fuelrecovered'&&x.raceMs===8000));
  e.cars[0].fuel=5;e.tick(9000);const count=e.events.length;e.restartCar(0,10000,{driverName:'New driver'});e.tick(11000);
  assert.equal(e.events.length,count,'a new full tank must not announce the previous driver’s warning clearing');
 });

@@ -205,7 +205,7 @@ const DamageLib = (function (root: any) {
     const racing = phase === 'running' || phase === 'paused',
       rows: any[] = [];
     (lanes || []).forEach(l => {
-      const i = eng.cars.findIndex((c: any) => c.lane === l);
+      const i = eng.cars.findIndex((c: SF.Car) => c.lane === l);
       if (i < 0) return;
       const c = eng.cars[i],
         d = eng.damageOf(i, t);

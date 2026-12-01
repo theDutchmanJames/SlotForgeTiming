@@ -124,14 +124,14 @@ function receiptWarnings(d: any) {
         }))
     : [];
 }
-function credential(value: any) {
+function credential(value: string | number | null) {
   if (typeof value !== 'string' || value.length < 4 || value.length > 128 || !/^[\x20-\x7e]+$/.test(value) || value !== value.trim())
     throw Error(
       'Enter the Dealership password from Paddock: 4–128 English letters, numbers, spaces or symbols, with no spaces at either end.'
     );
   return value; // Opaque and case-sensitive, including repeated internal spaces.
 }
-function retryDelay(value: any, now = Date.now()) {
+function retryDelay(value?: string, now = Date.now()) {
   const raw = String(value ?? '').trim(),
     seconds = /^\d+$/.test(raw) ? Number(raw) : NaN;
   const ms = Number.isFinite(seconds)
@@ -141,21 +141,21 @@ function retryDelay(value: any, now = Date.now()) {
       : NaN;
   return Number.isFinite(ms) ? Math.min(86400000, Math.max(1000, ms)) : 60000;
 }
-const hostKey = (base: any) => {
+const hostKey = (base: string) => {
   const host = new URL(address(base)).hostname;
   return host === 'localhost' ? '127.0.0.1' : host;
 };
-const listenerKey = (base: any) => {
+const listenerKey = (base: string) => {
   const u = new URL(address(base));
   if (u.hostname === 'localhost') u.hostname = '127.0.0.1';
   return u.origin;
 };
-function privateIP(ip: any) {
+function privateIP(ip: string) {
   if (net.isIP(ip) !== 4) return false;
   const [a, b] = ip.split('.').map(Number);
   return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
-function address(input: any) {
+function address(input: string) {
   const u = new URL(String(input).includes('://') ? input : 'http://' + input);
   if (
     u.protocol !== 'http:' ||
@@ -171,14 +171,14 @@ function address(input: any) {
   return u.origin;
 }
 function request(
-  base: any,
-  route: any,
-  code: any,
-  databaseId: any,
+  base: string,
+  route: string,
+  code: string,
+  databaseId: string | undefined,
   body: any,
   limit = 16 * 1024 * 1024,
-  instanceId: any,
-  recoveryId: any,
+  instanceId: string | undefined,
+  recoveryId: string | undefined,
   extension = 'scalable-v1',
   method: any
 ) {
@@ -202,14 +202,14 @@ function request(
           ...(raw ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(raw) } : {})
         }
       },
-      (res: any) => {
+      (res: import('node:http').IncomingMessage) => {
         if (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity') {
           res.destroy();
           return reject(Error('Compressed Paddock responses are unsupported.'));
         }
         let size = 0;
         const chunks: any[] = [];
-        res.on('data', (chunk: any) => {
+        res.on('data', (chunk: Buffer) => {
           size += chunk.length;
           if (size > limit) res.destroy(Error('Paddock response is too large.'));
           else chunks.push(chunk);
@@ -274,7 +274,7 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
       timers = new Set<any>();
     let done = false,
       sent = 0;
-    const later = (fn: any, ms: any) => {
+    const later = (fn: any, ms: number) => {
       const timer = setTimeout(() => {
         timers.delete(timer);
         fn();
@@ -345,11 +345,11 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
           // Use only the adapter's own subnet, never probe ranges of host addresses.
           if (!nic.internal && net.isIP(nic.netmask) === 4) {
             const mask = nic.netmask.split('.').map(Number),
-              bits = mask.map((n: any) => n.toString(2).padStart(8, '0')).join('');
+              bits = mask.map((n: number) => n.toString(2).padStart(8, '0')).join('');
             if (/^1+0{2,}$/.test(bits)) {
               const broadcast = nic.address
                 .split('.')
-                .map((n: any, i: any) => Number(n) | (~mask[i] & 255))
+                .map((n: string, i: number) => Number(n) | (~mask[i] & 255))
                 .join('.');
               if (privateIP(broadcast))
                 try {
@@ -362,11 +362,11 @@ function discover({ duration = 4200, retryMs = 1000 } = {}) {
             close(socket);
             return;
           }
-          const sendRound = (round: any) => {
+          const sendRound = (round: number) => {
             if (done || !sockets.has(socket)) return;
             for (const destination of destinations)
               try {
-                socket.send(packet, 47778, destination, (e: any) => {
+                socket.send(packet, 47778, destination, (e?: Error) => {
                   if (!done && !e) sent++;
                 });
               } catch {}
@@ -448,20 +448,20 @@ class Paddock {
       .map(([host, until]) => ({ host, until, code: 'AUTH_RATE_LIMITED' }))
       .concat([...this.migrationCooldowns].map(([base, until]) => ({ host: hostKey(base), address: base, until, code: 'HOST_MIGRATING' })));
   }
-  retryAt(base: any) {
+  retryAt(base?: string) {
     this.cooldownsNow();
     return base ? Math.max(this.cooldowns.get(hostKey(base)) || 0, this.migrationCooldowns.get(listenerKey(base)) || 0) : 0;
   }
   async hostRequest(
-    base: any,
-    route: any,
-    code: any,
-    databaseId?: any,
+    base: string,
+    route: string,
+    code: string,
+    databaseId?: string,
     body?: any,
-    limit?: any,
-    instanceId?: any,
-    recoveryId?: any,
-    extension?: any,
+    limit?: number,
+    instanceId?: string,
+    recoveryId?: string,
+    extension?: string,
     method?: any
   ) {
     const until = this.retryAt(base);
@@ -524,7 +524,7 @@ class Paddock {
       cooldowns: this.cooldownsNow()
     };
   }
-  checkReceipt(sessionId: any) {
+  checkReceipt(sessionId: string) {
     return this.exclusive(async () => {
       if (this.isRacing?.()) throw Error('Finish the race before checking Paddock results.');
       const state = await this.storage.summary(),
@@ -612,7 +612,7 @@ class Paddock {
       return this.status();
     });
   }
-  async call(route: any, body?: any, limit?: any, recoveryId?: any, method?: any) {
+  async call(route: string, body?: any, limit?: number, recoveryId?: string, method?: string) {
     this.active();
     const { connection: c } = await this.connection();
     if (c?.mode === 'local') return this.localCall(c, route, body, limit, recoveryId, method);
@@ -744,7 +744,7 @@ class Paddock {
       nextCheckAt: this.nextCatalogueCheck || 0
     };
   }
-  catalogueImage(id: any, picture: any, databaseId: any) {
+  catalogueImage(id: string, picture: string, databaseId: string) {
     this.images ??= new Map<any, any>();
     const old = this.images.get(id);
     if (old?.source === picture && old.databaseId === databaseId) return old;
@@ -758,7 +758,7 @@ class Paddock {
     this.images.set(id, image);
     return image;
   }
-  async picture(id: any, key: any) {
+  async picture(id: string, key: string) {
     const { connection } = await this.connection(),
       image = this.images?.get(id);
     if (!image || image.databaseId !== connection?.databaseId || image.key !== key) return '';
@@ -1019,7 +1019,7 @@ class Paddock {
     this.nextCatalogueCheck = Date.now() + 30000;
     return (await this.catalogueView(false)).cars;
   }
-  async profile(carId: any, includePicture = true) {
+  async profile(carId: string, includePicture = true) {
     if (!ID.test(carId)) throw Error('Invalid car ID.');
     let p;
     if (this.scalable) {
@@ -1046,7 +1046,7 @@ class Paddock {
       throw Error('Unsupported Paddock picture.');
     return p;
   }
-  link(carId: any, localId: any) {
+  link(carId: string, localId?: string) {
     return this.exclusive(async () => {
       if (localId && (await this.connection()).connection?.mode === 'local') {
         const row = (await this.storage.cars({ ids: [localId] }))[0];
@@ -1055,7 +1055,7 @@ class Paddock {
       return this.linkNow(carId, localId);
     });
   }
-  async linkNow(carId: any, localId: any) {
+  async linkNow(carId: string, localId?: string) {
     const { connection } = await this.connection();
     if (!connection?.timing) throw Error('This Paddock host needs the Timing v1 update before cars can be linked.');
     const rows = await this.storage.cars({ databaseId: connection.databaseId, carId }),
@@ -1096,10 +1096,10 @@ class Paddock {
     }
     return this.status();
   }
-  prepare(ids: any) {
+  prepare(ids: string[]) {
     return this.exclusive(() => this.prepareNow(ids));
   }
-  async prepareNow(ids: any) {
+  async prepareNow(ids: string[]) {
     if (!Array.isArray(ids) || ids.length > 32 || ids.some(id => typeof id !== 'string')) throw Error('Choose the cars for this race.');
     const rows = await this.storage.cars({ ids: [...new Set<any>(ids)], details: true }),
       connection = (await this.connection()).connection;

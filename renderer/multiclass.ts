@@ -110,9 +110,9 @@ const MultiClassLib = (function (root: any) {
       errors.push('Separate class heats require finals to be off. Overall A/B finals mix classes; use mixed heats for that format.');
     return errors;
   }
-  function splitSchedule(schedule: any, rows: any, p: any) {
+  function splitSchedule(schedule: SF.HeatPlace[][], rows: { raceClass?: string }[], p: any) {
     if (!p || p.heats !== 'separate') return schedule;
-    return schedule.flatMap((h: any) =>
+    return schedule.flatMap((h: SF.HeatPlace[]) =>
       p.classes.map((c: any) => h.filter((e: any) => rows[e.p]?.raceClass === c.id)).filter((h: any) => h.length)
     );
   }
@@ -169,7 +169,7 @@ const MultiClassLib = (function (root: any) {
       R.status +
       '|' +
       R.cars
-        .map((c: any) =>
+        .map((c: SF.Car) =>
           [
             c.laps.length,
             c.done,
@@ -234,7 +234,7 @@ const MultiClassLib = (function (root: any) {
           classPoints:
             R.multiclass.pointsMode === 'overall' || !cfg.classPoints?.length
               ? null
-              : (pts.find((y: any) => y.lane === x.car.lane)?.points ?? null)
+              : (pts.find((y: { lane: number; points: number }) => y.lane === x.car.lane)?.points ?? null)
         };
       });
     };

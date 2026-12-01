@@ -41,7 +41,7 @@ check(W.layoutOfWidget({type:'fuel'})==='gauge'&&W.layoutOfWidget({type:'swapsig
 {
  const E=require('../renderer/engine'),V=require('../renderer/virtualrival'),Live=require('../renderer/liveshare');
  const make=(lap: number)=>{const eng=E.createRace({type:'race',laps:100,firstLap:'count',minLap:100,entries:[{lane:0,driverId:'real',driverName:'Real'}],virtualRivals:[{driverId:'rival',driverName:'Rival',profile:V.clean({name:'Replay',trackId:'track',trackName:'Circuit',laneLength:20,mode:'competitor',recording:[{time:8000,lap:1}],end:'repeat'})}]});eng.start(0);eng.cross(0,lap);eng.cross(0,lap*2);eng.tick(Math.max(lap*2,16000));return eng;};
- const shared=(eng: any)=>Live.makeShared({eng,now:20000,phase:'running',layout:{widgets:[]},setup:{sessionType:'race',laps:100},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity});
+ const shared=(eng: SF.Race)=>Live.makeShared({eng,now:20000,phase:'running',layout:{widgets:[]},setup:{sessionType:'race',laps:100},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity});
  const eng=make(7000),S=shared(eng),rival=eng.rivals[0];
  check(T.content({type:'gap',lane:rival.lane,opt:{display:'laps'}},S).html==='+0.3 laps','Rival gap honours fractional laps');
  check(T.content({type:'gap',lane:rival.lane,opt:{display:'both'}},S).html==='+2.000 · +0.3 laps','Rival gap honours both');

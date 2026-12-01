@@ -419,7 +419,7 @@ const AudioCallsLib = (function (root: any) {
   }
   const on = (s: any, id: string) => !!(s?.calls?.[id] && s.calls[id].on !== false);
   const number = (n: any) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : '');
-  function raceValues(e: any, o: any = {}, ctx: any = {}) {
+  function raceValues(e: SF.Race, o: any = {}, ctx: any = {}) {
     const at = Number.isFinite(ctx.now) ? ctx.now : (e.endAt ?? e.pausedAt ?? e.t0),
       spent = at != null && e.elapsed ? e.elapsed(at) : null;
     return {

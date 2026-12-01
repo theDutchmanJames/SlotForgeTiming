@@ -23,13 +23,13 @@ function config(extra={}){return C.sensorConfig(C.config({id:'example.simulated-
  const both=(fn: any)=>{fn(r);fn(direct);};
  for(const [lane,at] of [[0,1000],[1,1500],[0,11000],[0,11100],[1,12000],[0,21000],[1,23000],[0,32000],[1,34000],[0,46000],[1,47000],[0,57000]]){
   if(at===21000)both((x: any)=>x.addDamage(0,1,20000));
-  if(at===32000)both((x: any)=>x.setFlag('yellow',30000));
-  if(at===46000){both((x: any)=>x.setFlag('red',40000));both((x: any)=>x.setFlag('red',43000));}
+  if(at===32000)both((x: SF.Race)=>x.setFlag('yellow',30000));
+  if(at===46000){both((x: SF.Race)=>x.setFlag('red',40000));both((x: SF.Race)=>x.setFlag('red',43000));}
   link.feed({key:P.key(c.lap[lane].address),value:1,at});direct.cross(lane,at);link.feed({key:P.key(c.lap[lane].address),value:0,at:at+10});
  }
- both((x: any)=>x.addPoints(0,2,58000,'director'));
+ both((x: SF.Race)=>x.addPoints(0,2,58000,'director'));
  assert.deepEqual(r.cars,direct.cars,'mapped plugin inputs preserve all engine effects');assert.deepEqual(r.events,direct.events);assert(r.cars[0].fuel<100&&r.cars[0].twLife<100);assert(r.cars[0].invalid.length>0);assert(r.penMs(r.cars[0])>0);assert.equal(r.cars[0].laps.length,5,'formation and minimum lap are preserved');
  const snap=r.snapshot(60000),restored=E.createRace(opts);assert(restored.restore(snap),'existing race checkpoint format remains usable');
- both((x: any)=>x.setSystem('fuel',false,61000));const fuel=r.cars[0].fuel;link.feed({key:P.key(c.lap[0].address),value:1,at:67000});direct.cross(0,67000);assert.equal(r.cars[0].fuel,fuel);assert.deepEqual(r.cars,direct.cars);bind.off();
+ both((x: SF.Race)=>x.setSystem('fuel',false,61000));const fuel=r.cars[0].fuel;link.feed({key:P.key(c.lap[0].address),value:1,at:67000});direct.cross(0,67000);assert.equal(r.cars[0].fuel,fuel);assert.deepEqual(r.cars,direct.cars);bind.off();
  console.log('PLUGIN TIMING RACE PASSED: mapped lanes, formation/minimum laps, fuel, tyres, weather, damage, penalties, flags, checkpoint, shared/separate Service Stops and system toggles.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -2,7 +2,7 @@
 const { randomUUID } = require('node:crypto'),
   H = require('./paddock-history-write'),
   R = require('./paddock-rich-delivery');
-const fault = (code: any, message: any) => Object.assign(Error(message), { code });
+const fault = (code: string, message: string) => Object.assign(Error(message), { code });
 const O = require('./shared-library-original-history');
 // (audit 2.2.5) A delivery that keeps failing waits longer each time: 1, 2, 4, 8 minutes, then every 15 minutes (attempts: the tries before this one).
 const retryAfter = (attempts: any) =>

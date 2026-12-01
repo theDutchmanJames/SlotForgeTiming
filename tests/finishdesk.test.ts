@@ -32,7 +32,7 @@ function race() {
 
 test('a lap far from the usual one is suspect: about two laps (a crossing missed) or very short (counted twice)', () => {
   const r = race(),
-    med = (c: any) => Review.median(c.laps);
+    med = (c: SF.Car) => Review.median(c.laps);
   const long = Review.lapFacts(r.cars[1], 20, med(r.cars[1]), false),
     short = Review.lapFacts(r.cars[2], 30, med(r.cars[2]), false),
     plain = Review.lapFacts(r.cars[0], 5, med(r.cars[0]), false);

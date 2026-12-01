@@ -33,7 +33,7 @@ ok('the sample of the layout editor: a different pace for every lane, from the m
 // a real engine
 { const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, driverName: 'D' + i, tyre: 'S', psRec: 10000 }));
   const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries, fuel: { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 }, tyrewear: T.clean({}), pushsave: cfg });
-  r.start(0); r.cars.forEach((c: any) => { c.started = true; }); let t = 0; [10000, 10000, 10040].forEach(ms => { t += ms; r.cross(0, t); });
+  r.start(0); r.cars.forEach((c: SF.Car) => { c.started = true; }); let t = 0; [10000, 10000, 10040].forEach(ms => { t += ms; r.cross(0, t); });
   const h = Pw.content({ look: 'badge', showRef: true }, r.cars[0], { eng: r }).html;
   ok('the widget of a car in a race: the pace of its last lap, the wear and the reference lap', h.includes('PUSH') && h.includes('+0.4%') && h.includes('tyres ×1.35') && h.includes('10.000 s, record'));
   ok('...a car that has not driven is NORMAL', Pw.content({}, r.cars[1], { eng: r }).html.includes('NORMAL')); }

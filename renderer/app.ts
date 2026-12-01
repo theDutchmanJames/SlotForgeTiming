@@ -28,10 +28,10 @@ const state: any = {
   editing: null
 };
 
-const titleOf = (entity: any, item: any) =>
+const titleOf = (entity: string, item: any) =>
   (entity === 'slotcars' && (item.sharedLibrary ? item.name : item.paddock?.name)) ||
   state.schema[entity].title
-    .map((k: any) => item[k])
+    .map((k: string) => item[k])
     .filter(Boolean)
     .join(' ') ||
   '(unnamed)';
@@ -60,8 +60,8 @@ async function readReferenceSet(entity: any): Promise<any> {
     }
   }
 }
-const referenceList = async (entity: any) => (await readReferenceSet(entity))!.items;
-async function readReferenceGroups(entities: any) {
+const referenceList = async (entity: string) => (await readReferenceSet(entity))!.items;
+async function readReferenceGroups(entities: string[]) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const groups = await Promise.all(entities.map(readReferenceSet));
     const scopes = new Map();
@@ -115,7 +115,7 @@ function homeHeaderHtml(s: any, preview = false) {
       : `<div class="homehead"><img class="homebanner" src="${esc(pic)}" alt=""${bannerStyle(s)}></div>`;
   const left = Banner.logoSide(s) === 'left',
     over = Banner.logoOver(s), // (2.4.0: the picture fills the header and the logo stands on it, at its left or right, as wide as its share)
-    col = (n: any) => `grid-column:${over ? 1 : n};`,
+    col = (n: number) => `grid-column:${over ? 1 : n};`,
     pc = Banner.posCss(Banner.pos(s)),
     lc = Banner.posCss(Banner.logoPos(s));
   const bannerCell = pic
@@ -133,8 +133,8 @@ function homeHeaderHtml(s: any, preview = false) {
 // `icons` (only the main tabs pass it) says which line picture goes to the left of the text of a tab: { tab id: picture name from icons.js }
 // (2.4.0) a page with a side list of sections (Database, Customization, App Settings): the title of the tab and what goes under it in the list (a search),
 // the tab list, and the page with the name of its section as its title. sideGroups puts a small heading before the first section of each group.
-const sideShellHtml = (title: any, tabsId: any, current: any, names: any, boxId: any, extra = '') =>
-  `<div class="setupshell custshell"><nav class="custrail" aria-label="${esc(title)} sections"><div class="ssrailtitle">${esc(title)}</div>${extra}<div class="sub" id="${tabsId}" role="tablist"></div></nav><div class="custpage"><h2 class="sidetitle">${esc((names.find((t: any) => t[0] === current) || names[0] || [0, ''])[1])}</h2><div id="${boxId}"></div></div></div>`;
+const sideShellHtml = (title: string, tabsId: string, current: string, names: string[][], boxId: string, extra = '') =>
+  `<div class="setupshell custshell"><nav class="custrail" aria-label="${esc(title)} sections"><div class="ssrailtitle">${esc(title)}</div>${extra}<div class="sub" id="${tabsId}" role="tablist"></div></nav><div class="custpage"><h2 class="sidetitle">${esc((names.find((t: string[]) => t[0] === current) || names[0] || [0, ''])[1])}</h2><div id="${boxId}"></div></div></div>`;
 function sideGroups(el: any, groups: any) {
   if (!el) return;
   el.setAttribute?.('aria-orientation', 'vertical');
@@ -144,7 +144,7 @@ function sideGroups(el: any, groups: any) {
   });
 }
 
-function renderTabs(el: any, items: any, current: any, onPick: any, icons: any = {}) {
+function renderTabs(el: any, items: string[][], current: string, onPick: any, icons: any = {}) {
   el.innerHTML = items
     .map(([id, label, look]: any) =>
       look === 'racing'
@@ -185,7 +185,7 @@ const tabsNow = () =>
   raceKept()
     ? [...TABS.slice(0, -1), ['race', 'Race', 'racing'], TABS[TABS.length - 1]]
     : TABS.map(t => (t[2] === 'onair' ? [t[0], t[1], 'offair'] : t));
-function showRace(on: any) {
+function showRace(on: boolean) {
   // on: the Race tab is shown; otherwise the race (if there is one) is parked out of sight
   const h = document.getElementById('racehost');
   const wasParked = !!(h && h.classList && typeof h.classList.contains === 'function' && h.classList.contains('parked'));
@@ -328,7 +328,7 @@ const GENERAL_TOPIC_PAGE = {
   storage: 'transfer'
 };
 // an old page (a link, a search word, a Help article) opens the page it is on now: General -> Display and units, Connections -> Share the race or Paddock
-function settingsRoute(sub: any, ct?: any) {
+function settingsRoute(sub: string, ct?: any) {
   if (sub === 'general') return 'display';
   if (sub === 'network' || sub === 'connections')
     return ['paddock', 'dealership', 'library'].includes(ct || (typeof connectionsTab !== 'undefined' ? connectionsTab : ''))
@@ -403,7 +403,7 @@ function renderCalculationSettings(box: any) {
 // Timing Hardware has a page per kind of hardware: the Trackmate Interface, the Arduino Sketch, DS Electronics (DS-200 / DS-300 timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
 // At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
 // The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
-async function setTimingHw(id: any): Promise<any> {
+async function setTimingHw(id: string): Promise<any> {
   // saves the choice and lets go of the hardware that was in use; connecting the new one and drawing the page is up to the caller
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && raceKept()) {
@@ -647,7 +647,7 @@ async function settingsStorageHtml() {
   };
 }
 function settingsStorageBind() {
-  const $ = (id: any) => document.getElementById(id);
+  const $ = (id: string) => document.getElementById(id);
   if ($('sqliteactivate'))
     $('sqliteactivate').onclick = async () => {
       const button = $('sqliteactivate');
@@ -663,7 +663,7 @@ function settingsStorageBind() {
     };
 }
 // only: the topics of General that this page shows (2.4.0, Settings Hub: Display and units, Home and club, Performance, Updates and help)
-async function renderGeneralSettings(box: any, only?: any) {
+async function renderGeneralSettings(box: any, only?: string[]) {
   const S: any = state.settings,
     hh = Banner.height(S),
     pos = Banner.pos(S),
@@ -681,7 +681,8 @@ async function renderGeneralSettings(box: any, only?: any) {
     side = Banner.logoSide(S),
     share = Banner.logoShare(S);
   // the page is made of folders, as the Results and Records page is: each opens and closes, the choice is remembered while the app runs
-  const sf = (id: any, title: any, note: any, body: any) => folderHtml('general', id, title, note, `<div class="fbody">${body}</div>`);
+  const sf = (id: string, title: string, note: string | number, body: string) =>
+    folderHtml('general', id, title, note, `<div class="fbody">${body}</div>`);
   box.innerHTML =
     folderTools +
     sf(
@@ -797,7 +798,7 @@ async function renderGeneralSettings(box: any, only?: any) {
       renderGeneralSettings(box);
     }
   };
-  const $ = (id: any) => document.getElementById(id);
+  const $ = (id: string) => document.getElementById(id);
   if (storage.backend === 'sqlite') {
     $('bgsave').disabled = true;
     $('bgsave').closest('.field').querySelector('.hint').textContent =
@@ -906,7 +907,7 @@ async function renderGeneralSettings(box: any, only?: any) {
     };
   if (!pic && !logoOn) return;
   // The Home header and the logo: what is changed is shown while a control moves or the picture is dragged, and saved when it is let go
-  const at = (on: any, id: any) => (on ? $(id) : null); // the controls that were drawn
+  const at = (on: boolean, id: string) => (on ? $(id) : null); // the controls that were drawn
   const prev = at(pic, 'hdrprev'),
     hbox = at(logoOn, 'hdrbox'),
     lprev = at(logoOn, 'logoprev'),
@@ -1175,7 +1176,7 @@ async function renderNetworkSettings(box: any, part = 'all') {
       : !st.on
         ? ''
         : `<p>Open one of these addresses on the other device, or scan its QR code:</p>
-      <div class="netlist">${st.urls.length ? st.urls.map((u: any, i: any) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url)}</code><button class="btn" data-qrpdf="${i}">Save QR code as PDF</button></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
+      <div class="netlist">${st.urls.length ? st.urls.map((u: any, i: number) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url)}</code><button class="btn" data-qrpdf="${i}">Save QR code as PDF</button></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
       ${st.passwordSet ? '' : '<p class="muted">No password is set, so the Race Director page is closed to other devices.</p>'}
       <p id="net-msg" class="muted" role="status"></p>
       <p class="muted">The first time, Windows may ask whether the app can use the network: allow it on private networks.</p>`;
@@ -1266,7 +1267,7 @@ const RULE_SIZES = [
 ];
 async function renderRules() {
   // (2.4.0) the rules are a document: a header (title, saved, Export to PDF), then a sheet with the toolbar on top and the text under it
-  const tool = (cmd: any, label: any, inner: any, title = label) =>
+  const tool = (cmd: string, label: string, inner: string, title = label) =>
     `<button class="rte-b" type="button" data-cmd="${cmd}" title="${esc(title)}" aria-label="${esc(label)}">${inner}</button>`;
   view.innerHTML = `<div class="rulespage">
     <div class="rules-head"><div class="rules-title"><span class="rules-eyebrow">${Icons.svg('rules', { size: 14 })}Club handbook</span><h2>Racing Rules</h2>
@@ -1326,7 +1327,7 @@ async function renderRules() {
       sel.addRange(range);
     }
   };
-  const exec = (cmd: any, val?: any) => {
+  const exec = (cmd: string, val?: string) => {
     restore();
     try {
       document.execCommand('styleWithCSS', false, false as any); // (the old API takes false here, the types say a string)
@@ -1416,7 +1417,7 @@ async function render() {
     if (h) h.innerHTML = '';
   }
   showRace(state.tab === 'race');
-  const pick = async (id: any) => {
+  const pick = async (id: string) => {
     if (id === 'live') {
       if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Race tab pressed');
       api.liveOpen();
@@ -1473,7 +1474,7 @@ function screenFailed(e: any) {
 }
 
 // A window that cannot start (the Live Race window on a second screen most of all) shows why, in place of an empty page; "Try again" loads it once more.
-function bootFailed(e: any) {
+function bootFailed(e?: Error) {
   console.error(e);
   try {
     view.hidden = false;

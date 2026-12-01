@@ -216,7 +216,7 @@ const FailuresLib = (function (root: any) {
     const racing = phase === 'running' || phase === 'paused',
       rows: { lane: number; who: string; chip: string; kind: string; note: string; give: boolean; clear: boolean }[] = [];
     (lanes || []).forEach(l => {
-      const i = eng.cars.findIndex((c: any) => c.lane === l);
+      const i = eng.cars.findIndex((c: SF.Car) => c.lane === l);
       if (i < 0) return;
       const c = eng.cars[i],
         f = eng.failureOf(i, t);

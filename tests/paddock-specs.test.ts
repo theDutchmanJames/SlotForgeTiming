@@ -4,7 +4,7 @@ const Specs=require('../renderer/paddockspecs'),Database=require('../db'),{Paddo
 const profile=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
 function item(){const p=profile();return {paddock:{databaseId:p.databaseId,carId:p.car.id,configuration:p.configuration}};}
 test('all public technical fields have one label and group, and no private fields are exposed',()=>{
- const car=item(),fields=Specs.groups.flatMap((g: any)=>g[3]);assert.equal(new Set(fields.map((f: string[])=>f[0])).size,fields.length);
+ const car=item(),fields=Specs.groups.flatMap((g: (string | string[][])[])=>g[3]);assert.equal(new Set(fields.map((f: string[])=>f[0])).size,fields.length);
  car.paddock.configuration.technical=Object.fromEntries(fields.map(([k]: any)=>[k,'Value for '+k]));car.paddock.configuration.technical.technicalNotes='PRIVATE';car.paddock.configuration.secret='SECRET';
  const before=JSON.stringify(car),m=Specs.model(car);assert.equal(m.groups.flatMap((g: any)=>g.fields).length,fields.length);assert(!Specs.html(car).includes('PRIVATE'));assert(!Specs.html(car).includes('SECRET'));assert.equal(JSON.stringify(car),before);
 });

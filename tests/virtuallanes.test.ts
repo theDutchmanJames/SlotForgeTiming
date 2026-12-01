@@ -21,7 +21,7 @@ test('lane selections use linked defaults or per-row replay overrides, never nee
 for(const lane of [0,1])test('replay in lane '+(lane+1)+' preserves physical indices and shared display identity',()=>{
  const r=E.createRace(config(lane));r.start(100);r.tick(8100);
  assert.equal(r.cars.length,1);assert.equal(r.cars[0].lane,1-lane);assert.equal(r.rivals[0].lane,lane);
- assert.equal(r.cars.findIndex((c: any)=>c.lane===lane),-1,'hardware lookup cannot find a virtual car');
+ assert.equal(r.cars.findIndex((c: SF.Car)=>c.lane===lane),-1,'hardware lookup cannot find a virtual car');
  assert.deepEqual(r.rivals[0].laps,[8000]);r.cross(0,9100);assert.deepEqual(r.cars[0].laps,[9000]);
  const ctx={eng:r,now:9100,phase:'running',track:{id:'t'},setup:{sessionType:'race'},layout:{laneColors:[]},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map()};
  const S=Live.makeShared(ctx);assert.equal(S.carByLane(lane),r.rivals[0]);
@@ -46,7 +46,7 @@ test('heats rotate virtual display lanes, omit inactive rivals and exclude them 
  for(let i=0;i<3;i++){
    const r=E.createRace(config(1,{entries:h.entries(),laps:1}));
    assert.equal(r.rivals.length,i<2?1:0);if(i<2)assert.equal(r.rivals[0].lane,1-i);
-   r.start(100);r.cars.forEach((_c: any,k: number)=>r.cross(k,10100+k*1000));h.record(r);
+   r.start(100);r.cars.forEach((_c: SF.Car,k: number)=>r.cross(k,10100+k*1000));h.record(r);
  }
  assert.deepEqual(h.overall().map((x: any)=>x.driverId).sort(),['h','h2']);
  assert(h.overall().every((x: any)=>x.points>0));

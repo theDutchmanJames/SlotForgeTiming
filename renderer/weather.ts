@@ -32,7 +32,7 @@ const WxLib = (function (root: any) {
       .slice(0, 64)
       .forEach(([code, value]: [string, any]) => {
         if (!/^C_[A-F0-9]{16,32}$/.test(code) || !value || typeof value !== 'object') return;
-        const icon = TYRES.find((t: any) => t.code === value.icon && !t.custom);
+        const icon = TYRES.find((t: SF.TyreDef) => t.code === value.icon && !t.custom);
         const name = typeof value.name === 'string' ? value.name.trim().slice(0, 60) : '';
         if (!icon || !name) return;
         TYRES.push({
@@ -435,7 +435,7 @@ const WxLib = (function (root: any) {
     const NEXT_WORD = { cloudy: 'Cloudy', wet: 'Rain', clearing: 'Clearing', dry: 'Dry' };
     // how far a race is: the laps of the leader, and the milliseconds of racing
     const progressOf = (eng: any, t?: number) => ({
-      laps: Math.max(0, ...(eng.cars || []).map((c: any) => (c.laps || []).length)),
+      laps: Math.max(0, ...(eng.cars || []).map((c: SF.Car) => (c.laps || []).length)),
       ms: eng.status === 'ready' ? 0 : eng.elapsed ? eng.elapsed(t) : 0
     });
     // { state, name, director, next: { state, left, text } | null }: the weather now, and when the forecast changes it next ("Rain in 3 laps"; nothing when the Race Director decides or when there is nothing left to come). null when the race has no weather.
@@ -486,8 +486,8 @@ const WxLib = (function (root: any) {
         : `${name}.${nx ? ` Next: ${(says as any)[nx.state]} in ${span(eng.wxPlan.unit, nx.left)}.` : ''}`;
       const state = eng.wxState || 'dry';
       const rows = (eng.cars || [])
-        .filter((c: any) => !lanes || lanes.includes(c.lane))
-        .map((c: any) => {
+        .filter((c: SF.Car) => !lanes || lanes.includes(c.lane))
+        .map((c: SF.Car) => {
           // the cars: their tyres, what they have to do, how much they are hindered
           const k = need(state, c.tyre, c.tyreOwn),
             pct = Math.round(-(c.wx || 0)),
@@ -519,11 +519,11 @@ const WxLib = (function (root: any) {
     // eng: the engine (or the one of a viewer); phase: the phase of the race screen; lanes: the lanes to list (all when not given).
     // { on, open (a tyre can be given now), weather (the race has weather: Wet and Intermediate can not be chosen), rows: [{ lane, who, code, tyre, color, ownCode, ownName }] }
     // (code and tyre are the tyres the car is on; ownCode and ownName its own tyre: the one it races on, and goes back to after Wet or Intermediate tyres)
-    function tyreView(eng: any, phase: string, lanes?: number[]) {
+    function tyreView(eng: SF.Race | null, phase: string, lanes?: number[]) {
       if (!eng || !Array.isArray(eng.cars)) return { on: false, open: false, weather: false, rows: [] };
       const rows = eng.cars
-        .filter((c: any) => !lanes || lanes.includes(c.lane))
-        .map((c: any) => {
+        .filter((c: SF.Car) => !lanes || lanes.includes(c.lane))
+        .map((c: SF.Car) => {
           const t = tyreOf(c.tyre) || tyreOf(DEFAULT_TYRE);
           return {
             lane: c.lane,

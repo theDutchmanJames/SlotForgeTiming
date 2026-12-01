@@ -60,7 +60,7 @@ const RaceEngineLib = (function (root: any) {
     twPool,
     twWill
   }: any) {
-    R.twOf = (i: any, t: any) => {
+    R.twOf = (i: number, t: number) => {
       const c = R.cars[i];
       if (!TWC || !c) return null;
       const resourceSets = R.resources?.profile.tyresOn;
@@ -99,9 +99,9 @@ const RaceEngineLib = (function (root: any) {
     };
     // ---- penalty points ----
     R.penMs = penOf;
-    R.penaltyEffects = (c: any) => penaltyEffects(P, c && c.points);
+    R.penaltyEffects = (c: SF.Car) => penaltyEffects(P, c && c.points);
     // Adds (or with a negative n takes back) penalty points. Reaching the disqualify limit puts the car out of the race.
-    R.addPoints = (i: any, n: any, t: any, why: any) => {
+    R.addPoints = (i: number, n: number, t: number, why?: string) => {
       const c = R.cars[i];
       if (!P.on || (!systemOn('penalty') && why !== 'existing-penalty') || !c || R.status === 'ready' || !Number.isFinite(n) || n === 0)
         return false;
@@ -119,13 +119,13 @@ const RaceEngineLib = (function (root: any) {
       });
       // A ladder's pit row is mandatory once when its threshold is crossed. Higher rows
       // replace the former duration; they do not queue both durations.
-      if (effect.pit > 0 && effect.from > beforeEffect.from && !(c.penaltyPitTiers || []).some((tier: any) => tier >= effect.from)) {
+      if (effect.pit > 0 && effect.from > beforeEffect.from && !(c.penaltyPitTiers || []).some((tier: number) => tier >= effect.from)) {
         if (R.status === 'running') serveCheck(i, t);
         const previousTier = (p: any) =>
           p.ladderTier ||
           (p.mandatory &&
           /^Penalty points · (\d+) points$/.test(p.name) &&
-          R.events.some((e: any) => e.type === 'assigned' && e.automatic && e.car === i && e.t === p.at && e.name === p.name)
+          R.events.some((e: SF.RaceEvent) => e.type === 'assigned' && e.automatic && e.car === i && e.t === p.at && e.name === p.name)
             ? Number(/^Penalty points · (\d+) points$/.exec(p.name)![1])
             : 0);
         const replaceAt = c.pending.findIndex((p: any) => previousTier(p) > 0 && previousTier(p) < effect.from);
@@ -176,9 +176,9 @@ const RaceEngineLib = (function (root: any) {
     if (Rival && cfg.virtualRivals?.some((e: any) => e.grid)) cfg = { ...cfg, ...Rival.bindGrid(cfg.entries, cfg.virtualRivals) };
     const W = WeatherBase.withTyres(cfg.tyrewear?.tyres),
       Tw = TyreBase.withTyres(cfg.tyrewear?.tyres);
-    let systemsOff = new Set(Sys ? Sys.clean(cfg.systemsDisabled) : []);
-    const systemOn = (key: any) => !systemsOff.has(key);
-    const pitJob = (c: any, key: any) => (c.pit && c.pit.systemJobs ? !!c.pit.systemJobs[key] : systemOn(key));
+    let systemsOff = new Set<string>(Sys ? Sys.clean(cfg.systemsDisabled) : []);
+    const systemOn = (key: string) => !systemsOff.has(key);
+    const pitJob = (c: SF.Car, key: string) => (c.pit && c.pit.systemJobs ? !!c.pit.systemJobs[key] : systemOn(key));
     const PH = Ph && cfg.pitControl && Ph.clean(cfg.pitControl),
       heldPits = PH && PH.mode !== 'follow';
     const skipFirst = !!cfg.skipFirst,
@@ -198,13 +198,13 @@ const RaceEngineLib = (function (root: any) {
       fuelPoints: 0,
       ...(cfg.penalty || {})
     };
-    const penOf = (c: any) => (c.virtualRival ? 0 : penaltyMs(P, c.points) + (c.extraMs || 0)); // time penalty: from the points, plus any time the Race Director added
+    const penOf = (c: SF.Car) => (c.virtualRival ? 0 : penaltyMs(P, c.points) + (c.extraMs || 0)); // time penalty: from the points, plus any time the Race Director added
     // What the Race Director corrects in the review (R.adjust): race time (ms), laps and championship points, added to or taken off what the race gave. They are signed amounts, kept apart from the penalties.
-    const addOf = (c: any) => penOf(c) + (c.adjMs || 0) + (rulePlugin ? Rules.timeOf(c) : 0); // Plugin adjustments never rewrite raw laps or director adjustments.
+    const addOf = (c: SF.Car) => penOf(c) + (c.adjMs || 0) + (rulePlugin ? Rules.timeOf(c) : 0); // Plugin adjustments never rewrite raw laps or director adjustments.
     // (2.4.0 review) the laps that count towards the finish: driven, plus a lap the Race Director gave or took (a missed or doubled crossing), less the
     // endurance loss; the laps a penalty deducts are not in it (the car still drives the distance)
-    const finLaps = (c: any) => c.laps.length + (c.adjLaps || 0) - (c.swapLost || 0);
-    const lapsOf = (c: any) =>
+    const finLaps = (c: SF.Car) => c.laps.length + (c.adjLaps || 0) - (c.swapLost || 0);
+    const lapsOf = (c: SF.Car) =>
       c.virtualRival
         ? c.laps.length
         : Math.max(0, c.laps.length + (c.adjLaps || 0) - (c.swapLost || 0) - penaltyEffects(P, c.points).laps - (c.specialLaps || 0)); // scoring laps: driven, review adjustment, endurance loss and penalty deductions; never below zero
@@ -215,7 +215,7 @@ const RaceEngineLib = (function (root: any) {
       (type === 'race' || type === 'timed') && cfg.sectors && Math.floor(Number(cfg.sectors.count)) >= 2
         ? {
             count: Math.min(12, Math.floor(Number(cfg.sectors.count))),
-            names: (Array.isArray(cfg.sectors.names) ? cfg.sectors.names : []).map((x: any) =>
+            names: (Array.isArray(cfg.sectors.names) ? cfg.sectors.names : []).map((x: string | number | null) =>
               String(x === null || x === undefined ? '' : x).trim()
             )
           }
@@ -251,11 +251,11 @@ const RaceEngineLib = (function (root: any) {
       TWH = TWC && F.on && TWC.effect ? TWC : null;
     const MAND = TWC && TWC.mand && (type === 'race' || type === 'timed') ? TWC.mand : null; // Tyre Wear mandatory stops (1.52.0): null = no rule (also in practice and qualifying)
     const SETS = TWC && TWC.sets && (TWC.sets.mode === 'car' || TWC.sets.mode === 'team') && TWC.sets.n ? TWC.sets : null; // Tyre Wear sets (1.41.0): null = no limit, every stop gives a fresh set
-    const hasFx = (c: any) =>
+    const hasFx = (c: SF.Car) =>
       systemOn('fuel') &&
       !!((BP && systemOn('bop') && c.bop) || (WXH && systemOn('weather') && c.wx) || (TWH && systemOn('tyrewear') && c.tw));
     // what the car gets of the fuel rules now: from Balance of Power (car.bop), from the weather (car.wx) and from its tyres (car.tw), all signed whole percentages (negative: hindered), added up lever by lever
-    const fx = (c: any) => {
+    const fx = (c: SF.Car) => {
       const bp = systemOn('bop') ? BP : null,
         wx = systemOn('weather') ? WXH : null,
         tw = systemOn('tyrewear') ? TWH : null;
@@ -269,7 +269,7 @@ const RaceEngineLib = (function (root: any) {
             ])
           : B.factors(c.bop, bp);
     };
-    const tankOf = (c: any) => (hasFx(c) ? Math.round(F.tank * fx(c).tank * 1e6) / 1e6 : F.tank); // (rounded: 100 x 1.1 is not 110.00000000000001 on a screen)
+    const tankOf = (c: SF.Car) => (hasFx(c) ? Math.round(F.tank * fx(c).tank * 1e6) / 1e6 : F.tank); // (rounded: 100 x 1.1 is not 110.00000000000001 on a screen)
     // Safety Car (1.53.0, cfg.safetycar, see safetycar.js): the yellow flag is the Safety Car. A race with a system uses ITS lap target and points instead of the Yellow flag fields of the race setup, and its pit work is shorter (R.block fixes it for the stop).
     const SCC = Sc.fromConfig(cfg.safetycar);
     // Random flags (1.59.0, SCC.rnd, see safetycar.js): the plan (the places and lengths of the yellow flags) is drawn when the race starts (rnRoll) and kept in the snapshot; rnCheck puts the yellow flag up and
@@ -306,8 +306,8 @@ const RaceEngineLib = (function (root: any) {
         ? cfg.compare
         : null;
     const LS = DS || TDS; // the lanes with a length: a Distance Race, or a timed race compared by distance
-    const dsLane = (c: any) => (LS ? LS.lanes[Math.max(0, Math.min(LS.lanes.length - 1, c.lane | 0))] : null);
-    const lenOf = (c: any) => {
+    const dsLane = (c: SF.Car) => (LS ? LS.lanes[Math.max(0, Math.min(LS.lanes.length - 1, c.lane | 0))] : null);
+    const lenOf = (c: SF.Car) => {
       const d = dsLane(c);
       return d ? Number(d.length) || 0 : 0;
     };
@@ -317,7 +317,7 @@ const RaceEngineLib = (function (root: any) {
           ? Math.max(0, ...DS.lanes.map((l: any) => Number(l.laps) || 0)) || Number(cfg.laps) || 0
           : Number(cfg.laps) || 0
         : 0;
-    const limitOf = (c: any) => {
+    const limitOf = (c: SF.Car) => {
       const d = dsLane(c);
       return d && Number(d.laps) > 0 ? Number(d.laps) : lapLimit;
     }; // the laps this car has to drive (0: no limit)
@@ -398,7 +398,7 @@ const RaceEngineLib = (function (root: any) {
       ...(FL ? { fail: null, failN: 0, failures: [], failMs: 0, failOut: '', flPlan: null } : {}),
       en: EN && Array.isArray(e.roster) && e.roster.length >= 2 ? En.newCar(EN, e.roster, e.driverId) : null
     });
-    const R: any = {
+    const R = {
       // (the race: its state and its methods, added below; typed when the files that use it are)
       cfg,
       rulesSnapshot: () => ({ version: 1, config: JSON.parse(JSON.stringify(startingRules)) }),
@@ -417,7 +417,7 @@ const RaceEngineLib = (function (root: any) {
       cars: cfg.entries.map((e: any) => ({ ...e, ...carState(e) })),
       events: [], // what happened, in order: { type, car, t } (outoffuel, retired, pitstart, fuelfull, pitend, call, callend...)
       calls: [] // calls from a lane to the Race Director: { id, car, t, open, how }; how a call ended: 'penalty' or 'dismiss'
-    };
+    } as Partial<SF.Race> as SF.Race; // (the race gets its methods below: the object is a whole Race once createRace returns it)
     R.twTeams = {}; // the sets that are left of a team that shares them (Tyre Wear): { teamId: { H: 2, M: 1, ... } }
     let callId = 0,
       callYellow = false; // (2.4.0: the yellow flag that is out was raised by a call)
@@ -437,12 +437,12 @@ const RaceEngineLib = (function (root: any) {
     };
     R.logEvent = log; // Attached systems use the same frozen driver identity and race clock.
 
-    const end = (t: any, why: any) => {
+    const end = (t: number, why: string) => {
       // (audit 2026-11) a race stopped after its time was up or after a car finished is judged as a finished one: the mandatory stops and the DQ for an
       // unserved penalty count (Stop is the way out when one car never crosses again); a race stopped before that is not judged
       const judged = why !== 'Stopped' || !!R.timeUp || R.finished > 0;
-      R.cars.forEach((c: any) => tempUpdate(c, t));
-      R.cars.forEach((c: any, i: any) => {
+      R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
+      R.cars.forEach((c: SF.Car, i: number) => {
         wxFlush(i, t, true);
         if (c.blockAt !== null) {
           pitCheck(i, t);
@@ -459,7 +459,7 @@ const RaceEngineLib = (function (root: any) {
         if (MAND && judged) msJudge(c, i, t);
       });
       if (P.dqUnserved && judged)
-        R.cars.forEach((c: any, i: any) => {
+        R.cars.forEach((c: SF.Car, i: number) => {
           if (!c.dq && c.pending.some((p: any) => p.mandatory && !p.afterFinish)) {
             c.dq = true;
             c.dqWasDone = c.done;
@@ -475,12 +475,12 @@ const RaceEngineLib = (function (root: any) {
       R.flag = '';
       R.yellowAt = null;
       if (scWas) scEdge(t);
-      R.calls.forEach((c: any) => {
+      R.calls.forEach((c: SF.RaceCall) => {
         c.open = false;
       });
       enEnd(t, why);
     };
-    const checkEnd = (t: any) => {
+    const checkEnd = (t: number) => {
       if (R.status !== 'running') return;
       if (type === 'race' && cfg.endRule === 'leader' && R.finished > 0) {
         const lead = R.standings()[0]?.car;
@@ -490,15 +490,15 @@ const RaceEngineLib = (function (root: any) {
         if (
           lead &&
           lead.done &&
-          !(!TDS && !DS && R.cars.some((c: any) => c !== lead && !c.done && !c.retired && !c.dq && lapsOf(c) >= lapsOf(lead)))
+          !(!TDS && !DS && R.cars.some((c: SF.Car) => c !== lead && !c.done && !c.retired && !c.dq && lapsOf(c) >= lapsOf(lead)))
         )
           return end(t, 'The lead car finished');
       }
       const limited = lapLimit || timeLimit;
-      if (limited && R.cars.every((c: any) => c.done) && (type === 'race' || R.timeUp)) end(t, 'Every car finished');
+      if (limited && R.cars.every((c: SF.Car) => c.done) && (type === 'race' || R.timeUp)) end(t, 'Every car finished');
     };
 
-    R.elapsed = (t: any) =>
+    R.elapsed = (t: number) =>
       R.status === 'running' ? t - R.t0 : R.status === 'paused' ? R.pausedAt - R.t0 : R.status === 'finished' ? R.endAt - R.t0 : 0;
     const systemAvailable = {
       penalty: P.on,
@@ -511,13 +511,13 @@ const RaceEngineLib = (function (root: any) {
       pushsave: !!PSC
     };
     const jobFlags = () => Object.fromEntries(Object.keys(systemAvailable).map(k => [k, !!(systemAvailable as any)[k] && systemOn(k)]));
-    const systemMark = (t: any) => ({
+    const systemMark = (t: number) => ({
       elapsed: R.elapsed(t),
       leader: leaderLaps(),
       random: RN && R.status !== 'ready' ? rnPos(t).pos : 0,
-      laps: R.cars.map((c: any) => c.laps.length)
+      laps: R.cars.map((c: SF.Car) => c.laps.length)
     });
-    R.systemEnabled = (key: any) => !!(systemAvailable as any)[key] && systemOn(key);
+    R.systemEnabled = (key: string) => !!(systemAvailable as any)[key] && systemOn(key);
     R.systemsOf = () =>
       Object.fromEntries(
         Object.entries(systemAvailable).map(([key, available]) => [
@@ -531,7 +531,7 @@ const RaceEngineLib = (function (root: any) {
       );
     R.syncSystems = (state: any) => {
       if (state) R.systemState = state;
-      systemsOff = new Set(Sys ? Sys.clean(state ? state.disabled : cfg.systemsDisabled) : []);
+      systemsOff = new Set<string>(Sys ? Sys.clean(state ? state.disabled : cfg.systemsDisabled) : []);
       R.fuel = systemOn('fuel') ? F : { ...F, on: false };
       R.penalty = systemOn('penalty') ? P : { ...P, on: false };
       R.bop = systemOn('bop') && systemOn('fuel') ? BP : null;
@@ -548,7 +548,7 @@ const RaceEngineLib = (function (root: any) {
       );
       if (state && state.weatherPlan) R.wxPlan = state.weatherPlan;
     };
-    R.setSystem = (key: any, enabled: any, t: any) => {
+    R.setSystem = (key: string, enabled: string | boolean, t: number) => {
       if (
         !(systemAvailable as any)[key] ||
         typeof enabled !== 'boolean' ||
@@ -560,8 +560,8 @@ const RaceEngineLib = (function (root: any) {
       if (R.status === 'running') R.tick(t);
       if (!['ready', 'running', 'paused'].includes(R.status)) return false;
       // Settle the old thermal state before changing its enabled/ambient policy.
-      R.cars.forEach((c: any) => tempUpdate(c, t));
-      R.cars.forEach((c: any) => {
+      R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
+      R.cars.forEach((c: SF.Car) => {
         if (c.pit && !c.pit.systemJobs) c.pit.systemJobs = jobFlags();
       });
       const state = R.systemState || (R.systemState = { disabled: [], marks: {} });
@@ -570,7 +570,7 @@ const RaceEngineLib = (function (root: any) {
         state.marks[key] = systemMark(t);
         systemsOff.add(key);
         if (key === 'weather')
-          R.cars.forEach((c: any) => {
+          R.cars.forEach((c: SF.Car) => {
             c.wxHold = undefined;
           });
         if (key === 'safetycar') {
@@ -584,11 +584,11 @@ const RaceEngineLib = (function (root: any) {
           lead = Math.max(0, leaderLaps() - m.leader);
         if (key === 'weather' && R.wxPlan) {
           R.wxPlan.stages.slice(R.wxStage).forEach((s: any) => {
-            s.at += R.wxPlan.unit === 'laps' ? lead : elapsed;
+            s.at += R.wxPlan!.unit === 'laps' ? lead : elapsed;
           });
           state.weatherPlan = R.wxPlan;
         }
-        R.cars.forEach((c: any, i: any) => {
+        R.cars.forEach((c: SF.Car, i: number) => {
           const laps = Math.max(0, c.laps.length - ((m.laps || [])[i] || 0));
           if (key === 'weather' && c.wxDue) c.wxDue.lap += laps;
           if (key === 'damage') {
@@ -613,12 +613,12 @@ const RaceEngineLib = (function (root: any) {
       state.disabled = [...systemsOff];
       R.syncSystems(state);
       if (enabled && ['fuel', 'weather', 'tyrewear'].includes(key))
-        R.cars.forEach((c: any) => {
+        R.cars.forEach((c: SF.Car) => {
           wxRefresh(c);
           twRefresh(c);
         });
       if (key === 'fuel')
-        R.cars.forEach((c: any) => {
+        R.cars.forEach((c: SF.Car) => {
           c.fuelSamples = [];
         });
       if (key === 'safetycar') scEdge(t);
@@ -635,7 +635,7 @@ const RaceEngineLib = (function (root: any) {
         ambient: Object.fromEntries(Object.keys(cfg.ambient).map(k => [k, W.conditionsFor(WXC, k, null, 'metric')?.air ?? cfg.ambient[k]]))
       };
     }
-    function tempValue(c: any, t: any) {
+    function tempValue(c: SF.Car, t: number) {
       if (!TWC?.temperature) return null;
       const TC = TWC.temperature,
         s = Tw.Temperature.settings(TC, c.tyre),
@@ -652,31 +652,32 @@ const RaceEngineLib = (function (root: any) {
         !(c.rndPitExit && (R.sharedPitExitHeld ?? randomPitExit()))
       ) {
         const start = c.pit?.start ?? c.blockAt + F.pitHold,
-          penalties = (c.pit?.penaltyMs || 0) + c.pending.reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0);
+          penalties =
+            (c.pit?.penaltyMs || 0) + c.pending.reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0);
         t = Math.min(t, Math.max(start + PH.seconds * 1000 + penalties, R.t0 + (c.pitHold?.releaseNotBefore || 0)));
       }
       return cooling && systemOn('tyrewear') && !c.done && !c.retired && !R.temperatureRecovered
         ? Tw.Temperature.cool(thermalConfig(), c.tyre, value, Math.max(0, t - (c.twTempAt ?? t)) / 1000, tempWeather())
         : value;
     }
-    function tempUpdate(c: any, t: any) {
+    function tempUpdate(c: SF.Car, t: number) {
       if (!TWC?.temperature) return;
       t = Math.max(t, c.twTempAt ?? t);
       c.twTemp = tempValue(c, t);
       c.twTempAt = t;
     }
-    function tempReset(c: any, t: any) {
+    function tempReset(c: SF.Car, t: number) {
       if (!TWC?.temperature) return;
       c.twTemp = Tw.Temperature.settings(TWC.temperature, c.tyre).start;
       c.twTempAt = t;
       c.twTempWear = 1;
     }
-    R.start = (t: any): any => {
+    R.start = (t: number): any => {
       if (R.resourceStart && !R.resourceStart()) return false;
       R.status = 'running';
       R.t0 = t;
       R.starts = (R.starts || 0) + 1; // (2.4.0 review: how often this race was started; a resume moves t0 but is not a start)
-      R.cars.forEach((c: any) => {
+      R.cars.forEach((c: SF.Car) => {
         c.last = t;
         tempReset(c, t);
         twRefresh(c);
@@ -686,8 +687,8 @@ const RaceEngineLib = (function (root: any) {
       flRoll();
       rnRoll();
     }; // (a car that has Balance of Power, or tyres that help or hinder it, before the start begins with a full tank of its own size)
-    const redInterrupt = (t: any) =>
-      R.cars.forEach((c: any, i: any) => {
+    const redInterrupt = (t: number) =>
+      R.cars.forEach((c: SF.Car, i: number) => {
         if (!c.done && c.started) {
           c.redInterrupted = true;
           c.resumed = true;
@@ -696,12 +697,12 @@ const RaceEngineLib = (function (root: any) {
           log('redlap', i, t, { lap: c.laps.length + 1, ms });
         }
       });
-    R.pause = (t: any) => {
+    R.pause = (t: number) => {
       if (R.status === 'running') {
         if (heldPits) R.tick(t);
         if (R.status !== 'running') return;
         if (R.flag === 'red') redInterrupt(t);
-        R.cars.forEach((c: any) => tempUpdate(c, t));
+        R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
         R.status = 'paused';
         R.pausedAt = t;
       }
@@ -709,10 +710,10 @@ const RaceEngineLib = (function (root: any) {
     R.resume = (t: any) => {
       if (R.status !== 'paused') return;
       if (R.temperatureRecovered)
-        R.cars.forEach((c: any) => {
+        R.cars.forEach((c: SF.Car) => {
           if (c.twTempAt !== undefined && c.twTempAt !== null) c.twTempAt = t;
         }); // (audit 2.2.5: after a restore the clock of this app session starts again near zero; the saved temperature carries on from now, as the restore promises)
-      R.cars.forEach((c: any) => tempUpdate(c, t));
+      R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
       R.temperatureRecovered = false;
       const d = t - R.pausedAt; // the paused time does not count
       R.t0 += d;
@@ -750,9 +751,9 @@ const RaceEngineLib = (function (root: any) {
     // The Safety Car is out while the yellow flag is up (only in a race that has a Safety Car system). Every time that changes it is logged (event 'safetycar': out, and the laps the leader had driven).
     R.safetyCar = SCC; // the settings (or null: this race has no Safety Car system)
     R.pushSave = PSC; // the Push and Save settings (or null: this race has none)
-    R.psRef = (c: any) => (PSC && c ? psRef(c) : { ms: 0, src: '' }); // the pace benchmark of a car now
+    R.psRef = (c: SF.Car) => (PSC && c ? psRef(c) : { ms: 0, src: '' }); // the pace benchmark of a car now
     // what the screens show of the pace of car c: the last lap's pace, what the tyres and the fuel are used up by now (a lap), what is usual, and how many laps they last at this pace; null without a system
-    R.psInfo = (c: any) => {
+    R.psInfo = (c: SF.Car) => {
       if (!PSC || !c) return null;
       const now = c.psNow || { p: null, k: 'normal', t: 1, f: 1, w: 'early' },
         ref = psRef(c);
@@ -779,16 +780,16 @@ const RaceEngineLib = (function (root: any) {
     };
     R.scOut = () => !!SCC && systemOn('safetycar') && R.flag === 'yellow';
     let scWas = false;
-    const scEdge = (t: any) => {
+    const scEdge = (t: number) => {
       const now = R.scOut();
       if (now === scWas) return;
       scWas = now;
-      log('safetycar', -1, t, { out: now, laps: R.cars.reduce((m: any, c: any) => Math.max(m, c.laps.length), 0) });
+      log('safetycar', -1, t, { out: now, laps: R.cars.reduce((m: number, c: SF.Car) => Math.max(m, c.laps.length), 0) });
     };
     // A Random Flag can keep a Service Stop open at the pit exit. It deliberately has no effect without the Service Stop system: a timing interface can observe a sensor, but cannot safely hold a real car on its own.
     const randomPitExit = () => !!(RN && RN.up && RNC && RNC.pitExit && heldPits && systemOn('safetycar'));
-    const clearRandomPitExit = (t: any) =>
-      R.cars.forEach((c: any, i: any) => {
+    const clearRandomPitExit = (t: number) =>
+      R.cars.forEach((c: SF.Car, i: number) => {
         if (c.rndPitExit) {
           c.rndPitExit = false;
           if (c.pitHold && R.status === 'running') {
@@ -798,8 +799,8 @@ const RaceEngineLib = (function (root: any) {
         }
       });
     const scFactor = () => (R.scOut() ? Sc.factor(SCC) : 1); // how long the work of a stop that begins now takes, as a part of the usual time
-    R.setFlag = (kind: any, t: any) => {
-      if (['running', 'paused'].includes(R.status)) R.cars.forEach((c: any) => tempUpdate(c, t));
+    R.setFlag = (kind: string, t: number) => {
+      if (['running', 'paused'].includes(R.status)) R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
       if (R.status === 'finished' || R.status === 'ready') return;
       const was = R.flag;
       if (kind === 'red') {
@@ -830,7 +831,7 @@ const RaceEngineLib = (function (root: any) {
     R.call = (i: any, t: any) => {
       if (!R.cars[i] || !['running', 'paused'].includes(R.status)) return null;
       if (R.flag === '') {
-        R.cars.forEach((c: any) => tempUpdate(c, t));
+        R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
         R.flag = 'yellow';
         R.yellowAt = R.status === 'paused' ? R.pausedAt : t;
         callYellow = true; // (the yellow of a call: settling the last call can take it in again, see resolveCall)
@@ -862,7 +863,7 @@ const RaceEngineLib = (function (root: any) {
       if (how === 'red') {
         if (R.flag !== 'red') R.setFlag('red', t);
       } else if (o.resume && R.flag === 'yellow' && callYellow && !R.calls.some((x: any) => x.open)) {
-        R.cars.forEach((x: any) => tempUpdate(x, t));
+        R.cars.forEach((x: SF.Car) => tempUpdate(x, t));
         R.flag = '';
         R.yellowAt = null;
         callYellow = false;
@@ -872,18 +873,18 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // running time of the current lap for car i
-    R.lapElapsed = (i: any, t: any) =>
+    R.lapElapsed = (i: number, t: number) =>
       R.status === 'running' ? t - R.cars[i].last : R.status === 'paused' ? R.pausedAt - R.cars[i].last : 0;
-    R.stop = (t: any) => {
+    R.stop = (t: number) => {
       if (R.status === 'running' || R.status === 'paused') {
-        R.cars.forEach((c: any) => tempUpdate(c, t));
+        R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
         end(R.status === 'paused' ? R.pausedAt : t, 'Stopped');
       }
     }; // (a race stopped while it is paused ends where its clock stands: the pause is not racing time)
-    R.tick = (t: any) => {
-      if (R.status === 'running') R.cars.forEach((c: any) => tempUpdate(c, t));
+    R.tick = (t: number) => {
+      if (R.status === 'running') R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
       if (R.status === 'running')
-        R.cars.forEach((_: any, i: any) => {
+        R.cars.forEach((_: SF.Car, i: number) => {
           pitCheck(i, t);
           if (heldPits) holdCheck(i, t);
           serveCheck(i, t);
@@ -896,13 +897,13 @@ const RaceEngineLib = (function (root: any) {
       rnCheck(t);
       if (R.status === 'running' && timeLimit && !R.timeUp && t - R.t0 >= timeLimit) R.timeUp = true;
       wxEval(t);
-      if (R.status === 'running') R.cars.forEach((_: any, i: any) => fuelNotice(i, t));
+      if (R.status === 'running') R.cars.forEach((_: SF.Car, i: number) => fuelNotice(i, t));
       checkEnd(t);
     };
     // After the time is up, each car finishes on its next crossing, and that lap still counts.
     // o.holdDue (a Trackmate sensor, which is also where a car stops for the pits): the car may be on its way into the pits, which is only known when the sensor stays covered, so the penalty for tyres that are due
     // waits for that (see wxFlush). Everything else about the crossing is counted at once.
-    R.cross = (i: any, t: any, o: any) => {
+    R.cross = (i: number, t: number, o: any) => {
       if (R.status !== 'running') return false;
       const c = R.cars[i];
       if (!c || c.done) return false;
@@ -992,7 +993,7 @@ const RaceEngineLib = (function (root: any) {
       }
       ensurePaceEligibility(c);
       const paceClean = !pitLap && !slow && !wasRedInterrupted && !(R.flag === 'yellow' && R.yellowAt !== null && lapStart >= R.yellowAt);
-      c.paceEligibility.push({ ps: !!PSC && PSC.mode === 'median' && paceClean, tw: !!TWC && systemOn('tyrewear') && paceClean });
+      c.paceEligibility!.push({ ps: !!PSC && PSC.mode === 'median' && paceClean, tw: !!TWC && systemOn('tyrewear') && paceClean });
       c.laps.push(dt);
       c.bad.push(slow);
       c.last = t;
@@ -1058,7 +1059,7 @@ const RaceEngineLib = (function (root: any) {
 
     // A new stint on a lane (time tokens): the car of this lane starts again with nothing driven (and, when given, for another driver). Its first crossing only starts the timing.
     // The car object stays the same one, so everything that points to it keeps working.
-    R.restartCar = (i: any, t: any, who: any) => {
+    R.restartCar = (i: number, t: number, who: any) => {
       const c = R.cars[i];
       if (!c) return false;
       if (c.redInterrupted !== undefined) c.redInterrupted = false;
@@ -1116,7 +1117,7 @@ const RaceEngineLib = (function (root: any) {
     // ---- pit stops ----
     // A car stopping on the sensor breaks the beam: that counts as a normal crossing. Once the sensor has been
     // blocked for pitHold, the pit stop starts (refuelling begins). The stop lasts until the car leaves.
-    function pitCheck(i: any, t: any) {
+    function pitCheck(i: number, t: number) {
       const c = R.cars[i];
       if (c.blockAt === null || c.pit || t - c.blockAt < F.pitHold) return;
       c.resourceBlocks = {};
@@ -1132,7 +1133,7 @@ const RaceEngineLib = (function (root: any) {
         ...(hasFx(c) ? { rate: F.rate * fx(c).rate, tank: tankOf(c) } : {})
       }; // (the refuelling speed and the tank of a car with Balance of Power are fixed for the whole stop)
       if (R.systemState) c.pit.systemJobs = jobFlags();
-      if ((c.scf || 1) !== 1) c.pit.rate = (c.pit.rate ?? F.rate) / c.scf; // (under the Safety Car the tank fills faster: the work takes less time)
+      if ((c.scf || 1) !== 1) c.pit.rate = (c.pit.rate ?? F.rate) / c.scf!; // (under the Safety Car the tank fills faster: the work takes less time)
       if (heldPits) {
         c.pitHold = Ph.begin(c.pit.start - R.t0, c.pitSensor);
         const rate = c.pit.rate ?? F.rate,
@@ -1152,14 +1153,14 @@ const RaceEngineLib = (function (root: any) {
       if (tyres) log('tyres', i, c.pit.start, tyres);
       if (fit) twFitLog(i, c.pit.start, 0, fit);
     }
-    function fuelAt(i: any, t: any) {
+    function fuelAt(i: number, t: number) {
       const c = R.cars[i];
       if (!F.on || (!systemOn('fuel') && !(c.pit && pitJob(c, 'fuel')))) return null;
       if (!c.pit || !pitJob(c, 'fuel')) return c.fuel;
       const te = R.status === 'paused' ? R.pausedAt : R.status === 'finished' ? R.endAt : t;
       return Math.min(c.pit.tank ?? F.tank, c.pit.fuel0 + ((c.pit.rate ?? F.rate) * Math.max(0, te - c.pit.start)) / 1000);
     }
-    function fuelNotice(i: any, t: any) {
+    function fuelNotice(i: number, t: number) {
       const c = R.cars[i];
       if (!systemOn('fuel') || !F.on || c.virtualRival || c.virtual) return;
       const fuel = fuelAt(i, t),
@@ -1172,13 +1173,13 @@ const RaceEngineLib = (function (root: any) {
       c.pitFuelLevel = level;
       log(level > before ? 'fuelwarning' : 'fuelrecovered', i, t, { level, percent });
     }
-    function closePit(i: any, t: any) {
+    function closePit(i: number, t: number) {
       const c = R.cars[i];
       if (c.blockAt === null) return;
       const wasHeld = heldPits && !!c.pitHold;
       if (c.pit) {
         const fuelWork = F.on && pitJob(c, 'fuel'),
-          fuel = fuelWork ? fuelAt(i, t) : c.fuel,
+          fuel = fuelWork ? fuelAt(i, t)! : c.fuel,
           got = fuelWork ? fuel - c.pit.fuel0 : 0;
         if (fuelWork) {
           c.fuel = fuel;
@@ -1200,15 +1201,15 @@ const RaceEngineLib = (function (root: any) {
       }
     }
     R.fuelOf = fuelAt;
-    R.factorsOf = (i: any) => (R.cars[i] ? fx(R.cars[i]) : ONE); // how much more or less fuel car i uses, how much slower or faster it refuels, and how big its tank is (Balance of Power and the weather together)
-    R.tankOf = (i: any) => (R.cars[i] ? tankOf(R.cars[i]) : F.tank); // the size of the tank of car i (smaller or bigger with Balance of Power)
+    R.factorsOf = (i: number) => (R.cars[i] ? fx(R.cars[i]) : ONE); // how much more or less fuel car i uses, how much slower or faster it refuels, and how big its tank is (Balance of Power and the weather together)
+    R.tankOf = (i: number) => (R.cars[i] ? tankOf(R.cars[i]) : F.tank); // the size of the tank of car i (smaller or bigger with Balance of Power)
 
     // ---- Balance of Power ----
     R.bop = BP; // the settings (or null: this race has no Balance of Power)
     R.bopActive = false;
     R.bopSpread = 0; // at the last look: was the difference between the fastest and slowest car big enough, and how big (seconds)
     // Give car i a percentage (negative: hindered, positive: helped, 0: none). It counts from the next lap and the next pit stop. Every change is in the race log.
-    R.bopSet = (i: any, pct: any, t: any, by: any) => {
+    R.bopSet = (i: number, pct: string | number | undefined, t: number, by?: string) => {
       const c = R.cars[i];
       if (!BP || !c || !systemOn('bop') || !systemOn('fuel') || R.status === 'finished') return false;
       const n = Math.round(Math.max(-B.MAXP, Math.min(B.MAXP, Number(pct) || 0))),
@@ -1225,7 +1226,7 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // What the Race Director presses for a lane: hinder, help, off (these stay until he says auto), auto (the system decides again), accept (take over the suggestion)
-    R.bopPress = (i: any, how: any, t: any) => {
+    R.bopPress = (i: number, how: string | undefined, t: number) => {
       const c = R.cars[i];
       if (!BP || !c || !systemOn('bop') || !systemOn('fuel')) return false;
       if (how === 'hinder' || how === 'help' || how === 'off') {
@@ -1240,14 +1241,14 @@ const RaceEngineLib = (function (root: any) {
       return false;
     };
     // After every lap: the pace of every car still racing, who should get how much (suggested, or applied in automatic mode). Not under a flag, and not before two cars have enough laps.
-    function bopEval(t: any) {
+    function bopEval(t: number) {
       if (!systemOn('bop')) return;
       if (!BP || !systemOn('fuel') || BP.mode === 'manual' || R.status !== 'running' || R.flag) return;
-      const paces = R.cars.map((c: any) => (c.done || c.retired || c.dq ? null : B.paceOf(c, BP, (BP.laneFactors || [])[c.lane]))),
+      const paces = R.cars.map((c: SF.Car) => (c.done || c.retired || c.dq ? null : B.paceOf(c, BP, (BP.laneFactors || [])[c.lane]))),
         p = B.plan(paces, BP, R.bopActive);
       R.bopActive = p.active;
       R.bopSpread = p.spread;
-      R.cars.forEach((c: any, i: any) => {
+      R.cars.forEach((c: SF.Car, i: number) => {
         if (paces[i] === null) {
           c.bopTo = null;
           return;
@@ -1256,16 +1257,16 @@ const RaceEngineLib = (function (root: any) {
         if (BP.mode === 'auto' && !c.bopHold) R.bopSet(i, p.pct[i], t, 'auto');
       });
     }
-    R.bopNoteOf = (i: any) => B.noteOf(B.periodsOf(R.events, i)); // what BoP did to car i in this race, in words (empty when nothing)
+    R.bopNoteOf = (i: number) => B.noteOf(B.periodsOf(R.events, i)); // what BoP did to car i in this race, in words (empty when nothing)
     // ---- Weather ----
     R.weather = WXC; // the settings (or null: this race has no weather)
     let wxEntering = false; // true while a car that stopped on the sensor is counted as having crossed
     R.wxState = 'dry';
     R.wxStage = 0; // the weather now, and how many of the states of the forecast have begun
     R.wxPlan = WXC ? W.plan(WXC, WXC.seed) : null; // the forecast: { unit, director, stages: [{ state, at }] }
-    const leaderLaps = () => R.cars.reduce((m: any, c: any) => Math.max(m, c.laps.length), 0);
+    const leaderLaps = () => R.cars.reduce((m: number, c: SF.Car) => Math.max(m, c.laps.length), 0);
     // The forecast: a state begins when the leader has completed its laps, or when its time has gone (when the Race Director decides, nothing happens by itself)
-    function wxEval(t: any) {
+    function wxEval(t: number) {
       if (!systemOn('weather')) return;
       if (!WXC || R.status !== 'running' || !R.wxPlan || R.wxPlan.director) return;
       const x = R.wxPlan.unit === 'laps' ? leaderLaps() : t - R.t0,
@@ -1274,13 +1275,13 @@ const RaceEngineLib = (function (root: any) {
     }
     // The weather becomes state ('dry' | 'cloudy' | 'wet' | 'clearing'). Cars that have to change tyres now get the reaction time (the laps they have to pit in); the cars are hindered, or not, for their tyres.
     R.wxSet = (state: any, t: any, by: any) => {
-      if (!systemOn('weather') || !WXC || !W.STATES.some((s: any) => s[0] === state) || state === R.wxState || R.status === 'finished')
+      if (!systemOn('weather') || !WXC || !W.STATES.some((s: string[]) => s[0] === state) || state === R.wxState || R.status === 'finished')
         return false;
-      if (['running', 'paused'].includes(R.status)) R.cars.forEach((c: any) => tempUpdate(c, t));
+      if (['running', 'paused'].includes(R.status)) R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
       const was = R.wxState;
       R.wxState = state;
       log('weather', -1, t || 0, { state, was, lap: leaderLaps(), at: R.status === 'ready' ? 0 : (t || 0) - R.t0, by: by || 'director' });
-      R.cars.forEach((c: any) => {
+      R.cars.forEach((c: SF.Car) => {
         c.wxDue = null;
         const k = W.need(state, c.tyre, c.tyreOwn);
         if (k) c.wxDue = { kind: k, lap: c.laps.length + WXC.react };
@@ -1289,7 +1290,7 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // the percentage the weather takes from a car on its tyres (negative: hindered); a tank that gets smaller keeps only what fits
-    function wxRefresh(c: any) {
+    function wxRefresh(c: SF.Car) {
       if (!systemOn('weather')) return;
       if (!WXH || !systemOn('fuel')) return;
       const pct = -W.hinderOf(WXH, R.wxState, c.tyre);
@@ -1298,7 +1299,7 @@ const RaceEngineLib = (function (root: any) {
       if (F.on && !c.pit) c.fuel = Math.min(c.fuel, tankOf(c));
     }
     // A pit stop starts: the car gets the tyres the weather asks for. (A stop is the only way to change tyres.)
-    function wxTyres(c: any, at: any) {
+    function wxTyres(c: SF.Car, at: number) {
       // (gives what the log says when the tyres changed, so that it comes after the pit stop in the log)
       if (!WXC || !systemOn('weather')) return null;
       const to = W.tyreFor(WXC, R.wxState, c.tyreOwn);
@@ -1316,7 +1317,7 @@ const RaceEngineLib = (function (root: any) {
     // The Race Director gives a car another tyre (1.31.0; in every race since 1.32.0): the driver took off one set and fitted another, for example Soft for Hard in an Endurance Race.
     // It is the tyre the car races on, and in a race with weather the tyre it goes back to when the track is dry: a car that is on its own tyres is on the new ones now, a car on Wet or Intermediate tyres keeps them until it changes.
     // In a race with weather only a dry compound can be chosen (Wet and Intermediate come from the weather); without weather every tyre can. Only for this race: the Slotcar in the Database is not changed here (the race screen does that when he asks).
-    R.setTyre = (i: any, code: any, t: any) => {
+    R.setTyre = (i: number, code: string | null | undefined, t?: number) => {
       const c = R.cars[i],
         to = W.tyreOf(code);
       if (!c || !to || R.status === 'finished' || (WXC && to.cls !== 'dry')) return false;
@@ -1324,7 +1325,7 @@ const RaceEngineLib = (function (root: any) {
       if (to.code === was) return false;
       const onOwn = W.cleanTyre(c.tyre) === was;
       if (onOwn && R.resources?.profile.tyresOn && c.resourceStarted) {
-        if (!R.resourceCorrectTyre(c, was, to.code, t || 0)) return false;
+        if (!R.resourceCorrectTyre!(c, was, to.code, t || 0)) return false;
       }
       c.tyreOwn = to.code;
       if (onOwn) c.tyre = to.code;
@@ -1345,7 +1346,7 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // After the reaction time a car that is still on the wrong tyres gets the penalty points (once, or every lap), and it is logged even when there are no points
-    function wxDueCheck(c: any, i: any, t: any) {
+    function wxDueCheck(c: SF.Car, i: number, t: number) {
       if (!systemOn('weather')) return;
       const d = c.wxDue;
       if (!WXC || !d || c.laps.length < d.lap) return;
@@ -1361,7 +1362,7 @@ const RaceEngineLib = (function (root: any) {
     }
     // The tyre check of a crossing that was held back (R.cross with holdDue) is made now: the car did not stop on the sensor (a car that does has its stop judged instead, R.block clears the hold), so it was
     // only passing. It is made as of the crossing, not as of now. force: at the next crossing and at the end of the race, otherwise only when the time to stop has gone by (the pit hold time, and a little more for the sensor to say so).
-    function wxFlush(i: any, t: any, force?: any) {
+    function wxFlush(i: number, t: number, force?: boolean) {
       const c = R.cars[i];
       if (!c || c.wxHold === undefined) return;
       if (!force && (c.blockAt !== null || t - c.wxHold < Math.max(F.pitHold, 500) + 700)) return;
@@ -1370,11 +1371,11 @@ const RaceEngineLib = (function (root: any) {
       wxDueCheck(c, i, h);
     }
     // what a screen needs to know of car i: its tyre, its own tyre, whether it should change tyres now ('wet' | 'dry' | ''), how many percent the weather hinders it
-    R.wxOf = (i: any) => {
+    R.wxOf = (i: number) => {
       const c = R.cars[i];
       return c ? { tyre: c.tyre, own: c.tyreOwn, need: WXC ? W.need(R.wxState, c.tyre, c.tyreOwn) : '', hinder: -(c.wx || 0) } : null;
     };
-    R.tyreNoteOf = (i: any) => [W.noteOf(R.events, i), Tw.mandNote(R.events, i)].filter(Boolean).join(', '); // what the tyres did to car i in this race, in words (empty when nothing), with a mandatory stop that was missed
+    R.tyreNoteOf = (i: number) => [W.noteOf(R.events, i), Tw.mandNote(R.events, i)].filter(Boolean).join(', '); // what the tyres did to car i in this race, in words (empty when nothing), with a mandatory stop that was missed
     R.weatherNote = () => (WXC ? W.forecastNote(R.events, WXC.unit) : ''); // what the weather did in this race, in words
 
     // ---- Tyre Wear (see tyrewear.js) ----
@@ -1384,7 +1385,7 @@ const RaceEngineLib = (function (root: any) {
     // pitted, or the car retires. Nothing here changes a measured lap time.
     R.tyrewear = TWC;
     // the percentage the tyres of a car give it now (negative: hinder); a tank that gets smaller keeps only what fits
-    function twRefresh(c: any) {
+    function twRefresh(c: SF.Car) {
       if (!systemOn('tyrewear')) return;
       if (!TWH || !systemOn('fuel')) return;
       const pct = Tw.effectLever(TWC, c.tyre, c.twLife);
@@ -1393,7 +1394,7 @@ const RaceEngineLib = (function (root: any) {
       if (F.on && !c.pit) c.fuel = Math.min(c.fuel, tankOf(c));
     }
     // The tyre stints of a car, for the results (1.42.0): one for every set that was on the car, with the laps driven, the metres of lane, the laps driven on worn out tyres and the life at the end (the last one is the set on the car now)
-    const twStint = (c: any) => {
+    const twStint = (c: SF.Car) => {
       if (!c.twS) c.twS = [];
       if (!c.twS.length) c.twS.push({ tyre: W.cleanTyre(c.tyre), laps: 0, m: 0, worn: 0, life: c.twLife });
       return c.twS[c.twS.length - 1];
@@ -1410,7 +1411,7 @@ const RaceEngineLib = (function (root: any) {
       c.twS.push({ tyre: code, laps: 0, m: 0, worn: 0, life: c.twLife });
     }
     // what the results need to know of the tyres of car i: the stints (with laps), the stops, the time the tyres took in the pits, the laps on worn out tyres and the tyre at the flag; null when the race has no tyre wear or the car drove no lap
-    R.twStintsOf = (i: any) => {
+    R.twStintsOf = (i: number) => {
       const c = R.cars[i];
       if (!TWC || !c) return null;
       const list = (c.twS || [])
@@ -1424,18 +1425,18 @@ const RaceEngineLib = (function (root: any) {
         stints: list,
         stops: c.twStops || 0,
         ms: Math.round(c.twMs || 0),
-        worn: list.reduce((n: any, q: any) => n + q.worn, 0),
+        worn: list.reduce((n: number, q: any) => n + q.worn, 0),
         last: W.cleanTyre(c.tyre)
       };
     };
     // a wear level that the audio set calls (1.42.0): the first level of the system that the life has gone down to; every level once for every set (a life that falls past several levels at once says the lowest)
-    function twLevels(c: any, i: any, t: any) {
+    function twLevels(c: SF.Car, i: number, t: number) {
       const calls = Array.isArray(TWC.calls) ? TWC.calls : []; // (a race that was interrupted before 1.42.0 has no levels)
       if (!calls.length) return;
       const done = c.twCalled || (c.twCalled = []),
-        hit = calls.filter((L: any) => c.twLife <= L && !done.includes(L));
+        hit = calls.filter((L: number) => c.twLife <= L && !done.includes(L));
       if (!hit.length) return;
-      hit.forEach((L: any) => done.push(L));
+      hit.forEach((L: number) => done.push(L));
       if (c.twLife <= 0) return; // (a set that is worn out has its own call)
       const lf = Tw.left(TWC, c.tyre, systemOn('weather') ? R.wxState : 'dry', c.twLife, TWC.laneLen[c.lane] || 0);
       log('tyrelevel', i, t, {
@@ -1450,7 +1451,7 @@ const RaceEngineLib = (function (root: any) {
     // ---- Push and Save (1.54.0) ----
     // New-model systems use the App Settings pace calculation over this driver's
     // own clean green laps. The legacy reader stays below for existing saved systems.
-    const psRef = (c: any, extra?: any) => {
+    const psRef = (c: SF.Car, extra?: any) => {
       if (PSC && PSC.mode === 'median') {
         const kind = Ps.benchmarkOf(PSC.benchmark),
           laps = c.psPace || [];
@@ -1467,7 +1468,7 @@ const RaceEngineLib = (function (root: any) {
           : { ms: race, src: 'race' };
     };
     // The current lap is compared before it joins the rolling pace history.
-    function psLap(c: any, lapMs: any, lapStart: any) {
+    function psLap(c: SF.Car, lapMs: number, lapStart: number) {
       const slowLap = maxLap > 0 && lapMs > maxLap;
       const ref = psRef(c, slowLap ? 0 : lapMs);
       const effect = Ps.lapEffect(PSC, {
@@ -1483,7 +1484,7 @@ const RaceEngineLib = (function (root: any) {
       return effect;
     }
     // after a lap that counted: the penalty points of a car that drove it on worn out tyres, then the wear of the lap
-    function twLap(c: any, i: any, t: any, gone: any, lapMs: any, paceValid: any) {
+    function twLap(c: SF.Car, i: number, t: number, gone: boolean, lapMs: number, paceValid: boolean) {
       if (gone && TWC.zero === 'points' && TWC.zeroPoints > 0) R.addPoints(i, TWC.zeroPoints, t, 'tyres');
       const st = twStint(c);
       st.laps++;
@@ -1526,7 +1527,7 @@ const RaceEngineLib = (function (root: any) {
       twRefresh(c);
     }
     // the moment the tyres of the car on the sensor are changed (null: no change is under way: no stop yet, the change is done, or it takes no time)
-    function twAt(c: any) {
+    function twAt(c: SF.Car) {
       if (!TWC || !pitJob(c, 'tyrewear') || TWC.changeMs <= 0 || c.blockAt === null || !c.pit || c.twDoneAt === c.blockAt) return null;
       if (heldPits && c.pit.work) return c.pit.start + (c.pit.work.tyres ?? Infinity);
       let from = c.blockAt;
@@ -1539,26 +1540,28 @@ const RaceEngineLib = (function (root: any) {
       return Math.max(c.pit.start, from + Math.round(TWC.changeMs * (c.scf || 1)));
     }
     // ---- the sets (1.41.0): the box of a car or a team, the tyre queued for the next stop, and which set goes on ----
-    const twKey = (c: any) => (SETS && SETS.mode === 'team' && c.teamId ? String(c.teamId) : null);
+    const twKey = (c: SF.Car) => (SETS && SETS.mode === 'team' && c.teamId ? String(c.teamId) : null);
     // the sets that are left in the box of car c (the box of its team when the team shares them); null: no limit
-    function twPool(c: any) {
+    function twPool(c: SF.Car) {
       if (R.resources?.profile.tyresOn)
-        return Object.fromEntries(W.TYRES.map((k: any) => [k.code, Res.available(R.resources, c, R.resourceHeat, 'tyre:' + k.code)]));
+        return Object.fromEntries(
+          W.TYRES.map((k: SF.TyreDef) => [k.code, Res.available(R.resources, c, R.resourceHeat, 'tyre:' + k.code)])
+        );
       if (!SETS) return null;
       const k = twKey(c);
       if (k) return R.twTeams[k] || (R.twTeams[k] = { ...SETS.n });
       return c.twSets || (c.twSets = { ...SETS.n });
     }
-    const twTake = (c: any, code: any) => {
+    const twTake = (c: SF.Car, code: string) => {
       const p = twPool(c);
       if (p) p[code] = Math.max(0, (Number(p[code]) || 0) - 1);
     };
-    const twGive = (c: any, code: any) => {
+    const twGive = (c: SF.Car, code: string) => {
       const p = twPool(c);
       if (p) p[code] = (Number(p[code]) || 0) + 1;
     };
     // the tyre the weather asks for at the next stop (Intermediate or Wet), or '' when it asks for none (a dry compound goes on: the one that was queued, or the same one)
-    function twForced(c: any) {
+    function twForced(c: SF.Car) {
       if (!WXC || !pitJob(c, 'weather')) return '';
       const to = W.tyreFor(WXC, R.wxState, c.tyreOwn);
       if (W.classOf(to) === 'dry') return '';
@@ -1566,21 +1569,21 @@ const RaceEngineLib = (function (root: any) {
       return queued?.custom && queued.cls === W.classOf(to) ? queued.code : to;
     }
     // what goes on at the next stop of car c: { code, kind: 'weather' | 'queued' | 'same' }
-    function twNextOf(c: any) {
+    function twNextOf(c: SF.Car) {
       const f = twForced(c);
       if (f) return { code: f, kind: 'weather' };
       if (c.twNext && (!WXC || W.classOf(c.twNext) === 'dry')) return { code: c.twNext, kind: 'queued' };
       return { code: W.cleanTyre(c.tyreOwn), kind: 'same' };
     }
     // the tyre that goes on when the tyres are changed now (null: there is no set to fit)
-    function twWill(c: any) {
+    function twWill(c: SF.Car) {
       const f = twForced(c),
         pk = Tw.pickFit(twPool(c), twNextOf(c).code, c.tyreOwn, !!f, !WXC);
       return pk ? pk.code : null;
     }
     // The Race Director queues a tyre for the next stop ('' or the tyre the car races on: nothing queued, the same tyre goes on). With weather only a dry compound can be queued (the rain's tyres come from the weather),
     // and with sets only a tyre that has a set left. The weather's Intermediate or Wet tyres go on before a queued tyre, which stays queued for the stop after that.
-    R.twQueue = (i: any, code: any, t: any) => {
+    R.twQueue = (i: number, code: string, t: number) => {
       const c = R.cars[i];
       if (!TWC || !c || R.status === 'finished') return false;
       const was = c.twNext || '';
@@ -1595,7 +1598,7 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // The set goes on: the tyre that is wanted (weather first, then the queued one, then the same tyre), or one that is left when there is none of it. Gives what the log says (null: nothing changed).
-    function twFit(c: any, at: any) {
+    function twFit(c: SF.Car, at: number) {
       const forced = twForced(c),
         ask = twNextOf(c).code,
         p = twPool(c);
@@ -1607,7 +1610,7 @@ const RaceEngineLib = (function (root: any) {
       } // An exhausted stop does not count as a tyre change.
       let said = null;
       if (R.resources?.profile.tyresOn) {
-        if (!R.resourceCost(c, 'tyre:' + pick.code, at)) return { none: true, asked: ask, tyre: c.tyre };
+        if (!R.resourceCost!(c, 'tyre:' + pick.code, at)) return { none: true, asked: ask, tyre: c.tyre };
         p[pick.code] = Res.available(R.resources, c, R.resourceHeat, 'tyre:' + pick.code);
       } else if (p) p[pick.code] = Math.max(0, (Number(p[pick.code]) || 0) - 1);
       if (pick.code !== c.tyre) {
@@ -1638,7 +1641,7 @@ const RaceEngineLib = (function (root: any) {
         ...(pick.asked ? { asked: pick.asked } : {})
       };
     }
-    function twFitLog(i: any, at: any, ms: any, fit: any) {
+    function twFitLog(i: number, at: number, ms: number, fit: any) {
       const c = R.cars[i];
       if (fit.none) {
         log('tyrenone', i, at, { tyre: fit.tyre, asked: fit.asked, lap: c.laps.length });
@@ -1658,7 +1661,7 @@ const RaceEngineLib = (function (root: any) {
     // ---- mandatory stops (1.52.0, see tyrewear.js) ----
     // The rule is judged once for a car: when it finishes, or when the race ends (a race that the Race Director stops by hand is not judged). A car that retired or was disqualified is out of the race and is not judged,
     // nor is a car that drove no lap. What it gets is the system's choice: seconds on its race time, penalty points (when the race has a penalty system), or the car is out of the race. The 'mandatory' event says what happened.
-    function msJudge(c: any, i: any, t: any) {
+    function msJudge(c: SF.Car, i: number, t: number) {
       if (!systemOn('tyrewear')) return;
       if (!MAND || c.msDone || c.dq || c.retired || !c.laps.length) return;
       c.msDone = true;
@@ -1694,7 +1697,7 @@ const RaceEngineLib = (function (root: any) {
       }
     }
     // what a screen needs to know of the mandatory stops of car i (null: this race has no such rule)
-    R.mandOf = (i: any) => {
+    R.mandOf = (i: number) => {
       const c = R.cars[i];
       if (!MAND || !c) return null;
       const chk = Tw.mandCheck(MAND, c.twStops || 0, c.msUsed || []);
@@ -1712,16 +1715,16 @@ const RaceEngineLib = (function (root: any) {
       };
     };
     // the car stands in the pits and the time has come: the fresh set goes on
-    function twCheck(i: any, t: any) {
+    function twCheck(i: number, t: number) {
       const c = R.cars[i],
         at = twAt(c);
       if (at === null || t < at) return;
-      twFitLog(i, at, at - c.blockAt, twFit(c, at));
+      twFitLog(i, at, at - c.blockAt!, twFit(c, at));
       tempUpdate(c, t);
     }
-    if (SETS && !cfg.resources?.profile.tyresOn) R.cars.forEach((c: any) => twTake(c, W.cleanTyre(c.tyre))); // every car starts on a set of its tyre (a restored race brings its own boxes back)
+    if (SETS && !cfg.resources?.profile.tyresOn) R.cars.forEach((c: SF.Car) => twTake(c, W.cleanTyre(c.tyre))); // every car starts on a set of its tyre (a restored race brings its own boxes back)
     // what a screen needs to know of the tyres of car i: the tyre, its life, the level (ok, warn, crit, out), what it does to the car (null: not through the fuel rules), what is left, the stops, and while the tyres are being changed the tyre that goes on and the time that is left
-    R.temperatureOf = (i: any, t: any) =>
+    R.temperatureOf = (i: number, t: number) =>
       TWC?.temperature && R.cars[i] ? Tw.Temperature.view(TWC.temperature, R.cars[i].tyre, tempValue(R.cars[i], t)) : null;
     engineTyresAndPoints({
       P,
@@ -1744,7 +1747,7 @@ const RaceEngineLib = (function (root: any) {
       twWill
     });
     // the car stops over the sensor. crossed: the crossing was counted when the car arrived (a Trackmate sensor: it is only known later that the car stays), t is that moment, and only the stop is started
-    R.block = (i: any, t: any, crossed: any) => {
+    R.block = (i: number, t: number, crossed?: boolean) => {
       if (R.status !== 'running') return false;
       const c = R.cars[i];
       if (!c || c.done || c.blockAt !== null || (heldPits && (c.pitHold || c.pitRearm))) return false;
@@ -1765,7 +1768,7 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // the car leaves; a block shorter than pitHold is no pit stop
-    R.unblock = (i: any, t: any, release: any) => {
+    R.unblock = (i: any, t: any, release?: boolean) => {
       const c = R.cars[i];
       if (!c || c.blockAt === null) return false;
       tempUpdate(c, t);
@@ -1819,12 +1822,12 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // Only the race consumes these observations; hardware monitors and protocol event streams stay live.
-    function holdPenalty(c: any) {
+    function holdPenalty(c: SF.Car) {
       if (!c.pitHold) return;
       c.pitHold.extraMs =
-        ((c.pit && c.pit.penaltyMs) || 0) + c.pending.reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0);
+        ((c.pit && c.pit.penaltyMs) || 0) + c.pending.reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? p.seconds * 1000 : 0), 0);
     }
-    function holdCheck(i: any, t: any) {
+    function holdCheck(i: number, t: number) {
       const c = R.cars[i];
       if (!c.pitHold || c.done || R.status !== 'running') return;
       if (c.rndPitExit && randomPitExit()) return;
@@ -1834,7 +1837,7 @@ const RaceEngineLib = (function (root: any) {
     }
     R.pitControl = PH;
     R.pitExitHeld = () => randomPitExit();
-    R.pitHoldOf = (i: any, t: any) => {
+    R.pitHoldOf = (i: number, t: number) => {
       const c = R.cars[i];
       if (!heldPits || !c) return null;
       const view = Ph.view(c.pitHold, PH, R.elapsed(t));
@@ -1842,7 +1845,7 @@ const RaceEngineLib = (function (root: any) {
         ? { ...view, ready: false, canRelease: false, randomHold: true, text: 'Held at pit exit until the Random Flag ends' }
         : view;
     };
-    R.pitSensor = (i: any, on: any, t: any) => {
+    R.pitSensor = (i: number, on: boolean | null, t: number) => {
       const c = R.cars[i];
       if (!heldPits || !c || !['running', 'paused'].includes(R.status) || (on !== null && typeof on !== 'boolean') || !Number.isFinite(t))
         return false;
@@ -1859,7 +1862,7 @@ const RaceEngineLib = (function (root: any) {
       } else if (on === false) c.pitRearm = false;
       return true;
     };
-    R.pitRelease = (i: any, t: any, early = false, by = 'button') => {
+    R.pitRelease = (i: number, t: number, early = false, by = 'button') => {
       const c = R.cars[i];
       if (!heldPits || !c || c.done || R.status !== 'running' || !c.pitHold) return false;
       if (c.rndPitExit && randomPitExit()) return false;
@@ -1875,12 +1878,13 @@ const RaceEngineLib = (function (root: any) {
     // A car with a roster of two drivers or more has a state (car.en, see endurance.js): who is at the wheel, the stints, when the swap is due. The swap is made when the car stands on the sensor long enough
     // (the Stop-and-Go way) or when the Race Director presses Swap done; the driver at the wheel is then another one, in the car (driverId, driverName, nickname... are his), and the log says so.
     R.endurance = EN;
-    const enBusy = (i: any) => new Set(R.cars.filter((o: any, j: any) => j !== i && o.driverId && !o.done).map((o: any) => o.driverId)); // (drivers who are at the wheel of another car now)
-    const enClock = (t: any) => (R.status === 'paused' ? R.pausedAt : R.status === 'finished' ? R.endAt : t) - R.t0;
+    const enBusy = (i: number) =>
+      new Set(R.cars.filter((o: SF.Car, j: number) => j !== i && o.driverId && !o.done).map((o: SF.Car) => o.driverId)); // (drivers who are at the wheel of another car now)
+    const enClock = (t: number) => (R.status === 'paused' ? R.pausedAt : R.status === 'finished' ? R.endAt : t) - R.t0;
     // 1.35.1: the distance (metres) a car has driven, for swaps counted in distance: its laps times the length of its lane (cfg.laneLengths, else the lanes of a distance race; a lane with no known length has driven nothing).
     // At the line: as of the last crossing. Anywhere: between two crossings it goes on, estimated from the time since the last crossing and the lap time to expect (never past the next crossing).
-    const enLen = (c: any) => Number((cfg.laneLengths || [])[c.lane]) || lenOf(c) || 0;
-    const enOdo = (c: any, t: any) => {
+    const enLen = (c: SF.Car) => Number((cfg.laneLengths || [])[c.lane]) || lenOf(c) || 0;
+    const enOdo = (c: SF.Car, t: number) => {
       if (!EN || EN.unit !== 'distance') return 0;
       const L = enLen(c);
       if (!(L > 0)) return 0;
@@ -1891,11 +1895,11 @@ const RaceEngineLib = (function (root: any) {
       return lap && since > 0 ? exact + Math.min(since / lap, 0.99) * L : exact;
     };
     R.enOdo = enOdo;
-    const enName = (c: any, id: any) => {
+    const enName = (c: SF.Car, id: string) => {
       const r = (c.roster || []).find((x: any) => x.id === id);
       return r ? r.name || '' : '';
     };
-    const enWheel = (c: any, id: any) => {
+    const enWheel = (c: SF.Car, id: string) => {
       const r = (c.roster || []).find((x: any) => x.id === id);
       if (r)
         Object.assign(c, {
@@ -1908,7 +1912,7 @@ const RaceEngineLib = (function (root: any) {
         });
     };
     // the swap is made (by: 'sensor' or 'button'); gives the result of Endurance.swap, or null when it can not be made
-    function enSwap(i: any, t: any, by: any, to?: any) {
+    function enSwap(i: number, t: number, by: string, to?: string) {
       const c = R.cars[i],
         el = enClock(t),
         laps = c.laps.length,
@@ -1941,7 +1945,7 @@ const RaceEngineLib = (function (root: any) {
       return res;
     }
     // the sensor: the car stands still for the swap time, and a swap is wanted (it is due; in a free swap also when the shortest stint is over)
-    function enSensor(i: any, t: any) {
+    function enSensor(i: number, t: number) {
       const c = R.cars[i];
       if (!c.en || EN.confirm === 'button' || c.blockAt === null || c.done || c.enSwapAt === c.blockAt || t - c.blockAt < EN.seconds * 1000)
         return; // (the caller looks at a race that is running)
@@ -1949,7 +1953,7 @@ const RaceEngineLib = (function (root: any) {
       if (l.due || (EN.mode === 'free' && l.allowed)) enSwap(i, t, 'sensor');
     }
     // every look at a car: the swap that is due (once), the penalty for a swap that is refused, the laps that stop counting, who is next, and the sensor
-    function enEval(i: any, t: any) {
+    function enEval(i: number, t: number) {
       const c = R.cars[i];
       if (!c.en || c.done || R.status !== 'running') return;
       const el = enClock(t),
@@ -1958,7 +1962,7 @@ const RaceEngineLib = (function (root: any) {
         res = En.step(EN, c.en, el, laps, m);
       En.plan(EN, c.en, c.roster, enBusy(i), el, laps, enRnd, m);
       res.events.forEach((e: any) => {
-        const base = { driver: c.driverId, driverName: c.driverName, next: c.en.nextId, nextName: enName(c, c.en.nextId) };
+        const base = { driver: c.driverId, driverName: c.driverName, next: c.en!.nextId, nextName: enName(c, c.en!.nextId) };
         if (e.type === 'soon') log('swapsoon', i, t, base);
         else if (e.type === 'due') log('swapdue', i, t, { ...base, why: e.why });
         else if (e.type === 'late') {
@@ -1970,13 +1974,13 @@ const RaceEngineLib = (function (root: any) {
       enSensor(i, t);
     }
     // The Race Director says the swap is made (the button). to: the driver who steps in (else the one that was picked, or the one in turn). Not when the setup wants the sensor.
-    R.swap = (i: any, t: any, to: any) => {
+    R.swap = (i: number, t: number, to?: string) => {
       const c = R.cars[i];
       if (!c || !c.en || c.done || (R.status !== 'running' && R.status !== 'paused') || EN.confirm === 'sensor') return null;
       return enSwap(i, t, 'button', EN.next === 'chosen' ? to : undefined);
     };
     // The Race Director picks who steps in next (only when the setup lets him choose). Gives true when it was taken.
-    R.swapNext = (i: any, id: any) => {
+    R.swapNext = (i: number, id: string) => {
       const c = R.cars[i];
       if (!c || !c.en || EN.next !== 'chosen' || c.done || R.status === 'finished') return false;
       const ok = En.pick(EN, c.en, c.roster, id, enBusy(i));
@@ -1984,8 +1988,8 @@ const RaceEngineLib = (function (root: any) {
       return ok;
     };
     // The race is over: every stint at the wheel ends where its car finished (or where the race was stopped), and a driver who drove less than the shortest total is told (and gets his penalty points)
-    function enEnd(t: any, why: any) {
-      R.cars.forEach((c: any, i: any) => {
+    function enEnd(t: number, why: string) {
+      R.cars.forEach((c: SF.Car, i: number) => {
         if (!c.en) return;
         const el = c.done && c.laps.length ? c.total : t - R.t0,
           m = EN.unit === 'distance' ? enLen(c) * c.laps.length : 0; // (a race is over at a crossing of the line, or stopped: the exact distance)
@@ -1999,7 +2003,7 @@ const RaceEngineLib = (function (root: any) {
       });
     }
     // What a screen needs to show of the swaps of car i: the look at the stint ({ state, left, why, allowed, ... }), who is at the wheel and next, and the totals and stints. Null for a car that does not swap.
-    R.enLook = (i: any, t: any) => {
+    R.enLook = (i: number, t: number) => {
       const c = R.cars[i];
       if (!EN || !c || !c.en) return null;
       const el = R.status === 'ready' ? 0 : enClock(t),
@@ -2022,13 +2026,13 @@ const RaceEngineLib = (function (root: any) {
       };
     };
 
-    R.cars.forEach((c: any) => {
+    R.cars.forEach((c: SF.Car) => {
       if (c.en && c.driverId !== c.en.d) enWheel(c, c.en.d);
     }); // (a team that has no starting driver, or one who is not of the roster, starts with the first of the roster)
 
     // ---- special penalties (Drivethrough, Stop-and-Go) ----
     // A penalty is served by stopping on the sensor: a Drivethrough once the pit stop starts (the pit hold time), a Stop-and-Go once the car has stood still for its seconds.
-    function serveCheck(i: any, t: any) {
+    function serveCheck(i: number, t: number) {
       const c = R.cars[i];
       if (c.blockAt === null || !c.pending.length) return;
       if (heldPits) {
@@ -2057,7 +2061,7 @@ const RaceEngineLib = (function (root: any) {
     }
     // A named special penalty can either retain the legacy point-cost pit behaviour or
     // give points plus an immediate time, scoring-lap or mandatory-pit consequence.
-    R.assign = (i: any, typeIndex: any, t: any) => {
+    R.assign = (i: number, typeIndex: number, t: number) => {
       const c = R.cars[i],
         ty = P.types[typeIndex];
       const legacy = ty && (ty.legacy === true || ty.effect === undefined);
@@ -2100,7 +2104,7 @@ const RaceEngineLib = (function (root: any) {
     // have reached says how long the car must stand still on the sensor in the pits; that repairs the damage (the points go back to 0), or retires or disqualifies the car. A level can have a deadline in laps:
     // a car that is not in the pits by then gets penalty points for every lap. A car that leaves the pits before the repair is done gets points too, and the damage stays.
     R.damage = DM;
-    const dmgLevel = (c: any) => (DM ? Dm.levelOf(DM, c.dmg) : null);
+    const dmgLevel = (c: SF.Car) => (DM ? Dm.levelOf(DM, c.dmg) : null);
     // when the other work of this stop is done (for a repair "one after the other"): the pit stop has started, the tank is full, and a driver swap by the sensor is made
     function otherDoneAt(c: any) {
       let at = c.pit ? Math.max(c.blockAt, c.pit.start) : c.blockAt + F.pitHold;
@@ -2119,9 +2123,9 @@ const RaceEngineLib = (function (root: any) {
       return at;
     }
     // the failure of car c that asks something of the stop (null: it has none): its rules from the system (failures.js)
-    const flJob = (c: any) => (FL && c.fail ? FL.list[c.fail.k] || null : null);
+    const flJob = (c: SF.Car) => (FL && c.fail ? FL.list[c.fail.k] || null : null);
     // the moment the repair of the car on the sensor is done (null: nothing to repair). The damage and a failure are worked on at the same time: the longest of the two counts
-    function repairAt(c: any) {
+    function repairAt(c: SF.Car) {
       if (!pitJob(c, 'damage')) return null;
       const lv = dmgLevel(c),
         fj = flJob(c);
@@ -2136,7 +2140,7 @@ const RaceEngineLib = (function (root: any) {
         : null;
     }
     // the car stands in the pits and the time has come: repair it, or retire or disqualify it
-    function repairCheck(i: any, t: any) {
+    function repairCheck(i: number, t: number) {
       const c = R.cars[i];
       if (!DM || c.blockAt === null || !c.pit || c.dmgOut || c.failOut || c.repairedAt === c.blockAt) return; // (a stop that has not started as a pit stop yet repairs nothing; one stop repairs once)
       const lv = dmgLevel(c),
@@ -2177,7 +2181,7 @@ const RaceEngineLib = (function (root: any) {
       if (!blocked) c.repairedAt = c.blockAt; // (a failure is cleared, or it ends the car, in the same stop as the damage)
     }
     // after every lap: the automatic damage points of a deslot, and the penalty points of a car that is late for the pits
-    function damageLap(c: any, i: any, t: any, deslot: any) {
+    function damageLap(c: SF.Car, i: number, t: number, deslot: boolean) {
       if (!systemOn('damage')) return;
       if (c.dmgOut || c.failOut || c.done) return;
       if (deslot && DM.deslotPoints > 0) R.addDamage(i, DM.deslotPoints, t, 'deslot');
@@ -2194,7 +2198,7 @@ const RaceEngineLib = (function (root: any) {
     }
     // Adds (or with a negative n takes back) damage points to car i. A hit is made more or less by the damage factor of the car (a fragile car); points that are taken back are not. A level that is reached for
     // the first time is logged, and its deadline is worked out. Gives true when the damage changed.
-    R.addDamage = (i: any, n: any, t: any, why: any) => {
+    R.addDamage = (i: number, n: number, t: number, why?: string) => {
       if (!systemOn('damage')) return false;
       const c = R.cars[i];
       if (
@@ -2244,8 +2248,8 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // What a screen needs to know of the damage of car i: the points, the level and what it asks, the laps left to the deadline (negative: late), and while the car stands on the sensor how long the repair still takes.
-    R.damageNoteOf = (i: any) => (DM && R.cars[i] ? Dm.noteOf(R.cars[i], R.events, i) : ''); // what the damage did to car i in this race, in words (empty when nothing)
-    R.damageOf = (i: any, t: any) => {
+    R.damageNoteOf = (i: number) => (DM && R.cars[i] ? Dm.noteOf(R.cars[i], R.events, i) : ''); // what the damage did to car i in this race, in words (empty when nothing)
+    R.damageOf = (i: number, t: number) => {
       const c = R.cars[i];
       if (!DM || !c) return null;
       const lv = dmgLevel(c),
@@ -2288,24 +2292,24 @@ const RaceEngineLib = (function (root: any) {
       RN.plan = r.plan;
     }
     // where the race is now, in the unit of the plan: the laps of the leader and the part of his lap (from the time since his last crossing, by what his last laps took), or the milliseconds of the race clock
-    function rnPos(t: any) {
+    function rnPos(t: number) {
       if (RN!.unit !== 'laps') return { pos: t - R.t0, lap: 0 };
       let lead: any = null;
-      R.cars.forEach((c: any) => {
+      R.cars.forEach((c: SF.Car) => {
         if (!lead || c.laps.length > lead.laps.length) lead = c;
       });
       if (!lead) return { pos: 0, lap: 0 };
       const last = lead.laps.slice(-3),
-        lap = last.length ? last.reduce((a: any, b: any) => a + b, 0) / last.length : 0;
+        lap = last.length ? last.reduce((a: number, b: number) => a + b, 0) / last.length : 0;
       return { pos: lead.laps.length + (lap > 0 ? Math.min(0.999, Math.max(0, (t - lead.last) / lap)) : 0), lap };
     }
-    function rnEnd(t: any, how: any) {
+    function rnEnd(t: number, how: string) {
       log('randomend', -1, t, { n: RN!.up!.n, by: how });
       RN!.up = null;
       RN!.lastEnd = t - R.t0;
       clearRandomPitExit(t);
     }
-    function rnCheck(t: any) {
+    function rnCheck(t: number) {
       if (!systemOn('safetycar')) {
         R.rndSoon = false;
         return;
@@ -2331,7 +2335,7 @@ const RaceEngineLib = (function (root: any) {
         RN.i >= RN.plan.length ||
         R.timeUp ||
         (timeLimit > 0 && el >= timeLimit) ||
-        R.cars.some((c: any) => c.done && !c.retired && !c.dq)
+        R.cars.some((c: SF.Car) => c.done && !c.retired && !c.dq)
       ) {
         // (2.4.0 review: a car that took the flag; a retired or disqualified car is done too, and must not cancel the planned flags)
         RN.soon = false;
@@ -2350,7 +2354,7 @@ const RaceEngineLib = (function (root: any) {
           scEdge(t);
           RN.up = { yEl: el, liftAt: RNC.end === 'timer' ? el + nx.len : null, n: RN.i + 1, ...(RNC.note ? { note: RNC.note } : {}) };
           if (randomPitExit())
-            R.cars.forEach((c: any) => {
+            R.cars.forEach((c: SF.Car) => {
               if (c.blockAt !== null) c.rndPitExit = true;
             });
           log('randomflag', -1, t, {
@@ -2375,12 +2379,12 @@ const RaceEngineLib = (function (root: any) {
     }
     function flRoll() {
       if (!FL) return;
-      R.cars.forEach((c: any) => {
+      R.cars.forEach((c: SF.Car) => {
         if (!c.flPlan) c.flPlan = Fl.roll(FL, { laps: limitOf(c), ms: limitOf(c) > 0 ? 0 : timeLimit }, c.failureFactor, flRnd);
       });
     }
     // the next failure of the car starts when its lap (or time) has come; not while the car stands in the pits, not while it has a failure already, and not for a car that is out
-    function flCheck(c: any, i: any, t: any) {
+    function flCheck(c: SF.Car, i: number, t: number) {
       if (!systemOn('damage')) return;
       if (
         !FL ||
@@ -2400,7 +2404,7 @@ const RaceEngineLib = (function (root: any) {
       c.flPlan.shift();
       flStart(c, i, t, nx.k);
     }
-    function flStart(c: any, i: any, t: any, k: any, by?: any) {
+    function flStart(c: SF.Car, i: number, t: number, k: number, by?: string) {
       if (!systemOn('damage')) return;
       const f = FL.list[k];
       if (!f) return;
@@ -2445,7 +2449,7 @@ const RaceEngineLib = (function (root: any) {
       checkEnd(t);
     }
     // What a screen needs to know of the failure of car i: whether it has one, its name and what it asks, the laps left to the deadline (negative: late), and while the car stands on the sensor how long the repair still takes.
-    R.failureOf = (i: any, t: any) => {
+    R.failureOf = (i: number, t: number) => {
       const c = R.cars[i];
       if (!FL || !c) return null;
       const fj = flJob(c),
@@ -2453,7 +2457,7 @@ const RaceEngineLib = (function (root: any) {
         te = R.status === 'paused' ? R.pausedAt : R.status === 'finished' ? R.endAt : t;
       const pitAt = c.blockAt !== null && !c.pit ? c.blockAt + F.pitHold : null,
         ready = at === null ? null : Math.max(at, pitAt ?? at);
-      const lapsLeft = fj && c.fail.due !== null ? c.fail.due - c.laps.length : null,
+      const lapsLeft = fj && c.fail!.due !== null ? c.fail!.due - c.laps.length : null,
         last = c.failures && c.failures.length ? c.failures[c.failures.length - 1] : null;
       return {
         active: !!fj,
@@ -2474,7 +2478,7 @@ const RaceEngineLib = (function (root: any) {
     };
 
     // What the Race Director can do with the failure of car i right now: give it one (it is racing, has no failure and does not stand on the sensor) or clear the one it has (also a failure that put the car out).
-    R.failureCan = (i: any) => {
+    R.failureCan = (i: number) => {
       const c = R.cars[i];
       if (!FL || !c || !['running', 'paused'].includes(R.status)) return { give: false, clear: false };
       return { give: !c.fail && !c.failOut && !c.done && !c.dq && !c.dmgOut && c.blockAt === null, clear: !!c.fail || !!c.failOut };
@@ -2488,7 +2492,7 @@ const RaceEngineLib = (function (root: any) {
       let n = Number.isInteger(k) && k >= 0 ? k : -1;
       if (n >= FL.list.length) return false;
       if (n < 0) {
-        const total = FL.list.reduce((a: any, f: any) => a + f.chance, 0);
+        const total = FL.list.reduce((a: number, f: any) => a + f.chance, 0);
         if (total > 0) {
           let r = flRnd() * total;
           n = FL.list.findIndex((f: any) => (r -= f.chance) < 0);
@@ -2499,17 +2503,17 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // The Race Director clears the failure of car i (a mistake, or a car that does not need to stop). A car that a failure put out is back in the race, as a car is when the damage that put it out is taken back.
-    R.clearFailure = (i: any, t: any) => {
+    R.clearFailure = (i: number, t: number) => {
       const c = R.cars[i];
       if (!R.failureCan(i).clear) return false;
       if (c.fail) {
         const name = c.fail.name;
-        c.failures.push({ at: t, ms: 0, name, lap: c.fail.lap, cleared: true });
+        c.failures!.push({ at: t, ms: 0, name, lap: c.fail!.lap, cleared: true });
         c.fail = null;
         log('failurecleared', i, t, { name, by: 'director' });
         return true;
       }
-      const rec = [...c.failures].reverse().find(x => x.out),
+      const rec = [...c.failures!].reverse().find(x => x.out),
         was = c.failWas || {};
       const stillDq = !!(P.dq && c.points >= P.dq); // (a car that has too many penalty points is out for that reason)
       if (rec) {
@@ -2530,7 +2534,7 @@ const RaceEngineLib = (function (root: any) {
     };
     // (2.5.2) Retire car: the Race Director takes a car that is out (broken, crashed, its driver gone) out of the race. It keeps its laps, is listed as
     // DNF and the race no longer waits for it. Undo, while the race runs, puts it back: its next crossing starts the timing again.
-    R.retire = (i: any, t: any) => {
+    R.retire = (i: number, t: number) => {
       const c = R.cars[i];
       if (!c || !['running', 'paused'].includes(R.status) || c.done || c.dq || c.retired) return false;
       c.done = true;
@@ -2541,7 +2545,7 @@ const RaceEngineLib = (function (root: any) {
       checkEnd(t);
       return true;
     };
-    R.unretire = (i: any, t: any) => {
+    R.unretire = (i: number, t: number) => {
       const c = R.cars[i];
       if (!c || !['running', 'paused'].includes(R.status) || c.retiredBy !== 'director' || c.dq) return false;
       c.done = false;
@@ -2553,7 +2557,7 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // (2.5.2) the check of the results: a DNF given by the Race Director taken back (the car is classified by its laps), or given again
-    R.setDnf = (i: any, on: any) => {
+    R.setDnf = (i: number, on: boolean) => {
       const c = R.cars[i];
       if (!c || R.status !== 'finished' || c.dq) return false;
       if (on) {
@@ -2573,14 +2577,14 @@ const RaceEngineLib = (function (root: any) {
       c.retiredAt = null;
       return true;
     };
-    R.failureNoteOf = (i: any) => (FL && R.cars[i] ? Fl.noteOf(R.cars[i], R.events, i) : ''); // what the failures did to car i in this race, in words (empty when nothing)
+    R.failureNoteOf = (i: number) => (FL && R.cars[i] ? Fl.noteOf(R.cars[i], R.events, i) : ''); // what the failures did to car i in this race, in words (empty when nothing)
 
     // ---- the end-of-race review: the Race Director corrects the result before it is saved ----
-    const rebest = (c: any) => {
+    const rebest = (c: SF.Car) => {
       const g = goodLaps(c);
       c.best = g.length ? Math.min(...g) : null;
     };
-    R.nullify = (i: any) => {
+    R.nullify = (i: number) => {
       const c = R.cars[i];
       if (!c || !c.points) return false;
       const was = c.points;
@@ -2589,7 +2593,7 @@ const RaceEngineLib = (function (root: any) {
       log('penalty', i, R.endAt, { delta: -was, points: 0, ms: 0 });
       return true;
     };
-    R.restorePoints = (i: any) => {
+    R.restorePoints = (i: number) => {
       const c = R.cars[i];
       if (!c || !c.undoPoints) return false;
       c.points = c.undoPoints;
@@ -2597,7 +2601,7 @@ const RaceEngineLib = (function (root: any) {
       log('penalty', i, R.endAt, { delta: c.points, points: c.points, ms: penaltyMs(P, c.points) });
       return true;
     };
-    R.forgive = (i: any, k: any) => {
+    R.forgive = (i: number, k: number) => {
       const c = R.cars[i];
       if (!c || !c.pending[k]) return false;
       const [p] = c.pending.splice(k, 1);
@@ -2606,7 +2610,7 @@ const RaceEngineLib = (function (root: any) {
     };
     // The adjustment of one car: how much race time (ms), how many laps and how many championship points are added (a positive number) or taken off (a negative one). It stacks with what was adjusted before.
     // The time cannot go below zero and the laps cannot go below none (a lap that was never driven has no lap time, so only the count changes). Returns true when something changed.
-    R.adjust = (i: any, a: any, t: any) => {
+    R.adjust = (i: number, a: any, t: any) => {
       const c = R.cars[i];
       if (!c || !a) return false;
       const num = (v: any) => {
@@ -2635,7 +2639,7 @@ const RaceEngineLib = (function (root: any) {
       }
       return true;
     };
-    R.adjustReset = (i: any) => {
+    R.adjustReset = (i: number) => {
       const c = R.cars[i];
       if (!c || !(c.adjMs || c.adjLaps || c.adjPoints)) return false;
       c.adjMs = 0;
@@ -2645,39 +2649,39 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     R.lapsOf = lapsOf;
-    R.adjOf = (c: any) => ({ ms: c.adjMs || 0, laps: c.adjLaps || 0, points: c.adjPoints || 0 });
+    R.adjOf = (c: SF.Car) => ({ ms: c.adjMs || 0, laps: c.adjLaps || 0, points: c.adjPoints || 0 });
     // The race time of a car: the time of its last crossing, plus time penalties and the adjustment of the review (what the standings call the effective time).
-    R.timeOf = (c: any) => c.total + addOf(c);
-    R.pluginTimeOf = (c: any) => (rulePlugin ? Rules.timeOf(c) : 0);
-    R.pluginPointsOf = (c: any, pos: any) => (Rules ? Rules.points(rulePlugin, c, pos) : 0);
+    R.timeOf = (c: SF.Car) => c.total + addOf(c);
+    R.pluginTimeOf = (c: SF.Car) => (rulePlugin ? Rules.timeOf(c) : 0);
+    R.pluginPointsOf = (c: SF.Car, pos: number) => (Rules ? Rules.points(rulePlugin, c, pos) : 0);
     // The time a car has been racing (the Total Time widget, 1.63.0). Before the car has finished it is the race clock, so it counts up; once the car is done it is the time of its last crossing
     // (a car that is out keeps the time of its last lap), and a car that is still racing when the race is stopped has the time the race lasted. t: the moment to read it at.
     // penalties: plus the time penalties and the corrections of the review (the time the results count); without them it is the time on the clock.
-    R.spentOf = (c: any, t: any, penalties: any) => (c.done ? c.total : R.elapsed(t)) + (penalties ? addOf(c) : 0);
+    R.spentOf = (c: SF.Car, t: number, penalties: boolean) => (c.done ? c.total : R.elapsed(t)) + (penalties ? addOf(c) : 0);
     R.compare = TDS;
-    R.distOf = (c: any) => (TDS ? prog(c) : null); // (1.64.0: the settings of a timed race that is compared by distance, or null; the metres a car has driven in it, laps times the length of its lane)
+    R.distOf = (c: SF.Car) => (TDS ? prog(c) : null); // (1.64.0: the settings of a timed race that is compared by distance, or null; the metres a car has driven in it, laps times the length of its lane)
     R.lapLimit = lapLimit;
     R.limitOf = limitOf;
     R.distance = DS; // (limitOf: the laps this car has to drive; distance: the settings of a Distance Race, or null)
     // Did the car finish a race by laps? It drove all the laps, and was not retired or disqualified.
-    R.finishedLaps = (c: any) => limitOf(c) > 0 && c.done && !c.retired && !c.dq && finLaps(c) >= limitOf(c);
+    R.finishedLaps = (c: SF.Car) => limitOf(c) > 0 && c.done && !c.retired && !c.dq && finLaps(c) >= limitOf(c);
     // The time the car would have needed for all the laps: what it has, plus the laps it still had to drive at its own average lap (the laps that count for averages).
     // Null when it has no lap to average, or when it was retired or disqualified (such a car has no finish time to guess).
-    R.estimateOf = (c: any) => {
+    R.estimateOf = (c: SF.Car) => {
       if (!(limitOf(c) > 0) || c.retired || c.dq) return null;
       if (R.finishedLaps(c)) return R.timeOf(c);
       const g = goodLaps(c);
       if (!g.length) return null;
-      return R.timeOf(c) + Math.max(0, limitOf(c) - finLaps(c)) * (g.reduce((a: any, b: any) => a + b, 0) / g.length);
+      return R.timeOf(c) + Math.max(0, limitOf(c) - finLaps(c)) * (g.reduce((a: number, b: number) => a + b, 0) / g.length);
     };
-    R.addTime = (i: any, ms: any) => {
+    R.addTime = (i: number, ms: number) => {
       const c = R.cars[i];
       if (!c || !(ms > 0)) return false;
       c.extraMs = (c.extraMs || 0) + ms;
       log('timeadded', i, R.endAt, { ms });
       return true;
     };
-    R.setDq = (i: any, on: any) => {
+    R.setDq = (i: number, on: boolean) => {
       const c = R.cars[i];
       if (!c || c.dq === !!on) return false;
       if (on) {
@@ -2713,7 +2717,7 @@ const RaceEngineLib = (function (root: any) {
       if (Array.isArray(c.paceEligibility) && c.paceEligibility.length === c.laps.length) return;
       c.paceEligibility = c.laps.map(() => ({ ps: false, tw: false }));
       const candidates = new Map();
-      c.laps.forEach((ms: any, n: any) => {
+      c.laps.forEach((ms: number, n: number) => {
         if ((c.bad || [])[n] || (c.pitLaps || []).includes(n) || (c.redLaps || []).includes(n)) return;
         if (!candidates.has(ms)) candidates.set(ms, []);
         candidates.get(ms).push(n);
@@ -2741,20 +2745,20 @@ const RaceEngineLib = (function (root: any) {
       c.psPace = samples('ps');
       c.twPace = samples('tw');
     }
-    R.setInvalid = (i: any, n: any, on: any) => {
+    R.setInvalid = (i: number, n: number, on: boolean) => {
       const c = R.cars[i];
       if (!c || !(n >= 0 && n < c.laps.length)) return false;
       if (!on && (c.redLaps || []).includes(n)) return false;
       const has = c.invalid.includes(n);
       if (!!on === has) return false;
       ensurePaceEligibility(c);
-      c.invalid = on ? [...c.invalid, n].sort((a, b) => a - b) : c.invalid.filter((x: any) => x !== n);
+      c.invalid = on ? [...c.invalid, n].sort((a, b) => a - b) : c.invalid.filter((x: number) => x !== n);
       rebest(c);
       rebuildPace(c);
       return true;
     };
     // recalc: the lap also leaves the race (one lap fewer, less time); otherwise it only leaves the records
-    R.removeLap = (i: any, n: any, recalc: any) => {
+    R.removeLap = (i: number, n: number, recalc: boolean) => {
       const c = R.cars[i];
       if (!c || !(n >= 0 && n < c.laps.length)) return false;
       ensurePaceEligibility(c);
@@ -2767,10 +2771,10 @@ const RaceEngineLib = (function (root: any) {
       const gone = c.laps[n];
       c.laps.splice(n, 1);
       c.bad.splice(n, 1);
-      c.paceEligibility.splice(n, 1);
+      c.paceEligibility!.splice(n, 1);
       if (c.ps) c.ps.splice(n, 1);
       if (c.pluginLaps) c.pluginLaps.splice(n, 1);
-      const shift = (list: any) => list.filter((x: any) => x !== n).map((x: any) => (x > n ? x - 1 : x));
+      const shift = (list: any) => list.filter((x: number) => x !== n).map((x: number) => (x > n ? x - 1 : x));
       c.invalid = shift(c.invalid);
       c.removed = shift(c.removed);
       c.yellowFast = shift(c.yellowFast || []);
@@ -2786,16 +2790,16 @@ const RaceEngineLib = (function (root: any) {
     };
 
     // (2.4.0) a lap taken out of the records only goes back in (the review after the race: Back in the records)
-    R.restoreLap = (i: any, n: any) => {
+    R.restoreLap = (i: number, n: number) => {
       const c = R.cars[i];
       if (!c || !c.removed.includes(n)) return false;
       ensurePaceEligibility(c);
-      c.removed = c.removed.filter((x: any) => x !== n);
+      c.removed = c.removed.filter((x: number) => x !== n);
       rebuildPace(c);
       return true;
     };
     // the time of the pit stop in progress (or the last one): { live, ms } or null
-    R.pitTime = (i: any, t: any) => {
+    R.pitTime = (i: number, t: number) => {
       const c = R.cars[i];
       if (c.blockAt !== null && c.pit)
         return { live: true, ms: (R.status === 'paused' ? R.pausedAt : R.status === 'finished' ? R.endAt : t) - c.blockAt };
@@ -2803,7 +2807,7 @@ const RaceEngineLib = (function (root: any) {
     };
 
     // (2.4.0 review, speed) the sum of the first n laps without copying the list (the same result as slice(0, n) and reduce; standings 5.5x faster in long races)
-    const cum = (car: any, n: any) => {
+    const cum = (car: SF.Car, n: number) => {
       const L = car.laps,
         i = n === undefined ? L.length : Math.trunc(Number(n)) || 0,
         end = i < 0 ? Math.max(0, L.length + i) : Math.min(i, L.length);
@@ -2812,12 +2816,12 @@ const RaceEngineLib = (function (root: any) {
       return s;
     };
     // The race clock at the first crossing of the line, when the first lap is skipped (0 otherwise): a car that crossed 3 seconds later is 3 seconds behind with equal laps. The order is by the clock at the last crossing, so the gaps are too.
-    const startOf = (c: any) => (Number.isFinite(c.total) && c.laps.length ? Math.max(0, c.total - cum(c, c.laps.length)) : 0);
+    const startOf = (c: SF.Car) => (Number.isFinite(c.total) && c.laps.length ? Math.max(0, c.total - cum(c, c.laps.length)) : 0);
     // The moment (on the race clock) at which a car set its best lap: the end of the first lap that is as fast as the best one and counts. Two cars with the same best lap:
     // the one that set it first ranks higher, as with the track records (the first to set a time keeps it).
-    const bestAt = (c: any) => {
-      const n = c.laps.findIndex((t: any, k: any) => t === c.best && !(c.bad || [])[k] && !(c.invalid || []).includes(k));
-      return n < 0 ? Infinity : c.total - c.laps.slice(n + 1).reduce((a: any, b: any) => a + b, 0);
+    const bestAt = (c: SF.Car) => {
+      const n = c.laps.findIndex((t: number, k: number) => t === c.best && !(c.bad || [])[k] && !(c.invalid || []).includes(k));
+      return n < 0 ? Infinity : c.total - c.laps.slice(n + 1).reduce((a: number, b: number) => a + b, 0);
     };
     // ---- A race that was interrupted (a crash, a power cut): keep it, and carry on later (1.9.0) ----
     // snapshot(t): everything that changes during a race, as plain data (t: the race page's clock now). restore(snap): puts it back into an engine made with the same settings. The race comes back
@@ -2846,9 +2850,9 @@ const RaceEngineLib = (function (root: any) {
     // 1.60.4: a field is the entry's own when it is the very same value (a picture is the same text as the entry's: it is not turned into text, twice, to see that). Only values that are not the same are compared as text, as before.
     const sameField = (a: any, b: any) =>
       a === b || (typeof a === 'string' && typeof b === 'string' ? false : JSON.stringify(a) === JSON.stringify(b));
-    R.snapshot = (t: any) => {
-      if (R.status === 'paused') R.cars.forEach((c: any) => tempUpdate(c, t));
-      const cars = R.cars.map((c: any, i: any) => {
+    R.snapshot = (t: number) => {
+      if (R.status === 'paused') R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
+      const cars = R.cars.map((c: SF.Car, i: number) => {
         const e = cfg.entries[i] || {},
           d = {};
         Object.keys(c).forEach(k => {
@@ -2887,7 +2891,7 @@ const RaceEngineLib = (function (root: any) {
       if (
         rulePlugin &&
         x.cars.some(
-          (c: any) =>
+          (c: SF.Car) =>
             !Array.isArray(c.laps) ||
             !Array.isArray(c.pluginLaps || []) ||
             (c.pluginLaps || []).length !== c.laps.length ||
@@ -2933,7 +2937,7 @@ const RaceEngineLib = (function (root: any) {
         R.rndSoon = RN.soon;
       }
       R.cars.length = 0;
-      R.cars.push(...x.cars.map((d: any, i: any) => ({ ...(cfg.entries[i] || {}), ...d })));
+      R.cars.push(...x.cars.map((d: SF.Car, i: number) => ({ ...(cfg.entries[i] || {}), ...d })));
       R.events.length = 0;
       R.events.push(...(x.events || []));
       R.calls.length = 0;
@@ -2948,7 +2952,7 @@ const RaceEngineLib = (function (root: any) {
       } // (it was racing: it waits, with the clock where it was)
       if (R.systemState) R.syncSystems(R.systemState);
       if (R.status !== 'finished')
-        R.cars.forEach((c: any) => {
+        R.cars.forEach((c: SF.Car) => {
           c.resumed = true;
           if (heldPits) {
             c.pitSensor = null;
@@ -2962,9 +2966,9 @@ const RaceEngineLib = (function (root: any) {
     };
     // Distance Racing: the lanes differ in length, so the laps of two cars do not say who is ahead. A car that has driven its distance ranks first (the first to finish first); the others rank by the
     // distance they have driven (the laps times the length of their lane). A gap is the time between the two cars at the same distance, worked out between the crossings of the line.
-    const reached = (c: any) => limitOf(c) > 0 && lapsOf(c) >= limitOf(c) && !c.dq;
-    const prog = (c: any) => Math.round(lapsOf(c) * lenOf(c) * 1e6) / 1e6; // (rounded to a millionth of a metre: 5 laps of 8.2 m and 4 laps of 10.25 m are the same distance)
-    const timeAt = (x: any, d: any) => {
+    const reached = (c: SF.Car) => limitOf(c) > 0 && lapsOf(c) >= limitOf(c) && !c.dq;
+    const prog = (c: SF.Car) => Math.round(lapsOf(c) * lenOf(c) * 1e6) / 1e6; // (rounded to a millionth of a metre: 5 laps of 8.2 m and 4 laps of 10.25 m are the same distance)
+    const timeAt = (x: SF.Car, d: number) => {
       // the time (ms) at which car x had driven distance d, from the laps it has; null when it has not driven that far
       const L = lenOf(x);
       if (!(L > 0) || !(d >= 0)) return null;
@@ -2973,7 +2977,7 @@ const RaceEngineLib = (function (root: any) {
       if (full === x.laps.length || d / L - full < 1e-9) return cum(x, full);
       return cum(x, full) + (d / L - full) * x.laps[full];
     };
-    const distGap = (c: any, ref: any) => {
+    const distGap = (c: SF.Car, ref: SF.Car) => {
       // how long after ref car c was at the same distance (null: ref has not driven that far)
       const n = c.laps.length,
         mine = cum(c, n) + startOf(c) + addOf(c);
@@ -2981,16 +2985,16 @@ const RaceEngineLib = (function (root: any) {
         reached(c) && reached(ref) ? cum(ref, ref.laps.length) : timeAt(ref, Math.min(n * lenOf(c), ref.laps.length * lenOf(ref)));
       return theirs === null ? null : Math.max(0, mine - (theirs + startOf(ref) + addOf(ref)));
     };
-    R.distanceGapTo = (car: any, reference: any) => (LS && car.laps.length ? distGap(car, reference) : null);
+    R.distanceGapTo = (car: SF.Car, reference: SF.Car) => (LS && car.laps.length ? distGap(car, reference) : null);
     // ---- Sectors (1.66.0) ----
     // The places a group of cars (all that did not finish, are still in the race and have the same laps, or the same distance) take stay the same; the cars in them are put in order of the sector they were last seen in
     // (the later sector first), then the order the Race Director gave, then how they were (who crossed the line first). A total order, so the sort of the standings stays right.
     R.sectors = SEC;
-    const secLive = (c: any) => !c.done && !c.retired && !c.dq; // a car that did not finish and is still in the race
-    const secGroupKey = (c: any) => (LS ? prog(c) : lapsOf(c)) + ':' + (c.sector || 0);
-    const secValid = (c: any) => Number.isFinite(c.secOrder) && c.secAt === secGroupKey(c);
-    const secRefine = (order: any) => {
-      const same = (a: any, b: any) => (LS ? prog(a) === prog(b) : lapsOf(a) === lapsOf(b));
+    const secLive = (c: SF.Car) => !c.done && !c.retired && !c.dq; // a car that did not finish and is still in the race
+    const secGroupKey = (c: SF.Car) => (LS ? prog(c) : lapsOf(c)) + ':' + (c.sector || 0);
+    const secValid = (c: SF.Car) => Number.isFinite(c.secOrder) && c.secAt === secGroupKey(c);
+    const secRefine = (order: number[]) => {
+      const same = (a: SF.Car, b: SF.Car) => (LS ? prog(a) === prog(b) : lapsOf(a) === lapsOf(b));
       let i = 0;
       while (i < order.length) {
         let j = i;
@@ -3009,7 +3013,7 @@ const RaceEngineLib = (function (root: any) {
               b = R.cars[y];
             return (
               (b.sector || 0) - (a.sector || 0) ||
-              (secValid(a) ? a.secOrder : 1e9) - (secValid(b) ? b.secOrder : 1e9) ||
+              (secValid(a) ? a.secOrder! : 1e9) - (secValid(b) ? b.secOrder! : 1e9) ||
               at.get(x)! - at.get(y)!
             );
           });
@@ -3020,9 +3024,9 @@ const RaceEngineLib = (function (root: any) {
         i = j + 1;
       }
     };
-    R.sectorName = (n: any) => (SEC && n >= 1 && n <= SEC.count ? SEC.names[n - 1] || '' : '');
+    R.sectorName = (n: number) => (SEC && n >= 1 && n <= SEC.count ? SEC.names[n - 1] || '' : '');
     // the sector a car was last seen in (a whole number from 1, or null for none): only in the review of a race, and only for a car that did not finish
-    R.setSector = (i: any, n: any) => {
+    R.setSector = (i: number, n?: string | number | null) => {
       const c = R.cars[i];
       if (!SEC || !c || R.status !== 'finished' || !secLive(c)) return false;
       const v = n === null || n === undefined || n === '' || Number(n) === 0 ? null : Math.floor(Number(n));
@@ -3034,24 +3038,24 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     // the cars that are in the same sector with the same laps as this car, in the order of the standings (the Race Director can put one ahead of the other); [] for a car with no sector
-    R.sectorGroup = (i: any) => {
+    R.sectorGroup = (i: number) => {
       const c = R.cars[i];
       if (!SEC || !c || !c.sector || !secLive(c)) return [];
       return R.standings()
         .map((x: any) => x.index)
-        .filter((k: any) => {
+        .filter((k: number) => {
           const o = R.cars[k];
           return secLive(o) && secGroupKey(o) === secGroupKey(c);
         });
     };
     // dir -1: one place up in its group, 1: one place down
-    R.moveSector = (i: any, dir: any) => {
+    R.moveSector = (i: number, dir: number) => {
       const g = R.sectorGroup(i),
         p = g.indexOf(i),
         q = p + dir;
       if (R.status !== 'finished' || (dir !== -1 && dir !== 1) || p < 0 || q < 0 || q >= g.length) return false;
       [g[p], g[q]] = [g[q], g[p]];
-      g.forEach((k: any, n: any) => {
+      g.forEach((k: number, n: number) => {
         const o = R.cars[k];
         o.secOrder = n + 1;
         o.secAt = secGroupKey(o);
@@ -3059,13 +3063,13 @@ const RaceEngineLib = (function (root: any) {
       return true;
     };
     R.standings = () => {
-      const byBest = (a: any, b: any) =>
+      const byBest = (a: SF.Car, b: SF.Car) =>
         (a.best ?? 1e12) - (b.best ?? 1e12) || (a.best !== null && b.best !== null ? bestAt(a) - bestAt(b) : 0);
-      const eff = (c: any) => c.total + addOf(c); // total time including time penalties and the adjustment
-      const byLaps = (a: any, b: any) => lapsOf(b) - lapsOf(a) || eff(a) - eff(b);
+      const eff = (c: SF.Car) => c.total + addOf(c); // total time including time penalties and the adjustment
+      const byLaps = (a: SF.Car, b: SF.Car) => lapsOf(b) - lapsOf(a) || eff(a) - eff(b);
       const order = R.cars
-        .map((_: any, i: any) => i)
-        .sort((x: any, y: any) => {
+        .map((_: SF.Car, i: number) => i)
+        .sort((x: number, y: number) => {
           const a = R.cars[x],
             b = R.cars[y];
           if (a.retired !== b.retired) return a.retired ? 1 : -1; // retired cars rank behind the rest
@@ -3082,15 +3086,15 @@ const RaceEngineLib = (function (root: any) {
           if (type === 'race' && a.done && b.done) return lapsOf(b) - lapsOf(a) || eff(a) - eff(b) || a.place - b.place; // (a car that lost a lap in the review, or that retired early, ranks behind the cars that drove more laps: the time only decides between equal laps)
           return (type === 'practice' || type === 'qualifying' ? byBest(a, b) : byLaps(a, b)) || x - y;
         });
-      if (SEC && R.cars.some((c: any) => c.sector)) secRefine(order); // (1.66.0: the cars that did not finish, with the same laps, by the sector they were last seen in; nothing changes until a sector is given)
+      if (SEC && R.cars.some((c: SF.Car) => c.sector)) secRefine(order); // (1.66.0: the cars that did not finish, with the same laps, by the sector they were last seen in; nothing changes until a sector is given)
       const lead = R.cars[order[0]];
-      return order.map((i: any, p: any) => {
+      return order.map((i: number, p: number) => {
         const c = R.cars[i];
         let gap = '';
         if (c.dq) gap = 'DQ';
         else if (c.retired) gap = 'Out';
         else if (p > 0) {
-          if (type === 'practice' || type === 'qualifying') gap = c.best === null ? '' : '+' + fmtTime(c.best - lead.best);
+          if (type === 'practice' || type === 'qualifying') gap = c.best === null ? '' : '+' + fmtTime(c.best - lead.best!);
           // always a time: how long after the leader this car reached the lap it has completed (a lapped car is compared at its own lap count)
           else if (LS) {
             const g = c.laps.length ? distGap(c, lead) : null;
@@ -3108,14 +3112,14 @@ const RaceEngineLib = (function (root: any) {
     // Numbers for the spoken calls (see announcer.js): for every car, by its index, the gap to the leader and to the car in front in milliseconds
     // (null when there is none, or the car is out), and how many full laps the car is behind the leader. Practice and qualifying compare best laps.
     // the raw lap of car L at which it had as many scoring laps as car c has now (audit 2.2.5: penalty or review laps shift the two counts; without them this is c's own lap count)
-    const sameLap = (c: any, L: any) => Math.max(0, Math.min(L.laps.length, lapsOf(c) + L.laps.length - lapsOf(L)));
+    const sameLap = (c: SF.Car, L: SF.Car) => Math.max(0, Math.min(L.laps.length, lapsOf(c) + L.laps.length - lapsOf(L)));
     R.gapInfo = () => {
       const st = R.standings(),
         byBest = type === 'practice' || type === 'qualifying',
         out = new Array(R.cars.length).fill(null);
       // (2.4.0) the running sums of every car's laps, made once for this call: the gaps of a lapped field no longer add up all laps again for every lap down
       const sums = new Map(),
-        sumsOf = (c: any) => {
+        sumsOf = (c: SF.Car) => {
           let p = sums.get(c);
           if (!p) {
             p = new Array(c.laps.length + 1);
@@ -3125,14 +3129,14 @@ const RaceEngineLib = (function (root: any) {
           }
           return p;
         },
-        sumTo = (c: any, k: any) => {
+        sumTo = (c: SF.Car, k: number) => {
           const n = c.laps.length,
             m = k < 0 ? Math.max(0, n + k) : Math.min(n, k); // (as laps.slice(0, k))
           return sumsOf(c)[m];
         },
-        start = (c: any) => (Number.isFinite(c.total) && c.laps.length ? Math.max(0, c.total - sumTo(c, c.laps.length)) : 0);
-      const val = (c: any, k: any) => sumTo(c, k) + start(c) + addOf(c);
-      st.forEach((row: any, p: any) => {
+        start = (c: SF.Car) => (Number.isFinite(c.total) && c.laps.length ? Math.max(0, c.total - sumTo(c, c.laps.length)) : 0);
+      const val = (c: SF.Car, k: number) => sumTo(c, k) + start(c) + addOf(c);
+      st.forEach((row: any, p: number) => {
         const c = row.car;
         if (c.dq || c.retired) return;
         let lead = null,
@@ -3167,7 +3171,7 @@ const RaceEngineLib = (function (root: any) {
       R.systemState = { disabled: [...systemsOff], marks: Object.fromEntries([...systemsOff].map(k => [k, systemMark(0)])) };
       R.syncSystems(R.systemState);
     }
-    R.finishByRival = (t: any) => end(t, 'Virtual rival reached the finish');
+    R.finishByRival = (t: number) => end(t, 'Virtual rival reached the finish');
     if (Rival)
       Rival.attach(
         R,

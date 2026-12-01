@@ -90,13 +90,13 @@ ok('the short text for a widget: an arrow down for hindered, up for helped', B.s
 const fuel = (x: any = {}) => ({ on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000, ...x });
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 const race = (bop: any, o: any = {}) => { const r = E.createRace({ type: 'race', laps: 40, endRule: 'all', entries: entries(o.cars || 2), fuel: fuel(o.fuel), bop: bop === null ? undefined : { mode: 'manual', ...(bop || {}) }, ...(o.cfg || {}) }); r.start(0); return r; };
-const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); }; // (one clock for each car of a race, which goes on where it was)
+const clocks = new WeakMap(), clock = (r: SF.Race) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); }; // (one clock for each car of a race, which goes on where it was)
 
 ok('without Balance of Power in the setup nothing is there: no settings, no changes, no tank change', (() => { const r = race(null); return r.bop === null && r.bopSet(0, -20, 0) === false && r.cars[0].bop === 0 && r.tankOf(0) === 100 && r.bopPress(0, 'hinder', 0) === false; })());
 ok('...it needs fuel (the percentages work through the fuel rules)', (() => { const r = race({}, { fuel: { on: false } }); return r.bop === null && r.bopSet(0, -20, 0) === false; })());
 ok('...and a race or a timed race (not practice or qualifying)', ['practice', 'qualifying'].every(type => E.createRace({ type, duration: 10, entries: entries(2), fuel: fuel(), bop: { mode: 'auto' } }).bop === null) && ['race', 'timed'].every(type => E.createRace({ type, laps: 5, duration: 10, entries: entries(2), fuel: fuel(), bop: { mode: 'auto' } }).bop !== null));
 ok('...the settings it was given are cleaned (nonsense becomes the standard)', (() => { const r = race({ mode: 'x', percent: 500, apply: 'no' }); return r.bop.mode === 'manual' && r.bop.percent === 90 && r.bop.apply === 0.3; })());
-ok('cars start with no Balance of Power, no hold, no suggestion', (() => { const r = race({}); return r.cars.every((c: any) => c.bop === 0 && c.bopHold === false && c.bopTo === null) && r.bopActive === false && r.bopSpread === 0; })());
+ok('cars start with no Balance of Power, no hold, no suggestion', (() => { const r = race({}); return r.cars.every((c: SF.Car) => c.bop === 0 && c.bopHold === false && c.bopTo === null) && r.bopActive === false && r.bopSpread === 0; })());
 
 // fuel use per lap
 { const r = race({}), go = clock(r);
@@ -133,7 +133,7 @@ ok('cars start with no Balance of Power, no hold, no suggestion', (() => { const
   ok('a percentage is rounded to a whole number and kept between -90 and 90; the same percentage again changes nothing (and logs nothing)', r.bopSet(0, -20.4, 0) && r.cars[0].bop === -20 && r.bopSet(0, -20, 0) === false && r.bopSet(0, -500, 0) && r.cars[0].bop === -90 && r.bopSet(0, 500, 0) && r.cars[0].bop === 90 && r.bopSet(0, 0, 0) && r.cars[0].bop === 0 && Object.is(r.cars[0].bop, 0));
   ok('nonsense is nothing: a car that is not there, text, nothing', r.bopSet(9, -20, 0) === false && r.bopSet(-1, 5, 0) === false && r.bopSet(0, 'x', 0) === false && r.bopSet(0, undefined, 0) === false && r.cars[0].bop === 0);
   ok('every change is in the race log: on, change, off; with the percentage, the laps done, who did it and what it was', (() => {
-    const q = race({}), g = clock(q); g(0, 10000); g(0, 10000); q.bopSet(0, -20, 5000, 'director'); q.bopSet(0, 15, 6000, 'auto'); q.bopSet(0, 0, 7000, 'accepted'); const e = q.events.filter((x: any) => x.type.startsWith('bop')).map(({raceMs,lane,driverName,...payload}: any)=>payload); // Shared journal metadata is verified by pitwidgets.test.js.
+    const q = race({}), g = clock(q); g(0, 10000); g(0, 10000); q.bopSet(0, -20, 5000, 'director'); q.bopSet(0, 15, 6000, 'auto'); q.bopSet(0, 0, 7000, 'accepted'); const e = q.events.filter((x: SF.RaceEvent) => x.type.startsWith('bop')).map(({raceMs,lane,driverName,...payload}: any)=>payload); // Shared journal metadata is verified by pitwidgets.test.js.
     return e.length === 3 && same(e[0], { type: 'bopon', car: 0, t: 5000, pct: -20, lap: 2, by: 'director' }) && same(e[1], { type: 'bopchange', car: 0, t: 6000, pct: 15, lap: 2, by: 'auto', was: -20 }) && same(e[2], { type: 'bopoff', car: 0, t: 7000, pct: 0, lap: 2, by: 'accepted' }); })());
   ok('before the start the time of the event is 0, and it is from the director when nobody says', (() => { const q = E.createRace({ type: 'race', laps: 5, entries: entries(2), fuel: fuel(), bop: {} }); q.bopSet(1, 10); const e = q.events[0]; return e.t === 0 && e.by === 'director' && e.lap === 0 && e.car === 1; })());
   ok('a finished race can not be changed any more', (() => { const q = race({}); q.stop(1000); return q.bopSet(0, -20, 1000) === false && q.cars[0].bop === 0; })());
@@ -147,28 +147,28 @@ ok('cars start with no Balance of Power, no hold, no suggestion', (() => { const
   ok('Accept and Auto with nothing to take over do nothing; a lane that is not there, or something else, does nothing', r.bopPress(1, 'accept', 0) === false && r.bopPress(1, 'auto', 0) === false && r.bopPress(9, 'hinder', 0) === false && r.bopPress(0, 'dance', 0) === false && r.bopPress(0, undefined, 0) === false && r.cars[1].bop === 0); }
 
 // the measure, the three modes
-const drive = (r: any, pace: number[], laps: number) => { const go = clock(r); for (let n = 0; n < laps; n++) pace.forEach((ms: number, i: number) => go(i, ms)); };
+const drive = (r: SF.Race, pace: number[], laps: number) => { const go = clock(r); for (let n = 0; n < laps; n++) pace.forEach((ms: number, i: number) => go(i, ms)); };
 { const r = race({ mode: 'manual' }); drive(r, [10000, 14500], 6);
-  ok('manual: the cars are never looked at (no suggestion, no percentage, nothing active)', r.cars.every((c: any) => c.bop === 0 && c.bopTo === null) && r.bopActive === false && r.bopSpread === 0); }
+  ok('manual: the cars are never looked at (no suggestion, no percentage, nothing active)', r.cars.every((c: SF.Car) => c.bop === 0 && c.bopTo === null) && r.bopActive === false && r.bopSpread === 0); }
 { const r = race({ mode: 'suggest' }); drive(r, [10000, 14500], 2);
-  ok('suggest: with fewer laps than it waits for nobody is looked at', r.cars.every((c: any) => c.bopTo === null) && r.bopActive === false);
+  ok('suggest: with fewer laps than it waits for nobody is looked at', r.cars.every((c: SF.Car) => c.bopTo === null) && r.bopActive === false);
   drive(r, [10000, 14500], 1);
   ok('...from the third lap of both cars: a suggestion of -20% for the fast car and +20% for the slow car, and the spread (4.5 s) is known', r.cars[0].bopTo === -20 && r.cars[1].bopTo === 20 && r.bopActive === true && r.bopSpread === 4.5);
-  ok('...nothing is applied: the suggestions wait for the Race Director', r.cars.every((c: any) => c.bop === 0) && !r.events.some((e: any) => e.type.startsWith('bop')));
-  ok('Accept applies the suggestion of that lane, and only that lane (logged as accepted)', r.bopPress(0, 'accept', 5000) && r.cars[0].bop === -20 && r.cars[1].bop === 0 && r.events.some((e: any) => e.type === 'bopon' && e.by === 'accepted' && e.car === 0));
+  ok('...nothing is applied: the suggestions wait for the Race Director', r.cars.every((c: SF.Car) => c.bop === 0) && !r.events.some((e: any) => e.type.startsWith('bop')));
+  ok('Accept applies the suggestion of that lane, and only that lane (logged as accepted)', r.bopPress(0, 'accept', 5000) && r.cars[0].bop === -20 && r.cars[1].bop === 0 && r.events.some((e: SF.RaceEvent) => e.type === 'bopon' && e.by === 'accepted' && e.car === 0));
   ok('...and the suggestion is still looked at after each lap, without applying it', (() => { drive(r, [10000, 14500], 1); return r.cars[1].bopTo === 20 && r.cars[1].bop === 0 && r.cars[0].bop === -20; })()); }
 { const r = race({ mode: 'auto' }), go = clock(r);
   drive(r, [10000, 14500], 2);
-  ok('automatic: nothing before enough laps', r.cars.every((c: any) => c.bop === 0) && r.events.every((e: any) => !e.type.startsWith('bop')));
+  ok('automatic: nothing before enough laps', r.cars.every((c: SF.Car) => c.bop === 0) && r.events.every((e: any) => !e.type.startsWith('bop')));
   drive(r, [10000, 14500], 1);
-  ok('...then it applies: the fast car is hindered, the slow car helped (logged as auto, after lap 3)', r.cars[0].bop === -20 && r.cars[1].bop === 20 && r.events.filter((e: any) => e.type === 'bopon').length === 2 && r.events.every((e: any) => !e.type.startsWith('bop') || (e.by === 'auto' && e.lap === 3)));
+  ok('...then it applies: the fast car is hindered, the slow car helped (logged as auto, after lap 3)', r.cars[0].bop === -20 && r.cars[1].bop === 20 && r.events.filter((e: SF.RaceEvent) => e.type === 'bopon').length === 2 && r.events.every((e: SF.RaceEvent) => !e.type.startsWith('bop') || (e.by === 'auto' && e.lap === 3)));
   drive(r, [10000, 14500], 2);
-  ok('...and it stays as it is while the difference stays (no new log entries)', r.cars[0].bop === -20 && r.events.filter((e: any) => e.type.startsWith('bop')).length === 2);
+  ok('...and it stays as it is while the difference stays (no new log entries)', r.cars[0].bop === -20 && r.events.filter((e: SF.RaceEvent) => e.type.startsWith('bop')).length === 2);
   ok('it uses the fuel rules of the car: the fast car pays 2.4 litres for its next lap', (() => { const f = r.cars[0].fuel; go(0, 10000); return near(f - r.cars[0].fuel, 2.4); })());
   r.bopPress(0, 'off', 90000);
   ok('the Race Director takes one lane off: it is off and stays off, though the system would still say -20 (the other lane goes on)', r.cars[0].bop === 0 && r.cars[0].bopHold === true && (drive(r, [10000, 14500], 2), r.cars[0].bop === 0 && r.cars[0].bopTo === -20 && r.cars[1].bop === 20));
-  ok('Auto gives the lane back to the system, which applies at once', r.bopPress(0, 'auto', 99000) && r.cars[0].bop === -20 && r.cars[0].bopHold === false && r.events.some((e: any) => e.type === 'bopon' && e.by === 'auto' && e.car === 0 && e.t === 99000));
-  ok('when the cars come close it goes off by itself, once the difference is below the lower limit (0.14 s)', (() => { drive(r, [10000, 10100], 6); return r.cars[0].bop === 0 && r.cars[1].bop === 0 && r.bopActive === false && r.events.some((e: any) => e.type === 'bopoff' && e.by === 'auto'); })()); }
+  ok('Auto gives the lane back to the system, which applies at once', r.bopPress(0, 'auto', 99000) && r.cars[0].bop === -20 && r.cars[0].bopHold === false && r.events.some((e: SF.RaceEvent) => e.type === 'bopon' && e.by === 'auto' && e.car === 0 && e.t === 99000));
+  ok('when the cars come close it goes off by itself, once the difference is below the lower limit (0.14 s)', (() => { drive(r, [10000, 10100], 6); return r.cars[0].bop === 0 && r.cars[1].bop === 0 && r.bopActive === false && r.events.some((e: SF.RaceEvent) => e.type === 'bopoff' && e.by === 'auto'); })()); }
 { const r = race({ mode: 'auto', percent: 30, who: 'hinder' }); drive(r, [10000, 14500], 4);
   ok('only hinder: only the fast car has it', r.cars[0].bop === -30 && r.cars[1].bop === 0); }
 { const r = race({ mode: 'auto', grade: 'graded' }, { cars: 3 }); drive(r, [10000, 11000, 14000], 4);
@@ -178,9 +178,9 @@ const drive = (r: any, pace: number[], laps: number) => { const go = clock(r); f
 { const r = race({ mode: 'auto', measure: 'average', window: 3 }); drive(r, [10000, 14500], 3);
   ok('the measure and the window of the settings are the ones used (the average of 3 laps)', r.cars[0].bop === -20); }
 { const r = race({ mode: 'auto', apply: 5 }); drive(r, [10000, 14500], 5);
-  ok('a difference of 4.5 s is not enough when it switches on at 5 s', r.cars.every((c: any) => c.bop === 0) && r.bopActive === false && r.bopSpread === 4.5); }
+  ok('a difference of 4.5 s is not enough when it switches on at 5 s', r.cars.every((c: SF.Car) => c.bop === 0) && r.bopActive === false && r.bopSpread === 4.5); }
 { const r = race({ mode: 'auto', laneFactors: [1, 1.2] }); drive(r, [10000, 12000], 4);
-  ok('lanes of different length are compared by their length: 12 s on a lane that is 20% longer is as fast as 10 s (no difference, nothing happens)', r.cars.every((c: any) => c.bop === 0) && r.bopActive === false && near(r.bopSpread, 0, 1e-9)); }
+  ok('lanes of different length are compared by their length: 12 s on a lane that is 20% longer is as fast as 10 s (no difference, nothing happens)', r.cars.every((c: SF.Car) => c.bop === 0) && r.bopActive === false && near(r.bopSpread, 0, 1e-9)); }
 { const r = race({ mode: 'auto', laneFactors: [1, 1.2] }); drive(r, [10000, 14400], 4);
   ok('...and 14.4 s there is 12 s: the difference is 2 s', r.cars[0].bop === -20 && r.cars[1].bop === 20 && near(r.bopSpread, 2)); }
 { const r = race({ mode: 'auto', scale: 'scaled', full: 2 }); drive(r, [10000, 11000], 4);
@@ -188,11 +188,11 @@ const drive = (r: any, pace: number[], laps: number) => { const go = clock(r); f
 
 // not under a flag, not for cars that are finished or out
 { const r = race({ mode: 'auto' }); drive(r, [10000, 14500], 2); r.setFlag('yellow', 30000); drive(r, [10000, 14500], 1);
-  ok('under the yellow flag nobody is looked at (a lap under yellow says nothing about the pace)', r.cars.every((c: any) => c.bop === 0) && r.bopActive === false);
+  ok('under the yellow flag nobody is looked at (a lap under yellow says nothing about the pace)', r.cars.every((c: SF.Car) => c.bop === 0) && r.bopActive === false);
   r.setFlag('yellow', 40000); drive(r, [10000, 14500], 1);
   ok('...and with the flag away the next lap is looked at again', r.cars[0].bop === -20 && r.cars[1].bop === 20); }
 { const r = E.createRace({ type: 'race', laps: 4, endRule: 'all', entries: entries(3), fuel: fuel(), bop: { mode: 'auto', grade: 'graded' } }); r.start(0); drive(r, [10000, 11000, 14000], 4);
-  ok('a car that has finished is not part of it any more (and has no suggestion): the race is over, the others were looked at before', r.cars.every((c: any) => c.done) && r.cars.every((c: any) => c.bopTo === null)); }
+  ok('a car that has finished is not part of it any more (and has no suggestion): the race is over, the others were looked at before', r.cars.every((c: SF.Car) => c.done) && r.cars.every((c: SF.Car) => c.bopTo === null)); }
 { const r = E.createRace({ type: 'race', laps: 6, endRule: 'all', entries: entries(3), fuel: fuel(), bop: { mode: 'auto', grade: 'graded', minLaps: 3 } }); r.start(0); const go = clock(r);
   for (let n = 0; n < 6; n++) { go(0, 8000); if (n < 5) { go(1, 12000); go(2, 16000); } }
   ok('the car that finished first (6 laps) is out of it: the last two cars are compared with each other (12 and 16 s: -20 and +20)', r.cars[0].done === true && r.cars[1].bop === -20 && r.cars[2].bop === 20); }
@@ -211,7 +211,7 @@ ok('a stand-in race of a test (no cars list, no notes) gives rows with no note',
 
 // the fuel rules of a car of the live page: an engine built from the same settings and the car fields that are sent
 { const r = race({ tank: true }), go = clock(r); r.bopSet(0, -20, 0); go(0, 10000);
-  const copy = E.createRace(JSON.parse(JSON.stringify(r.cfg))); copy.cars.forEach((c: any, i: number) => { c.bop = r.cars[i].bop; c.fuel = r.cars[i].fuel; });
+  const copy = E.createRace(JSON.parse(JSON.stringify(r.cfg))); copy.cars.forEach((c: SF.Car, i: number) => { c.bop = r.cars[i].bop; c.fuel = r.cars[i].fuel; });
   ok('an engine built from the same settings (as a viewer does) has the same tank and the same settings', copy.bop && copy.bop.tank === true && copy.tankOf(0) === 80 && copy.tankOf(1) === 100 && same(copy.bop, r.bop)); }
 
 // ---- 1.3.0: in words, and what the lane controls show ----

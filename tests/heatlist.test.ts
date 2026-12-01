@@ -15,10 +15,10 @@ const P = people(3);
   ok('one entry per heat, numbered, with the name of the heat', l.length === 3 && l.map((x: any) => x.n).join() === '1,2,3' && l.map((x: any) => x.name).join() === 'Heat 1,Heat 2,Heat 3' && l.every((x: any) => x.final === ''));
   ok('before the start the first heat is next and the others come later', l.map((x: any) => x.state).join() === 'next,later,later');
   ok('...and while it is racing the first heat is current', H.listOf(h, P, { live: true }).map((x: any) => x.state).join() === 'current,later,later');
-  ok('the drivers of a heat are listed by lane, with their names', l[1].drivers.map((d: any) => d.lane + ':' + d.name).join() === '0:Kim,1:Alex,2:Sam' && l[1].drivers.map((d: any) => d.p).join() === '2,0,1');
+  ok('the drivers of a heat are listed by lane, with their names', l[1].drivers.map((d: SF.HeatPlace) => d.lane + ':' + d.name).join() === '0:Kim,1:Alex,2:Sam' && l[1].drivers.map((d: SF.HeatPlace) => d.p).join() === '2,0,1');
   ok('a heat that is not raced has no rows and no winner', l.every((x: any) => x.rows.length === 0 && x.winner === null));
   const swapped = H.listOf(make({}, [[{ p: 1, lane: 2 }, { p: 0, lane: 0 }]], 2), P, {});
-  ok('the lanes are put in order, whatever the order of the plan', swapped[0].drivers.map((d: any) => d.lane).join() === '0,2' && swapped[0].drivers.map((d: any) => d.name).join() === 'Alex,Sam');
+  ok('the lanes are put in order, whatever the order of the plan', swapped[0].drivers.map((d: SF.HeatPlace) => d.lane).join() === '0,2' && swapped[0].drivers.map((d: SF.HeatPlace) => d.name).join() === 'Alex,Sam');
   h.record(fake([{ p: 1, laps: 5, best: 9000 }, { p: 0, laps: 5, best: 9500 }, { p: 2, laps: 4, best: 9900 }]));
   const l2 = H.listOf(h, P, {});
   ok('after a heat it is done, the next heat is next', l2.map((x: any) => x.state).join() === 'done,next,later' && H.listOf(h, P, { live: true }).map((x: any) => x.state).join() === 'done,current,later');
@@ -28,7 +28,7 @@ const P = people(3);
   const l3 = H.listOf(h, P, { live: true });
   ok('when every heat is raced all are done, also when the race is still marked as racing', l3.every((x: any) => x.state === 'done') && l3.map((x: any) => x.winner.name).join() === 'Sam,Alex,Kim');
   ok('the labels of a rotation setup go with their heat', H.listOf(make(), P, { labels: ['A', '', 'C'] }).map((x: any) => x.label).join() === 'A,,C' && l[0].label === '');
-  ok('a participant without a name is listed with an empty name (no crash)', H.listOf(make(), [{ driverName: 'Alex' }], {})[0].drivers.map((d: any) => d.name).join() === 'Alex,,');
+  ok('a participant without a name is listed with an empty name (no crash)', H.listOf(make(), [{ driverName: 'Alex' }], {})[0].drivers.map((d: SF.HeatPlace) => d.name).join() === 'Alex,,');
 }
 
 // ---- finals ----
@@ -40,7 +40,7 @@ const P = people(3);
   {
     hf.record(fake([{ p: 0, laps: 5 }, { p: 1, laps: 4 }, { p: 2, laps: 3 }])); hf.record(fake([{ p: 0, laps: 5 }, { p: 1, laps: 4 }, { p: 2, laps: 3 }]));
     const l2 = H.listOf(hf, P, {}), f = l2[l2.length - 1];
-    ok('once the heats are raced the final lists its drivers, best first, without lanes until they have chosen', f.final === 'A' && f.state === 'next' && f.drivers.length === 3 && f.drivers.every((d: any) => d.lane === null) && f.drivers[0].name === 'Alex');
+    ok('once the heats are raced the final lists its drivers, best first, without lanes until they have chosen', f.final === 'A' && f.state === 'next' && f.drivers.length === 3 && f.drivers.every((d: SF.HeatPlace) => d.lane === null) && f.drivers[0].name === 'Alex');
     hf.pick(2); hf.pick(0);
     const f2 = H.listOf(hf, P, {}).pop();
     ok('...after the choices the drivers are in lane order, with their lanes (the last driver gets the last lane)', f2.drivers.map((d: any) => d.name + d.lane).join() === 'Sam0,Kim1,Alex2');

@@ -169,9 +169,9 @@ const RaceEngineBasicsLib = (function (root: any) {
   };
 
   // lap times without the ones over the track's maximum lap time
-  const goodLaps = (c: any) => c.laps.filter((_: number, n: number) => !(c.bad || [])[n] && !(c.invalid || []).includes(n));
+  const goodLaps = (c: SF.Car) => c.laps.filter((_: number, n: number) => !(c.bad || [])[n] && !(c.invalid || []).includes(n));
   // the laps the live average and median are made of: as in the saved result, without the laps with a stop in the pits and the laps that were taken out of the records
-  const averageLaps = (c: any) =>
+  const averageLaps = (c: SF.Car) =>
     c.laps.filter(
       (_: number, n: number) =>
         !(c.bad || [])[n] && !(c.invalid || []).includes(n) && !(c.pitLaps || []).includes(n) && !(c.removed || []).includes(n)
@@ -179,9 +179,9 @@ const RaceEngineBasicsLib = (function (root: any) {
   // 1.67.0: what a leaderboard that counts over all heats remembers of a participant after a heat: the lap times that count (the average and the median are made of them, in ms rounded to 3 decimals),
   // the metres (m: of this heat, or not a number when the heat does not know them; dn counts the heats that did, n all heats, so the total is only told when every heat knew its metres)
   // 1.68.0: a short text that changes whenever something that is in the result of a race changes (laps, a finish, penalties, corrections, sectors, the other damage that puts a car out): a leaderboard that counts over the rounds makes its order again only then
-  const stampOf = (race: any) =>
+  const stampOf = (race: SF.Race) =>
     race.cars
-      .map((c: any) =>
+      .map((c: SF.Car) =>
         [
           c.laps.length,
           c.done ? 1 : 0,
@@ -204,7 +204,7 @@ const RaceEngineBasicsLib = (function (root: any) {
         ].join(':')
       )
       .join('|');
-  const memoStep = (a: any, c: any, m: number) => {
+  const memoStep = (a: any, c: SF.Car, m: number) => {
     const p = a || { laps: [], dist: 0, dn: 0, n: 0 };
     return {
       laps: p.laps.concat(averageLaps(c).map((t: number) => Math.round(t * 1000) / 1000)),

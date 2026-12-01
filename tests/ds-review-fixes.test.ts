@@ -15,7 +15,7 @@ function rig(){
   let at=0;const r=E.createRace({type:'race',laps:30,entries:[{lane:0},{lane:1}]});
   const link=DS.createLink({now:()=>at}),faults: any[]=[],ignored: any[]=[],notices: any[]=[];link.setConnected(true,'ds300');
   const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:2,crossCar:(i: number,t: number,_held: boolean,o: any)=>r.cross(i,t,o),onFault:(m: string)=>{faults.push(m);r.setFlag('red',at);},onIgnored:(l: number)=>ignored.push(l),onNotice:(m: string)=>notices.push(m)});
-  return {r,faults,ignored,notices,send(t: number,o: any){at=t;link.feed(packet(o));},start(){r.start(0);b.sync();},pause(t: number){at=t;r.pause(t);b.sync();},resume(t: any){at=t;r.resume(t);b.sync();}};
+  return {r,faults,ignored,notices,send(t: number,o: any){at=t;link.feed(packet(o));},start(){r.start(0);b.sync();},pause(t: number){at=t;r.pause(t);b.sync();},resume(t: number){at=t;r.resume(t);b.sync();}};
 }
 
 test('crossings while Timing is paused are reported per lane instead of disappearing',()=>{

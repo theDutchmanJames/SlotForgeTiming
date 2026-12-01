@@ -28,7 +28,7 @@ function world(o: any = {}) {
   const ctx = vm.createContext({ AdjustPad: Pad, Damage: Dm, Failures: Fl, Bop: Bp, Wx, SafetyCar, TyreWear, performance, console, document: dom.document, state: { settings: {} }, api: {} });
   const { LaneCards, AdjustPanel } = vm.runInContext(SRC, ctx);
   const w: any = { dom, box, eng, lanes, LaneCards, AdjustPanel, phase: 'running', t: 1000, settings: o.settings || {}, key: 'r1', sent: [], tyres: [], pen: o.pen !== false, champ: !!o.champ };
-  const idx = (lane: number) => eng.cars.findIndex((c: any) => c.lane === lane), now = () => w.t, live = () => ['running', 'paused'].includes(w.phase);
+  const idx = (lane: number) => eng.cars.findIndex((c: SF.Car) => c.lane === lane), now = () => w.t, live = () => ['running', 'paused'].includes(w.phase);
   const send = {
     pad: (g: string, lane: number, a: number) => { w.sent.push(['pad', g, lane, a]); const i = idx(lane); if (!live() || i < 0) return false;
       if (g === 'points') return eng.addPoints(i, Math.round(a), now()); if (g === 'damage') return eng.addDamage(i, a, now(), 'director');
@@ -50,7 +50,7 @@ function world(o: any = {}) {
   w.plus = (lane: number, g: string) => w.pad(lane, g).querySelector('.lc-pp'); w.minus = (lane: number, g: string) => w.pad(lane, g).querySelector('.lc-pm'); w.val = (lane: number, g: string) => w.pad(lane, g).querySelector('.lc-val');
   w.pop = (lane: number, key: string) => w.card(lane).querySelector(`[data-lc-pop="${key}"]`);
   w.click = (el: any) => { if (!el) throw new Error('no such element'); w.cards.click(el); };
-  w.car = (lane: number) => eng.cars.find((c: any) => c.lane === lane);
+  w.car = (lane: number) => eng.cars.find((c: SF.Car) => c.lane === lane);
   w.undo = () => box.querySelector('[data-lc-undo]'); w.last = () => box.querySelector('.lc-last').textContent;
   w.sentOf = (k: string) => w.sent.filter((x: (string | number)[]) => x[0] === k);
   return w;

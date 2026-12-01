@@ -42,9 +42,9 @@ ok('...a race by a distance keeps its own sentences', /no distance/.test(Ds.prob
 const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', carName: 'car' }));
 const cmp = (lens: number[]) => ({ by: 'distance', lanes: lens.map((length: number, lane: number) => ({ lane, length })) });
 const mk = (over: any = {}, entries = people) => { const e = E.createRace({ type: 'timed', duration: 1, endRule: 'all', entries, ...over }); e.start(0); return e; };
-const names = (e: any) => e.standings().map((r: any) => r.car.driverName).join();
+const names = (e: SF.Race) => e.standings().map((r: any) => r.car.driverName).join();
 // laps a car drives: 5 s a lap for Alex (lane 1, 10 m), 4 s for Sam (lane 2, 12 m), 6 s for Kim (lane 3, 8 m); the minute is over at 60 s
-const driveTo = (e: any, per: number[], upTo: number) => { per.forEach((ms: number, i: number) => { for (let t = ms; t <= upTo; t += ms) e.cross(i, t); }); };
+const driveTo = (e: SF.Race, per: number[], upTo: number) => { per.forEach((ms: number, i: number) => { for (let t = ms; t <= upTo; t += ms) e.cross(i, t); }); };
 { const lap = mk(), dis = mk({ compare: cmp([10, 12, 8]) });
   driveTo(lap, [5000, 6000, 4000], 30000); driveTo(dis, [5000, 6000, 4000], 30000);
   // 30 s: Alex 6 laps (60 m), Sam 5 laps (60 m), Kim 7 laps (56 m)
@@ -104,11 +104,11 @@ const driveTo = (e: any, per: number[], upTo: number) => { per.forEach((ms: numb
 { // the time still ends the race the way it did: every car finishes on its next crossing, and that lap counts
   const e = mk({ compare: cmp([10, 12, 8]), duration: 0.5 });
   driveTo(e, [5000, 4000, 6000], 25000);
-  ok('before the time is up nobody is done', !e.timeUp && e.cars.every((c: any) => !c.done));
+  ok('before the time is up nobody is done', !e.timeUp && e.cars.every((c: SF.Car) => !c.done));
   e.tick(30000);
   ok('when the time is up the race goes on until every car crosses the line (that lap counts)', e.timeUp === true && e.status === 'running');
   e.cross(0, 30000); e.cross(1, 32000); e.cross(2, 30000);
-  ok('...and the race is over when the last car has crossed; the order is by distance (Sam 7 laps, 84 m; Alex 6 laps, 60 m; Kim 5 laps, 40 m)', e.status === 'finished' && names(e) === 'Sam,Alex,Kim' && e.cars.every((c: any) => c.done) && e.distOf(e.cars[1]) === 84); }
+  ok('...and the race is over when the last car has crossed; the order is by distance (Sam 7 laps, 84 m; Alex 6 laps, 60 m; Kim 5 laps, 40 m)', e.status === 'finished' && names(e) === 'Sam,Alex,Kim' && e.cars.every((c: SF.Car) => c.done) && e.distOf(e.cars[1]) === 84); }
 { // the gap to the leader is a time, worked out at the same distance
   const e = mk({ compare: cmp([10, 12, 8]) }, people.slice(0, 2));
   driveTo(e, [5000, 4000], 20000);

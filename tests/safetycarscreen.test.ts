@@ -24,7 +24,7 @@ const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(st
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: string, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
@@ -119,7 +119,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   key(' '); await until(() => phase() === 'running', 3000); await wait(60);
   say('the green flag: the flag text says Racing, the widget says the flag, nothing about the Safety Car yet', flagText().includes('Flag: Racing') && eng().scOut() === false && eng().events.every((e: any) => e.type !== 'safetycar'));
   key('y'); await wait(150);
-  say('Y: the Safety Car is out: the flag text, the flag widget and the button say Safety Car (not Yellow flag), the log has the line', eng().scOut() === true && eng().flag === 'yellow' && flagText().includes('Flag: Safety Car') && node('flag').val.innerHTML.includes('SAFETY CAR') && !node('flag').val.innerHTML.includes('YELLOW FLAG') && node('yellow').val.innerHTML.includes('Safety Car') && eng().events.filter((e: any) => e.type === 'safetycar').length === 1 && eng().events.find((e: any) => e.type === 'safetycar').out === true);
+  say('Y: the Safety Car is out: the flag text, the flag widget and the button say Safety Car (not Yellow flag), the log has the line', eng().scOut() === true && eng().flag === 'yellow' && flagText().includes('Flag: Safety Car') && node('flag').val.innerHTML.includes('SAFETY CAR') && !node('flag').val.innerHTML.includes('YELLOW FLAG') && node('yellow').val.innerHTML.includes('Safety Car') && eng().events.filter((e: SF.RaceEvent) => e.type === 'safetycar').length === 1 && eng().events.find((e: SF.RaceEvent) => e.type === 'safetycar').out === true);
   say('...the audio says the yellow flag and then the limit of the system, as it does for the target of a race setup', spoken.filter(t => t.startsWith('MARK')).join() === 'MARK flag,MARK target 15 seconds', spoken.join());
   spoken.length = 0; key('1'); await wait(150);
   say('a lap that began before the Safety Car came out is not called out', spoken.filter(t => t.startsWith('MARK')).length === 0 && eng().cars[0].points === 0);
@@ -134,10 +134,10 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
     }
   await wait(300);
   say('what is shared with the other windows: the system (so a phone and the Race Director page name it too), and with the flag up the Safety Car is out for them', !!sent.stat!.cfg.safetycar && sent.stat!.cfg.safetycar.pit === 50 && sent.dyn && sent.dyn.flag === 'yellow');
-  { const viewer = vm.runInContext('RaceEngine', ctx).createRace({ ...sent.stat!.cfg, entries: sent.stat!.cfg.entries.map((e: any) => ({ ...e })) });
+  { const viewer = vm.runInContext('RaceEngine', ctx).createRace({ ...sent.stat!.cfg, entries: sent.stat!.cfg.entries.map((e: SF.RaceEntry) => ({ ...e })) });
     say('...a window that follows rebuilds the same system and says Safety Car for the flag', same_(viewer.safetyCar, eng().safetyCar) && (viewer.flag = 'yellow', viewer.scOut() === true)); }
   key('y'); await wait(100);
-  say('Y again: the Safety Car goes in, the flag text is Racing again, the log has the second line (with the laps the leader had driven)', eng().scOut() === false && flagText().includes('Flag: Racing') && same_(eng().events.filter((e: any) => e.type === 'safetycar').map((x: any) => [x.out, x.laps]), [[true, 0], [false, 2]]));
+  say('Y again: the Safety Car goes in, the flag text is Racing again, the log has the second line (with the laps the leader had driven)', eng().scOut() === false && flagText().includes('Flag: Racing') && same_(eng().events.filter((e: SF.RaceEvent) => e.type === 'safetycar').map((x: SF.RaceEvent) => [x.out, x.laps]), [[true, 0], [false, 2]]));
   run('state.autoFinalize = false');
   key('s'); await until(() => phase() === 'review', 3000); await wait(60);
   say('Stop opens the review after the race', phase() === 'review' && E('review').hidden === false);
@@ -148,7 +148,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   // a race with the plain yellow flag says Yellow flag in all those places
   await openRace({ ...setupSc, safetyCar: '', yellowTarget: 15, yellowPoints: 1, audioSet: 'AUS' }, store.tracks[0], rows(1, 2)); await wait(50);
   key(' '); await until(() => phase() === 'running', 3000); await wait(60); key('y'); await wait(150);
-  say('a race without a safety car system: the flag text says Yellow flag, the widget YELLOW FLAG, no Safety Car line in the log, and a lap too fast is "faster than the yellow flag target" in the review', flagText().includes('Flag: Yellow flag') && node('flag').val.innerHTML.includes('YELLOW FLAG') && eng().events.every((e: any) => e.type !== 'safetycar') && eng().scOut() === false);
+  say('a race without a safety car system: the flag text says Yellow flag, the widget YELLOW FLAG, no Safety Car line in the log, and a lap too fast is "faster than the yellow flag target" in the review', flagText().includes('Flag: Yellow flag') && node('flag').val.innerHTML.includes('YELLOW FLAG') && eng().events.every((e: SF.RaceEvent) => e.type !== 'safetycar') && eng().scOut() === false);
   await wait(60); key('1'); await wait(60); key('1'); await wait(150);
   E('lapsbtn').onclick({}); E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: 'laps', car: '0' } }) } });
   say('retired standalone yellow-flag targets do not mark a lap or create Safety Car events', !/faster than the (yellow|Safety Car)/i.test(E('lapreview').innerHTML));

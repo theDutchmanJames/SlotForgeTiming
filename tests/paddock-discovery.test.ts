@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{EventEmitter}=require('node:events'),{createRequire}=require('node:module');
 const source=path.resolve(__dirname,'../paddock.js'),realRequire=createRequire(source);
-const nic=(address: any,netmask='255.255.255.0',internal=false)=>({family:'IPv4',address,netmask,internal});
+const nic=(address: string,netmask='255.255.255.0',internal=false)=>({family:'IPv4',address,netmask,internal});
 function harness({interfaces={lan:[nic('192.168.1.5')]},respond=()=>true,broken,invalid=false}: any={}){
  const sockets: any[]=[],sent: any[]=[],timers=new Set(),queue=new Map();let replies=0,now=0,sequence=0;
  // Advance simulated UDP callbacks and timers in deadline order. Real 15/60 ms
@@ -11,7 +11,7 @@ function harness({interfaces={lan:[nic('192.168.1.5')]},respond=()=>true,broken,
   constructor(){super();sockets.push(this);this.closed=false;}
   bind(...args: any[]){this.bound=typeof args[1]==='string'?args[1]:null;immediate(()=>{if(!this.closed)args.at(-1)();});}
   setMulticastTTL(){} setBroadcast(){}
-  setMulticastInterface(ip: any){this.adapter=ip;}
+  setMulticastInterface(ip: string){this.adapter=ip;}
   send(bytes: any,port: any,destination: any,callback: any){immediate(()=>{if(this.closed)return;const ip=this.bound||this.adapter,packet=JSON.parse(bytes);sent.push({ip,port,destination,packet});if(ip===broken){const e=Object.assign(Error('Adapter unavailable'),{code:'ENETUNREACH'});if(callback)callback(e);else this.emit('error',e);return;}callback?.();if(!respond({ip,destination,sent}))return;
    const item={type:'slotforge-host',version:1,nonce:packet.nonce,id:'host',name:'Club',port:54321};const emit=(p: any,peer='192.168.1.20')=>this.emit('message',Buffer.from(JSON.stringify(p)),{address:peer,port:47778});
    if(invalid){emit({...item,nonce:'wrong'});emit({...item,id:42});emit({...item,name:' '});emit({...item,port:0});emit(item,'8.8.8.8');emit({...item,name:'x'.repeat(2100)});}
@@ -19,8 +19,8 @@ function harness({interfaces={lan:[nic('192.168.1.5')]},respond=()=>true,broken,
   });}
   close(){this.closed=true;}
  }
- const mod: any={exports:{}};const timeout=(fn: any,ms: any)=>{const id=schedule(()=>{timers.delete(id);fn();},ms);timers.add(id);return id;};const clear=(id: any)=>{timers.delete(id);queue.delete(id);};
- vm.runInNewContext(fs.readFileSync(source,'utf8'),{module:mod,exports:mod.exports,require:(id: any)=>id==='node:dgram'?{createSocket:()=>new Socket()}:id==='node:os'?{networkInterfaces:()=>interfaces}:realRequire(id),Buffer,URL,setTimeout:timeout,clearTimeout:clear});
+ const mod: any={exports:{}};const timeout=(fn: any,ms: number)=>{const id=schedule(()=>{timers.delete(id);fn();},ms);timers.add(id);return id;};const clear=(id: any)=>{timers.delete(id);queue.delete(id);};
+ vm.runInNewContext(fs.readFileSync(source,'utf8'),{module:mod,exports:mod.exports,require:(id: string)=>id==='node:dgram'?{createSocket:()=>new Socket()}:id==='node:os'?{networkInterfaces:()=>interfaces}:realRequire(id),Buffer,URL,setTimeout:timeout,clearTimeout:clear});
  return {scan:()=>{const result=mod.exports.discover({duration:60,retryMs:15});let steps=0;while(queue.size){assert(++steps<1000,'Discovery must finish within a bounded number of callbacks');const [id,event]=[...queue].sort((a,b)=>a[1].at-b[1].at||a[0]-b[0])[0];queue.delete(id);now=event.at;event.fn();}return result;},sent,sockets,timers,get replies(){return replies;}};
 }
 test('discovery keeps each adapter isolated while UDP sends are pending',async()=>{const h=harness({interfaces:{lan:[nic('192.168.1.5')],other:[nic('10.0.0.5')]},respond:(x: any)=>x.ip==='192.168.1.5'});const hosts=await h.scan();assert.equal(hosts.length,1);assert(h.sent.some(x=>x.ip==='192.168.1.5'));assert(h.sockets.every(s=>s.closed));assert.equal(h.timers.size,0);});

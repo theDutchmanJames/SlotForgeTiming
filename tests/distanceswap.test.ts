@@ -81,14 +81,14 @@ const run = (e: any, to: number, from = 500) => { e.rec = e.rec || {}; for (let 
 const at = (e: any, t: number) => e.enLook(0, t), was = (e: any, t: number) => e.rec[t];
 {
   const e = mk({ swapWhere: 'line' }); run(e, 20000);
-  const ev = e.events.filter((x: any) => /^swap/.test(x.type)).map((x: any) => x.type + '@' + x.t).join();
+  const ev = e.events.filter((x: SF.RaceEvent) => /^swap/.test(x.type)).map((x: SF.RaceEvent) => x.type + '@' + x.t).join();
   ok('swapping at the line: the distance is the laps times the lane (10 m a lap): the warning at the crossing with 20 m (5 m to go), the swap is due at the crossing with 30 m', ev === 'swapsoon@10000,swapdue@15000' && was(e, 12000).dist === 20 && was(e, 12000).state === 'soon' && was(e, 12000).left === 5 && was(e, 15000).dist === 30 && was(e, 15000).state === 'due');
   const f = mk({ swapWhere: 'line' }); run(f, 14500);
   ok('...between two crossings nothing changes (exact: 20 m, 5 m to go, until the next crossing)', at(f, 14500).dist === 20 && at(f, 14500).left === 5 && at(f, 14500).state === 'soon');
 }
 {
   const e = mk({ swapWhere: 'anywhere' }); run(e, 20000);
-  const ev = e.events.filter((x: any) => /^swap/.test(x.type)).map((x: any) => x.type + '@' + x.t).join();
+  const ev = e.events.filter((x: SF.RaceEvent) => /^swap/.test(x.type)).map((x: SF.RaceEvent) => x.type + '@' + x.t).join();
   ok('swapping anywhere: the distance goes on between the crossings (the lap time to expect is 5 s): 25 m is reached 2.5 s after the crossing with 20 m, at 12.5 s', ev === 'swapsoon@10000,swapdue@12500' && was(e, 8000).dist === 16 && near(was(e, 9000).dist, 18) && was(e, 12000).state === 'soon' && was(e, 12500).state === 'due' && was(e, 13000).dist === 26 && was(e, 13000).left === -1);
   ok('...the estimate does not pass the next crossing (0.99 of a lap), and the first lap has no estimate yet', (() => { const f = mk({ swapWhere: 'anywhere' }); run(f, 3000); const a = at(f, 3000).dist; f.cross(0, 5000); f.tick(5000); f.cross(0, 10000); f.tick(10000); return a === 0 && near(f.enOdo(f.cars[0], 14999), 29.9) && f.enOdo(f.cars[0], 99999) < 30; })());
 }
@@ -128,20 +128,20 @@ const at = (e: any, t: number) => e.enLook(0, t), was = (e: any, t: number) => e
 {
   const e = mk({ swapWhere: 'line', swapConfirm: 'sensor', swapSeconds: 1 }); run(e, 15500);
   e.block(0, 16000); e.tick(16500); e.tick(17500);
-  ok('a swap by the pit sensor counts the distance too: the car stands on the sensor once the swap is due (it crosses the line as it stops: 4 laps, 40 m), and after its second the driver is changed, with the 40 m of the stint', e.cars[0].driverId === 'b' && e.events.filter((x: any) => x.type === 'swapdone').map((x: any) => x.by + ':' + x.stintM).join() === 'sensor:40');
+  ok('a swap by the pit sensor counts the distance too: the car stands on the sensor once the swap is due (it crosses the line as it stops: 4 laps, 40 m), and after its second the driver is changed, with the 40 m of the stint', e.cars[0].driverId === 'b' && e.events.filter((x: SF.RaceEvent) => x.type === 'swapdone').map((x: SF.RaceEvent) => x.by + ':' + x.stintM).join() === 'sensor:40');
   const g = mk({ swapMode: 'free', stintMinDist: 25, swapWhere: 'line', swapConfirm: 'sensor', swapSeconds: 1 }); run(g, 10500);
   g.block(0, 11000); g.tick(12500);
-  ok('a free swap by the sensor is made once the shortest stint (25 m) is driven: 30 m at the stop, so it is', g.cars[0].driverId === 'b' && g.events.filter((x: any) => x.type === 'swapdone').map((x: any) => x.by + ':' + x.stintM).join() === 'sensor:30');
+  ok('a free swap by the sensor is made once the shortest stint (25 m) is driven: 30 m at the stop, so it is', g.cars[0].driverId === 'b' && g.events.filter((x: SF.RaceEvent) => x.type === 'swapdone').map((x: SF.RaceEvent) => x.by + ':' + x.stintM).join() === 'sensor:30');
   const h = mk({ swapMode: 'free', stintMinDist: 25, swapWhere: 'line', swapConfirm: 'sensor', swapSeconds: 1 }); run(h, 5500);
   h.block(0, 6000); h.tick(7500);
   ok('...and not before: 20 m at the stop, the shortest stint is 25 m', h.cars[0].driverId === 'a' && !h.events.some((x: any) => x.type === 'swapdone'));
   const f = mk({ swapWhere: 'line', swapConfirm: 'sensor', swapSeconds: 1 }); run(f, 5500);
   f.block(0, 6000); f.tick(6500); f.tick(8000);
-  ok('...and not before: standing on the sensor at 20 m, when the swap is not due (25 m), swaps nobody', f.cars[0].driverId === 'a' && !f.events.some((x: any) => x.type === 'swapdone'));
+  ok('...and not before: standing on the sensor at 20 m, when the swap is not due (25 m), swaps nobody', f.cars[0].driverId === 'a' && !f.events.some((x: SF.RaceEvent) => x.type === 'swapdone'));
 }
 {
   const e = mk({ swapWhere: 'line', totalMinDist: 40, minPenalty: 0 }); run(e, 15500); e.swap(0, 16000); run(e, 60000, 16500);
-  const ev = e.events.filter((x: any) => x.type === 'swapshort').map((x: any) => x.driver + ':' + x.m).join();
+  const ev = e.events.filter((x: SF.RaceEvent) => x.type === 'swapshort').map((x: SF.RaceEvent) => x.driver + ':' + x.m).join();
   ok('the drivers who drove less than the least (40 m) are told at the end with what they drove: Alex 30 m, Kim 0 m; Sam drove 70 m', e.status === 'finished' && ev === 'a:30,c:0');
 }
 {
@@ -150,7 +150,7 @@ const at = (e: any, t: number) => e.enLook(0, t), was = (e: any, t: number) => e
   const e = E.createRace({ type: 'race', laps: 0, distance: Ds.config(eff, track, 2), endurance: { ...eff.endurance, disp: 'm' }, laneLengths: [10, 10.5], endRule: 'all', damage: Dm.clean({ ...Dm.defaults(), stop: 'add' }, 0),
     entries: [{ lane: 0, driverId: 'a', carId: 'c1', driverName: 'Alex', roster, teamName: 'Red', teamId: 'T1' }] }); e.start(0); run(e, 15500); e.addDamage(0, 3, 15600, 'hit'); e.block(0, 16000);
   for (let t = 16500; t <= 50000 && e.cars[0].dmg > 0; t += 500) e.tick(t);
-  ok('the repair "one after the other" waits for the swap by the sensor (20 s, allowed from 25 m, 40 m driven), then takes its 10 seconds: the swap is done at 36 s and the repair at 46 s', e.events.filter((x: any) => x.type === 'swapdone').map((x: any) => x.t).join() === '36000' && e.events.filter((x: any) => x.type === 'repaired').map((x: any) => x.t).join() === '46000');
+  ok('the repair "one after the other" waits for the swap by the sensor (20 s, allowed from 25 m, 40 m driven), then takes its 10 seconds: the swap is done at 36 s and the repair at 46 s', e.events.filter((x: SF.RaceEvent) => x.type === 'swapdone').map((x: SF.RaceEvent) => x.t).join() === '36000' && e.events.filter((x: SF.RaceEvent) => x.type === 'repaired').map((x: SF.RaceEvent) => x.t).join() === '46000');
 }
 {
   // a distance race that is not given the lane lengths for the swaps uses the lanes of the race
@@ -181,7 +181,7 @@ const at = (e: any, t: number) => e.enLook(0, t), was = (e: any, t: number) => e
 {
   const e = mk({ swapWhere: 'line' });
   const mkS = (now: number, over: any = {}) => { const st = e.standings(); return { eng: e, now, phase: 'running', lights: 0, setup: { sessionType: 'race', raceBy: 'distance', distance: 100 }, heat: null, track, distUnit: 'm',
-    carByLane: (l: number) => e.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
+    carByLane: (l: number) => e.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
   const W = (type: string, opt: any, now: number, lane = 0) => Tm.content({ type, lane, opt: opt || {} }, mkS(now));
   run(e, 5500);
   ok('Swap Timer: Swap in 15 m (10 m driven of the 25 m), or only the distance', W('swaptimer', {}, 5500).html === 'Swap in 15 m' && W('swaptimer', { show: 'clock' }, 5500).html === '15 m');
@@ -199,7 +199,7 @@ const at = (e: any, t: number) => e.enLook(0, t), was = (e: any, t: number) => e
   ok('...it stays while the swap is not made, and says how late the team is', W('swapsignal', {}, 20000).html.includes('SWAP') && !W('swapsignal', {}, 20000).html.includes('s late') && (() => { const l = e.enLook(0, 50000); return l.state === 'overdue' && W('swapsignal', {}, 50000).html.includes(Math.round(l.over) + ' s late'); })());
   e.swap(0, 51000);
   ok('...and goes when the swap is made', W('swapsignal', {}, 51500).html === '' && W('swapsignal', { when: 'soon' }, 51500).html === '');
-  ok('...a car without drivers to swap shows nothing, and so does a lane with no car', (() => { const f = E.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, driverId: 'a', carId: 'c', driverName: 'Alex' }] }); f.start(0); const st = f.standings(); const S = { eng: f, now: 1000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, track, distUnit: 'm', carByLane: (l: number) => f.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st };
+  ok('...a car without drivers to swap shows nothing, and so does a lane with no car', (() => { const f = E.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, driverId: 'a', carId: 'c', driverName: 'Alex' }] }); f.start(0); const st = f.standings(); const S = { eng: f, now: 1000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, track, distUnit: 'm', carByLane: (l: number) => f.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st };
     return Tm.content({ type: 'swapsignal', lane: 0, opt: {} }, S).html === '' && Tm.content({ type: 'swapsignal', lane: 3, opt: {} }, S).html === ''; })());
   ok('the custom text variable {swap} says the distance too', Tm.content({ type: 'textlane', lane: 0, opt: { text: '{swap}' } }, mkS(51500)).html === 'Swap in 25 m'.replace('25', String(Math.round(e.enLook(0, 51500).left))));
 }

@@ -288,7 +288,7 @@ const HeatsLib = (function (root: any) {
     let groups = null;
     if (o.plan === 'rotation') groups = rotation({ count, lanes, rnd });
     else if (o.plan === 'roundrobin') {
-      groups = E.buildSchedule({ count, lanes, plan: 'roundrobin', rnd }).map((h: any) => h.map((e: any) => e.p));
+      groups = E.buildSchedule({ count, lanes, plan: 'roundrobin', rnd }).map((h: SF.HeatPlace[]) => h.map((e: SF.HeatPlace) => e.p));
       if (o.even) groups = evenOut(groups, count, lanes, rnd);
     } else
       groups =
@@ -348,13 +348,13 @@ const HeatsLib = (function (root: any) {
       x.lane < lanes;
     if (!ok(a) || !ok(b)) return { error: 'That place is not in the plan.' };
     if (a.heat === b.heat && a.lane === b.lane) return { error: 'Those are the same place.' };
-    const at = (x: any) => schedule[x.heat].find((e: any) => e.lane === x.lane) || null,
+    const at = (x: any) => schedule[x.heat].find((e: SF.HeatPlace) => e.lane === x.lane) || null,
       ea = at(a),
       eb = at(b);
     if (!ea && !eb) return { error: 'Both places are empty.' };
     const next = schedule.map((h: any) => h.map((e: any) => ({ p: e.p, lane: e.lane })));
-    const drop = (x: any, e: any) => {
-      if (e) next[x.heat] = next[x.heat].filter((f: any) => f.p !== e.p);
+    const drop = (x: any, e: SF.HeatPlace | null) => {
+      if (e) next[x.heat] = next[x.heat].filter((f: SF.HeatPlace) => f.p !== e.p);
     };
     drop(a, ea);
     drop(b, eb);
@@ -362,7 +362,8 @@ const HeatsLib = (function (root: any) {
     if (eb) next[a.heat].push({ p: eb.p, lane: a.lane });
     next.forEach((h: any) => h.sort((x: any, y: any) => x.lane - y.lane));
     const twice =
-      (ea && next[b.heat].filter((f: any) => f.p === ea.p).length > 1) || (eb && next[a.heat].filter((f: any) => f.p === eb.p).length > 1);
+      (ea && next[b.heat].filter((f: SF.HeatPlace) => f.p === ea.p).length > 1) ||
+      (eb && next[a.heat].filter((f: SF.HeatPlace) => f.p === eb.p).length > 1);
     if (twice) return { error: 'That would put a driver in the same heat twice.' };
     if (next.some((h: any) => !h.length)) return { error: 'A heat needs at least one driver.' };
     if (!fits(next, count, lanes)) return { error: 'That change does not fit the plan.' };
@@ -617,7 +618,7 @@ const HeatsLib = (function (root: any) {
         const f = h.finalPlan[i - h.count],
           picks = (h.picks && h.picks[f.name]) || [];
         drivers = f.drivers.map((p: number) => {
-          const k = picks.find((x: any) => x.p === p);
+          const k = picks.find((x: SF.HeatPlace) => x.p === p);
           return { p, lane: k ? k.lane : null, name: nameOf(p) };
         });
         if (picks.length) drivers.sort((a: any, b: any) => ((a.lane === null) as any) - ((b.lane === null) as any) || a.lane - b.lane);
@@ -628,7 +629,7 @@ const HeatsLib = (function (root: any) {
               .map((r: any) => ({
                 ...r,
                 name: nameOf(r.participant),
-                lane: (drivers.find((d: any) => d.p === r.participant) || {}).lane ?? null
+                lane: (drivers.find((d: SF.HeatPlace) => d.p === r.participant) || {}).lane ?? null
               }))
               .sort((a: any, b: any) => a.pos - b.pos)
           : [];
@@ -649,7 +650,7 @@ const HeatsLib = (function (root: any) {
     return out;
   }
   // the list of a plan that is not raced yet (the Home tab): names are the participants in the order of the plan
-  const planList = (schedule: any, names: string[] | null | undefined, labels?: string[]) =>
+  const planList = (schedule: SF.HeatPlace[][], names: string[] | null | undefined, labels?: string[]) =>
     listOf(
       { schedule, results: [], idx: 0, count: schedule.length, total: schedule.length },
       (names || []).map((driverName: string) => ({ driverName })),
@@ -660,7 +661,7 @@ const HeatsLib = (function (root: any) {
     list.map((x: any) => ({
       name: x.name,
       ...(x.label ? { label: x.label } : {}),
-      drivers: x.drivers.map((d: any) => ({ lane: Number.isInteger(d.lane) ? d.lane : -1, name: d.name })),
+      drivers: x.drivers.map((d: SF.HeatPlace) => ({ lane: Number.isInteger(d.lane) ? d.lane : -1, name: d.name })),
       rows: x.rows.map((r: any) => ({
         pos: r.pos,
         name: r.name,

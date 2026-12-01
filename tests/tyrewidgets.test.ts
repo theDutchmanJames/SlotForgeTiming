@@ -8,7 +8,7 @@ const ok = (name: string, cond: boolean | null) => { console.log((cond ? 'ok   '
 
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: ['S', 'M', 'H', 'W'][i] }));
 const race = (rec: any, o: any = {}) => { const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2), tyrewear: rec === null ? undefined : T.clean(rec, o.ctx) }); r.start(0); return r; };
-const S = (eng: any, at = 20000) => ({ eng, now: at, phase: 'running', setup: { sessionType: 'race', laps: 60 }, heat: null, rowDesigns: [], carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => eng.standings().find((x: any) => x.car === c), standings: () => eng.standings(), laneColorsOf: () => ({}), flashOf: () => null, personalBest: () => Infinity });
+const S = (eng: SF.Race, at = 20000) => ({ eng, now: at, phase: 'running', setup: { sessionType: 'race', laps: 60 }, heat: null, rowDesigns: [], carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => eng.standings().find((x: any) => x.car === c), standings: () => eng.standings(), laneColorsOf: () => ({}), flashOf: () => null, personalBest: () => Infinity });
 const row = (life: number, o: any = {}) => ({ lane: 0, code: 'S', tyre: 'Soft', color: '#e8002d', life, shown: T.shownLife(life), level: T.levelOf({ warn: 25, crit: 10 }, life), effect: 2, effectText: '+2%', leftText: '14 laps', lapsLeft: 14, fitting: null, fitLeft: null, stops: 0, ...o });
 const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
 

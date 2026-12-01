@@ -94,7 +94,7 @@ test('new FreeForm paths survive second-display transfer without repeating geome
   const Share=require('../renderer/liveshare'),E=require('../renderer/engine');
   const saved=configured('l-table-with-squeeze');
   const eng=E.createRace({type:'practice',entries:saved.laneRoutes.map((_: string,lane: number)=>({lane,driverId:'d'+lane}))});
-  eng.start(0);eng.cars.forEach((_: any,i: number)=>eng.cross(i,10000));eng.pause(11500);
+  eng.start(0);eng.cars.forEach((_: SF.Car,i: number)=>eng.cross(i,10000));eng.pause(11500);
   const ctx={eng,now:11500,raceId:'circuit-share',layout:{},track:{lanes:4,targetLap:10,trackDesign:saved},phase:'paused',setup:{},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity};
   const dynamic=Share.packDynamic(ctx),viewer=Share.viewer();assert(!JSON.stringify(dynamic).includes('trackDesign'));
   viewer.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));assert(viewer.feedDynamic(JSON.parse(JSON.stringify(dynamic)),25000));

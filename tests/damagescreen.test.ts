@@ -56,7 +56,7 @@ const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + 
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
 const eng = () => run('live.engine()');
 
-const events = (type: string) => eng().events.filter((e: any) => e.type === type);
+const events = (type: string) => eng().events.filter((e: SF.RaceEvent) => e.type === type);
 const give = (lane: number, n: number) => E('dmpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { n: String(n) }, blur() {}, closest: () => ({ dataset: { lane: String(lane) } }) }) } });
 const car = (i: number) => eng().cars[i];
 const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), live.phase)');
@@ -221,7 +221,7 @@ const view = () => run('Damage.view(live.engine(), [0, 1], performance.now(), li
   {
     await openRace(dsetup({ id: 'ds7', name: 'Damage heats', sessionType: 'heats', heatBy: 'laps', laps: 2, heatPlan: 'manual', heats: 2, resultBy: 'laps' }), track, rows(1, 2));
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-    const onLane1 = () => eng().cars.find((c: any) => c.lane === 0); // (the car on lane 1: the lanes are drawn for every heat, so it can be either driver)
+    const onLane1 = () => eng().cars.find((c: SF.Car) => c.lane === 0); // (the car on lane 1: the lanes are drawn for every heat, so it can be either driver)
     const p1 = onLane1().participant;
     await give1(0, 4);
     run('live.pitBtns[0].b.onclick()'); await wait(400); run('live.pitBtns[0].b.onclick()'); await wait(40); // (repaired, then away again)

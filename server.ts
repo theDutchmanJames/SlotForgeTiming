@@ -112,7 +112,7 @@ function weatherCommand(c: any) {
 }
 // the Race Director gives a car another tyre (1.31.0, in every race since 1.32.0): a lane is a whole number from 0 to 15, the tyre one of the six (Hard, Medium, Soft, Supersoft, Intermediate, Wet; the race itself
 // refuses Intermediate and Wet when the race has weather, because those come from the pit stops), and save (also change the Slotcar in the Database) true or false when it is there
-const TYRE_CODES = require('./renderer/weather').TYRES.map((t: any) => t.code);
+const TYRE_CODES = require('./renderer/weather').TYRES.map((t: SF.TyreDef) => t.code);
 function tyreCommand(c: any) {
   if (c.type !== 'tyre') return true;
   return (

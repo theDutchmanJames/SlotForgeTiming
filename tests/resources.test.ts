@@ -5,8 +5,8 @@ const entry=(i=0)=>({lane:i,driverId:'d'+i,driverName:'Driver '+i,carId:'c'+i,ca
 const profile=(x={})=>({id:'allocation',...Res.clean({owner:'car',tyres:{M:3,H:2,W:2,INT:2},...x})});
 const state: any=(p=profile(),runId='run',ledger: any)=>Res.prepare(p,{runId,champId:'champ'},ledger);
 const race=(s=state(),over={})=>E.createRace({type:'race',laps:100,entries:[entry()],fuel:{on:true,tank:100,perLap:1,rate:20,pitHold:1000},tyrewear:T.clean({changeSeconds:2,paceWear:'off',setsMode:'car',sets:{M:99}}),resources:s,resourceHeat:0,...over});
-const pit=(r: any,t=10000)=>{r.block(0,t);r.tick(t+2500);};
-const snap=(s: any,r: any)=>({v:1,race:{resources:structuredClone(s)},eng:r?r.snapshot(12000):{v:1},phase:'paused'});
+const pit=(r: SF.Race,t=10000)=>{r.block(0,t);r.tick(t+2500);};
+const snap=(s: any,r: SF.Race)=>({v:1,race:{resources:structuredClone(s)},eng:r?r.snapshot(12000):{v:1},phase:'paused'});
 (async()=>{
 await test('tyre views use the resource allowance and ownership, including persisted initial stock',()=>{
  const r=race(state(profile({owner:'team',tyres:{M:5}})),{entries:[entry(),entry(1)]});r.start(0);

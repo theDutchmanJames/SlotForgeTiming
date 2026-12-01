@@ -78,15 +78,15 @@ const entry = (lane: number, over?: any) => ({ lane, driverId: 'd' + lane, drive
 const mk = (o: any = {}) => RE.createRace({ type: o.type || 'race', laps: o.type === 'timed' ? 0 : (o.laps ?? 10), duration: o.duration || 10, minLap: 800, rnd: o.rnd || seq(0, 0.3),
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }),
   damage: o.damage === null ? undefined : Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: [F1(100, 8)], ...(o.rec || {}) }, 0), entries: o.entries || [entry(0), entry(1, { failureFactor: 0 })] });
-const types = (R: any, ty: string, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
-const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
-const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
+const types = (R: SF.Race, ty: string, car?: any) => R.events.filter((e: SF.RaceEvent) => e.type === ty && (car === undefined || e.car === car));
+const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
 const HEAVY = (seconds = 10) => ({ failures: [F1(100, seconds, 'Heavy damage', 'Slow Puncture')] });
 const CRIT = { failures: [F1(100, 0, 'Critical damage', 'Engine Failure, Box to Retire')] };
 
 // which races have failures
 { const N = mk({ rec: { failuresOn: 'off' } });
-  ok('a race whose Damage System has Car Failures off has none: no rules, no figures on the cars, nothing to ask', N.failures === null && N.failureOf(0, SEC) === null && N.cars.every((c: any) => !('fail' in c) && !('flPlan' in c) && !('failOut' in c)));
+  ok('a race whose Damage System has Car Failures off has none: no rules, no figures on the cars, nothing to ask', N.failures === null && N.failureOf(0, SEC) === null && N.cars.every((c: SF.Car) => !('fail' in c) && !('flPlan' in c) && !('failOut' in c)));
   const O = started({ rec: { failuresOn: 'off' } }); drive(O, 0, 0, 300 * SEC);
   ok('...and nothing happens in it', O.events.every((e: any) => !e.type.startsWith('failure')) && O.cars[0].laps.length === 10);
   ok('a race with no Damage System has none either', mk({ damage: null }).failures === null && mk({ damage: null }).failureOf(0, 0) === null);
@@ -134,11 +134,11 @@ const CRIT = { failures: [F1(100, 0, 'Critical damage', 'Engine Failure, Box to 
   ok('one lap after the deadline: late, logged, and the penalty point of the system is given', l.length === 1 && l[0].name === 'Slow Puncture' && l[0].points === 1 && l[0].lap === 7 && l[0].due === 6 && R.cars[0].points === 1 && R.failureOf(0, 211 * SEC).lapsLeft === -1);
   R.cross(0, 240 * SEC);
   ok('...and again for every lap after that', types(R, 'failurelate').length === 2 && R.cars[0].points === 2);
-  ok('...the penalty points are not damage ones: the log says why', R.events.filter((e: any) => e.type === 'penalty').every((e: any) => e.why === 'failurelate')); }
+  ok('...the penalty points are not damage ones: the log says why', R.events.filter((e: SF.RaceEvent) => e.type === 'penalty').every((e: SF.RaceEvent) => e.why === 'failurelate')); }
 { const R = started({ rec: HEAVY(), penalty: false }); drive(R, 0, 0, 240 * SEC);
-  ok('without a penalty system a late failure is only logged, with no points', types(R, 'failurelate').length === 2 && types(R, 'failurelate').every((e: any) => e.points === 0) && R.cars[0].points === 0); }
+  ok('without a penalty system a late failure is only logged, with no points', types(R, 'failurelate').length === 2 && types(R, 'failurelate').every((e: SF.RaceEvent) => e.points === 0) && R.cars[0].points === 0); }
 { const R = started({ rec: { ...HEAVY(), latePoints: 0 } }); drive(R, 0, 0, 240 * SEC);
-  ok('late points of 0 in the Damage System: no points either', types(R, 'failurelate').every((e: any) => e.points === 0) && R.cars[0].points === 0); }
+  ok('late points of 0 in the Damage System: no points either', types(R, 'failurelate').every((e: SF.RaceEvent) => e.points === 0) && R.cars[0].points === 0); }
 
 // the stop in the pits clears it
 { const R = started(); drive(R, 0, 0, 90 * SEC);
@@ -157,7 +157,7 @@ const CRIT = { failures: [F1(100, 0, 'Critical damage', 'Engine Failure, Box to 
   ok('...a failure is not a repair of damage: the repairs of the car are untouched', R.cars[0].repairs.length === 0 && R.cars[0].repairMs === 0 && types(R, 'repaired').length === 0);
   R.tick(110 * SEC); R.unblock(0, 111 * SEC);
   ok('leaving after it costs nothing, and it is cleared once for a stop', types(R, 'failurerepaired').length === 1 && types(R, 'failureearly').length === 0 && R.cars[0].points === 0); }
-function Sx(eng: any, at: number) { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 10 }, heat: null, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; }
+function Sx(eng: SF.Race, at: number) { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 10 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; }
 { const R = started(); drive(R, 0, 0, 90 * SEC); R.block(0, 100 * SEC); R.tick(102 * SEC);
   R.pause(104 * SEC);
   ok('a pause in a stop: the countdown waits (as the one of the damage does)', R.failureOf(0, 120 * SEC).standLeft === null && R.cars[0].fail !== null);
@@ -211,7 +211,7 @@ function Sx(eng: any, at: number) { const st = eng.standings(); return { eng, no
   const e = types(R, 'failureearly');
   ok('leaving before the failure is cleared: logged, and the penalty point of the system is given', e.length === 1 && e[0].name === 'Slow Puncture' && e[0].extra === 1 && R.cars[0].points === 1);
   ok('...the failure stays', R.cars[0].fail !== null && R.failureOf(0, 106 * SEC).active === true && types(R, 'failurerepaired').length === 0 && R.cars[0].pit === null && R.cars[0].blockAt === null);
-  ok('...the points say why (the failure, not damage)', R.events.filter((e2: any) => e2.type === 'penalty').every((e2: any) => e2.why === 'failure')); }
+  ok('...the points say why (the failure, not damage)', R.events.filter((e2: SF.RaceEvent) => e2.type === 'penalty').every((e2: SF.RaceEvent) => e2.why === 'failure')); }
 { const R = started({ rec: HEAVY(12) }); drive(R, 0, 0, 90 * SEC); R.block(0, 100 * SEC); R.tick(101 * SEC); R.unblock(0, 101 * SEC + 500);
   ok('a stop that was no pit stop (shorter than the pit hold) is not leaving early', types(R, 'failureearly').length === 0 && R.cars[0].points === 0 && R.cars[0].fail !== null); }
 { const R = started({ rec: HEAVY(12), }); drive(R, 0, 0, 90 * SEC); R.addDamage(0, 6, 91 * SEC); R.block(0, 100 * SEC); R.tick(104 * SEC); R.unblock(0, 105 * SEC);
@@ -301,8 +301,8 @@ function Sx(eng: any, at: number) { const st = eng.standings(); return { eng, no
   ok('...or disqualified it', PP.logHtml(Q).includes('is disqualified by a failure (Fatal)')); }
 
 // ---- the Car Failure widget ----
-const C = (eng: any, at: number, type: string, lane: number, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, Sx(eng, at)); };
-const TXT = (eng: any, at: number, lane: number, text = '{failure}|{failures}') => C(eng, at, 'textlane', lane, { text }).html;
+const C = (eng: SF.Race, at: number, type: string, lane: number, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, Sx(eng, at)); };
+const TXT = (eng: SF.Race, at: number, lane: number, text = '{failure}|{failures}') => C(eng, at, 'textlane', lane, { text }).html;
 { const N = mk({ damage: null }); N.start(0);
   ok('without Car Failures the widget shows a dash, and the texts too', C(N, SEC, 'carfailure', 0, {}).html === '–' && TXT(N, SEC, 0) === '–|–' && C(mk({ rec: { failuresOn: 'off' } }), SEC, 'carfailure', 0, {}).html === '–'); }
 { const R = started({ rec: { failures: [F1(100, 8, 'Light damage', 'Lift <b> and Coast')] } });

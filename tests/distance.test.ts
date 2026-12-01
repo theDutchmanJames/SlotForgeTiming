@@ -76,12 +76,12 @@ const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i,
 const cfgFor = (setup: any, track?: any, lanes?: any) => Ds.config({ sessionType: 'race', raceBy: 'distance', ...setup }, track || measured, lanes || 3);
 const mk = (setup: any, over: any = {}, entries = people) => { const e = E.createRace({ type: 'race', laps: 0, distance: cfgFor(setup), endRule: 'all', entries, ...over }); e.start(0); return e; };
 // lane 1: 5 s a lap, lane 2: 5.2 s, lane 3: 5.5 s
-const drive = (e: any, ms: number[], upTo: number) => { for (let n = 1; n <= upTo; n++) ms.forEach((m: number, i: number) => { if (!e.cars[i].done) e.cross(i, Math.round(n * m)); }); };
+const drive = (e: SF.Race, ms: number[], upTo: number) => { for (let n = 1; n <= upTo; n++) ms.forEach((m: number, i: number) => { if (!e.cars[i].done) e.cross(i, Math.round(n * m)); }); };
 {
   const e = mk({ distance: 52 }); // lanes of 10, 10.25 and 10.5 m: 6, 6 and 5 laps
   ok('the laps every lane has to drive come from its length (52 m: 6 laps on 10 m, 6 laps on 10.25 m, 5 laps on 10.5 m)', e.limitOf(e.cars[0]) === 6 && e.limitOf(e.cars[1]) === 6 && e.limitOf(e.cars[2]) === 5 && e.lapLimit === 6 && !!e.distance && e.distance.mode === 'same');
   drive(e, [5000, 5200, 5500], 6);
-  ok('a car finishes when it has driven its own laps (lane 3 after 5 laps, the others after 6)', e.cars[2].laps.length === 5 && e.cars[0].laps.length === 6 && e.cars[1].laps.length === 6 && e.cars.every((c: any) => c.done));
+  ok('a car finishes when it has driven its own laps (lane 3 after 5 laps, the others after 6)', e.cars[2].laps.length === 5 && e.cars[0].laps.length === 6 && e.cars[1].laps.length === 6 && e.cars.every((c: SF.Car) => c.done));
   ok('...the race is over when every car has finished, and the places go by who crossed first (lane 3 with 5 laps at 27.5 s, lane 1 at 30 s, lane 2 at 31.2 s)', e.status === 'finished' && e.endedBy === 'Every car finished' && e.cars[2].place === 1 && e.cars[0].place === 2 && e.cars[1].place === 3);
   ok('...and the standings are the same, with the gaps in time between the finishes', e.standings().map((r: any) => r.car.driverName).join() === 'Kim,Alex,Sam' && e.standings()[1].gap === '+2.500' && e.standings()[2].gap === '+3.700');
   ok('a car that has driven its laps counts as finished by laps (and its time is the finish time), a car that has not does not', e.finishedLaps(e.cars[0]) && e.finishedLaps(e.cars[2]) && e.timeOf(e.cars[2]) === 27500);
@@ -122,8 +122,8 @@ const drive = (e: any, ms: number[], upTo: number) => { for (let n = 1; n <= upT
   const times = [5000, 6000, 10000], at: any[] = []; times.forEach((m, i) => { for (let n = 1; n <= 6; n++) at.push([n * m, i]); }); at.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let timeUpBefore: any = null;
   at.forEach(([t, i]) => { if (e.status === 'finished' || e.cars[i].done) return; if (t >= 30000 && timeUpBefore === null) { e.tick(29999); timeUpBefore = e.timeUp; } e.cross(i, t); });
-  ok('a longest time ends the race like the time of a timed race: the time is not up before, and after it every car finishes on its next crossing', timeUpBefore === false && e.timeUp === true && e.status === 'finished' && e.endedBy === 'Every car finished' && e.cars.every((c: any) => c.done));
-  ok('...lane 1 drove its 6 laps (60 m) in time, lane 2 finished on its 5th crossing (51.25 m), lane 3 on its 3rd (31.5 m): laps 6, 5 and 3', e.cars.map((c: any) => c.laps.length).join() === '6,5,3');
+  ok('a longest time ends the race like the time of a timed race: the time is not up before, and after it every car finishes on its next crossing', timeUpBefore === false && e.timeUp === true && e.status === 'finished' && e.endedBy === 'Every car finished' && e.cars.every((c: SF.Car) => c.done));
+  ok('...lane 1 drove its 6 laps (60 m) in time, lane 2 finished on its 5th crossing (51.25 m), lane 3 on its 3rd (31.5 m): laps 6, 5 and 3', e.cars.map((c: SF.Car) => c.laps.length).join() === '6,5,3');
   ok('...the car that reached its distance ranks first, and the others by the distance they drove (Sam 51.25 m, Kim 31.5 m)', e.standings().map((r: any) => r.car.driverName).join() === 'Alex,Sam,Kim' && e.finishedLaps(e.cars[0]) && !e.finishedLaps(e.cars[1]) && !e.finishedLaps(e.cars[2]));
 }
 {
@@ -161,9 +161,9 @@ const drive = (e: any, ms: number[], upTo: number) => { for (let n = 1; n <= upT
 
 // ---- the widgets ----
 const trackM = { length: 10.5, lanes: 3, laneModifier: 'measured', laneLengths: '10, 10.25, 10.5' };
-const mkS = (eng: any, now: number, over: any = {}) => { const st = eng.standings(); return { eng, now, phase: 'running', lights: 0, setup: { sessionType: 'race', raceBy: 'distance', distance: 52 }, heat: null, track: trackM, distUnit: 'm',
-  carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
-const W = (eng: any, now: number, type: string, lane: number, opt?: any, over?: any) => Tm.content({ type, lane, opt: opt || {} }, mkS(eng, now, over));
+const mkS = (eng: SF.Race, now: number, over: any = {}) => { const st = eng.standings(); return { eng, now, phase: 'running', lights: 0, setup: { sessionType: 'race', raceBy: 'distance', distance: 52 }, heat: null, track: trackM, distUnit: 'm',
+  carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st, ...over }; };
+const W = (eng: SF.Race, now: number, type: string, lane: number, opt?: any, over?: any) => Tm.content({ type, lane, opt: opt || {} }, mkS(eng, now, over));
 {
   const e = mk({ distance: 52 }); e.cross(0, 5000); e.cross(0, 10000); e.cross(0, 15000);
   ok('Distance Driven: the laps times the lane (3 laps of 10 m = 30 m) between the crossings estimated from the lap time (2.5 s into the lap: 35 m), or exact', W(e, 15000, 'distance', 0, { update: 'exact' }).html === '30 m' && W(e, 17500, 'distance', 0, { update: 'exact' }).html === '30 m' && W(e, 17500, 'distance', 0, {}).html === '35 m' && W(e, 17500, 'distance', 0, { update: 'smooth' }).html === '35 m');

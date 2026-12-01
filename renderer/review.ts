@@ -9,7 +9,7 @@ const Review = (() => {
   // mid: the race is still going on - the newest lap first, and a car that has finished only takes a lap out of the records (the rest is for the review after the race).
   // late(n): the lap was driven after the paid time was up (Time Token Session): it stays invalid.
   // Push and Save (1.54.0): what the pace of a lap did to the wear ("PUSH +0.4%, tyres ×1.35, fuel ×1.22"), or why the lap wore as usual
-  function paceTag(c: any, n: number) {
+  function paceTag(c: SF.Car, n: number) {
     const p = c.ps && c.ps[n];
     if (!p || typeof PushSave === 'undefined') return '';
     if (p.p === null || p.p === undefined) return PushSave.whyText(p.w) ? `usual wear: ${PushSave.whyText(p.w)}` : '';
@@ -21,7 +21,7 @@ const Review = (() => {
       .filter(Boolean)
       .join(', ');
   }
-  function lapListHtml(c: any, i: number, mid: boolean, late: any, sc: boolean) {
+  function lapListHtml(c: SF.Car, i: number, mid: boolean, late: any, sc: boolean) {
     const order = c.laps.map((_: number, n: number) => n);
     if (mid) order.reverse();
     return `<div class="rv-laps">${
@@ -57,7 +57,7 @@ const Review = (() => {
 
   // The pads to adjust the result of one car (1.12.0): race time (seconds), laps and, in a race with championship points, those points. Each group is a set of [+] value [−] pads
   // (the values are the lists of App Settings > Race Director, and there is a field for another amount); they stack with what was adjusted before.
-  const adjustHtml = (c: any, i: number, o: any) => {
+  const adjustHtml = (c: SF.Car, i: number, o: any) => {
     const now = Stats.adjustedText({ adjMs: c.adjMs, adjLaps: c.adjLaps, adjPoints: c.adjPoints });
     return `<div class="rv-adj"><strong>Adjust the result of ${esc(c.driverName)}</strong> <span class="muted">${now ? `adjusted now: ${esc(now)}` : 'nothing adjusted yet'}</span>
       <div class="rv-pads">${AdjustPad.padsHtml(o.settings, { groups: o.champ ? ['time', 'laps', 'champ'] : ['time', 'laps'], attrs: `data-rv="adjust" data-car="${i}"`, who: c.driverName })}</div>
@@ -66,8 +66,8 @@ const Review = (() => {
 
   // Sectors (1.66.0): a car that did not finish says in which sector of the track it was last seen (a dropdown), and two cars in the same sector with the same laps can be put in order (the small arrows).
   // eng.sectors is { count, names } when the track has sectors; with none chosen the order is how it was: who crossed the line first.
-  const secLive = (c: any) => !c.done && !c.retired && !c.dq;
-  function sectorRowHtml(eng: any, c: any, i: number, cols: number) {
+  const secLive = (c: SF.Car) => !c.done && !c.retired && !c.dq;
+  function sectorRowHtml(eng: SF.Race, c: SF.Car, i: number, cols: number) {
     const sec = eng.sectors;
     if (!sec || !secLive(c)) return '';
     const name = esc(c.driverName),
@@ -91,7 +91,7 @@ const Review = (() => {
   }
 
   // o.champ: { on, list } when the race gives championship points (a heat race decided on points): they can be adjusted, and the points of the place are shown
-  function html(eng: any, o: any = {}) {
+  function html(eng: SF.Race, o: any = {}) {
     const st = eng.standings(),
       on = eng.penalty && eng.penalty.on,
       canAdjust = eng.type === 'race' || eng.type === 'timed',
@@ -163,7 +163,7 @@ const Review = (() => {
   };
   const sign = (ms: number) => (ms > 0 ? '+' : ms < 0 ? '−' : '±') + (Math.abs(ms) / 1000).toFixed(3);
   // what a lap is: its kind (for the colour) and its tags (for the words). med: the median of the clean laps of the car
-  function lapFacts(c: any, n: number, med: number | null, sc: boolean) {
+  function lapFacts(c: SF.Car, n: number, med: number | null, sc: boolean) {
     const t = c.laps[n],
       inv = c.invalid.includes(n),
       rem = c.removed.includes(n),
@@ -188,10 +188,10 @@ const Review = (() => {
     const kind = rem ? 'out' : inv || red ? 'bad' : short || long ? 'sus' : pit ? 'pit' : slow || yellow || resumed ? 'flag' : 'ok';
     return { t, inv, rem, red, pit, short, long, tags, kind, flagged: kind !== 'ok' };
   }
-  const cleanMedian = (c: any) =>
+  const cleanMedian = (c: SF.Car) =>
     median(c.laps.filter((_t: number, k: number) => !c.invalid.includes(k) && !c.removed.includes(k) && !(c.redLaps || []).includes(k)));
   // one bar per lap, its height the lap time: the tiny chart of a row of the classification, and the big one of the explorer
-  function lapChart(c: any, o: any) {
+  function lapChart(c: SF.Car, o: any) {
     const n = c.laps.length;
     if (!n) return '';
     const med = o.med,
@@ -326,7 +326,7 @@ const Review = (() => {
     const wins = (x: any) =>
       Stats.isWinner({ sessionType: eng.type }, { pos: x.pos, dq: x.car.dq, retired: x.car.retired, laps: eng.lapsOf(x.car) });
     const lead = st[0] && st[0].car,
-      timeOf = (c: any) => (eng.timeOf ? eng.timeOf(c) : c.total + eng.penMs(c) + (c.adjMs || 0)),
+      timeOf = (c: SF.Car) => (eng.timeOf ? eng.timeOf(c) : c.total + eng.penMs(c) + (c.adjMs || 0)),
       leadLaps = lead ? eng.lapsOf(lead) : 0;
     const pick = [...ui.open].filter(k => eng.cars[k]).pop(); // (the driver whose laps are open: one at a time on this desk)
     const row = (x: any) => {
@@ -378,7 +378,7 @@ const Review = (() => {
       </article>`;
     };
     const pending = st.reduce((n: number, x: any) => n + x.car.pending.length, 0),
-      invalid = eng.cars.reduce((n: number, c: any) => n + new Set([...c.invalid, ...c.removed]).size, 0);
+      invalid = eng.cars.reduce((n: number, c: SF.Car) => n + new Set([...c.invalid, ...c.removed]).size, 0);
     const explorer =
       pick === undefined
         ? '<p class="rx-hint">Pick a driver, or the little chart of their laps, to go through every lap: a chart of all laps, filters for marked and suspect laps, and several laps marked at once.</p>'
@@ -424,7 +424,7 @@ const Review = (() => {
   }
   // (2.4.0) During the race, on the Race Director page: every driver with the little chart of their laps, and the lap explorer for the one that is picked.
   // The same commands as the review laps of the race window (a lap marked invalid, taken out of the records, or back in them).
-  function lapDeskHtml(eng: any, o: any = {}) {
+  function lapDeskHtml(eng: SF.Race, o: any = {}) {
     const color = o.color || (() => 'var(--muted)'),
       pick = [...ui.open].filter(k => eng.cars[k]).pop();
     const st = eng.standings ? eng.standings() : eng.cars.map((car: any, index: any) => ({ car, index }));
@@ -463,8 +463,8 @@ const Review = (() => {
 
   // During the race (any session type): the laps of every car, to mark a lap invalid or take it out. The review after the race stays as it is.
   // o.late(car, lap): see lapListHtml. Corrections go to the race as the same operations as in the review after the race.
-  function lapsHtml(eng: any, o: any = {}) {
-    const cars = eng.cars.map((c: any, i: number) => ({ c, i })).sort((a: any, b: any) => a.c.lane - b.c.lane);
+  function lapsHtml(eng: SF.Race, o: any = {}) {
+    const cars = eng.cars.map((c: SF.Car, i: number) => ({ c, i })).sort((a: any, b: any) => a.c.lane - b.c.lane);
     const blocks = cars
       .map(({ c, i }: any) => {
         const open = ui.open.has(i),
@@ -722,7 +722,7 @@ const Review = (() => {
   }
   // (2.4.0) What a correction is, in words, before it is made: the kind, the driver, the text and the command that undoes it (none when there is no way back:
   // time added for a penalty, a penalty forgiven, a lap taken out of the race).
-  function describe(eng: any, c: any) {
+  function describe(eng: SF.Race, c: any) {
     const car = eng && eng.cars ? eng.cars[c.car] : null;
     if (!car) return null;
     const lap = Number.isInteger(c.lap) ? `lap ${c.lap + 1}` : '',
@@ -797,14 +797,14 @@ const Review = (() => {
     return null;
   }
   // the place of every car (null: disqualified)
-  const placesOf = (eng: any) => {
+  const placesOf = (eng: SF.Race) => {
     const m = new Map();
     (eng.standings ? eng.standings() : []).forEach((x: any) => m.set(x.index, x.car.dq ? null : x.pos));
     return m;
   };
   // One correction on the engine that is also written in the list of changes (log): what it is, the place before and after, how to undo it.
   // Time added for a penalty and then the penalty settled is one change: "+5 s penalty for Jump start".
-  function record(eng: any, c: any, log: any) {
+  function record(eng: SF.Race, c: any, log: any) {
     const what = describe(eng, c),
       before = placesOf(eng);
     if (c.op === 'forgive' && what) {
@@ -835,7 +835,7 @@ const Review = (() => {
     return ok;
   }
   // the last change undone (only one that has a way back); true when it was
-  function undo(eng: any, log: any) {
+  function undo(eng: SF.Race, log: any) {
     const last = log[log.length - 1];
     if (!last || !last.undo) return false;
     apply(eng, last.undo);

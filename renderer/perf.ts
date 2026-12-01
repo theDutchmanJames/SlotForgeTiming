@@ -6,7 +6,7 @@ const PerfLib = (function (root: any) {
     FPS_WINDOW = 2000; // (the figures are over the last ten seconds; the frames a second over the last two)
   const isNum = (v: any) => typeof v === 'number' && Number.isFinite(v);
   const num = (v: any, lo: any, hi: any, d: any) => (isNum(v) ? Math.min(hi, Math.max(lo, v)) : d);
-  const text = (v: any, n = 200) =>
+  const text = (v?: string | number | null | undefined, n = 200) =>
     typeof v === 'string'
       ? v
           .replace(/[\u0000-\u001f]/g, ' ')
@@ -14,14 +14,14 @@ const PerfLib = (function (root: any) {
           .slice(0, n)
       : '';
   const r1 = (v: any) => Math.round(v * 10) / 10;
-  const f1 = (v: any) => (isNum(v) ? String(r1(v)) : '–');
-  const f0 = (v: any): any => (isNum(v) ? String(Math.round(v)) : '–'); // (a number's text: f0(x) / 10 makes it a number again)
+  const f1 = (v: number) => (isNum(v) ? String(r1(v)) : '–');
+  const f0 = (v: number): any => (isNum(v) ? String(Math.round(v)) : '–'); // (a number's text: f0(x) / 10 makes it a number again)
 
   // ---- this window: frames, screen updates, long tasks, and (1.60.1) where the time of an update goes, the worst of the race, a row every 30 seconds ----
   const HIST_EVERY = 30000,
     HIST_MAX = 240,
     MARKS_MAX = 40;
-  const mean = (a: any, f: any) => (a.length ? a.reduce((n: any, x: any) => n + f(x), 0) / a.length : 0);
+  const mean = (a: any, f: any) => (a.length ? a.reduce((n: number, x: any) => n + f(x), 0) / a.length : 0);
   // the parts of one update, added up by name, the biggest three of at least a millisecond (a list of [name, ms]); the rest is small enough to leave out
   const worstParts = (list: any) => {
     const by = new Map();
@@ -53,7 +53,7 @@ const PerfLib = (function (root: any) {
   // the reasons a Delta Timer badge is measured (delta.js fitBadge), and how that measure turned out
   const DELTA_WHY = ['skip', 'first', 'shape', 'recheck', 'again', 'resize'],
     DELTA_HOW = ['roomy', 'shrunk', 'tight', 'unknown'];
-  const outParts = (list: any) => (list || []).map((x: any) => ({ name: x[0], ms: r1(x[1]) }));
+  const outParts = (list: any) => (list || []).map((x: (string | number)[]) => ({ name: x[0], ms: r1(x[1]) }));
   const outWidgets = (list: any) =>
     (list || []).map((a: any) => ({ type: a.type, count: a.count, ms: r1(a.ms), draw: r1(a.draw), write: r1(a.write), fit: r1(a.fit) }));
   const geo = (m: any) =>
@@ -88,16 +88,16 @@ const PerfLib = (function (root: any) {
       slowups: [],
       dlast: Object.create(null)
     };
-    const prune = (a: any, t: any, w: any) => {
+    const prune = (a: any, t: number, w: number) => {
       while (a.length && t - a[0][0] > w) a.shift();
     };
-    const begin = (t: any) => {
+    const begin = (t: number) => {
       if (st.started === null) st.started = t;
     };
-    const peak = (k: any, v: any) => {
+    const peak = (k: string, v: number) => {
       if (st.race && v > st.race[k]) st.race[k] = v;
     }; // (the callers only give numbers or null; null is never more)
-    const pile = (t: any) => {
+    const pile = (t: number) => {
       // (the one-second pile that the times of the parts and of the widgets are added to)
       if (!st.cur || t - st.cur.start >= 1000) {
         if (st.cur) st.buckets.push(st.cur);
@@ -107,7 +107,7 @@ const PerfLib = (function (root: any) {
       return st.cur;
     };
     // (1.60.5) what the slowest update of the last ten seconds was, when it kept its parts and widgets (it took SLOW_UPDATE ms or more) and it is the one the row's 'slowest' is about
-    const slowOf = (r: any, t: any) => {
+    const slowOf = (r: any, t: number) => {
       const sl = st.slowups.filter((x: any) => t - x[0] <= WINDOW).reduce((a: any, x: any) => (!a || x[1] > a[1] ? x : a), null);
       return sl && isNum(r.updateMax) && Math.abs(Math.round(sl[1] * 100) / 100 - r.updateMax) < 0.011
         ? { ms: r1(sl[1]), parts: outParts(sl[2]), widgets: outWidgets(sl[3]) }
@@ -162,13 +162,13 @@ const PerfLib = (function (root: any) {
         prune(st.longs, t, WINDOW);
       },
       // the total of writes to the page that were left out (quiet.js), at this moment
-      skipped(total: any, t = clock()) {
+      skipped(total: string | number, t = clock()) {
         begin(t);
         if (isNum(total)) st.skip.push([t, total]);
         prune(st.skip, t, WINDOW);
       },
       // a part of a screen update (the state, the widgets, the panels...) took ms
-      part(name: any, ms: any, t = clock()) {
+      part(name: string, ms: number, t = clock()) {
         begin(t);
         if (typeof name !== 'string' || !isNum(ms) || ms < 0) return;
         const b = pile(t);
@@ -177,7 +177,7 @@ const PerfLib = (function (root: any) {
         if (st.upd.length > 40) st.upd.shift();
       },
       // a widget of this type was drawn: ms to make its text, to put it in the page, to fit it to its place
-      widget(type: any, drawMs: any, writeMs: any, fitMs: any, t = clock()) {
+      widget(type: string, drawMs: number, writeMs: number, fitMs: number, t = clock()) {
         begin(t);
         if (typeof type !== 'string' || ![drawMs, writeMs, fitMs].every(v => isNum(v) && v >= 0)) return;
         const b = pile(t),
@@ -192,7 +192,7 @@ const PerfLib = (function (root: any) {
       // 1.60.5: a Delta Timer badge was looked at (delta.js fitBadge): r.why = skip (left alone), first, shape (the text changed shape), recheck (every 30th), again (it did not fit with room
       // to spare the last time), resize (the widget or the window changed size); when it was measured r.how = roomy, shrunk, tight (fitted, but with no room to spare) or unknown, r.steps = how
       // many times it was made smaller, r.m = the first measure (the badge box and its text, px), r.key / r.prev = the shape of the text now and before (when it changed shape)
-      delta(type: any, r: any, t = clock()) {
+      delta(type: string | number | undefined, r: any, t = clock()) {
         begin(t);
         if (typeof type !== 'string' || !r || typeof r !== 'object' || !DELTA_WHY.includes(r.why)) return;
         const b = pile(t),
@@ -245,7 +245,7 @@ const PerfLib = (function (root: any) {
         prune(st.loafs, t, WINDOW);
       }, // (as with a frame: over two seconds is a window that was hidden, not a slow frame; 1.60.3)
       // something happened that is worth knowing when the figures are read (a race started, a window was opened): it gets the clock time
-      mark(txt: any, wall = wallNow()) {
+      mark(txt?: string | number | null, wall = wallNow()) {
         const s = text(txt, 80);
         if (!s) return;
         st.marks.push({ at: wall, text: s });
@@ -307,9 +307,9 @@ const PerfLib = (function (root: any) {
         [st.frames, st.updates, st.longs, st.skip, st.loafs].forEach(a => prune(a, t, WINDOW));
         const seen = st.started === null ? 0 : Math.min(WINDOW, t - st.started),
           fspan = Math.min(FPS_WINDOW, seen);
-        const inWin = st.frames.filter((f: any) => t - f[0] <= FPS_WINDOW).length;
+        const inWin = st.frames.filter((f: number[]) => t - f[0] <= FPS_WINDOW).length;
         const ups = st.updates,
-          sum = ups.reduce((n: any, u: any) => n + u[1], 0);
+          sum = ups.reduce((n: number, u: number[]) => n + u[1], 0);
         const sk =
           st.skip.length >= 2 && st.skip[st.skip.length - 1][0] > st.skip[0][0]
             ? (st.skip[st.skip.length - 1][1] - st.skip[0][1]) / ((st.skip[st.skip.length - 1][0] - st.skip[0][0]) / 1000)
@@ -368,7 +368,7 @@ const PerfLib = (function (root: any) {
           .filter(x => x.calls > 0 || x.resize > 0)
           .sort((a, b) => b.measured - a.measured || b.calls - a.calls || b.resize - a.resize)
           .slice(0, 5);
-        const per = (v: any) => Math.round((v / ups.length) * 100) / 100; // (only used when there are updates)
+        const per = (v: number) => Math.round((v / ups.length) * 100) / 100; // (only used when there are updates)
         const parts = ups.length
           ? Object.keys(partTot)
               .map(k => ({ name: k, avg: per(partTot[k]) }))
@@ -413,13 +413,13 @@ const PerfLib = (function (root: any) {
         const out: any = {
           seconds: r1(seen / 1000),
           fps: fspan >= 500 ? Math.round(inWin / (fspan / 1000)) : null,
-          slowest: st.frames.length ? Math.round(Math.max(...st.frames.map((f: any) => f[1]))) : null,
+          slowest: st.frames.length ? Math.round(Math.max(...st.frames.map((f: number[]) => f[1]))) : null,
           updates: seen >= 1000 ? r1(ups.length / (seen / 1000)) : null,
           updateAvg: ups.length ? Math.round((sum / ups.length) * 100) / 100 : null,
-          updateMax: ups.length ? Math.round(Math.max(...ups.map((u: any) => u[1])) * 100) / 100 : null,
+          updateMax: ups.length ? Math.round(Math.max(...ups.map((u: number[]) => u[1])) * 100) / 100 : null,
           updateLoad: seen >= 1000 ? r1((sum / seen) * 100) : null,
           longCount: st.longs.length,
-          longMax: st.longs.length ? Math.round(Math.max(...st.longs.map((l: any) => l[1]))) : 0,
+          longMax: st.longs.length ? Math.round(Math.max(...st.longs.map((l: number[]) => l[1]))) : 0,
           skipped: sk === null ? null : Math.max(0, Math.round(sk)),
           parts,
           widgets,
@@ -461,18 +461,18 @@ const PerfLib = (function (root: any) {
       .filter((s: any) => s && typeof s === 'object' && isNum(s.duration) && s.duration >= 0);
     const script = Math.min(
         e.duration,
-        scripts.reduce((n: any, s: any) => n + s.duration, 0)
+        scripts.reduce((n: number, s: any) => n + s.duration, 0)
       ),
       forced = Math.min(
         script,
         scripts.reduce(
-          (n: any, s: any) =>
+          (n: number, s: any) =>
             n + (isNum(s.forcedStyleAndLayoutDuration) && s.forcedStyleAndLayoutDuration > 0 ? s.forcedStyleAndLayoutDuration : 0),
           0
         )
       );
     const big = scripts.reduce((m: any, s: any) => (!m || s.duration > m.duration ? s : m), null);
-    const file = (u: any) =>
+    const file = (u?: string) =>
       text(
         String(u || '')
           .split('/')
@@ -496,7 +496,7 @@ const PerfLib = (function (root: any) {
 
   // ---- what the core of the app tells (perfstats.js), made safe: it comes over a link, and an old or odd answer must not break the page ----
   const TYPE_OF = { Tab: 'window', GPU: 'graphics', Browser: 'core' };
-  const isOn = (v: any) => typeof v === 'string' && v.startsWith('enabled');
+  const isOn = (v: string) => typeof v === 'string' && v.startsWith('enabled');
   // 1.61.0: the database as the core tells it (renderer/perf.js only cleans it and puts it in words): the size of the file and its full saves, the settings file, the biggest tables
   function cleanDatabase(raw: any) {
     const db = raw && typeof raw === 'object' ? raw : {},
@@ -544,7 +544,7 @@ const PerfLib = (function (root: any) {
     };
   }
   // a size in words: 'adjust 412 KB' / '147.2 MB'
-  const sizeText = (n: any) => (!isNum(n) ? '–' : n < 1e6 ? `${f1(n / 1e3)} KB` : `${f1(n / 1e6)} MB`);
+  const sizeText = (n: number) => (!isNum(n) ? '–' : n < 1e6 ? `${f1(n / 1e3)} KB` : `${f1(n / 1e6)} MB`);
   function cleanMain(raw: any) {
     if (!raw || typeof raw !== 'object') return null;
     const procs = { window: 0, graphics: 0, core: 0, other: 0, total: 0, memoryMB: 0 };
@@ -622,7 +622,7 @@ const PerfLib = (function (root: any) {
       session: text(raw.session, 20),
       switches: (Array.isArray(raw.switches) ? raw.switches : [])
         .slice(0, 12)
-        .map((s: any) => text(s, 60))
+        .map((s: string) => text(s, 60))
         .filter(Boolean),
       os: {
         platform: text(o.platform, 20),
@@ -635,7 +635,7 @@ const PerfLib = (function (root: any) {
         freeMB: num(o.freeMB, 0, 1e7, 0),
         load: (Array.isArray(o.load) ? o.load : [])
           .slice(0, 3)
-          .map((x: any) => num(x, 0, 10000, 0))
+          .map((x: string | number | null) => num(x, 0, 10000, 0))
           .map(r1)
       },
       thermal: {
@@ -662,13 +662,13 @@ const PerfLib = (function (root: any) {
   }
 
   // ---- small helpers for the texts ----
-  const pad2 = (n: any) => String(n).padStart(2, '0');
-  const clockText = (at: any) => {
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const clockText = (at: number) => {
     const d = new Date(at);
     return isNum(at) && !Number.isNaN(d.getTime()) ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}` : '–';
   };
-  const spanText = (s: any) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
-  const rowTime = (s: any) => `${Math.floor(s / 60)}:${pad2(s % 60)}`;
+  const spanText = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
+  const rowTime = (s: number) => `${Math.floor(s / 60)}:${pad2(s % 60)}`;
   // 1.60.5: the widgets of one update, as in the table of the slowest widgets: 'dlaptime x2: 60 ms (text 0.4, page 0.5, fit 59)'
   // 1.60.8: the pictures made ready before they were needed (the start lights set, when the race screen was built): how many, how long it took, and how many had no room or still wait
   const readyText = (r: any) => {
@@ -685,10 +685,10 @@ const PerfLib = (function (root: any) {
   // the Delta Timer badges of one widget type: how often they were looked at, measured and why (the counts that are not 0)
   function deltaLines(d: any) {
     const L = [],
-      list = (a: any) =>
+      list = (a: (string | number)[][]) =>
         a
           .filter((x: any) => x[0] > 0)
-          .map((x: any) => `${x[0]} ${x[1]}`)
+          .map((x: (string | number)[]) => `${x[0]} ${x[1]}`)
           .join(', ');
     L.push(
       `  ${d.type}: ${d.calls} badge${d.calls === 1 ? '' : 's'} looked at in the last ${f0(d.span)} s, ${d.measured} measured, ${d.skipped} left alone${d.kept ? ` (${d.kept} of them put at the smaller size that was found before)` : ''}${d.resize ? `; the widget or the window changed size ${d.resize} time(s) (each time every badge is measured again)` : ''}`
@@ -721,7 +721,8 @@ const PerfLib = (function (root: any) {
     if (l && l.to) L.push(`    last change of shape: "${l.from || ''}" -> "${l.to}"`);
     return L;
   }
-  const thin = (a: any, n: any) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))])); // (at most n rows, the first and the last always there)
+  const thin = (a: any, n: number) =>
+    a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))]); // (at most n rows, the first and the last always there)
 
   // ---- the line (the race screen, small) ----
   function line(r: any, m: any) {
@@ -743,7 +744,7 @@ const PerfLib = (function (root: any) {
   // -> [{ key, label, value, sub, tone: 'good' | 'warn' | 'bad' | 'wait' }]; good, warn and bad as a race screen feels them
   function gauges(r: any, m: any) {
     const g = [],
-      tone = (v: any, warn: any, bad: any, low?: any) =>
+      tone = (v: number, warn: number, bad: number, low?: boolean) =>
         low ? (v >= warn ? 'good' : v >= bad ? 'warn' : 'bad') : v <= warn ? 'good' : v <= bad ? 'warn' : 'bad';
     if (r) {
       g.push(

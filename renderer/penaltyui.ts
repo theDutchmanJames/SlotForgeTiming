@@ -21,7 +21,7 @@ const PenaltyPanel = (() => {
           .filter(Boolean)
           .join(' · ');
   const tableHtml = (
-    entries: any,
+    entries: SF.RaceEntry[],
     types: any
   ) => `<div class="wrap"><table class="fields"><thead><tr><th>Lane</th><th>Driver</th><th>Points</th><th>Time penalty</th><th>Scoring laps lost</th><th>Not served yet</th><th></th></tr></thead><tbody>${entries
     .map(
@@ -78,8 +78,8 @@ const PenaltyPanel = (() => {
       : '<li class="muted">No penalties yet.</li>';
   };
   // the numbers and the buttons of the rows (root: the element with the table in it; on: the race runs or is paused)
-  const refresh = (root: any, eng: any, entries: any, types: any, on: boolean) => {
-    entries.forEach((e: any) => {
+  const refresh = (root: any, eng: any, entries: SF.RaceEntry[], types: any, on: boolean) => {
+    entries.forEach((e: SF.RaceEntry) => {
       const row = root.querySelector(`[data-row="${e.lane}"]`),
         c = eng.cars.find((x: any) => x.lane === e.lane);
       if (!row || !c) return;
@@ -107,7 +107,7 @@ const PenaltyPanel = (() => {
       log: any = null;
     function draw() {
       const es = ents();
-      sig = es.map((e: any) => `${e.lane}:${e.driverName}`).join('|');
+      sig = es.map((e: SF.RaceEntry) => `${e.lane}:${e.driverName}`).join('|');
       box.innerHTML = cfg().on ? tableHtml(es, cfg().types) : NONE;
       log = box.querySelector ? box.querySelector('#dir-log') : null;
     }
@@ -122,7 +122,7 @@ const PenaltyPanel = (() => {
       if (!cfg().on) return;
       if (
         ents()
-          .map((e: any) => `${e.lane}:${e.driverName}`)
+          .map((e: SF.RaceEntry) => `${e.lane}:${e.driverName}`)
           .join('|') !== sig
       )
         draw();

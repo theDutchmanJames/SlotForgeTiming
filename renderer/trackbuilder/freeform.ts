@@ -276,7 +276,7 @@
     }
     return [x, y, Math.max(1, xx - x), Math.max(1, yy - y)];
   }
-  function crossing(paths: any, closed: boolean, allow: any) {
+  function crossing(paths: number[][][], closed: boolean, allow: any) {
     const cell = 100,
       grid = new Map();
     let checked = 0;

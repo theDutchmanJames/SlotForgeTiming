@@ -58,7 +58,11 @@ const ResultsView = (() => {
     const n = number(v);
     return n === null ? '–' : String(Math.round(n * 100) / 100);
   };
-  const pointsFrom = (source: any, c: any, kind: string) => {
+  const pointsFrom = (
+    source: any,
+    c: { participant?: number; asTeam?: boolean; teamId?: string; driverId?: string; lane?: number },
+    kind: string
+  ) => {
     if (!source || typeof source !== 'object') return null;
     if (kind === 'championship') {
       const r = (Array.isArray(source.pts) ? source.pts : []).find(

@@ -81,10 +81,10 @@ ok('the log says which flag it is, how long it lasts, when it is about to come, 
 // ---- the race engine ----
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
 const mk = (rec: any, o: any = {}) => E.createRace({ type: o.type || 'race', laps: o.laps === undefined ? 20 : o.laps, duration: o.duration || 30, endRule: 'all', entries: entries(2), safetycar: o.sc === null ? undefined : Sc.clean({ target: 15, ...rec }), rnd: o.rnd || (() => 0) });
-const started = (rec: any, o?: any) => { const R = mk(rec, o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
-const of = (R: any, ty: string) => R.events.filter((e: any) => e.type === ty).map(({raceMs,lane,driverName,...payload}: any)=>payload); // Shared journal metadata has its own Pit Stops tests.
+const started = (rec: any, o?: any) => { const R = mk(rec, o); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
+const of = (R: SF.Race, ty: string) => R.events.filter((e: SF.RaceEvent) => e.type === ty).map(({raceMs,lane,driverName,...payload}: any)=>payload); // Shared journal metadata has its own Pit Stops tests.
 // the leader drives laps of 7 seconds; the clock ticks every 100 ms. Returns the time at the end.
-const drive = (R: any, from: number, to: number, lapMs = 7000, car = 0) => { let t = from; while (t < to) { t += 100; R.tick(t); if (t % lapMs === 0) R.cross(car, t); } return t; };
+const drive = (R: SF.Race, from: number, to: number, lapMs = 7000, car = 0) => { let t = from; while (t < to) { t += 100; R.tick(t); if (t % lapMs === 0) R.cross(car, t); } return t; };
 const two = { rndOn: 'on', rndMode: 'exact', rndMin: 2, rndLen: 20, rndGap: 5, rndFrom: 10, rndTo: 90 }; // two flags at laps 2 and 3 (with rolls of 0), 20 s each
 
 { const N = started({}), M = started({ rndOn: 'off' }), X = started({}, { sc: null });
@@ -94,7 +94,7 @@ const two = { rndOn: 'on', rndMode: 'exact', rndMin: 2, rndLen: 20, rndGap: 5, r
   ok('a race with random flags has its settings, and no plan before the start', R.randomFlags && R.randomFlags.min === 2 && R.rndInfo() === null);
   R.start(0);
   ok('the plan is rolled when the race starts: two flags at laps 2 and 3, 20 seconds each, none raised yet', same(R.rndInfo(), { unit: 'laps', plan: [{ at: 2, len: 20000 }, { at: 3, len: 20000 }], next: 0, up: null }));
-  R.cars.forEach((c: any) => { c.started = true; });
+  R.cars.forEach((c: SF.Car) => { c.started = true; });
   const plan = R.rndInfo().plan; R.tick(500); ok('...it is rolled once (a later tick or start does not roll again)', same(R.rndInfo().plan, plan)); }
 { const R = started(two);
   let t = drive(R, 0, 14000); ok('no flag before its lap: nothing at the end of lap 2 while the leader has not crossed', R.flag === '' && of(R, 'randomflag').length === 0);
@@ -174,7 +174,7 @@ const two = { rndOn: 'on', rndMode: 'exact', rndMin: 2, rndLen: 20, rndGap: 5, r
   R.pause(50500); R.tick(51000); ok('...the warning stays on while the race is paused (the flag is as close as before)', R.rndSoon === true && R.status === 'paused'); R.resume(60000); R.tick(69400); ok('...the time that it was paused does not count: 60 s on the race clock are 9.5 seconds after the resume', R.status === 'running' && R.flag === '' && R.rndSoon === true); R.tick(69500); ok('...and the flag goes up then, with only one warning in the log', R.flag === 'yellow' && R.rndSoon === false && of(R, 'randomsoon').length === 1); }
 
 // ---- the snapshot of a race that is carried on ----
-{ const A = started({ ...two, rndWarn: 5 }), through = (R: any) => JSON.parse(JSON.stringify(R.snapshot(R.status === 'running' ? 20000 : 0)));
+{ const A = started({ ...two, rndWarn: 5 }), through = (R: SF.Race) => JSON.parse(JSON.stringify(R.snapshot(R.status === 'running' ? 20000 : 0)));
   drive(A, 0, 20000);
   const file = through(A);
   ok('the snapshot has the plan, how far it has come and the flag that is up (plain data)', file.rn && file.rn.plan.length === 2 && file.rn.i === 1 && file.rn.up && file.rn.up.n === 1 && file.rn.unit === 'laps' && same(JSON.parse(JSON.stringify(file.rn)), file.rn));

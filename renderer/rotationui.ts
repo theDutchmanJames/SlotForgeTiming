@@ -146,7 +146,7 @@ function renderRotationEditor(box: any) {
     if (h.kind === 'p')
       return `<p class="hint2 ro-help" role="status">${esc(Rot.nameOf(d, h.p))} is picked. Click a place to put them there; whoever stood there leaves the heat. <button type="button" class="btn" id="ro-drop">Let go</button></p>
       <p class="hint2"><label>Name <input type="text" id="ro-pname" data-pname="${h.p}" value="${esc(d.names[h.p] || '')}" maxlength="${Rot.LIMITS.person}" placeholder="${Rot.isTeams(d) ? 'Team' : 'Participant'} ${h.p + 1}" aria-label="Name of ${Rot.isTeams(d) ? 'team' : 'participant'} ${h.p + 1}"></label> <span class="muted">(optional: it shows on the chip and on the Home tab)</span></p>`;
-    const e = d.heats[h.heat] && d.heats[h.heat].places.find((x: any) => x.lane === h.lane);
+    const e = d.heats[h.heat] && d.heats[h.heat].places.find((x: SF.HeatPlace) => x.lane === h.lane);
     return `<p class="hint2 ro-help" role="status">Heat ${h.heat + 1}, lane ${h.lane + 1} (${e ? esc(Rot.nameOf(d, e.p)) : 'empty'}) is picked. Click another place to swap the two. <button type="button" class="btn" id="ro-empty"${e ? '' : ' disabled'}>Empty this place</button> <button type="button" class="btn" id="ro-drop">Let go</button></p>`;
   };
   // the participant whose places are marked: the one that is picked (a participant, or the one in a picked place)
@@ -155,7 +155,7 @@ function renderRotationEditor(box: any) {
     if (!h) return null;
     if (h.kind === 'p') return h.p;
     const x: any = d.heats[h.heat],
-      e = x && x.places.find((y: any) => y.lane === h.lane);
+      e = x && x.places.find((y: SF.HeatPlace) => y.lane === h.lane);
     return e ? e.p : null;
   };
   const gridHtml = () => {
@@ -169,7 +169,7 @@ function renderRotationEditor(box: any) {
       <td><input type="text" class="rolabel" data-label="${i}" value="${esc(h.label)}" maxlength="${Rot.LIMITS.label}" placeholder="Label" aria-label="Label of heat ${i + 1}"></td>
       ${lanes
         .map(l => {
-          const e = h.places.find((x: any) => x.lane === l),
+          const e = h.places.find((x: SF.HeatPlace) => x.lane === l),
             on = !!h0 && h0.heat === i && h0.lane === l;
           return `<td><button type="button" class="hpcell${e ? '' : ' empty'}${on ? ' sel' : ''}${e && e.p === fp ? ' mine' : ''}" data-cell="${i}:${l}"${e ? ` data-p="${e.p}" data-color="${Rot.colorOf(e.p)}" data-short="${esc(Rot.shortOf(d, e.p))}" style="--pc:${Rot.colorOf(e.p)}"${h.locked ? ' data-lk="1"' : ''}` : ''} aria-pressed="${on}" aria-label="Heat ${i + 1}, lane ${l + 1}: ${e ? esc(Rot.nameOf(d, e.p)) : 'empty'}"${h.locked ? ' title="This heat is locked"' : ''}>${e ? esc(Rot.shortOf(d, e.p)) : '<span>empty</span>'}</button></td>`;
         })

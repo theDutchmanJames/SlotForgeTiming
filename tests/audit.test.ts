@@ -71,8 +71,8 @@ const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverI
   const LS = require('../renderer/liveshare.js');
   const mkEng = () => Eng.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, driverName: 'A', driverId: 'a' }, { lane: 1, driverName: 'B', driverId: 'b' }] });
   const base = { personal: new Map(), track: Infinity, trackName: '' }, layout = { widgets: [], laneColors: [] };
-  const stat = (id: string, eng: any) => LS.packStatic({ raceId: id, title: 't', eng, setup: {}, layout, track: { lanes: 2 }, lanes: 2, base });
-  const dyn = (id: string, eng: any, now: number) => ({ raceId: id, eng, phase: 'running', calling: false, lights: 0, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now });
+  const stat = (id: string, eng: SF.Race) => LS.packStatic({ raceId: id, title: 't', eng, setup: {}, layout, track: { lanes: 2 }, lanes: 2, base });
+  const dyn = (id: string, eng: SF.Race, now: number) => ({ raceId: id, eng, phase: 'running', calling: false, lights: 0, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now });
   const wire = (x: any) => JSON.parse(JSON.stringify(x));
   const e1 = mkEng(); e1.start(1000); const snd = LS.sender(), V = LS.viewer();
   V.feedStatic(wire(stat('R1', e1)));

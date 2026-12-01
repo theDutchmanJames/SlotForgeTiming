@@ -12,8 +12,8 @@ let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' 
 const NAMES = ['Alex', 'Sam', 'Kim', 'Lee', 'Max'];
 const entries = (n = 5) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: NAMES[i], carName: 'car' + i }));
 const SEC = { count: 4, names: ['Start', 'Hairpin', '', 'Back'] };
-const order = (r: any) => r.standings().map((x: any) => r.cars[x.index].driverName).join();
-const feed = (r: any, plan: number[][]) => { const ev: any[] = []; plan.forEach(([i, n, base]: any) => { for (let k = 1; k <= n; k++) ev.push([k * base, i]); }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([t, i]) => r.cross(i, t)); };
+const order = (r: SF.Race) => r.standings().map((x: any) => r.cars[x.index].driverName).join();
+const feed = (r: SF.Race, plan: number[][]) => { const ev: any[] = []; plan.forEach(([i, n, base]: any) => { for (let k = 1; k <= n; k++) ev.push([k * base, i]); }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([t, i]) => r.cross(i, t)); };
 // 5 laps, the race ends when the lead car finishes: Alex 5 laps; Kim, Lee and Sam 4 laps (Kim crossed first, then Lee, then Sam); Max 3 laps
 const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps: 5, endRule: 'leader', entries: entries(), sectors: SEC, ...over }); r.start(0); feed(r, [[0, 5, 10000], [2, 4, 10100], [3, 4, 10200], [1, 4, 10300], [4, 3, 10400]]); return r; };
 
@@ -40,7 +40,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
 // ---- the order of the cars that did not finish ----
 { const r = leader();
   ok('before anything is set the order is how it was: the car that finished, then the cars with 4 laps in the order they crossed the line (Kim, Lee, Sam), then Max with 3 laps', r.status === 'finished' && r.cars[0].done && !r.cars[1].done && order(r) === 'Alex,Kim,Lee,Sam,Max');
-  ok('a car that did not finish has no sector yet, and the cars start with none', r.cars.every((c: any) => c.sector === null) && r.cars.every((c: any) => c.secOrder === null));
+  ok('a car that did not finish has no sector yet, and the cars start with none', r.cars.every((c: SF.Car) => c.sector === null) && r.cars.every((c: SF.Car) => c.secOrder === null));
   ok('Sam in sector 3 goes ahead of Kim and Lee, who have the same laps and no sector', r.setSector(1, 3) === true && r.cars[1].sector === 3 && order(r) === 'Alex,Sam,Kim,Lee,Max');
   ok('...Kim in sector 2 stays ahead of Lee, who has none: a car without a sector ranks behind the cars with one', r.setSector(2, 2) && order(r) === 'Alex,Sam,Kim,Lee,Max');
   ok('...Lee in sector 2 as well: the same sector, so how they were (Kim crossed first)', r.setSector(3, 2) && order(r) === 'Alex,Sam,Kim,Lee,Max');
@@ -97,7 +97,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
 { // a race that the Race Director stops
   const r = E.createRace({ type: 'race', laps: 20, endRule: 'all', entries: entries(4), sectors: SEC }); r.start(0);
   feed(r, [[0, 6, 10000], [1, 6, 10100], [2, 5, 10200], [3, 6, 10300]]); r.stop(70000);
-  ok('a race that is stopped has no car that finished: the cars with 6 laps are in the order they crossed the line, and a sector decides between them (Lee in sector 2 goes ahead of Sam)', r.status === 'finished' && r.endedBy === 'Stopped' && r.cars.every((c: any) => !c.done) && order(r) === 'Alex,Sam,Lee,Kim'
+  ok('a race that is stopped has no car that finished: the cars with 6 laps are in the order they crossed the line, and a sector decides between them (Lee in sector 2 goes ahead of Sam)', r.status === 'finished' && r.endedBy === 'Stopped' && r.cars.every((c: SF.Car) => !c.done) && order(r) === 'Alex,Sam,Lee,Kim'
     && r.setSector(3, 2) && order(r) === 'Lee,Alex,Sam,Kim');
   ok('...a car with a sector is ahead of cars with none, a later sector ahead of an earlier one (Sam 3, Lee 2, Alex 1), the laps are the same', r.setSector(0, 1) && order(r) === 'Lee,Alex,Sam,Kim' && r.setSector(1, 3) && order(r) === 'Sam,Lee,Alex,Kim'); }
 { // a race of a set time (the cars finish after the time; stopped before the time is up, nobody has finished)
@@ -108,7 +108,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
   const r = E.createRace({ type: 'timed', duration: 0.5, entries: entries(3), sectors: SEC }); r.start(0);
   feed(r, [[0, 3, 10000], [1, 3, 10100]]); r.cross(0, 40000); r.cross(1, 40100); r.stop(41000);
   r.cross && null;
-  const done = r.cars.map((c: any) => c.done).join();
+  const done = r.cars.map((c: SF.Car) => c.done).join();
   ok('a race of a set time where two cars finished and one did not: only the car that did not finish gets a sector, the order of the others stays', done === 'true,true,false' && order(r) === 'Alex,Sam,Kim' && r.setSector(0, 2) === false && r.setSector(2, 3) === true && order(r) === 'Alex,Sam,Kim'); }
 
 // ---- a race by distance: the same distance, not the same laps ----
@@ -133,7 +133,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
     const cars = 3 + Math.floor(rnd() * 4), r = E.createRace({ type: 'race', laps: 8, endRule: 'leader', entries: entries(cars).map((e, i) => ({ ...e, driverName: 'C' + i })), sectors: SEC }); r.start(0);
     const plan = [[0, 8, 10000]]; for (let i = 1; i < cars; i++) plan.push([i, 4 + Math.floor(rnd() * 3), 10000 + Math.floor(rnd() * 900)]); feed(r, plan);
     const before = r.standings().map((x: any) => x.index);
-    r.cars.forEach((c: any, i: number) => { if (!c.done) { const s = Math.floor(rnd() * 5); r.setSector(i, s === 0 ? null : s); } });
+    r.cars.forEach((c: SF.Car, i: number) => { if (!c.done) { const s = Math.floor(rnd() * 5); r.setSector(i, s === 0 ? null : s); } });
     for (let m = 0; m < 6; m++) { const i = Math.floor(rnd() * cars); r.moveSector(i, rnd() < 0.5 ? -1 : 1); }
     const after = r.standings().map((x: any) => x.index);
     const lapsOf = (i: number) => r.lapsOf(r.cars[i]);
@@ -150,7 +150,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
   const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }, { p: 2, lane: 2 }]], points: [10, 8, 6], lanes: 3, finals: 'none', resultBy: 'points' }), ent = H.entries().map((e: any) => ({ ...e }));
   const q = E.createRace({ type: 'race', laps: 5, endRule: 'leader', entries: ent, sectors: SEC }); q.start(0);
   feed(q, [[0, 5, 10000], [1, 4, 10100], [2, 4, 10200]]);
-  const byDriver = (id: string) => q.cars.findIndex((c: any) => c.driverId === id);
+  const byDriver = (id: string) => q.cars.findIndex((c: SF.Car) => c.driverId === id);
   q.setSector(byDriver('d2'), 2); q.setSector(byDriver('d1'), 1);
   H.record(q); const rows = H.results[0].rows;
   ok('a heat holds the sector of a car that did not finish in its row, with the name of the sector, and the places follow it (Kim in sector 2 ahead of Sam in sector 1)', rows.map((r: any) => r.participant + ':' + r.pos).join() === '0:1,2:2,1:3'
@@ -164,7 +164,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
 // ---- an interrupted race comes back with the sectors ----
 { const r = leader(); r.setSector(1, 2); r.setSector(2, 2); r.moveSector(1, -1);
   const snap = r.snapshot(60000), q = E.createRace({ type: 'race', laps: 5, endRule: 'leader', entries: entries(), sectors: SEC });
-  ok('a snapshot of the race in its review keeps the sectors and the order of the Race Director, and a race made again from it has them', q.restore(snap) && q.cars.map((c: any) => c.sector).join() === r.cars.map((c: any) => c.sector).join() && order(q) === order(r) && q.cars.map((c: any) => c.secOrder).join() === r.cars.map((c: any) => c.secOrder).join()); }
+  ok('a snapshot of the race in its review keeps the sectors and the order of the Race Director, and a race made again from it has them', q.restore(snap) && q.cars.map((c: SF.Car) => c.sector).join() === r.cars.map((c: SF.Car) => c.sector).join() && order(q) === order(r) && q.cars.map((c: SF.Car) => c.secOrder).join() === r.cars.map((c: SF.Car) => c.secOrder).join()); }
 
 // ---- the other windows ----
 { const r = leader(); r.setSector(1, 3); r.setSector(2, 2); r.setSector(3, 2); r.moveSector(3, -1);
@@ -174,7 +174,7 @@ const leader = (over: any = {}) => { const r = E.createRace({ type: 'race', laps
   const st = LS.packStatic({ eng: r, base: { personal: new Map(), track: Infinity, trackName: '' } });
   let cloned = true; try { structuredClone(st); } catch { cloned = false; }
   ok('...and the sectors of the track travel in the settings of the race, so the other window works out the same order', cloned && st.cfg.sectors.count === 4 && st.cfg.sectors.names.join() === 'Start,Hairpin,,Back'
-    && (() => { const v = E.createRace({ ...st.cfg, entries: st.cfg.entries.map((e: any) => ({ ...e })) }); v.cars.forEach((c: any, i: number) => Object.assign(c, wire(got.state.cars[i]))); return order(v) === order(r) && v.sectors.count === 4; })()); }
+    && (() => { const v = E.createRace({ ...st.cfg, entries: st.cfg.entries.map((e: SF.RaceEntry) => ({ ...e })) }); v.cars.forEach((c: SF.Car, i: number) => Object.assign(c, wire(got.state.cars[i]))); return order(v) === order(r) && v.sectors.count === 4; })()); }
 
 // ---- the review ----
 { const r = leader(); const html = () => Review.html(r, {});

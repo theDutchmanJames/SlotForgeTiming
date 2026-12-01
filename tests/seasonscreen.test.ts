@@ -140,7 +140,7 @@ const nowMs = () => run('performance.now()');
   saved.length = 0; kept.snap = null;
   await openRace(SHEAT, ctrack, rows(1, 2, 3), { champ: tag(2) });
   run('state.autoFinalize = false');
-  const ci = (p: number) => eng().cars.findIndex((c: any) => c.participant === p), laneOf = (p: number) => eng().cars[ci(p)].lane;
+  const ci = (p: number) => eng().cars.findIndex((c: SF.Car) => c.participant === p), laneOf = (p: number) => eng().cars[ci(p)].lane;
   say('a heat race of the championship starts like any race of it: the standings of the rounds (Alex 43, Sam 40, Kim 33), nothing of earlier heats yet', /^1 Alex 6 4\.900 5\.150 30\.900 43 2 Sam 5 5\.000 5\.340 26\.700 40 −3 3 Kim 5 5\.100 5\.320 26\.600 33 −10$/.test(text(board('lbRow'))) && sent.stat!.prior.length === 0 && sent.stat!.past.length === 3);
   key(' '); await until(() => phase() === 'running', 5000); await wait(100);
   say('...the heat has started and nobody has done a lap: nothing is worth anything yet, the points now are the points before and the order is that of the rounds', same_(sent.dyn!.season.pts, [[0, 43, 43], [1, 40, 40], [2, 33, 33]]) && same_(sent.dyn!.season.order, [[0, 43], [1, 40], [2, 33]]));
@@ -171,7 +171,7 @@ const nowMs = () => run('performance.now()');
   saved.length = 0;
   await openRace({ ...SRACE, id: 'sp', penaltySystem: 'p1' }, ctrack, rows(1, 2, 3), { champ: tag(2) });
   key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-  { const lane = (d: number) => eng().cars.find((c: any) => c.driverId === 'd' + d).lane, idx = (d: number) => eng().cars.findIndex((c: any) => c.driverId === 'd' + d);
+  { const lane = (d: number) => eng().cars.find((c: SF.Car) => c.driverId === 'd' + d).lane, idx = (d: number) => eng().cars.findIndex((c: SF.Car) => c.driverId === 'd' + d);
     await lapOn(lane(2)); await lapOn(lane(1)); await wait(250);
     say('Sam has crossed first and Alex second: the race as it stands is Sam 65, Alex 61, Kim 48', same_(sent.dyn!.season.pts, [[0, 61, 43], [1, 65, 40], [2, 48, 33]]));
     eng().addPoints(idx(2), 3, nowMs()); await lapOn(lane(3)); await wait(250); // (Sam reaches the 3 points that disqualify; Kim does her first lap, which lets the app look at the race again)
@@ -183,11 +183,11 @@ const nowMs = () => run('performance.now()');
   store.fuelrules = [{ id: 'f2', name: 'Tiny tank', tank: 3, perLap: 2, rate: 10, empty: 'retire' }];
   await openRace({ ...SRACE, id: 'sp', fuelRules: 'f2' }, ctrack, rows(1, 2, 3), { champ: tag(2) });
   key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-  { const lane = (d: number) => eng().cars.find((c: any) => c.driverId === 'd' + d).lane;
+  { const lane = (d: number) => eng().cars.find((c: SF.Car) => c.driverId === 'd' + d).lane;
     await lapOn(lane(2)); await lapOn(lane(1)); await lapOn(lane(3)); await wait(250);
     say('everybody has done one lap (Sam first, Alex second, Kim third): the race as it stands is Sam 65, Alex 61, Kim 48', same_(sent.dyn!.season.pts, [[0, 61, 43], [1, 65, 40], [2, 48, 33]]));
     await lapOn(lane(2)); await wait(250); // (Sam's tank does not hold a second lap)
-    say('...Sam runs out of fuel and retires: nothing for his place, Alex 25 (68) and Kim 18 (51) move up, and he keeps the 40 he had', eng().cars.find((c: any) => c.driverId === 'd2').retired === true && same_(sent.dyn!.season.pts, [[0, 68, 43], [1, 40, 40], [2, 51, 33]]) && same_(sent.dyn!.season.order, [[0, 68], [2, 51], [1, 40]])); }
+    say('...Sam runs out of fuel and retires: nothing for his place, Alex 25 (68) and Kim 18 (51) move up, and he keeps the 40 he had', eng().cars.find((c: SF.Car) => c.driverId === 'd2').retired === true && same_(sent.dyn!.season.pts, [[0, 68, 43], [1, 40, 40], [2, 51, 33]]) && same_(sent.dyn!.season.order, [[0, 68], [2, 51], [1, 40]])); }
   run('state.race = null; live = null'); timers.forEach(clearInterval as any);
 
   // ---------- a heat race of teams in a championship ----------
@@ -197,9 +197,9 @@ const nowMs = () => run('performance.now()');
   { const tagT = { id: 'ch2', name: 'Team Cup', round: 1, roundId: 'r1', session: 1, sessionId: 'a1', kind: 'race', share: 100 };
     await openRace({ ...SHEAT, heats: 1, teamDriver: 'order' }, ctrack, [{ teamId: 'T1', carId: 'c1' }, { teamId: 'T2', carId: 'c2' }], { champ: tagT, byTeam: true, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }]] });
     run('state.autoFinalize = false');
-    say('a heat race of teams in a championship starts with both teams on 0 points, as the teams of the championship', sent.stat!.roster.length === 2 && sent.stat!.roster.every((x: any) => x.asTeam === true) && same_(sent.dyn!.season.pts, [[0, 0, 0], [1, 0, 0]]));
+    say('a heat race of teams in a championship starts with both teams on 0 points, as the teams of the championship', sent.stat!.roster.length === 2 && sent.stat!.roster.every((x: SF.RaceEntry) => x.asTeam === true) && same_(sent.dyn!.season.pts, [[0, 0, 0], [1, 0, 0]]));
     key(' '); await until(() => phase() === 'running', 5000); await wait(100);
-    const laneOfT = (p: number) => eng().cars.find((c: any) => c.participant === p).lane;
+    const laneOfT = (p: number) => eng().cars.find((c: SF.Car) => c.participant === p).lane;
     await lapOn(laneOfT(1)); await lapOn(laneOfT(1)); await lapOn(laneOfT(0)); await wait(250);
     say('Blue Moons are ahead with two laps, Red Bulls have one: the race as it stands is worth 25 points to the Blue Moons and 18 to the Red Bulls, and the board follows (the name is that of the driver who drives for the team: Kim for the Blue Moons, Alex for the Red Bulls)', same_(sent.dyn!.season.pts, [[0, 18, 0], [1, 25, 0]]) && same_(sent.dyn!.season.order, [[1, 25], [0, 18]]) && /^1 Kim .* 2 Alex /.test(text(board('lbAll'))) && text(viewerBoard({ countOver: 'all' })) === text(board('lbAll')));
   }
@@ -210,7 +210,7 @@ const nowMs = () => run('performance.now()');
     key(' '); await until(() => phase() === 'running', 5000); await wait(100);
     const laneOfT = (i: number) => eng().cars[i].lane;
     await lapOn(laneOfT(1)); await lapOn(laneOfT(1)); await lapOn(laneOfT(0)); await wait(250);
-    say('an Endurance Race of two teams: the teams are the participants, the one with two laps (the Blue Moons) is worth 25 points as it stands and the Red Bulls 18', sent.stat!.roster.length === 2 && sent.stat!.roster.every((x: any) => x.asTeam === true) && same_(sent.dyn!.season.pts, [[0, 18, 0], [1, 25, 0]]) && same_(sent.dyn!.season.order, [[1, 25], [0, 18]])); }
+    say('an Endurance Race of two teams: the teams are the participants, the one with two laps (the Blue Moons) is worth 25 points as it stands and the Red Bulls 18', sent.stat!.roster.length === 2 && sent.stat!.roster.every((x: SF.RaceEntry) => x.asTeam === true) && same_(sent.dyn!.season.pts, [[0, 18, 0], [1, 25, 0]]) && same_(sent.dyn!.season.order, [[1, 25], [0, 18]])); }
   run('state.race = null; live = null'); timers.forEach(clearInterval as any);
   store.championships = [CH];
 

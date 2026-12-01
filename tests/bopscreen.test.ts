@@ -163,7 +163,7 @@ const Bop_ = () => vm.runInContext('Bop', ctx), same_ = (a: any, b: any) => JSON
   say('a press on Hinder gives the car on that lane the percentage of the settings (25%) and holds it', car(0).bop === -25 && car(0).bopHold === true && car(1).bop === 0 && eng().tankOf(0) === 75);
   key(' '); await until(() => phase() === 'running', 3000); await wait(60);
   run('live.actions.bop')(1, 'help'); run('live.actions.bop')(7, 'help'); run('live.actions.bop')(0, 'dance'); run('live.actions.bop')(0, undefined);
-  say('Help gives the car +25%; a lane with no car, and a button that is not one, do nothing', car(1).bop === 25 && eng().tankOf(1) === 125 && car(0).bop === -25 && eng().events.filter((e: any) => e.type.startsWith('bop')).length === 2);
+  say('Help gives the car +25%; a lane with no car, and a button that is not one, do nothing', car(1).bop === 25 && eng().tankOf(1) === 125 && car(0).bop === -25 && eng().events.filter((e: SF.RaceEvent) => e.type.startsWith('bop')).length === 2);
   api.liveCommand({ type: 'bop', lane: 0, how: 'off' }); await wait(30);
   say('the Race Director page can press them too (the command goes to the race window): Off takes it off and holds the lane', car(0).bop === 0 && car(0).bopHold === true && eng().tankOf(0) === 100);
   api.liveCommand({ type: 'bop', lane: 0, how: 'hinder' }); await wait(30);

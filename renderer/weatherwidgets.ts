@@ -269,7 +269,7 @@ const WxWLib = (function (root: any) {
   // ---- what the widgets show ----
   const tyreInner = (code: string, opt: any, solo: boolean) => icon('tyre', Wx.cleanTyre(code), opt && opt.tyreImages, 0, solo);
   // the Tyres widget: the tyre of the car of the lane (the tyre of its Slotcar until a pit stop changes it); amber, with a word, when the car has to change
-  function tyreContent(opt: any, c: any, S: any) {
+  function tyreContent(opt: any, c: SF.Car, S: any) {
     opt = opt || {};
     const eng = S.eng,
       Wx = globalThis.Wx ? globalThis.Wx.withTyres(eng.cfg?.tyrewear?.tyres) : require!('./weather').withTyres(eng.cfg?.tyrewear?.tyres),
@@ -307,7 +307,7 @@ const WxWLib = (function (root: any) {
     return { html: show === 'text' ? text : `<span class="wxw">${icon('state', o.state, opt.stateImages, 0, false)}${text}</span>` };
   }
   // the conditions that belong to the widget now: { units, state, track, air, wind, dir } or null
-  function conditionsOf(opt: any, eng: any) {
+  function conditionsOf(opt: any, eng: SF.Race) {
     opt = opt || {};
     const cfg = eng.weather || null,
       state = eng.wxState || 'dry',

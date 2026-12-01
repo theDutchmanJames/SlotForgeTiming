@@ -16,7 +16,7 @@ const race = (rec: any, o: any = {}) => {
 };
 const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
 // one stop with no time for the tyres (changeSeconds 0): the car stops on the sensor at tb, the stop starts after the hold, the car leaves 3 s later
-const stop = (r: any, i: number, tb: number) => { r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); };
+const stop = (r: SF.Race, i: number, tb: number) => { r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); };
 const NOTIME = { changeSeconds: 0 };
 const SETS = (n: any, mode = 'car') => ({ setsMode: mode, sets: { H: 2, M: 2, S: 2, SS: 1, INT: 2, W: 2, ...n } });
 const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
@@ -40,9 +40,9 @@ const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
   ok('...the rain\'s tyre has no set: nothing else is fitted (a dry tyre would be the wrong one)', T.pickFit({ ...box, W: 0, H: 2 }, 'W', 'M', true, false) === null && same(T.pickFit({ ...box, W: 1 }, 'W', 'M', true, false), { code: 'W' })); }
 
 // ---- without a limit nothing changes ----
-{ const r = race({ ...NOTIME }); ok('no limit: no box, a car shows no sets', r.cars.every((c: any) => !c.twSets) && r.twOf(0, 0).sets === null && same(r.twTeams, {}));
+{ const r = race({ ...NOTIME }); ok('no limit: no box, a car shows no sets', r.cars.every((c: SF.Car) => !c.twSets) && r.twOf(0, 0).sets === null && same(r.twTeams, {}));
   r.cross(0, 10000); stop(r, 0, 20000); stop(r, 0, 40000); stop(r, 0, 60000);
-  ok('...a stop gives a fresh set every time, as in 1.40.0', r.cars[0].twStops === 3 && r.cars[0].twLife === 100 && r.cars[0].tyre === 'S' && !evs(r, 'tyrefresh').some((e: any) => e.asked) && !evs(r, 'tyrenone').length);
+  ok('...a stop gives a fresh set every time, as in 1.40.0', r.cars[0].twStops === 3 && r.cars[0].twLife === 100 && r.cars[0].tyre === 'S' && !evs(r, 'tyrefresh').some((e: SF.RaceEvent) => e.asked) && !evs(r, 'tyrenone').length);
   ok('...a tyre can be queued all the same, and goes on at the next stop', r.twQueue(0, 'SS', 70000) && r.cars[0].twNext === 'SS' && (stop(r, 0, 80000), r.cars[0].tyre === 'SS' && r.cars[0].tyreOwn === 'SS' && r.cars[0].twNext === '')); }
 
 // ---- sets per car ----
@@ -110,7 +110,7 @@ const wetWx = { startAt: 1, cloudyFor: 0, rainFor: 9, clearingFor: 0 };
   ok('...and the car of the other team is not touched', r.twTeams.b.S === 2 && r.twTeams.b.H === 2);
   ok('the queue of a car can not use a set that the team-mate used', r.twQueue(0, 'S', 31000) === false);
   const w = race({ ...NOTIME, ...SETS({}, 'team') }, { cars: 2, tyres: ['S', 'M'] });
-  ok('cars with no team have a box each, even when the team mode is on', w.cars.every((c: any) => c.twSets) && Object.keys(w.twTeams).length === 0 && w.cars[0].twSets.S === 1 && w.cars[1].twSets.S === 2); }
+  ok('cars with no team have a box each, even when the team mode is on', w.cars.every((c: SF.Car) => c.twSets) && Object.keys(w.twTeams).length === 0 && w.cars[0].twSets.S === 1 && w.cars[1].twSets.S === 2); }
 
 // ---- the Race Director corrects the tyre ----
 { const r = race({ ...NOTIME, ...SETS({}) });

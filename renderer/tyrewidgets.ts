@@ -377,10 +377,10 @@ const TyreWidgetsLib = (function (root: any) {
         ? `<span class="twav-team"><small>Shared by</small><b>${esc(r.teamName)}</b>${r.teamDrivers && r.teamDrivers.length ? `<small>${esc(andList(r.teamDrivers))}</small>` : ''}</span>`
         : '';
     const tyres = (r.catalog || Wx.TYRES).filter(
-        (t: any) => !(sopt(opt, 'hideNo') === true && Number(start[t.code]) === 0 && !(r.sets[t.code] > 0))
+        (t: SF.TyreDef) => !(sopt(opt, 'hideNo') === true && Number(start[t.code]) === 0 && !(r.sets[t.code] > 0))
       ),
-      zero = (t: any) => !(r.sets[t.code] > 0);
-    const pic = (t: any) =>
+      zero = (t: SF.TyreDef) => !(r.sets[t.code] > 0);
+    const pic = (t: SF.TyreDef) =>
       `<span class="twav-c${ring && t.code === r.code && lk !== 'list' ? ' on' : ''}" style="--tc:${t.color}">${Ww.icon('tyre', t.icon || t.code, opt && opt.tyreImages, 0, false)}</span>`;
     let body;
     if (lk === 'number') {
@@ -388,10 +388,10 @@ const TyreWidgetsLib = (function (root: any) {
         cnt = Math.max(0, Number(n) || 0);
       body = `<span class="twav-big"><b>${cnt}</b><span>${cnt === 1 ? 'set' : 'sets'} left</span></span>`;
     } else if (lk === 'list') {
-      body = `<span class="twav-list">${tyres.map((t: any) => `<span class="twav-row${dim && zero(t) ? ' zero' : ''}">${pic(t)}<span class="twav-nm">${esc(t.name)}</span><b>${r.sets[t.code]}</b></span>`).join('')}</span>`;
+      body = `<span class="twav-list">${tyres.map((t: SF.TyreDef) => `<span class="twav-row${dim && zero(t) ? ' zero' : ''}">${pic(t)}<span class="twav-nm">${esc(t.name)}</span><b>${r.sets[t.code]}</b></span>`).join('')}</span>`;
     } else {
       body = `<span class="twav-row2">${tyres
-        .map((t: any) => {
+        .map((t: SF.TyreDef) => {
           const n = Math.max(0, Number(r.sets[t.code]) || 0),
             tot = Math.max(n, Number(start[t.code]) || 0);
           const under =
@@ -405,7 +405,7 @@ const TyreWidgetsLib = (function (root: any) {
     return { html: `<span class="twav${team ? ' withteam' : ''}">${team}${body}</span>` };
   }
   // the content for the car of a lane: the sets of its box (the box of the team when the sets are shared)
-  function setsContent(opt: any, c: any, S: any, t: number) {
+  function setsContent(opt: any, c: SF.Car, S: any, t: number) {
     const eng = S && S.eng;
     if (!eng || !eng.tyrewear || !c) return { html: '–' };
     return setsRowHtml(Tw.view(eng, [c.lane], t).rows[0], opt);

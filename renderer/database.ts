@@ -104,7 +104,7 @@ function openForm(e: any, item?: any, preset?: any) {
     cfails = Array.isArray(item && item.failures) ? item.failures.map((x: any) => ({ ...x })) : item ? [] : dmDef.failures;
   let tt = TyreWear.Temperature.clean(
       item?.temperature,
-      Wx.withTyres(item?.tyres).TYRES.map((x: any) => x.code)
+      Wx.withTyres(item?.tyres).TYRES.map((x: SF.TyreDef) => x.code)
     ),
     ttSelected = 'M';
   let twt = TyreWear.cleanTyres(item && item.tyres),
@@ -1538,7 +1538,7 @@ function openForm(e: any, item?: any, preset?: any) {
       if (f.type === 'tyretemperature') {
         built[f.key] = TyreWear.Temperature.clean(
           tt,
-          Wx.withTyres(twt).TYRES.map((x: any) => x.code)
+          Wx.withTyres(twt).TYRES.map((x: SF.TyreDef) => x.code)
         );
         continue;
       }

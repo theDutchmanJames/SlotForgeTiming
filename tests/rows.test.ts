@@ -8,7 +8,7 @@ const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i,
 const eng = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: { on: true, mode: 'every', every: 5, seconds: 5, dq: 0, types: [] }, entries: people }); eng.start(0);
 [5000, 10200].forEach(t => eng.cross(0, t)); [6000].forEach(t => eng.cross(1, t));
 const S = (over: any = {}) => { const st = eng.standings(); return { eng, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
-  carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), ...over }; };
+  carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), ...over }; };
 
 // the starting design
 const D = Rows.defaultDesign();
@@ -50,7 +50,7 @@ ok('row colours and every second row', col.includes('background:#101010') && col
 ok('your own state colours', Rows.html({ ...D, leaderBg: '#00ff00', leaderText: '#000000' }, S()).includes('background:#00ff00'));
 const own = { ...D, states: false, widgets: [{ ...D.widgets[2], bgColor: '#abcdef', textColor: '#123456' }] };
 ok('a widget\'s own colour is used in its cell', Rows.html(own, S()).includes('color:#123456;background:#abcdef'));
-ok('row cell keeps its surface while the shared row highlight pulses', !Rows.html({ ...D, widgets: [Wd.newWidget('laptime', 0, 0, 0)] }, S({ flashOf: (c: any) => (c === eng.cars[0] ? { at: 11000, time: 5200, kind: 'record' } : null) })).includes('background:#ffc400'));
+ok('row cell keeps its surface while the shared row highlight pulses', !Rows.html({ ...D, widgets: [Wd.newWidget('laptime', 0, 0, 0)] }, S({ flashOf: (c: SF.Car) => (c === eng.cars[0] ? { at: 11000, time: 5200, kind: 'record' } : null) })).includes('background:#ffc400'));
 
 // widgets that are not per driver are left out
 ok('only driver widgets can be cells', !Rows.html({ ...D, widgets: [Wd.newWidget('clock', null, 0, 0), D.widgets[0]] }, S()).includes('00:'));
@@ -171,7 +171,7 @@ ok('...more drivers than there are sample names still show something in every ce
   const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', minLap: 100, penalty: { on: true, mode: 'every', every: 5, seconds: 5, dq: 0, types: [] }, entries: people }); e2.start(0);
   [5000, 10000].forEach(t => e2.cross(0, t)); e2.cross(1, 4000); [6000, 9000].forEach(t => e2.cross(2, t)); e2.addPoints(1, 3, 9500);
   const S2 = (over: any = {}) => { const st = e2.standings(); return { eng: e2, now: 12000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, standings: () => st,
-    carByLane: (l: number) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), rowDesigns: [{ id: 'R1', name: 'Mine', ...D }], ...over }; };
+    carByLane: (l: number) => e2.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), rowDesigns: [{ id: 'R1', name: 'Mine', ...D }], ...over }; };
   const board = (opt: any, over?: any) => T.content({ type: 'leaderboard', opt }, S2(over)).html;
   const order = (h: any) => ['Alex', 'Sam', 'Kim'].map(n => [n, h.indexOf('>' + n + '<')]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]).join(' ');
   const classic = (opt: any) => order(board(opt)), design = (opt: any) => order(board({ design: 'R1', ...opt }));

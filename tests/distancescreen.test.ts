@@ -15,8 +15,8 @@ const syncParts = (html: any) => parts.forEach(id => {
 const mk = (id?: any) => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; if (id === 'setupmgr' && k === 'innerHTML') syncParts(String(v)); return true; } });
 const els = {};
-const keyListeners = new Set(); const document: any = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
+const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => (els as any)[id] || ((els as any)[id] = mk(id)), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av1' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -29,7 +29,7 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(s)); sent.dyn = null; sent.last = null; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(d)); sent.last = m; sent.log.push(m); sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: any, l: any) => { saved.push([s, l]); },
   add: async (e: any, item: any) => { const row = { ...item, id: 'N' + (store[e].length + 1) }; store[e].push(row); writes.push(['add', e, JSON.parse(JSON.stringify(item))]); return row; },
   update: async (e: any, id: any, p: any) => { writes.push(['update', e, id, JSON.parse(JSON.stringify(p))]); const r = store[e].find((x: any) => x.id === id); Object.assign(r, p); return r; },
@@ -42,37 +42,37 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) 
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: any[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const timers = new Set(); // (every timer of the app: a race that is dropped by the test, without finishing, would keep its timer)
-const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval: (f: any, ms: any) => { const t = setInterval(f, ms); timers.add(t); return t; }, clearInterval, performance });
+const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval: (f: any, ms: number) => { const t = setInterval(f, ms); timers.add(t); return t; }, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any) => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
+const run = (s: string) => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: any, c: any) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.autoFinalize = true; state.race=${JSON.stringify({ setup, track, rows: r, ...extra })}; state.tab='race'`); await run('render()'); await wait(30); };
-const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const eng = () => run('live.engine()'), same_ = (a: number[] | number[][], b: number[] | number[][]) => JSON.stringify(a) === JSON.stringify(b);
 const nowMs = () => run('performance.now()');
 
-const events = (type: any) => eng().events.filter((e: any) => e.type === type);
-const lookOf0 = (i: any) => eng().enLook(i, nowMs());
+const events = (type: string) => eng().events.filter((e: SF.RaceEvent) => e.type === type);
+const lookOf0 = (i: number) => eng().enLook(i, nowMs());
 
 
 (async () => {
   await wait(50); ctx.__sent = sent;
   const meas = { id: 'dt', name: 'Long track', lanes: 2, length: 10.5, laneModifier: 'measured', laneLengths: '10, 10.5' }; // lanes of 10 m and 10.5 m
   store.tracks = [meas, { id: 'dn', name: 'No length', lanes: 2 }];
-  const wd = (id: any, type: any, lane: any, i: any, opt: any = {}) => ({ ...JSON.parse(run(`JSON.stringify(Widgets.newWidget('${type}', ${lane}, 10, ${10 + 70 * i}))`)), id, opt });
+  const wd = (id: string, type: string, lane: number | null, i: number, opt: any = {}) => ({ ...JSON.parse(run(`JSON.stringify(Widgets.newWidget('${type}', ${lane}, 10, ${10 + 70 * i}))`)), id, opt });
   const layout = { ...JSON.parse(run('JSON.stringify(Widgets.defaultLayout())')), id: 'DL', name: 'Distance layout' };
   layout.widgets = [0, 1].flatMap(lane => [wd('dx' + lane, 'distance', lane, 0, { update: 'exact', decimals: '1' }), wd('ds' + lane, 'distance', lane, 1, {}), wd('dl' + lane, 'distleft', lane, 2, { update: 'exact', decimals: '1' }), wd('lt' + lane, 'lapstogo', lane, 3, {})])
     .concat([wd('rl', 'racelaps', null, 8), wd('inf', 'info', null, 9)]);
   store.layouts = [layout];
   const dsetup = (over?: any) => ({ id: 'ds1', name: 'Sprint', sessionType: 'race', raceBy: 'distance', distance: 52, endRule: 'all', layout: 'DL', ...over });
-  const lapOn = async (lane: any) => { key(String(lane + 1)); await wait(60); };
+  const lapOn = async (lane: number) => { key(String(lane + 1)); await wait(60); };
   const html = () => E('racehost').innerHTML;
-  const show = (id: any) => run('live.nodes').find((n: any) => n.w.id === id).val.innerHTML;
+  const show = (id: string) => run('live.nodes').find((n: any) => n.w.id === id).val.innerHTML;
 
   // ---------- the Home tab ----------
   {
@@ -129,7 +129,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     const host = document.createElement('div'); await run('LiveView.mount')(host, {}); await wait(50);
     const cellsOf = (...keys: any[]) => `{ cols: ${keys.length}, rows: 1, boards: [${keys.map((k, i) => `{ c: ${i + 1}, r: 1, w: 1, h: 1, opt: { cell: '${k}', label: true } }`).join(',')}] }`;
     run('state.settings.driverGrid = ' + cellsOf('distance', 'distleft', 'lapstogo')); run('LiveView.go')('driver');
-    const h = () => E('lv-dstats').innerHTML, v = (k: any) => (new RegExp(`data-cell="${k}"[^>]*><span[^>]*>[^<]*</span><strong>([^<]*)</strong>`).exec(h()) || [])[1], quiet = () => (h().match(/lv-dg quiet/g) || []).length;
+    const h = () => E('lv-dstats').innerHTML, v = (k: string) => (new RegExp(`data-cell="${k}"[^>]*><span[^>]*>[^<]*</span><strong>([^<]*)</strong>`).exec(h()) || [])[1], quiet = () => (h().match(/lv-dg quiet/g) || []).length;
     say('the Driver stats page of a race by distance on a track with lane lengths has the distance driven, the distance to go and the laps to go of the lane (lane 1: a lap of its 6 driven, 5 to go)', /^\d+(\.\d)? m$/.test(v('distance')) && parseFloat(v('distance')) >= 10 && /^\d+(\.\d)? m$/.test(v('distleft')) && parseFloat(v('distleft')) <= 50.5 && v('lapstogo') === '5' && quiet() === 0);
     run('LiveView.unmount')(); key('s'); await wait(30); run('state.race = null; live = null');
     await openRace({ id: 'nl', name: 'Laps', sessionType: 'race', laps: 5, layout: 'DL' }, store.tracks[1], rows(1, 2));
@@ -144,25 +144,25 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
 
   // ---------- heats by distance: the lane of the car in the heat decides its laps ----------
   await openRace({ ...dsetup(), sessionType: 'heats', heatBy: 'distance', heatPlan: 'manual', heats: 1, resultBy: 'time' }, meas, rows(1, 2));
-  say('a heat race by distance: the heat is a race by distance, every car with the laps of its lane (whichever lane the plan gives it: lane 1 6 laps, lane 2 5 laps), and the header says the distance of a heat', eng().type === 'race' && eng().cars.length === 2 && eng().cars.every((c: any) => eng().limitOf(c) === (c.lane === 0 ? 6 : 5)) && new Set(eng().cars.map((c: any) => c.lane)).size === 2 && html().includes('1 heats, each 52 m'));
+  say('a heat race by distance: the heat is a race by distance, every car with the laps of its lane (whichever lane the plan gives it: lane 1 6 laps, lane 2 5 laps), and the header says the distance of a heat', eng().type === 'race' && eng().cars.length === 2 && eng().cars.every((c: SF.Car) => eng().limitOf(c) === (c.lane === 0 ? 6 : 5)) && new Set(eng().cars.map((c: SF.Car) => c.lane)).size === 2 && html().includes('1 heats, each 52 m'));
   run('state.race = null; live = null');
 
   // ---------- the final of a heat race by distance has a distance of its own ----------
   await openRace({ ...dsetup(), sessionType: 'heats', heatBy: 'distance', heatPlan: 'manual', heats: 1, finals: 'a', finalDistance: 30, resultBy: 'time' }, meas, rows(1, 2));
-  const heatLimits = eng().cars.map((c: any) => [c.lane, eng().limitOf(c)]).sort((a: any, b: any) => a[0] - b[0]);
+  const heatLimits = eng().cars.map((c: SF.Car) => [c.lane, eng().limitOf(c)]).sort((a: number[], b: number[]) => a[0] - b[0]);
   say('the heat drives the distance of the setup (52 m: 6 laps on lane 1, 5 laps on lane 2)', same_(heatLimits, [[0, 6], [1, 5]]) && eng().distance.distance === 52);
   key(' '); await until(() => phase() === 'running', 5000); await wait(60);
   for (let n = 0; n < 8; n++) for (const c of eng().cars) if (!c.done) { key(String(c.lane + 1)); await wait(60); }
   await until(() => phase() !== 'running', 5000); await wait(100);
   say('...and the race waits for the final when the heat is over', phase() === 'between');
   say('the final A is a race by distance of its own length: 30 m, so 3 laps on lane 1 (30 m) and 3 laps on lane 2 (31.5 m)', run("live.pickAction('random')") === true && (key(' '), await until(() => phase() === 'running', 5000), eng().distance.distance === 30
-    && same_(eng().cars.map((c: any) => [c.lane, eng().limitOf(c)]).sort((a: any, b: any) => a[0] - b[0]), [[0, 3], [1, 3]]) && same_(eng().distance.lanes.map((l: any) => l.asked), [30, 30])));
+    && same_(eng().cars.map((c: SF.Car) => [c.lane, eng().limitOf(c)]).sort((a: number[], b: number[]) => a[0] - b[0]), [[0, 3], [1, 3]]) && same_(eng().distance.lanes.map((l: any) => l.asked), [30, 30])));
   run('state.race = null; live = null');
 
   // ---------- an Endurance Race by distance ----------
   store.teams = [{ id: 'T1', name: 'Red Bulls', drivers: ['d1', 'd2'] }, { id: 'T2', name: 'Blue Moons', drivers: ['d3', 'd4'] }];
   await openRace({ id: 'es1', name: 'Day race', sessionType: 'endurance', enduranceBy: 'distance', distance: 104, distanceMode: 'same', endRule: 'all', swapUnit: 'laps', swapMode: 'every', swapEvery: 5, layout: 'DL' }, meas, [{ teamId: 'T1', carId: 'c1', driverId: 'd1' }, { teamId: 'T2', carId: 'c2', driverId: 'd3' }]);
-  say('an Endurance Race set to a distance is a race by distance with swaps: 11 laps on lane 1 (110 m), 10 laps on lane 2 (105 m); the swap rules are there too', !!eng().distance && eng().limitOf(eng().cars[0]) === 11 && eng().limitOf(eng().cars[1]) === 10 && !!eng().endurance && eng().cars.every((c: any) => c.en) && html().includes('104 m'));
+  say('an Endurance Race set to a distance is a race by distance with swaps: 11 laps on lane 1 (110 m), 10 laps on lane 2 (105 m); the swap rules are there too', !!eng().distance && eng().limitOf(eng().cars[0]) === 11 && eng().limitOf(eng().cars[1]) === 10 && !!eng().endurance && eng().cars.every((c: SF.Car) => c.en) && html().includes('104 m'));
   run('state.race = null; live = null'); timers.forEach(clearInterval as any); // (a race that is not finished has its timer running)
 
   // ---------- an Endurance Race with the swaps counted in distance (1.35.1) ----------
@@ -193,7 +193,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
 
     const n0 = saved.length;
     await openRace(ssetup(), meas, [{ teamId: 'T1', carId: 'c1', driverId: 'd1' }, { teamId: 'T2', carId: 'c2', driverId: 'd3' }]);
-    say('the race has the swaps in distance: the rules are in metres, every car knows the length of its lane, and the race header says the swaps', eng().endurance.unit === 'distance' && eng().endurance.every === 20 && eng().endurance.where === 'line' && same_(eng().cfg.laneLengths, [10, 10.5]) && eng().cars.every((c: any) => c.en) && html().includes('6 laps, a swap every 20 m at the line'));
+    say('the race has the swaps in distance: the rules are in metres, every car knows the length of its lane, and the race header says the swaps', eng().endurance.unit === 'distance' && eng().endurance.every === 20 && eng().endurance.where === 'line' && same_(eng().cfg.laneLengths, [10, 10.5]) && eng().cars.every((c: SF.Car) => c.en) && html().includes('6 laps, a swap every 20 m at the line'));
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
     say('...nothing is driven, so the Swap Timer counts the whole 20 m and the Swap Signal is quiet', show('st0') === 'Swap in 20 m' && show('sg0') === '' && show('sg1') === '' && show('cd0').includes('Alex'));
     await lapOn(0); await lapOn(1);
@@ -208,7 +208,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     await lapOn(1); await lapOn(1); // lane 2 has driven 3 laps (31.5 m): Kim swaps for Lee, who drives 2 laps (21 m), then Kim drives the last lap (10.5 m)
     api.liveCommand({ type: 'swap', lane: 1 }); await wait(80);
     await lapOn(1); await lapOn(1);
-    say('...a stint of 2 laps of 10.5 m is 21 m, and the swap of the other lane was made at 31.5 m', eng().cars[1].driverName === 'Lee' && lookOf0(1).stintM === 21 && events('swapdone').filter((e: any) => e.car === 1)[0].stintM === 31.5);
+    say('...a stint of 2 laps of 10.5 m is 21 m, and the swap of the other lane was made at 31.5 m', eng().cars[1].driverName === 'Lee' && lookOf0(1).stintM === 21 && events('swapdone').filter((e: SF.RaceEvent) => e.car === 1)[0].stintM === 31.5);
     api.liveCommand({ type: 'swap', lane: 1 }); await wait(80);
     await lapOn(1);
     await until(() => phase() === 'finished', 5000); await wait(150);
@@ -241,7 +241,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     for (let n = 0; n < 2; n++) await lapOn(0);
     for (let n = 0; n < 4; n++) await lapOn(1);
     await until(() => phase() === 'between', 6000);
-    say('...the heat ends, the next heat starts from nothing (the distance of the new cars is 0)', phase() === 'between' && eng().cars.every((c: any) => c.en && c.en.stints.length === 1));
+    say('...the heat ends, the next heat starts from nothing (the distance of the new cars is 0)', phase() === 'between' && eng().cars.every((c: SF.Car) => c.en && c.en.stints.length === 1));
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
     for (let n = 0; n < 4; n++) { await lapOn(0); await lapOn(1); }
     await until(() => phase() === 'finished', 6000); await wait(150);
@@ -259,7 +259,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     say('...the Race Laps widget has no laps to count down, and the Race Info widget no laps left', !/\/20/.test(show('rl')) && !/laps? left/.test(show('inf')));
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
     await lapOn(0); await lapOn(0); await lapOn(1);
-    say('while the time runs nobody has finished, whatever the laps', !eng().cars.some((c: any) => c.done) && !eng().timeUp);
+    say('while the time runs nobody has finished, whatever the laps', !eng().cars.some((c: SF.Car) => c.done) && !eng().timeUp);
     await until(() => eng().timeUp, 8000);
     say('when the time is up the race goes on until every car has crossed the line', eng().timeUp === true && phase() === 'running');
     await lapOn(0); await lapOn(1);
@@ -361,7 +361,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     saved.length = 0;
     await openRace(hsetup(), meas, rows(1, 2));
     say('a heat of a time counted by distance on the race screen says above the result how it counts', html().includes('the furthest total distance wins; with the same distance the lowest total time wins'));
-    const inLane = (n: any) => eng().cars.find((c: any) => c.lane === n).driverId; // (who races in which lane of the heat is shuffled)
+    const inLane = (n: number) => eng().cars.find((c: SF.Car) => c.lane === n).driverId; // (who races in which lane of the heat is shuffled)
     const l1 = inLane(0), l2 = inLane(1);
     await drive();
     const ss = saved[0] && saved[0][0], o = ss && ss.standings;
@@ -378,7 +378,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
 
     saved.length = 0;
     await openRace(hsetup({ compareBy: 'laps' }), meas, rows(1, 2));
-    const m1 = eng().cars.find((c: any) => c.lane === 0).driverId, m2 = eng().cars.find((c: any) => c.lane === 1).driverId;
+    const m1 = eng().cars.find((c: SF.Car) => c.lane === 0).driverId, m2 = eng().cars.find((c: SF.Car) => c.lane === 1).driverId;
     await drive();
     const sl = saved[0] && saved[0][0], ol = sl && sl.standings;
     say('compared by laps the same heat is won by the lowest time with the same laps: lane 1 crossed first every time, and the result says laps and time', !!sl && ol.map((x: any) => x.driverId + ':' + x.laps).join() === m1 + ':3,' + m2 + ':3' && ol[0].score === 3 && !ol[0].measure && /3 laps · \d/.test(E('overall').innerHTML));
@@ -410,8 +410,8 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     const stk = { id: 'sx', name: 'Sector track', lanes: 3, length: 10, sectors: 4, sectorNames: 'Start,Hairpin,,Back' };
     const ssetup: (...args: any[]) => any = over => ({ id: 'sec1', name: 'Sectors', sessionType: 'race', raceBy: 'laps', laps: 3, endRule: 'leader', layout: 'DL', ...over });
     const review = () => E('review').innerHTML;
-    const choose = (car: any, value: any) => E('review').onchange({ target: { closest: () => ({ dataset: { rvs: String(car) }, value: String(value) }) } });
-    const click = (rv: any, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
+    const choose = (car: number, value: number) => E('review').onchange({ target: { closest: () => ({ dataset: { rvs: String(car) }, value: String(value) }) } });
+    const click = (rv: string, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
     saved.length = 0;
     await openRace(ssetup(), stk, rows(1, 2, 3));
     say('a race on a track with sectors gets them in its settings (the track has 4, the third without a name)', eng().sectors && eng().sectors.count === 4 && eng().sectors.names.join() === 'Start,Hairpin,,Back');
@@ -419,7 +419,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
     await lapOn(0); await lapOn(1); await lapOn(2); await lapOn(0); await lapOn(1); await lapOn(2); await lapOn(0);
     await until(() => phase() === 'review', 6000); await wait(100);
-    const who = (i: any) => eng().cars[i].driverName;
+    const who = (i: number) => eng().cars[i].driverName;
     say('the lead car finished the 3 laps and the others did not: the review is open, and only the cars that did not finish have the choice of a sector', phase() === 'review' && eng().cars[0].done && !eng().cars[1].done && !eng().cars[2].done && !review().includes('data-rvs="0"') && review().includes('data-rvs="1"') && review().includes('data-rvs="2"') && review().includes('Sector 2 \u00b7 Hairpin'));
     say('...with no sector chosen the second car to cross the line (lane 2) is second, as it always was', eng().standings().map((x: any) => x.index).join() === '0,1,2');
     choose(2, 3);
@@ -458,15 +458,15 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     const Dz = JSON.parse(run('JSON.stringify(Rows.defaultDesign())'));
     store.rowdesigns = [{ ...Dz, id: 'rd', name: 'Overall row', widgets: ['position', 'name', 'lap', 'bestlap', 'avglap', 'totaltime', 'gap'].map((t, i) => { const w = JSON.parse(run(`JSON.stringify(Widgets.newWidget('${t}', 0, ${10 + i * 100}, 5))`)); w.w = 95; w.h = 60; w.showTitle = false; return w; }) }];
     store.rowdesigns.push({ ...Dz, id: 'rdd', name: 'Overall distance', widgets: ['name', 'distance'].map((t, i) => { const w = JSON.parse(run(`JSON.stringify(Widgets.newWidget('${t}', 0, ${10 + i * 100}, 5))`)); w.w = 95; w.h = 60; w.showTitle = false; return w; }) });
-    const lb = (id: any, opt: any) => ({ ...JSON.parse(run("JSON.stringify(Widgets.newWidget('leaderboard', null, 10, 10))")), id, opt });
+    const lb = (id: string, opt: any) => ({ ...JSON.parse(run("JSON.stringify(Widgets.newWidget('leaderboard', null, 10, 10))")), id, opt });
     store.layouts = [{ ...layout, id: 'OV', name: 'Overall boards', widgets: [lb('lbAll', { countOver: 'all' }), lb('lbRow', { countOver: 'all', design: 'rd' }), lb('lbHeat', {}), lb('lbRowHeat', { design: 'rd' }), lb('lbDist', { countOver: 'all', design: 'rdd' })] }];
     const ptrack = { id: 'plain', name: 'Plain track', lanes: 2, length: 10, laneModifier: 'measured', laneLengths: '10, 12' };
     const oset = (over?: any) => ({ id: 'hov', name: 'Overall heats', sessionType: 'heats', heatBy: 'laps', laps: 2, heatPlan: 'manual', heats: 2, resultBy: 'laps', layout: 'OV', ...over });
-    const board = (id: any) => run('live.nodes').find((n: any) => n.w.id === id).val.innerHTML;
+    const board = (id: string) => run('live.nodes').find((n: any) => n.w.id === id).val.innerHTML;
     const text = (h: any) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     // the total time of a car that is on track runs on with the clock, so two screens drawn a moment apart can differ in that column only
-    const noTotal = (t: any) => t.replace(/(\d+ \S+ \d+ (?:[\d.]+|\u2013) (?:[\d.]+|\u2013)) [\d.]+/g, '$1 T');
-    const click = (rv: any, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
+    const noTotal = (t: string) => t.replace(/(\d+ \S+ \d+ (?:[\d.]+|\u2013) (?:[\d.]+|\u2013)) [\d.]+/g, '$1 T');
+    const click = (rv: string, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
     const viewerBoard = (opt: any, _extra?: any) => run(`(() => { const v = LiveShare.viewer(); v.feedStatic(${JSON.stringify(sent.stat)}); v.feedDynamic(${JSON.stringify(sent.dyn)}, performance.now()); const S = v.shared(performance.now()); return Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(opt)} }, { ...S, rowDesigns: ${JSON.stringify(store.rowdesigns)} }).html; })()`);
     kept.snap = null;
     await openRace(oset(), ptrack, rows(1, 2, 3));
@@ -474,17 +474,17 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     say('before the start the overall board lists every driver of the race, the heat board only the two cars of the first heat', ['Alex', 'Sam', 'Kim'].every(n => text(board('lbAll')).includes(n)) && !text(board('lbHeat')).includes(eng().cars.length === 2 ? ['Alex', 'Sam', 'Kim'].find(n => !eng().cars.some((c: any) => c.driverName === n)) : 'xx'));
     say('...the static part of the live link carries who is who (3 drivers), and nothing from earlier heats yet', sent.stat!.roster.length === 3 && sent.stat!.roster[1].driverName === 'Sam' && Array.isArray(sent.stat!.prior) && sent.stat!.prior.length === 0);
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-    const ln = (i: any) => eng().cars[i].lane, nm = (i: any) => eng().cars[i].driverName, out1 = [0, 1, 2].map(i => ['Alex', 'Sam', 'Kim'][i]).filter(n => !eng().cars.some((c: any) => c.driverName === n))[0];
+    const ln = (i: number) => eng().cars[i].lane, nm = (i: number) => eng().cars[i].driverName, out1 = [0, 1, 2].map(i => ['Alex', 'Sam', 'Kim'][i]).filter(n => !eng().cars.some((c: SF.Car) => c.driverName === n))[0];
     await lapOn(ln(0)); await lapOn(ln(1)); await lapOn(ln(0)); await lapOn(ln(1));
     await until(() => phase() === 'review', 6000); await wait(100);
     say('heat 1 is over and waits in the review: the overall board has all three drivers, the two who raced with 2 laps and the one who did not at the bottom, 2 laps behind', text(board('lbAll')).includes(out1) && text(board('lbAll')).endsWith('+2 laps') && text(board('lbAll')).indexOf(out1) > text(board('lbAll')).indexOf(nm(0)) && text(board('lbAll')).indexOf(out1) > text(board('lbAll')).indexOf(nm(1)));
     say('...the same drivers in a row design: place, name, laps, best lap, average lap, total time and the gap', /^1 \S+ 2 [\d.]+ [\d.]+ [\d.]+ 2 \S+ 2 [\d.]+ [\d.]+ [\d.]+ 3 \S+ 0 – – – \+2 laps$/.test(text(board('lbRow'))));
     say('...and the boards that are not set to count over all heats show the two cars of the heat only', !text(board('lbHeat')).includes(out1) && !text(board('lbRowHeat')).includes(out1));
     eng().adjust(1, { laps: 1 }); // (the Race Director gives the second car a lap in the review: 3 laps count)
-    const lens = [10, 12], exp = eng().cars.map((c: any, i: any) => (c.laps.length + (i === 1 ? 1 : 0)) * lens[c.lane]); // (the metres that count: the laps times the length of the lane each car drove in; the heat plan is drawn by chance, so the lanes are read from the cars)
+    const lens = [10, 12], exp = eng().cars.map((c: SF.Car, i: number) => (c.laps.length + (i === 1 ? 1 : 0)) * lens[c.lane]); // (the metres that count: the laps times the length of the lane each car drove in; the heat plan is drawn by chance, so the lanes are read from the cars)
     click('finalize', {}); await until(() => phase() === 'between', 5000); await wait(250);
     say('heat 1 is finalized: the next heat gets the roster and what heat 1 left behind (both drivers, with 2 laps and 3 laps (a lap was added in the review), 2 valid lap times each and their best lap)', sent.stat!.roster.length === 3 && sent.stat!.prior.length === 2 && sent.stat!.prior.map((x: any) => x.laps).sort().join() === '2,3' && sent.stat!.prior.every((x: any) => x.valid.length === 2 && x.best > 0 && x.pts === 0));
-    say('...what was left behind is rounded to milliseconds (the best lap and every lap time), and a heat by laps on a track with lane lengths has its metres (the laps that count times the length of the lane each car drove in)', sent.stat!.prior.every((x: any) => x.best === Math.round(x.best * 1000) / 1000 && x.valid.every((t: any) => t === Math.round(t * 1000) / 1000)) && sent.stat!.prior.map((x: any) => x.dist).sort((a: any, b: any) => a - b).join() === [...exp].sort((a, b) => a - b).join() && exp[0] !== exp[1]);
+    say('...what was left behind is rounded to milliseconds (the best lap and every lap time), and a heat by laps on a track with lane lengths has its metres (the laps that count times the length of the lane each car drove in)', sent.stat!.prior.every((x: any) => x.best === Math.round(x.best * 1000) / 1000 && x.valid.every((t: number) => t === Math.round(t * 1000) / 1000)) && sent.stat!.prior.map((x: any) => x.dist).sort((a: number, b: number) => a - b).join() === [...exp].sort((a, b) => a - b).join() && exp[0] !== exp[1]);
     say('...the board between the heats is the one of the end of the heat: the same drivers in the same places with what they drove (the driver who did not race at the bottom, on the grid of heat 2 with nothing driven yet)', /^1 \S+ 3 [\d.]+ [\d.]+ [\d.]+ 2 \S+ 2 [\d.]+ [\d.]+ [\d.]+ \+1 lap 3 \S+ 0 \u2013 \u2013 0\.000 \+3 laps$/.test(text(board('lbRow'))));
     say('...a board with the distance adds up the metres of the two who raced (the car with the lap added first), nothing yet for the one who did not', new RegExp('^\\S+ ' + exp[1] + ' m \\S+ ' + exp[0] + ' m \\S+ 0 m$').test(text(board('lbDist'))));
     say('...the lap times that count are what the average and the median are made of: they are those of the cars of heat 1, in milliseconds', (() => { const m = new Map(sent.stat!.prior.map((x: any) => [x.p, x.valid])); return [...m.values()].every((v: any) => v.every((t: any) => t > 0 && t < 5000)); })());
@@ -493,7 +493,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     key(' '); await until(() => phase() === 'running', 8000); await wait(60);
     await lapOn(ln(0)); await wait(60);
     const dyn = sent.dyn!.heat;
-    say('in heat 2 the order is that of the standing including the heat that runs: the live link carries it (a lap of the first car in heat 2 is counted at once)', Array.isArray(dyn.order) && dyn.order.length === 3 && dyn.ovBy === 'laps' && dyn.order.every((x: any) => x[1] === null || Number.isFinite(x[1])));
+    say('in heat 2 the order is that of the standing including the heat that runs: the live link carries it (a lap of the first car in heat 2 is counted at once)', Array.isArray(dyn.order) && dyn.order.length === 3 && dyn.ovBy === 'laps' && dyn.order.every((x: number[]) => x[1] === null || Number.isFinite(x[1])));
     say('...the driver who raced heat 1 and has a lap in heat 2 now leads or follows with 3 laps, the others have their laps; the board and the live link agree', (() => { const t = text(board('lbAll')); return /3/.test(t) && t.split('+').length >= 2; })());
     say('another screen draws the same overall board from what the live link carries, classic and row design', viewerBoard({ countOver: 'all' }) === board('lbAll') && noTotal(text(viewerBoard({ countOver: 'all', design: 'rd' }))) === noTotal(text(board('lbRow'))));
     say('...and without the setting it draws the heat only, as before', viewerBoard({}) === board('lbHeat'));
@@ -502,7 +502,7 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     saved.length = 0;
     await openRace(oset({ id: 'hdt', name: 'Overall distance heats', heatBy: 'time', duration: 0.1, compareBy: 'distance', resultByTime: 'lapstime', resultBy: 'laps' }), { id: 'two', name: 'Two lengths', lanes: 2, length: 10, laneModifier: 'measured', laneLengths: '10, 14' }, rows(1, 2, 3));
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-    const pOf = (lane: any) => eng().cars.find((c: any) => c.lane === lane).participant;
+    const pOf = (lane: number) => eng().cars.find((c: SF.Car) => c.lane === lane).participant;
     await lapOn(0); await lapOn(0); await lapOn(0); await lapOn(0); await lapOn(1); await lapOn(1); await lapOn(1); await wait(150);
     say('heats of a time that compare by distance: the order is in metres (42 m on the lane of 14 m before 40 m on the lane of 10 m, though it has fewer laps), and the gap is told in metres', sent.dyn!.heat.ovBy === 'distance' && sent.dyn!.heat.order[0][0] === pOf(1) && sent.dyn!.heat.order[0][1] === 42 && sent.dyn!.heat.order[1][0] === pOf(0) && sent.dyn!.heat.order[1][1] === 40);
     run('state.race = null; live = null'); timers.forEach(clearInterval as any);
@@ -514,9 +514,9 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
     await lapOn(ln(0)); await lapOn(ln(1)); await lapOn(ln(0)); await lapOn(ln(1));
     await until(() => phase() === 'review', 6000); await wait(100);
-    say('heats scored by points: the order counts the places of the heat that runs now (10 and 8 points, the driver who is not racing 0), and it says that it counts points', sent.dyn!.heat.ovBy === 'points' && sent.dyn!.heat.order.map((x: any) => x[1]).join() === '10,8,0');
+    say('heats scored by points: the order counts the places of the heat that runs now (10 and 8 points, the driver who is not racing 0), and it says that it counts points', sent.dyn!.heat.ovBy === 'points' && sent.dyn!.heat.order.map((x: number[]) => x[1]).join() === '10,8,0');
     click('finalize', {}); await until(() => phase() === 'between', 5000); await wait(250);
-    say('...between the heats the points are those of the heat that is done (10, 8 and 0), not those of the heat that is next', sent.dyn!.heat.order.map((x: any) => x[1]).join() === '10,8,0');
+    say('...between the heats the points are those of the heat that is done (10, 8 and 0), not those of the heat that is next', sent.dyn!.heat.order.map((x: number[]) => x[1]).join() === '10,8,0');
     say('...a track without lane lengths has no metres: the heats left behind tell none, and the Distance column is a dash for everybody', sent.stat!.prior.length === 2 && sent.stat!.prior.every((x: any) => !('dist' in x)) && (text(board('lbDist')).match(/–/g) || []).length === 3);
     run('state.race = null; live = null'); timers.forEach(clearInterval as any);
   }
@@ -526,13 +526,13 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     const stk = { id: 'sx', name: 'Sector track', lanes: 3, length: 10, sectors: 4, sectorNames: 'Start,Hairpin,,Back' };
     const hs = { id: 'hsec', name: 'Sector heats', sessionType: 'heats', heatBy: 'laps', laps: 3, heatPlan: 'manual', heats: 2, endRule: 'leader', resultBy: 'laps', layout: 'DL' };
     const review = () => E('review').innerHTML;
-    const choose = (car: any, value: any) => E('review').onchange({ target: { closest: () => ({ dataset: { rvs: String(car) }, value: String(value) }) } });
-    const click = (rv: any, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
+    const choose = (car: number, value: number) => E('review').onchange({ target: { closest: () => ({ dataset: { rvs: String(car) }, value: String(value) }) } });
+    const click = (rv: string, dataset: any) => E('review').onclick({ target: { closest: () => ({ disabled: false, dataset: { rv, ...dataset } }) } });
     saved.length = 0;
     await openRace(hs, stk, rows(1, 2, 3));
     run('state.autoFinalize = false');
     key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-    const ln = (i: any) => eng().cars[i].lane;
+    const ln = (i: number) => eng().cars[i].lane;
     for (let k = 0; k < 2; k++) { await lapOn(ln(0)); await lapOn(ln(1)); await lapOn(ln(2)); }
     await lapOn(ln(0));
     await until(() => phase() === 'review', 6000); await wait(100);
@@ -543,11 +543,11 @@ const lookOf0 = (i: any) => eng().enLook(i, nowMs());
     click('finalize', {});
     await until(() => phase() === 'between', 5000); await wait(150);
     key(' '); await until(() => phase() === 'running', 8000); await wait(60);
-    say('...heat 2 starts clean: no car has a sector from heat 1', eng().cars.every((c: any) => !c.sector));
+    say('...heat 2 starts clean: no car has a sector from heat 1', eng().cars.every((c: SF.Car) => !c.sector));
     for (let k = 0; k < 2; k++) { await lapOn(ln(0)); await lapOn(ln(1)); await lapOn(ln(2)); }
     await lapOn(ln(0));
     await until(() => phase() === 'review', 6000); await wait(100);
-    say('...and heat 2 has its own review with the choice of a sector for the cars that did not finish, with nothing chosen yet', eng().cars[0].done && review().includes('data-rvs="1"') && review().includes('data-rvs="2"') && !review().includes(' selected>Sector') && eng().cars.every((c: any) => !c.sector));
+    say('...and heat 2 has its own review with the choice of a sector for the cars that did not finish, with nothing chosen yet', eng().cars[0].done && review().includes('data-rvs="1"') && review().includes('data-rvs="2"') && !review().includes(' selected>Sector') && eng().cars.every((c: SF.Car) => !c.sector));
     choose(1, 1);
     say('...a sector chosen in heat 2 belongs to that heat and to that car only', eng().cars[1].sector === 1 && !eng().cars[2].sector);
     click('finalize', {});

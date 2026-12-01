@@ -17,21 +17,21 @@ const SystemWordsLib = (function (root: any) {
 
   const text = (v: any) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : ''); // (anything that is not text or a number is nothing)
   const round = (n: any) => Math.round(n * 100) / 100;
-  const plural = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
-  const cap = (s: any) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-  const secs = (n: any) => plural(round(n), 'second', 'seconds');
-  const pts = (n: any) => plural(n, 'point', 'points');
-  const ppts = (n: any) => plural(n, 'penalty point', 'penalty points');
-  const T = (t: any) => ({ t: String(t) }),
-    B = (t: any) => ({ t: String(t), b: true });
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+  const secs = (n: number) => plural(round(n), 'second', 'seconds');
+  const pts = (n: number) => plural(n, 'point', 'points');
+  const ppts = (n: number) => plural(n, 'penalty point', 'penalty points');
+  const T = (t: string) => ({ t: String(t) }),
+    B = (t: string) => ({ t: String(t), b: true });
   const num = (v: any, d: any) => {
     const s = text(v).trim().replace(',', '.');
     return s !== '' && Number.isFinite(Number(s)) ? Number(s) : d;
   };
   const names = (list: any) => list.map((x: any) => x.name);
-  const joinAnd = (list: any, word: any) =>
+  const joinAnd = (list: string[], word: string) =>
     list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} ${word} ${list[list.length - 1]}`;
-  const entry = (rail: any, row: any, state: any) => ({ rail, row: cap(row), state });
+  const entry = (rail: string, row: string, state: string) => ({ rail, row: cap(row), state });
   const READY = {
     ok: { ok: true, text: 'Ready to use' },
     name: { ok: false, text: 'Give it a name' },
@@ -100,7 +100,7 @@ const SystemWordsLib = (function (root: any) {
       fuelPoints: v.fuelPoints,
       types
     });
-    return { P, types, ms: (n: any) => eng().penaltyMs(P, n) };
+    return { P, types, ms: (n: number) => eng().penaltyMs(P, n) };
   }
   // the points of the example "so 12 points are 10 seconds": two full blocks and a part of the next one
   const exampleOf = (P: any) => P.every * 2 + (P.every > 1 ? Math.floor(P.every / 2) : 0);
@@ -110,7 +110,7 @@ const SystemWordsLib = (function (root: any) {
       steps = P.mode === 'steps';
     if (Array.isArray(P.rules)) {
       const rows = P.rules,
-        kinds = rows.reduce((a: any, r: any) => a + (r.time > 0 ? 1 : 0) + (r.laps > 0 ? 1 : 0) + (r.pit > 0 ? 1 : 0), 0);
+        kinds = rows.reduce((a: number, r: any) => a + (r.time > 0 ? 1 : 0) + (r.laps > 0 ? 1 : 0) + (r.pit > 0 ? 1 : 0), 0);
       const pills = [{ text: rows.length ? `${plural(rows.length, 'point level', 'point levels')}` : 'No consequences yet', tone: 'hi' }];
       if (P.types.length) pills.push({ text: plural(P.types.length, 'special penalty', 'special penalties'), tone: '' });
       if (P.dq > 0) pills.push({ text: `Disqualified at ${pts(P.dq)}`, tone: '' });
@@ -159,7 +159,7 @@ const SystemWordsLib = (function (root: any) {
       else if (P.steps.length <= 4) {
         const bits = P.steps.map(([p, s]: any) => [T('from '), B(pts(p)), T(' it is '), B(secs(s))]);
         say.push(T('Penalty points turn into time in steps: '));
-        bits.forEach((b: any, i: any) => {
+        bits.forEach((b: any, i: number) => {
           say.push(...b);
           if (i < bits.length - 2) say.push(T(', '));
           else if (i === bits.length - 2) say.push(T(' and '));
@@ -303,7 +303,7 @@ const SystemWordsLib = (function (root: any) {
     }
     // Special penalties: how many of each kind
     {
-      const count = (k: any) => types.filter(t => t.kind === k).length,
+      const count = (k: string) => types.filter(t => t.kind === k).length,
         bits = ['drivethrough', 'stopgo']
           .filter(count)
           .map(k => (count(k) === 1 ? (KIND_NAME as any)[k] : `${count(k)} ${(KIND_NAME as any)[k]}`));
@@ -357,7 +357,7 @@ const SystemWordsLib = (function (root: any) {
     return { D, levels, incidents, failures, on: v.failuresOn === 'on' };
   }
   // one sentence about a level; the first level of the system and the last one are told
-  function levelSay(l: any, first: any) {
+  function levelSay(l: any, first: boolean) {
     const act = l.action === 'retire' ? 'retires' : 'disqualifies';
     if (l.action !== 'repair')
       return first
@@ -524,9 +524,9 @@ const SystemWordsLib = (function (root: any) {
     const W = wx().clean(v, 0),
       u = (UNITS as any)[W.unit],
       laps = W.unit === 'laps';
-    const amount = (n: any) => plural(round(n), u[0], u[1]); // 8 laps, 1 lap, 1.5 minutes
-    const span = (a: any, b: any) => (a === b ? amount(a) : `${round(a)}–${amount(b)}`); // 5–12 laps
-    const between = (a: any, b: any) => (a === b ? amount(a) : `${round(a)} and ${amount(b)}`); // 5 and 12 laps
+    const amount = (n: number) => plural(round(n), u[0], u[1]); // 8 laps, 1 lap, 1.5 minutes
+    const span = (a: number, b: number) => (a === b ? amount(a) : `${round(a)}–${amount(b)}`); // 5–12 laps
+    const between = (a: number, b: number) => (a === b ? amount(a) : `${round(a)} and ${amount(b)}`); // 5 and 12 laps
     // a range with the same number at both ends is not random (the race draws that number every time)
     const rs = W.start.mode === 'random' && W.start.from !== W.start.to,
       rr = W.rain.mode === 'random' && W.rain.min !== W.rain.max,
@@ -545,7 +545,7 @@ const SystemWordsLib = (function (root: any) {
       };
     const S = W.start,
       R = W.rain,
-      mid = (a: any, b: any) => (a + b) / 2;
+      mid = (a: number, b: number) => (a + b) / 2;
     const plan = wx().plan(
       {
         ...W,
@@ -554,13 +554,13 @@ const SystemWordsLib = (function (root: any) {
       },
       0
     );
-    const inUnit = (a: any) => (laps ? a : Math.round(a / 600) / 100); // (the minutes of a plan are milliseconds)
+    const inUnit = (a: number) => (laps ? a : Math.round(a / 600) / 100); // (the minutes of a plan are milliseconds)
     const stages = plan.stages.map((s: any) => ({ state: s.state, from: inUnit(s.at) }));
     if (stages[0].from > 0) stages.unshift({ state: 'dry', from: 0 });
     const lastAt = stages[stages.length - 1].from,
       tail = laps ? Math.max(1, Math.round(lastAt / 4)) : Math.max(0.5, round(lastAt / 4)),
       total = lastAt + tail;
-    const parts = stages.map((s: any, i: any) => ({
+    const parts = stages.map((s: any, i: number) => ({
       name: wx().stateName(s.state),
       kind: s.state,
       from: s.from,
@@ -676,7 +676,7 @@ const SystemWordsLib = (function (root: any) {
       X = wx();
     // a setting that is typed and is not the standard one (an empty box counts as the standard, as the race does)
     const changed = (keys: any) =>
-      keys.some((k: any) => {
+      keys.some((k: string) => {
         const a = text(v[k]).trim(),
           b = text(d[k]).trim();
         return a !== '' && num(a, a) !== num(b, b);
@@ -721,7 +721,7 @@ const SystemWordsLib = (function (root: any) {
     }
     // Tyres and penalties
     {
-      const tyreOf = (k: any) => (k === 'inter' ? 'Intermediate' : 'Wet'),
+      const tyreOf = (k: string) => (k === 'inter' ? 'Intermediate' : 'Wet'),
         pen =
           W.wetPoints === W.dryPoints
             ? W.wetPoints > 0
@@ -744,7 +744,7 @@ const SystemWordsLib = (function (root: any) {
     {
       const table = Object.values(X.HKEYS),
         lv = [W.levers.use && 'use more fuel', W.levers.rate && 'refuel slower', W.levers.tank && 'have a smaller tank'].filter(Boolean);
-      const worst = Math.max(0, ...X.STATES.map(([s]: any) => Math.max(...X.CLASSES.map((c: any) => W.table[s][c]))));
+      const worst = Math.max(0, ...X.STATES.map(([s]: any) => Math.max(...X.CLASSES.map((c: string) => W.table[s][c]))));
       out.hinder = entry(
         W.hinder ? 'Wrong tyres hinder: yes' : 'Wrong tyres hinder: no',
         W.hinder
@@ -779,11 +779,11 @@ const SystemWordsLib = (function (root: any) {
       disp = v.disp === 'ft' ? 'ft' : 'm',
       C = TW.clean(v, { disp }),
       dist = C.unit === 'distance';
-    const allowed = TW.CODES.filter((c: any) => C.sets.mode === 'none' || C.sets.n[c] > 0),
-      nameOf = (c: any) => X.tyreOf(c).name;
+    const allowed = TW.CODES.filter((c: string) => C.sets.mode === 'none' || C.sets.n[c] > 0),
+      nameOf = (c: string) => X.tyreOf(c).name;
     const named = SLICKS.filter(c => allowed.includes(c)),
       shown = named.length ? named : allowed.slice(0, 3);
-    const lasts = (c: any) => (C.tyres[c].wear > 0 ? TW.lastsText(C.unit, disp, C.tyres[c].wear) : ''); // ('' = this tyre does not wear)
+    const lasts = (c: string) => (C.tyres[c].wear > 0 ? TW.lastsText(C.unit, disp, C.tyres[c].wear) : ''); // ('' = this tyre does not wear)
     const calls = C.calls,
       where =
         C.practice && C.qualifying
@@ -796,9 +796,9 @@ const SystemWordsLib = (function (root: any) {
     return { TW, X, C, disp, dist, allowed, shown, nameOf, lasts, calls, where, per: dist ? `per 100 ${disp}` : 'per lap' };
   }
   // bold words in a list: a, b and c
-  const boldList = (list: any, word?: any) => {
+  const boldList = (list: string[], word?: any) => {
     const out: any = [];
-    list.forEach((x: any, i: any) => {
+    list.forEach((x: string, i: number) => {
       if (i) out.push(T(i === list.length - 1 ? ` ${word || 'and'} ` : ', '));
       out.push(B(x));
     });
@@ -834,7 +834,7 @@ const SystemWordsLib = (function (root: any) {
     if (C.temperature) say.push(T(' Simulated tyre temperature adds wear outside each compound’s working range.'));
     // what a new set lasts, for the tyres that are named
     if (shown.length) {
-      shown.forEach((c: any, i: any) => {
+      shown.forEach((c: string, i: number) => {
         const l = lasts(c);
         if (i === 0) say.push(T(' A new '), B(nameOf(c)), T(l ? ' tyre lasts about ' : ' tyre '), B(l || 'does not wear'));
         else say.push(T(i === shown.length - 1 ? ' and a ' : ', a '), B(nameOf(c)), T(l ? ' about ' : ' '), B(l || 'does not wear'));
@@ -890,8 +890,8 @@ const SystemWordsLib = (function (root: any) {
     // the sets, when they are not the standard ones (as in the design, a system with the standard sets does not say so: the rail says it)
     if (C.sets.mode === 'none') say.push(T(' The sets are '), B('not limited'), T(': every stop gives a fresh set of the same tyre.'));
     else if (!(C.sets.mode === 'car' && same(C.sets.n, TW.DEFAULT_SETS))) {
-      const have = allowed.map((c: any) => `${C.sets.n[c]} ${nameOf(c)}`),
-        out = TW.CODES.filter((c: any) => !allowed.includes(c)).map(nameOf);
+      const have = allowed.map((c: string) => `${C.sets.n[c]} ${nameOf(c)}`),
+        out = TW.CODES.filter((c: string) => !allowed.includes(c)).map(nameOf);
       say.push(
         T(C.sets.mode === 'team' ? ' The team shares its sets of tyres: ' : ' Each car has its own sets of tyres: '),
         ...(have.length ? boldList(have) : [B('none')]),
@@ -932,8 +932,8 @@ const SystemWordsLib = (function (root: any) {
     const d = ctx.defaults || {},
       d0 = TW.DEFAULTS;
     // a setting that is typed and is not the standard one (an empty box counts as the standard, as the race does)
-    const changed = (keys: any) =>
-      keys.some((k: any) => {
+    const changed = (keys: string[]) =>
+      keys.some((k: string) => {
         const a = text(v[k]).trim(),
           b = text(d[k] !== undefined ? d[k] : d0[k]).trim();
         return a !== '' && num(a, a) !== num(b, b);
@@ -948,7 +948,7 @@ const SystemWordsLib = (function (root: any) {
     {
       const pk = TW.presetOf(v.tyres),
         nm = pk ? TW.PRESETS[pk].name : 'Own numbers',
-        bits = shown.map((c: any) => (lasts(c) ? `${nameOf(c)} lasts about ${lasts(c)}` : `${nameOf(c)} does not wear`));
+        bits = shown.map((c: string) => (lasts(c) ? `${nameOf(c)} lasts about ${lasts(c)}` : `${nameOf(c)} does not wear`));
       out.tyres = entry(
         `${nm} · ${plural(allowed.length, 'tyre', 'tyres')}`,
         `${pk ? `${nm} numbers` : 'your own numbers'} for ${plural(allowed.length, 'tyre', 'tyres')}${bits.length ? ': ' + bits.join(', ') : ''}`,
@@ -1016,14 +1016,14 @@ const SystemWordsLib = (function (root: any) {
         mode === 'car' ? 'Each car has its own' : mode === 'team' ? 'The team shares them' : 'No limit',
         mode === 'none'
           ? 'no limit: every stop gives a fresh set of the same tyre'
-          : `${mode === 'team' ? 'the team shares' : 'each car has its own'} sets of tyres (${allowed.map((c: any) => `${C.sets.n[c]} ${nameOf(c)}`).join(', ') || 'none'})`,
+          : `${mode === 'team' ? 'the team shares' : 'each car has its own'} sets of tyres (${allowed.map((c: string) => `${C.sets.n[c]} ${nameOf(c)}`).join(', ') || 'none'})`,
         std ? 'plain' : 'ok'
       );
     }
     // Warnings
     {
       const std = C.warn === d0.warn && C.crit === d0.crit && same(C.calls, TW.cleanCalls(null)),
-        cl = C.calls.map((n: any) => `${n}%`);
+        cl = C.calls.map((n: number) => `${n}%`);
       out.warn = entry(
         `Amber ${C.warn}% · red ${C.crit}%`,
         `amber at ${C.warn}% life left, red at ${C.crit}%. ${cl.length ? `The audio set speaks at ${joinAnd(cl, 'and')}` : 'The audio set says nothing about the tyres'}`,
@@ -1145,7 +1145,7 @@ const SystemWordsLib = (function (root: any) {
       strip: stripSafetyCar(rn)
     };
   }
-  const pctN = (n: any) => `${round(n)}%`;
+  const pctN = (n: number) => `${round(n)}%`;
 
   function railSafetyCar(v: any, ctx: any) {
     const SC = scar(),
@@ -1157,8 +1157,8 @@ const SystemWordsLib = (function (root: any) {
     const d = ctx.defaults || {},
       d0 = SC.DEFAULTS;
     // a setting that is typed and is not the standard one (an empty box counts as the standard, as the race does)
-    const changed = (keys: any) =>
-      keys.some((k: any) => {
+    const changed = (keys: string[]) =>
+      keys.some((k: string) => {
         const a = text(v[k]).trim(),
           b = text(d[k] !== undefined ? d[k] : d0[k]).trim();
         return a !== '' && num(a, a) !== num(b, b);
@@ -1211,7 +1211,7 @@ const SystemWordsLib = (function (root: any) {
   // ---------------------------------------------------------------- Push and save system (1.76.0)
   // The numbers are the ones the race uses (pushsave.js, clean). A saving pace that is not more than the normal pace is refused by the form when it is saved (the race would make it 1 more).
   const psv = () => (typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave);
-  const sign = (n: any) => `${round(n)}%`;
+  const sign = (n: number | string) => `${round(n)}%`;
   function pushSaveOf(v: any) {
     const PS = psv(),
       C = PS.clean(v),
@@ -1223,7 +1223,7 @@ const SystemWordsLib = (function (root: any) {
   // the bar "The pace of a lap": from the best lap (flat out) to the normal pace (the usual wear), to the most saving pace and beyond (the wear stays as low as it gets)
   function stripPushSave(C: any) {
     const max = Math.max(C.saveAt * 1.35, C.saveAt + 2),
-      at = (n: any) => round((n / max) * 100),
+      at = (n: number) => round((n / max) * 100),
       a = at(C.normal),
       b = at(C.saveAt);
     const parts = [];
@@ -1374,8 +1374,8 @@ const SystemWordsLib = (function (root: any) {
       named = text(v.name).trim() !== '';
     const d = ctx.defaults || {},
       d0 = PS.DEFAULTS;
-    const changed = (keys: any) =>
-      keys.some((k: any) => {
+    const changed = (keys: string[]) =>
+      keys.some((k: string) => {
         const a = text(v[k]).trim(),
           b = text(d[k] !== undefined ? d[k] : d0[k]).trim();
         return a !== '' && num(a, a) !== num(b, b);
@@ -1397,7 +1397,7 @@ const SystemWordsLib = (function (root: any) {
             `normal pace is the best lap plus ${sign(C.normal)}, the most saving pace the best lap plus ${sign(C.saveAt)}`,
             bad ? 'todo' : changed(['normal', 'saveAt']) ? 'ok' : 'plain'
           );
-    const side = (name: any, s: any) => (s.on ? `${name} +${sign(s.extra)} / −${sign(s.save)}` : `${name} off`);
+    const side = (name: string, s: any) => (s.on ? `${name} +${sign(s.extra)} / −${sign(s.save)}` : `${name} off`);
     out.wear = entry(
       `${side('Tyres', t)} · ${side('fuel', f)}`,
       `${t.on ? `flat out wears the tyres ${sign(t.extra)} more, the most saving pace ${sign(t.save)} less` : 'the tyres wear as usual'}; ${f.on ? `the fuel use is ${sign(f.extra)} more and ${sign(f.save)} less` : 'the fuel is used as usual'}`,
@@ -1413,7 +1413,7 @@ const SystemWordsLib = (function (root: any) {
 
   // ---------------------------------------------------------------- Fuel system
   // The numbers are the ones the race uses (engine.js, fuelConfig), so the words say what the race will do, also for a box that is empty or wrong.
-  const litres = (n: any) => plural(round(n), 'litre', 'litres');
+  const litres = (n: number) => plural(round(n), 'litre', 'litres');
   const EMPTY_SHORT = { retire: 'Retires', stop: 'Laps stop', warn: 'Carries on' };
   function fuelOf(v: any, ctx: any) {
     const F = eng().fuelConfig({}, v, ctx && ctx.track),
@@ -1513,8 +1513,8 @@ const SystemWordsLib = (function (root: any) {
       out: any = {},
       named = text(v.name).trim() !== '';
     const d = { ...FUEL_STANDARD, ...(ctx.defaults || {}) }; // (the standard fuel system, when the form does not say)
-    const changed = (keys: any) =>
-      keys.some((k: any) => {
+    const changed = (keys: string[]) =>
+      keys.some((k: string) => {
         const a = text(v[k]).trim(),
           b = text(d[k]).trim();
         return a !== '' && num(a, a) !== num(b, b);
@@ -1563,10 +1563,10 @@ const SystemWordsLib = (function (root: any) {
     pushsavesystems: [describePushSave, railPushSave],
     fuelrules: [describeFuel, railFuel]
   };
-  const has = (entity: any) => Object.prototype.hasOwnProperty.call(ENTITIES, entity);
-  const describe = (entity: any, v: any, ctx: any) =>
+  const has = (entity: string) => Object.prototype.hasOwnProperty.call(ENTITIES, entity);
+  const describe = (entity: string, v: any, ctx: any) =>
     has(entity) ? (ENTITIES as any)[entity][0](v || {}, ctx || {}) : { pills: [], say: [], ready: READY.name, notes: {}, strip: null };
-  const rail = (entity: any, v: any, ctx: any) => (has(entity) ? (ENTITIES as any)[entity][1](v || {}, ctx || {}) : {});
+  const rail = (entity: string, v: any, ctx: any) => (has(entity) ? (ENTITIES as any)[entity][1](v || {}, ctx || {}) : {});
 
   const api = { has, describe, rail, typesOf, levelsOf, incidentsOf, failuresOf };
   root.SystemWords = api;

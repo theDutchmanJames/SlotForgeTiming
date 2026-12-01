@@ -12,7 +12,7 @@ const names = ['A', 'B', 'C'];
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: names[i], carName: 'car' + names[i] }));
 // a race of 2 laps in which A is faster: A finishes at 10 s, B at 12 s
 const race = (o: any = {}) => { const r = createRace({ type: 'race', laps: 2, endRule: 'all', entries: entries(o.cars || 2), ...o }); r.start(0); r.cross(0, 5000); r.cross(0, 10000); r.cross(1, 6000); r.cross(1, 12000); return r; };
-const order = (r: any) => r.standings().map((x: any) => x.index).join('');
+const order = (r: SF.Race) => r.standings().map((x: any) => x.index).join('');
 
 // ---- the text ----
 ok('the text says laps, then time, then points, with a real minus sign', S.adjustedText({ adjLaps: -1, adjMs: 5000, adjPoints: 3 }) === '−1 lap, +5 s, +3 pts');
@@ -22,7 +22,7 @@ ok('...nothing, or something that is not a row, gives nothing', S.adjustedText(n
 
 // ---- time ----
 let r = race();
-ok('without an adjustment A wins, and the cars carry no adjustment', order(r) === '01' && r.cars.every((c: any) => !c.adjMs && !c.adjLaps && !c.adjPoints) && r.lapsOf(r.cars[0]) === 2);
+ok('without an adjustment A wins, and the cars carry no adjustment', order(r) === '01' && r.cars.every((c: SF.Car) => !c.adjMs && !c.adjLaps && !c.adjPoints) && r.lapsOf(r.cars[0]) === 2);
 ok('adding 3 s to A (13 s against 12 s) puts B first', r.adjust(0, { ms: 3000 }) === true && r.cars[0].adjMs === 3000 && order(r) === '10');
 ok('...the laps and the lap times are not touched, and the penalty is a different thing', r.cars[0].total === 10000 && r.cars[0].laps.join() === '5000,5000' && r.penMs(r.cars[0]) === 0);
 ok('taking 4 s off A puts A first again (stacking: +3 s, then -4 s = -1 s)', r.adjust(0, { ms: -4000 }) && r.cars[0].adjMs === -1000 && order(r) === '01');
@@ -69,7 +69,7 @@ ok('...a car that is not there, or nothing at all', r.adjust(7, { ms: 1 }) === f
 ok('...and so is something that only looks like a number: true, a list with one number, a blank text', [{ ms: true }, { ms: [5] }, { laps: ' ' }, { points: [] }, { ms: {} }].every(a => r.adjust(0, a) === false) && !r.cars[0].adjMs && !r.cars[0].adjLaps && !r.cars[0].adjPoints);
 ok('numbers that come as text are understood (they come from a field)', r.adjust(0, { ms: '2000', laps: '1' }) && r.cars[0].adjMs === 2000 && r.cars[0].adjLaps === 1);
 
-ok('every adjustment is in the race log (what changed, not the total), and so is a reset', (() => { const q = race(); q.adjust(0, { ms: 3000, laps: -1 }); q.adjust(0, { ms: -1000 }); q.adjustReset(0); const e = q.events.filter((x: any) => x.type === 'adjusted');
+ok('every adjustment is in the race log (what changed, not the total), and so is a reset', (() => { const q = race(); q.adjust(0, { ms: 3000, laps: -1 }); q.adjust(0, { ms: -1000 }); q.adjustReset(0); const e = q.events.filter((x: SF.RaceEvent) => x.type === 'adjusted');
   return e.length === 3 && e[0].car === 0 && e[0].ms === 3000 && e[0].laps === -1 && e[0].points === 0 && e[1].ms === -1000 && e[2].reset === true; })());
 ok('a change that did nothing is not logged', (() => { const q = race(); q.adjust(0, {}); q.adjust(0, { ms: NaN }); q.adjustReset(0); return !q.events.some((x: any) => x.type === 'adjusted'); })());
 

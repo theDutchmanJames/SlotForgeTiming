@@ -13,7 +13,7 @@
     const ensure = () =>
       heat ||
       ((heat = { id, name: 'Heat ' + id, startedAt: clock(), endedAt: null, entries: [], crossings: {} }), journal.heats.push(heat), heat);
-    const driverAt = (c: any, n: number) => {
+    const driverAt = (c: SF.Car, n: number) => {
       const stint = (c.en?.stints || []).findLast((s: any) => n >= s.l0),
         driverId = stint?.d || c.driverId || 'guest';
       return { driverId, driverName: (c.roster || []).find((d: any) => d.id === driverId)?.name || c.driverName || 'Guest' };
@@ -27,7 +27,7 @@
         h.startedAt = toWall(args[0]);
         h.endedAt = null;
         h.crossings = {};
-        h.entries = engine.cars.map((c: any) => ({
+        h.entries = engine.cars.map((c: SF.Car) => ({
           carId: c.carId || '',
           driverId: c.driverId || 'guest',
           driverName: c.driverName || 'Guest',
@@ -79,15 +79,15 @@
       h.endedAt = h.endedAt || clock();
       h.endedBy = engine.endedBy || '';
       h.weatherNote = engine.weatherNote?.() || '';
-      h.entries = engine.cars.map((c: any) => ({
+      h.entries = engine.cars.map((c: SF.Car) => ({
         carId: c.carId || '',
         driverId: h.entries.find((e: any) => e.lane === c.lane + 1)?.driverId || c.driverId || 'guest',
         driverName: h.entries.find((e: any) => e.lane === c.lane + 1)?.driverName || c.driverName || 'Guest',
         lane: c.lane + 1,
         resultEffects: { reviewMs: c.adjMs || 0, penaltyMs: engine.penMs?.(c) || 0, pluginMs: engine.pluginTimeOf?.(c) || 0 },
         changes: engine.events
-          .filter((e: any) => e.type === 'swapdone' && e.lane === c.lane && Number.isFinite(e.paddockAt))
-          .map((e: any) => ({ at: e.paddockAt, driverId: e.to, driverName: e.toName })),
+          .filter((e: SF.RaceEvent) => e.type === 'swapdone' && e.lane === c.lane && Number.isFinite(e.paddockAt))
+          .map((e: SF.RaceEvent) => ({ at: e.paddockAt, driverId: e.to, driverName: e.toName })),
         laps: c.laps.map((time: number, n: number) => ({
           number: n + 1,
           time,

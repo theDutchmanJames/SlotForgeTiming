@@ -116,7 +116,7 @@ const DsTimingLib = (function (root: any) {
         return; // A DS start or resume never starts Timing.
       }
       if (!['lap', 'first-crossing-marker'].includes(e.kind) || !link.connected || link.model !== model) return;
-      const i = engine.cars.findIndex((c: any) => c.lane === e.lane - 1 && !c.virtualRival),
+      const i = engine.cars.findIndex((c: SF.Car) => c.lane === e.lane - 1 && !c.virtualRival),
         c = engine.cars[i];
       if (!c || c.done || (o.laneAllowed && !o.laneAllowed(c.lane))) {
         seen.delete(e.lane);
@@ -175,7 +175,7 @@ const DsTimingLib = (function (root: any) {
         sync();
         let added = 0;
         for (const h of held.splice(0)) {
-          const i = engine.cars.findIndex((c: any) => c.lane === h.lane - 1 && !c.virtualRival),
+          const i = engine.cars.findIndex((c: SF.Car) => c.lane === h.lane - 1 && !c.virtualRival),
             c = engine.cars[i];
           if (!c || c.done || (o.laneAllowed && !o.laneAllowed(c.lane))) continue;
           const before = c.laps.length;

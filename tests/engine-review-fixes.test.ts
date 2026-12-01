@@ -11,7 +11,7 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
   R.start(0); R.cross(0, 5000); R.cross(0, 10000);
   ok('a car that missed its mandatory stop is disqualified and marked as such', R.cars[0].dq === true && R.cars[0].msDq === true);
   R.addPoints(0, 1, 11000); R.addPoints(0, -1, 11500);
-  ok('a penalty point given or taken back does not reinstate it', R.cars[0].dq === true && !R.events.some((e: any) => e.type === 'reinstated'));
+  ok('a penalty point given or taken back does not reinstate it', R.cars[0].dq === true && !R.events.some((e: SF.RaceEvent) => e.type === 'reinstated'));
   const snap = R.snapshot(12000), R2 = E.createRace({ type: 'race', laps: 2, entries: ent, tyrewear: Tw.clean({ mandStops: 1, mandPenalty: 'dq' }, {}), penalty: E.penaltyConfig({ everyPoints: 5, everySeconds: 5, dqOn: 'off' }) });
   ok('the mark survives a snapshot and restore', R2.restore(snap) && R2.cars[0].msDq === true);
   const P = E.createRace({ type: 'race', laps: 5, entries: ent, penalty: E.penaltyConfig({ everyPoints: 5, everySeconds: 5, dqOn: 'on', dqPoints: 3 }) });
@@ -23,7 +23,7 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
 // 2. heats by total time with a driver who races more heats
 {
   const parts = [0, 1, 2].map(i => ({ driverId: 'd' + i, driverName: 'D' + i })), pace = [1200, 1000, 1100];
-  const run = (schedule: any, countBy: string) => {
+  const run = (schedule: SF.HeatPlace[][], countBy: string) => {
     const H = E.createHeatRace({ participants: parts, schedule, lanes: 2, resultBy: 'time', countBy });
     while (H.hasNext()) { const ents = H.entries(), R = E.createRace({ type: 'race', laps: 3, entries: ents }); R.start(0); const t = ents.map(() => 0); for (let k = 0; k < 3; k++) ents.forEach((e: any, i: number) => { t[i] += pace[e.participant]; R.cross(i, t[i]); }); H.record(R); }
     return H.overall();

@@ -72,7 +72,7 @@ const LaneCards = (() => {
         : [{ name: '', points: 1 }]
       : [];
     const rows = lanes.map((lane: number) => {
-      const c = eng.cars.find((x: any) => x.lane === lane);
+      const c = eng.cars.find((x: SF.Car) => x.lane === lane);
       if (!c) return { lane, show: false };
       const drow = dv.on ? dv.rows.find(r => r.lane === lane) || null : null,
         frow = fv.on ? fv.rows.find(r => r.lane === lane) || null : null,
@@ -606,7 +606,7 @@ const LaneCards = (() => {
           set(cd.failNow, r.fail.note || r.fail.chip);
         }
         {
-          const car = (getE()?.cars || []).find((c: any) => c.lane === cd.lane && !c.virtualRival),
+          const car = (getE()?.cars || []).find((c: SF.Car) => c.lane === cd.lane && !c.virtualRival),
             racing = ['running', 'paused'].includes(o.phase ? o.phase() : '') && getE()?.type === 'race'; // (Retire only in a race)
           cd.retB.hidden = !(send.retire && racing && car && !car.done && !car.dq);
           cd.unretB.hidden = !(send.unretire && racing && car && car.retiredBy === 'director');
@@ -671,7 +671,7 @@ const LaneCards = (() => {
         pop = b.closest('[data-lc-pop]');
       if (b.disabled || lane === null) return;
       const eng = getE(),
-        car = eng.cars.find((c: any) => c.lane === lane),
+        car = eng.cars.find((c: SF.Car) => c.lane === lane),
         r = AdjustPad.read(b, pop || undefined);
       if (!r || !car) return;
       hist.push({

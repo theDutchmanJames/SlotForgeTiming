@@ -1,7 +1,7 @@
 // Read-only Pit Stops overviews. Event indexing is incremental and bounded;
 // mounting a widget never creates events, starts timers or changes race rules.
 const PitWidgetsLib = (function (root: any) {
-  const esc = (v: any) =>
+  const esc = (v: string) =>
     String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const CATEGORIES = [
     ['damage', 'Damage and failures', '#ed777b'],
@@ -22,7 +22,7 @@ const PitWidgetsLib = (function (root: any) {
     default: 'all',
     choices: [['all', 'All lanes'], ...Array.from({ length: 8 }, (_, i) => [String(i), 'Lane ' + (i + 1)])]
   };
-  const options = (type: any) => [
+  const options = (type: string) => [
     { ...lane },
     {
       key: 'maxItems',
@@ -45,12 +45,12 @@ const PitWidgetsLib = (function (root: any) {
       default: true
     }))
   ];
-  const bound = (v: any, d: any, min: any, max: any) =>
+  const bound = (v: any, d: number, min: number, max: number) =>
     Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : d;
-  const selected = (lane: any, opt: any) => opt.lanes === undefined || opt.lanes === 'all' || String(lane) === String(opt.lanes);
-  const enabled = (e: any, key: any, fallback: any) => (e.systemEnabled ? e.systemEnabled(key) : !!fallback);
-  const tone = (category: any) => CATEGORIES.find(c => c[0] === category)?.[2] || '#aab3be';
-  const tyreName = (e: any, code: any) => e.cfg?.tyrewear?.tyres?.[code]?.name || code || '';
+  const selected = (lane: number, opt: any) => opt.lanes === undefined || opt.lanes === 'all' || String(lane) === String(opt.lanes);
+  const enabled = (e: SF.Race, key: string, fallback: any) => (e.systemEnabled ? e.systemEnabled(key) : !!fallback);
+  const tone = (category: string) => CATEGORIES.find(c => c[0] === category)?.[2] || '#aab3be';
+  const tyreName = (e: SF.Race, code: string) => e.cfg?.tyrewear?.tyres?.[code]?.name || code || '';
   const clock = (ms: any) =>
     Number.isFinite(ms)
       ? Math.floor(Math.max(0, ms) / 60000)
@@ -61,8 +61,9 @@ const PitWidgetsLib = (function (root: any) {
           .toString()
           .padStart(2, '0')
       : '—';
-  const flagName = (flag: any) => (flag === 'red' ? 'Red flag · race paused' : flag === 'yellow' ? 'Yellow flag · caution' : 'Green flag');
-  const pitDetail = (action: any, laps: any) => {
+  const flagName = (flag: string) =>
+    flag === 'red' ? 'Red flag · race paused' : flag === 'yellow' ? 'Yellow flag · caution' : 'Green flag';
+  const pitDetail = (action: string, laps: number | null) => {
     const job = action === 'dq' ? 'disqualification' : action === 'retire' ? 'retirement' : 'repair';
     return laps !== null && laps !== undefined ? (laps <= 0 ? 'Pit now' : 'Pit within ' + laps + ' laps') + ' · ' + job : 'Pit for ' + job;
   };
@@ -71,7 +72,7 @@ const PitWidgetsLib = (function (root: any) {
       rows: any[] = [],
       now = e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : S.now;
     if (['ready', 'finished'].includes(e.status)) return { rows, total: 0, flag: '', status: e.status };
-    const add = (car: any, category: any, title: any, detail: any, priority = 1) => {
+    const add = (car: SF.Car, category: string, title: string, detail: string, priority = 1) => {
       if (opt['show' + category] !== false && selected(car.lane, opt))
         rows.push({ lane: car.lane, name: car.driverName || 'Driver', category, title, detail, priority });
     };
@@ -93,7 +94,7 @@ const PitWidgetsLib = (function (root: any) {
       // Turning a system off prevents new penalties; assigned stops still apply.
       if ((c.pending || []).length) {
         const pending = c.pending,
-          seconds = pending.reduce((n: any, p: any) => n + (p.kind === 'stopgo' ? Number(p.seconds) || 0 : 0), 0);
+          seconds = pending.reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? Number(p.seconds) || 0 : 0), 0);
         add(
           c,
           'penalty',
@@ -213,7 +214,7 @@ const PitWidgetsLib = (function (root: any) {
       status: e.status
     };
   }
-  function describe(event: any, compound = (code: any) => code || '') {
+  function describe(event: any, compound = (code: string) => code || '') {
     const x = event,
       n = Number(x.points) || 0,
       seconds = (v: any) => (Number.isFinite(v) ? (v / 1000).toFixed(1) + ' s' : '');
@@ -355,7 +356,7 @@ const PitWidgetsLib = (function (root: any) {
           'resources',
           'Service blocked · resources exhausted',
           (x.missing || [])
-            .map((k: any) =>
+            .map((k: string) =>
               k === 'repair'
                 ? 'repair credits'
                 : k === 'component'
@@ -443,7 +444,7 @@ const PitWidgetsLib = (function (root: any) {
       }
     return { rows, total, status: e.status };
   }
-  function html(type: any, m: any, opt: any = {}) {
+  function html(type: string, m: any, opt: any = {}) {
     const limit = bound(opt.maxItems, 6, 1, 20),
       rows = m.rows.slice(0, limit),
       events = type === 'recentevents';
@@ -462,7 +463,7 @@ const PitWidgetsLib = (function (root: any) {
           : 'No active alerts';
     return `<div class="pcw" data-total="${m.total}" role="group" aria-label="${events ? 'Recent Events' : 'Needs Attention'}"><div class="pcw-meta">${!events && m.flag ? `<span class="pcw-flag pcw-${m.flag}">${flagName(m.flag)}</span>` : `<span>${events ? 'Newest first' : m.total + ' active'}</span>`}</div><div class="pcw-rows">${items || `<div class="pcw-empty">${empty}</div>`}</div><small class="pcw-more"${m.total <= rows.length ? ' hidden' : ''}>+${Math.max(0, m.total - rows.length)} more</small></div>`;
   }
-  function content(type: any, S: any, opt: any = {}) {
+  function content(type: string, S: any, opt: any = {}) {
     return { html: html(type, type === 'needsattention' ? attention(S, opt) : recent(S, opt), opt) };
   }
   function fit(n: any) {

@@ -981,7 +981,7 @@ const AnnouncerLib = (function (root: any) {
     winddir: 'west'
   };
   AC.extend(CALLS, VARS, SAMPLE);
-  const condVars = (eng: any, state: string) =>
+  const condVars = (eng: SF.Race, state: string) =>
     eng.weather ? WxT.condSpeech(WxT.conditionsFor(eng.weather, state || 'dry', null, '')) : {}; // the conditions of a weather state of this race, as spoken
   const WEATHER_CALL = { cloudy: 'weathercloudy', wet: 'weatherwet', clearing: 'weatherclearing', dry: 'weatherdry' }; // the call for each state the weather becomes
   const ORD = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
@@ -1019,7 +1019,7 @@ const AnnouncerLib = (function (root: any) {
   };
   const lapsText = (n: number) => `${n} lap${n === 1 ? '' : 's'}`;
   // what is left of the tyres as it is spoken: "14 laps", or in a Distance Race "205 metres" ("205 feet" when the app counts in feet); nothing when it is not known
-  function tyreLeft(eng: any, e: any) {
+  function tyreLeft(eng: SF.Race, e: SF.RaceEvent) {
     const cfg = eng && eng.tyrewear;
     if (cfg && cfg.unit === 'distance') {
       if (e.dist === null || e.dist === undefined) return '';
@@ -1087,7 +1087,7 @@ const AnnouncerLib = (function (root: any) {
         .sort((a: number, b: number) => a - b),
       by = ['name', 'nickname', 'callsign'].includes(o.driverBy) ? o.driverBy : 'name',
       lapLimit = Number(o.lapLimit) || 0;
-    const limitFor = (eng: any, c: any) => (eng && eng.distance && eng.limitOf ? eng.limitOf(c) : lapLimit); // the laps this car has to drive: in a Distance Race the laps of its lane, else the laps of the race (0: none)
+    const limitFor = (eng: SF.Race, c: SF.Car) => (eng && eng.distance && eng.limitOf ? eng.limitOf(c) : lapLimit); // the laps this car has to drive: in a Distance Race the laps of its lane, else the laps of the race (0: none)
     const base = o.base || {},
       best = {
         all: Infinity,
@@ -1184,7 +1184,7 @@ const AnnouncerLib = (function (root: any) {
     };
 
     // a driver of the roster of a team (Endurance Race), spoken as the set says
-    const rosterWho = (c: any, id: string) => {
+    const rosterWho = (c: SF.Car, id: string) => {
       const r = (c.roster || []).find((x: any) => x.id === id);
       if (!r) return { name: '', nickname: '', callsign: '', spoken: '' };
       const name = r.name || '',
@@ -1255,8 +1255,8 @@ const AnnouncerLib = (function (root: any) {
         S.lights = n;
       }
       if (!S.laps.length) {
-        S.laps = cars.map((c: any) => c.laps.length);
-        S.pos = cars.map((_: any, i: number) => i);
+        S.laps = cars.map((c: SF.Car) => c.laps.length);
+        S.pos = cars.map((_: SF.Car, i: number) => i);
       }
       // the Trackmate connection (the race screen tells us; only a drop or a return during a race is said, not the first connection before the start)
       if (typeof ctx.trackmate === 'boolean') {
@@ -1312,7 +1312,7 @@ const AnnouncerLib = (function (root: any) {
         else if (e.type === 'bopon' || (e.type === 'bopchange' && e.was * e.pct < 0))
           ev('bopon', { ...who(c), bop: Math.abs(e.pct), effect: e.pct < 0 ? 'hindered' : 'helped' }); // (a car that goes from hindered to helped, or the other way, is told again; a change of the percentage alone is not said)
         else if (e.type === 'bopoff') ev('bopoff', who(c));
-        else if (e.type === 'tyres' && !eng.events.some((x: any) => x.type === 'tyrefresh' && x.car === e.car && x.t === e.t))
+        else if (e.type === 'tyres' && !eng.events.some((x: SF.RaceEvent) => x.type === 'tyrefresh' && x.car === e.car && x.t === e.t))
           ev('tyrechange', { ...who(c), tyre: WxT.tyreName(e.tyre), weather: e.state });
         else if (e.type === 'tyrelevel')
           ev('tyrelevel', { ...who(c), tyre: WxT.tyreName(e.tyre), percent: e.life, left: tyreLeft(eng, e) });
@@ -1402,7 +1402,7 @@ const AnnouncerLib = (function (root: any) {
         else if (e.type === 'failureout') ev(e.how === 'dq' ? 'failuredq' : 'failureout', { ...who(c), failure: e.name || '' });
       }
       if (live && eng.fuel && eng.fuel.on && eng.fuel.tank > 0 && (!eng.systemOn || eng.systemOn('fuel')))
-        cars.forEach((c: any, i: number) => {
+        cars.forEach((c: SF.Car, i: number) => {
           // low on fuel: once, until the tank is filled up again
           if (c.done || c.outOfFuel) return;
           const tank = eng.tankOf ? eng.tankOf(i) : eng.fuel.tank; // (the tank of this car: it can be smaller or bigger with Balance of Power)
@@ -1421,7 +1421,7 @@ const AnnouncerLib = (function (root: any) {
         });
       // no lap for a while: said once for each stretch without a lap (a car in the pits, out of the race or without paid time is not asked about)
       if (phase === 'running' && noLap > 0 && ctx.now !== undefined)
-        cars.forEach((c: any, i: number) => {
+        cars.forEach((c: SF.Car, i: number) => {
           if (
             c.done ||
             c.retired ||
@@ -1439,7 +1439,7 @@ const AnnouncerLib = (function (root: any) {
         });
       // laps completed since the last look
       const done: any[] = [];
-      cars.forEach((c: any, i: number) => {
+      cars.forEach((c: SF.Car, i: number) => {
         for (let n = S.laps[i]; n < c.laps.length; n++) done.push([i, n]);
         S.laps[i] = c.laps.length;
       });

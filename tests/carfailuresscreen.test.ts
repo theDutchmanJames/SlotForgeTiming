@@ -57,7 +57,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
 const eng = () => run('live.engine()');
 
 
-const events = (type: string) => eng().events.filter((e: any) => e.type === type);
+const events = (type: string) => eng().events.filter((e: SF.RaceEvent) => e.type === type);
 const car = (i: number) => eng().cars[i];
 // the buttons of the Car Failures panel, as a finger would press them: Give (with the failure that is chosen in the list of the lane) and Clear
 const fl = (lane: number, what: string, k = -1) => E('flpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { fl: what }, blur() {}, closest: () => ({ dataset: { lane: String(lane) }, querySelector: () => ({ value: String(k) }) }) }) } });
@@ -83,7 +83,7 @@ const view = () => run('Failures.view(live.engine(), [0, 1], performance.now(), 
 
   // ---------- the race with Car Failures ----------
   await openRace(dsetup(), track, rows(1, 2));
-  say('the race has the failures of the Damage System: three (they are rolled when the race starts)', eng().failures && eng().failures.list.map((f: any) => f.name).join() === 'Slow Puncture,Engine Failure, Box to Retire,Lift and Coast' && eng().cars.every((c: any) => c.flPlan === null));
+  say('the race has the failures of the Damage System: three (they are rolled when the race starts)', eng().failures && eng().failures.list.map((f: any) => f.name).join() === 'Slow Puncture,Engine Failure, Box to Retire,Lift and Coast' && eng().cars.every((c: SF.Car) => c.flPlan === null));
   const host = E('racehost').innerHTML;
   say('the folder Car Failures is on the race screen, right after the Damage folder, with its own panel', host.includes('id="fd-failures"') && host.includes('<strong>Car Failures</strong>') && host.includes('id="flpanel"') && host.indexOf('id="fd-damage"') < host.indexOf('id="fd-failures"') && host.indexOf('id="fd-failures"') < host.indexOf('id="fd-weather"') + (host.includes('id="fd-weather"') ? 0 : 1e9));
   say('...it is red like the Damage folder, and the panel is built: a list with "At random" and the three failures (with their chances), a Give and a Clear button for every lane', host.includes('dir-red') && !!run('live.flPanel') && E('flpanel').hidden === false
@@ -91,7 +91,7 @@ const view = () => run('Failures.view(live.engine(), [0, 1], performance.now(), 
     && E('flpanel').innerHTML.includes('Give the car on lane 1 the failure that is chosen') && E('flpanel').innerHTML.includes('Clear the failure of the car on lane 2'));
   say('...before the start nothing can be given or cleared, and a press does nothing', view().on === true && view().rows.every((r: any) => !r.give && !r.clear) && (await act(() => fl(0, 'give', 0)), car(0).fail === null));
   key(' '); await until(() => phase() === 'running', 5000); await wait(60);
-  say('while racing both cars can be given a failure, nothing can be cleared; nothing was rolled for the cars (the chances are 0)', view().rows.every((r: any) => r.give && !r.clear && r.chip === 'No failure') && eng().cars.every((c: any) => Array.isArray(c.flPlan) && c.flPlan.length === 0));
+  say('while racing both cars can be given a failure, nothing can be cleared; nothing was rolled for the cars (the chances are 0)', view().rows.every((r: any) => r.give && !r.clear && r.chip === 'No failure') && eng().cars.every((c: SF.Car) => Array.isArray(c.flPlan) && c.flPlan.length === 0));
 
   // Give, with the failure that is chosen
   await act(() => fl(0, 'give', 0));

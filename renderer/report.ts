@@ -10,7 +10,7 @@ const ReportLib = (function (root: any) {
   const SO = typeof module !== 'undefined' ? require!('./engine/solo.js') : root.Solo; // (2.5.2: Solo, by lane and car)
   const SS = typeof module !== 'undefined' ? require!('./heats/swapseats.js') : root.SwapSeats; // (2.5.0: Swap Seats, the cars of the lanes)
   const RR = typeof module !== 'undefined' ? require!('./racereport.js') : root.RaceReport; // (2.4.0: the look of the race report on paper)
-  const esc = (s: any) =>
+  const esc = (s: string | number) =>
     String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
   const LABEL = {
     practice: 'Free practice',
@@ -21,7 +21,7 @@ const ReportLib = (function (root: any) {
     endurance: 'Endurance Race',
     tokens: 'Time Token Session'
   };
-  const dateText = (iso: any) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' }) : '');
+  const dateText = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' }) : '');
 
   // laps of one session, grouped (one group, or one per heat), each as columns of lap times per driver
   function lapGroups(session: any, laps: any) {
@@ -42,11 +42,11 @@ const ReportLib = (function (root: any) {
   // tracks and cars (the lists from the database) give the length and scale for the speeds; unit ('kmh' or 'mph', the setting speedUnit) is the unit they are written in; distUnit ('m' or 'ft', the setting distanceUnit, 1.27.0) is the one of the distance.
   const DEFAULT_OPTIONS = { results: true, heats: true, tyres: true, laps: true, drivers: true, mode: 'colour' }; // (2.4.0: drivers, a page for every driver; mode, 'colour' or 'mono')
   // One cell of the results table. plain: as text (CSV, a message), else as HTML (the PDF, the web page). (2.3.0: shared by both)
-  function cellMaker({ session, figs, cols, unit, distUnit, finArg }: any, plain: any) {
-    const e = plain ? (v: any) => String(v ?? '') : esc,
+  function cellMaker({ session, figs, cols, unit, distUnit, finArg }: any, plain: boolean) {
+    const e = plain ? (v: string | number) => String(v ?? '') : esc,
       cup = plain ? '' : IC.trophy({ size: 14 }),
       hasDriver = cols.some((c: any) => c.key === 'driver'); // (the winner's cup goes next to the name; without the Driver column next to the position)
-    return (key: any, x: any, i: any) => {
+    return (key: string, x: any, i: number) => {
       switch (key) {
         case 'pos':
           return e(x.pos) + (!hasDriver && cup && ST.isWinner(session, x) ? ' ' + cup : '');
@@ -105,7 +105,7 @@ const ReportLib = (function (root: any) {
         : `<table${cols.length > 8 ? ' class="wide"' : ''}><thead><tr>${cols.map((c: any) => `<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>` +
           session.standings
             .map(
-              (x: any, i: any) =>
+              (x: any, i: number) =>
                 `<tr${RR && Math.round(Number(x.lane)) > 0 ? ` style="--c:${RR.laneColor(x.lane)}"` : ''}>${cols.map((c: any) => `<td>${cellOf(c.key, x, i)}</td>`).join('')}</tr>`
             )
             .join('') +
@@ -163,7 +163,7 @@ const ReportLib = (function (root: any) {
         const most = Math.max(...g.cols.map((c: any) => c.laps.length));
         const bad = (x: any) => x.invalid || x.tooSlow;
         const bestByColumn = g.cols.map((c: any) =>
-          c.laps.reduce((best: any, l: any) => (bad(l) ? best : Math.min(best, l.time)), Infinity)
+          c.laps.reduce((best: number, l: any) => (bad(l) ? best : Math.min(best, l.time)), Infinity)
         );
         const rows = Array.from(
           { length: most },
@@ -189,7 +189,7 @@ const ReportLib = (function (root: any) {
       F = racing ? RR.facts(session, laps, figs) : null,
       drivers =
         racing && opt.drivers
-          ? rows.map((x: any, i: any) => ({ x, i })).filter(({ x, i }: any) => !x.virtual && F.per[i] && F.per[i].list.length)
+          ? rows.map((x: any, i: number) => ({ x, i })).filter(({ x, i }: any) => !x.virtual && F.per[i] && F.per[i].list.length)
           : [];
     const meta = `${esc((LABEL as any)[session.sessionType] || '')} &middot; ${esc(session.trackName || '')} &middot; ${esc(dateText(session.date))}${session.endedBy ? ' &middot; ' + esc(session.endedBy) : ''}${rows.length ? ` &middot; ${rows.length} ${rows.length === 1 ? 'driver' : 'drivers'}` : ''}`;
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(session.setupName)}</title><style>
@@ -276,7 +276,7 @@ const ReportLib = (function (root: any) {
     );
     const drivers = (x: any) =>
       Array.from({ length: n }, (_, l) => {
-        const d = x.drivers.find((y: any) => y.lane === l);
+        const d = x.drivers.find((y: SF.HeatPlace) => y.lane === l);
         return `<td>${d ? esc(d.name) : '&ndash;'}</td>`;
       }).join('');
     const unplaced = (x: any) => x.drivers.filter((d: any) => !(Number.isInteger(d.lane) && d.lane >= 0)); // (a final, before its lanes are chosen)
@@ -294,7 +294,7 @@ const ReportLib = (function (root: any) {
     const table = `<table class="hs"><thead><tr><th>Heat</th>${Array.from({ length: n }, (_, l) => `<th>Lane ${l + 1}</th>`).join('')}<th>${anyResult ? 'Result' : 'Winner'}</th></tr></thead><tbody>${list
       .map(
         (x: any) =>
-          `<tr><td class="h">${esc(x.name)}${x.label ? `<br><span style="font-weight:normal">${esc(x.label)}</span>` : ''}</td>${unplaced(x).length === x.drivers.length && x.drivers.length ? `<td colspan="${n}">${esc(HT.andList(x.drivers.map((d: any) => d.name)))} (lanes are chosen before the final)</td>` : drivers(x)}<td class="win">${result(x)}</td></tr>`
+          `<tr><td class="h">${esc(x.name)}${x.label ? `<br><span style="font-weight:normal">${esc(x.label)}</span>` : ''}</td>${unplaced(x).length === x.drivers.length && x.drivers.length ? `<td colspan="${n}">${esc(HT.andList(x.drivers.map((d: SF.HeatPlace) => d.name)))} (lanes are chosen before the final)</td>` : drivers(x)}<td class="win">${result(x)}</td></tr>`
       )
       .join('')}</tbody></table>`;
     const extra = `table.hs { border-collapse: collapse; width: 100%; font-size: 10pt; }
@@ -323,14 +323,14 @@ const ReportLib = (function (root: any) {
   // A dropped result is crossed out, a fastest lap bonus is bold, the leader's row is shaded. The page is landscape: a championship has many rounds.
   function standingsHtml({ championship, table, lead, mono }: any) {
     const t = table || { title: '', columns: [], rows: [], legend: [] },
-      cls = (c: any) => (c ? ` class="${esc(c)}"` : '');
+      cls = (c?: string) => (c ? ` class="${esc(c)}"` : '');
     const head = t.columns
       .map((c: any) => `<th${c.r ? ' class="r"' : ''}${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}</th>`)
       .join('');
     const body = t.rows
       .map(
         (r: any) =>
-          `<tr${r.lead ? ' class="lead"' : ''}>${r.cells.map((c: any, i: any) => `<td${(t.columns[i] || {}).r ? ` class="r${c.cls ? ' ' + esc(c.cls) : ''}"` : cls(c.cls)}>${c.b ? `<b${c.big ? ' class="big"' : ''}>${esc(c.t)}</b>` : esc(c.t)}</td>`).join('')}</tr>`
+          `<tr${r.lead ? ' class="lead"' : ''}>${r.cells.map((c: any, i: number) => `<td${(t.columns[i] || {}).r ? ` class="r${c.cls ? ' ' + esc(c.cls) : ''}"` : cls(c.cls)}>${c.b ? `<b${c.big ? ' class="big"' : ''}>${esc(c.t)}</b>` : esc(c.t)}</td>`).join('')}</tr>`
       )
       .join('');
     const legend = (t.legend || []).map((l: any) => `<span${cls(l.cls)}>${esc(l.text)}</span>`).join(' &nbsp;&middot;&nbsp; ');
@@ -365,7 +365,7 @@ const ReportLib = (function (root: any) {
       return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(championship)}</title><style>@page { size: A4 landscape; margin: 14mm; }${extra}</style></head><body>${page}</body></html>`;
     return RR.printDoc({ title: championship || 'Championship', mono, landscape: true, extra, body: page });
   }
-  const standingsFileName = (name: any, which: any) =>
+  const standingsFileName = (name: string, which: string) =>
     `${name || 'Championship'} ${which === 'teams' ? 'teams' : which === 'rounds' ? 'rounds' : 'drivers'} standings.pdf`.replace(
       /[\\/:*?"<>|]/g,
       '-'
@@ -375,7 +375,7 @@ const ReportLib = (function (root: any) {
   const dayOf = (iso: any) => {
     const t = Date.parse(iso),
       d = new Date(t),
-      two = (n: any) => String(n).padStart(2, '0');
+      two = (n: number) => String(n).padStart(2, '0');
     return Number.isFinite(t) ? `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` : String(iso || '').slice(0, 10);
   };
   const fileName = (session: any) => `${session.setupName || 'Session'} ${dayOf(session.date)}.pdf`.replace(/[\\/:*?"<>|]/g, '-');
@@ -391,10 +391,10 @@ const ReportLib = (function (root: any) {
       cell = cellMaker({ session, figs, cols, unit, distUnit, finArg }, true);
     return {
       header: cols.map((c: any) => c.label),
-      rows: (session.standings || []).map((x: any, i: any) => cols.map((c: any) => cell(c.key, x, i)))
+      rows: (session.standings || []).map((x: any, i: number) => cols.map((c: any) => cell(c.key, x, i)))
     };
   }
-  const csvCell = (v: any) => {
+  const csvCell = (v: string) => {
     const t = String(v ?? '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -407,7 +407,7 @@ const ReportLib = (function (root: any) {
       [s.setupName || 'Session', (LABEL as any)[s.sessionType] || '', s.trackName || '', dateText(s.date)].map(csvCell).join(','),
       '',
       t.header.map(csvCell).join(','),
-      ...t.rows.map((r: any) => r.map(csvCell).join(','))
+      ...t.rows.map((r: string[]) => r.map(csvCell).join(','))
     ];
     return '\ufeff' + lines.join('\r\n') + '\r\n'; // (the mark at the start makes Excel read the names with accents right)
   }
@@ -426,7 +426,7 @@ const ReportLib = (function (root: any) {
       `🏁 ${s.setupName || 'Session'}${s.trackName ? ' · ' + s.trackName : ''}`,
       dateText(s.date),
       '',
-      ...rows.map((x: any, i: any) => {
+      ...rows.map((x: any, i: number) => {
         const pos = Number(x.pos) || i + 1;
         const what = byLaps
           ? [x.laps !== undefined && x.laps !== '' ? x.laps + ' laps' : '', x.best ? 'best ' + E.fmtTime(x.best) : '']
@@ -440,7 +440,7 @@ const ReportLib = (function (root: any) {
       ...(fastest ? ['', `⏱ Fastest lap: ${fastName ? fastName + ', ' : ''}${E.fmtTime(fastest.time)}`] : [])
     ].join('\n');
   }
-  const shareName = (session: any, ext: any) =>
+  const shareName = (session: any, ext: string) =>
     `${session.setupName || 'Session'} ${dayOf(session.date)}.${ext}`.replace(/[\\/:*?"<>|]/g, '-');
   const api = {
     sessionHtml,

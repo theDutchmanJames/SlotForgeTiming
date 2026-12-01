@@ -8,6 +8,6 @@
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["tests/**/*.ts", "tests/**/*.cts", "tools/**/*.ts", "tools/**/*.cts", "types/tools/**/*.d.ts"],
+  "include": ["tests/**/*.ts", "tests/**/*.cts", "tools/**/*.ts", "tools/**/*.cts", "types/tools/**/*.d.ts", "types/shared/**/*.d.ts"],
   "exclude": ["tests/fixtures/**", "tools/fixtures/**"]
 }

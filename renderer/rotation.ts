@@ -9,7 +9,7 @@ const RotLib = (function (root: any) {
   const Heats = typeof module !== 'undefined' ? require!('./heats.js') : root.Heats;
 
   const LIMITS = { minP: 2, maxP: 64, maxLanes: 8, maxHeats: 200, maxGroups: 20, name: 40, label: 30, person: 30, note: 200 };
-  const int = (v: any, d: any, lo: any, hi: any) => {
+  const int = (v: string | number | undefined, d: number, lo: number, hi: number) => {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
   };
@@ -27,7 +27,7 @@ const RotLib = (function (root: any) {
   // edit: the rotation is being edited, so a text keeps the spaces typed so far and may be empty.
   function clean(src: any, edit?: any) {
     const s = src && typeof src === 'object' ? src : {};
-    const t = (v: any, max: any, d: any) => {
+    const t = (v: string | undefined, max: number, d: string) => {
       const x = String(v === undefined || v === null ? '' : v);
       return (edit ? x : x.trim()).slice(0, max) || d;
     };
@@ -49,7 +49,7 @@ const RotLib = (function (root: any) {
       places.sort((a, b) => a.lane - b.lane);
       return { label: t(h && h.label, LIMITS.label, ''), locked: !!h && h.locked === true, places };
     });
-    const groups = (Array.isArray(s.groups) ? s.groups : []).slice(0, LIMITS.maxGroups).map((g: any, i: any) => {
+    const groups = (Array.isArray(s.groups) ? s.groups : []).slice(0, LIMITS.maxGroups).map((g: any, i: number) => {
       const seen = new Set(),
         members = [];
       for (const p of g && Array.isArray(g.members) ? g.members : [])
@@ -76,13 +76,13 @@ const RotLib = (function (root: any) {
   // The text for a participant: the name when it has one, otherwise "Participant 3" (short: "P3").
   // (1.8.0: the participants of a rotation are drivers, or teams: the numbers are the same, only the words change)
   const isTeams = (rec: any) => !!rec && rec.participantsAre === 'teams';
-  const own = (rec: any, p: any) => String((rec.names && rec.names[p]) || '').trim();
-  const nameOf = (rec: any, p: any) => own(rec, p) || (isTeams(rec) ? 'Team ' : 'Participant ') + (p + 1);
-  const shortOf = (rec: any, p: any) => own(rec, p) || (isTeams(rec) ? 'T' : 'P') + (p + 1);
+  const own = (rec: any, p: number) => String((rec.names && rec.names[p]) || '').trim();
+  const nameOf = (rec: any, p: number) => own(rec, p) || (isTeams(rec) ? 'Team ' : 'Participant ') + (p + 1);
+  const shortOf = (rec: any, p: number) => own(rec, p) || (isTeams(rec) ? 'T' : 'P') + (p + 1);
 
   // ---- making one ----
   // A new rotation: everybody races once, in heats that are as even as can be (9 participants on 4 lanes: 3 heats of 3).
-  function blank(n: any, lanes: any, name: any) {
+  function blank(n: number, lanes: number, name?: string) {
     n = int(n, 8, LIMITS.minP, LIMITS.maxP);
     lanes = int(lanes, 4, 1, LIMITS.maxLanes);
     const count = Math.ceil(n / lanes),
@@ -98,7 +98,7 @@ const RotLib = (function (root: any) {
   }
   // Start from one of the plans the race setup can make (shuffled, the same number of heats for everyone, round robin, lane rotation). Replaces all heats (also locked ones).
   // opts: { plan, heats, each, even }
-  function generate(rec: any, opts: any, seed?: any) {
+  function generate(rec: any, opts: any, seed?: number) {
     const o = opts || {},
       plan = Heats.PLANS.includes(o.plan) ? o.plan : 'manual';
     const sched = Heats.plan({
@@ -111,19 +111,23 @@ const RotLib = (function (root: any) {
     if (sched.length > LIMITS.maxHeats) return { error: `That makes ${sched.length} heats. The most is ${LIMITS.maxHeats}.` };
     return done({
       ...rec,
-      heats: sched.map((h: any) => ({ label: '', locked: false, places: h.map((e: any) => ({ p: e.p, lane: e.lane })) }))
+      heats: sched.map((h: SF.HeatPlace[]) => ({
+        label: '',
+        locked: false,
+        places: h.map((e: SF.HeatPlace) => ({ p: e.p, lane: e.lane }))
+      }))
     });
   }
   // The number of participants or lanes changes: places that no longer exist go. dropped: how many places went (the screen asks first when it is more than none).
-  function resize(rec: any, participants: any, lanes: any) {
+  function resize(rec: any, participants: number, lanes: number) {
     const next = clean({ ...rec, participants, lanes }, true),
-      count = (r: any) => r.heats.reduce((t: any, h: any) => t + h.places.length, 0);
+      count = (r: any) => r.heats.reduce((t: number, h: any) => t + h.places.length, 0);
     return { rec: next, dropped: count(rec) - count(next) };
   }
 
   // One more participant (1.45.0), or several: they get the next numbers, are in no heat yet and have no name. The numbers of the others stay as they are.
   const word = (rec: any) => (isTeams(rec) ? 'teams' : 'participants');
-  function addParticipants(rec: any, count: any) {
+  function addParticipants(rec: any, count?: string | number) {
     const k = count === undefined ? 1 : Math.floor(Number(count));
     if (!(k >= 1)) return { error: 'Add at least one.' };
     if (rec.participants + k > LIMITS.maxP) return { error: `A rotation holds at most ${LIMITS.maxP} ${word(rec)}.` };
@@ -138,26 +142,26 @@ const RotLib = (function (root: any) {
       next = clone(rec);
     let dropped = 0;
     next.participants = rec.participants - 1;
-    next.names = (rec.names || []).filter((_: any, i: any) => i !== p);
+    next.names = (rec.names || []).filter((_: string, i: number) => i !== p);
     next.heats = rec.heats.map((h: any) => ({
       ...h,
       places: h.places
-        .filter((e: any) => {
+        .filter((e: SF.HeatPlace) => {
           if (e.p === p) {
             dropped++;
             return false;
           }
           return true;
         })
-        .map((e: any) => ({ p: up(e.p), lane: e.lane }))
+        .map((e: SF.HeatPlace) => ({ p: up(e.p), lane: e.lane }))
     }));
-    next.groups = rec.groups.map((g: any) => ({ ...g, members: g.members.filter((m: any) => m !== p).map(up) }));
+    next.groups = rec.groups.map((g: any) => ({ ...g, members: g.members.filter((m: number) => m !== p).map(up) }));
     return { rec: clean(next, true), dropped };
   }
 
   // ---- changing places ----
   const heatAt = (rec: any, i: any) => (Number.isInteger(i) && i >= 0 && i < rec.heats.length ? rec.heats[i] : null);
-  const laneOk = (rec: any, l: any) => Number.isInteger(l) && l >= 0 && l < rec.lanes;
+  const laneOk = (rec: any, l: number) => Number.isInteger(l) && l >= 0 && l < rec.lanes;
   const locked = (i: any) => ({ error: `Heat ${i + 1} is locked. Unlock it first to change it.` });
 
   // Puts participant p in a place (and takes p out of any other lane of that heat). p = null empties the place.
@@ -168,7 +172,7 @@ const RotLib = (function (root: any) {
     if (p !== null && !(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     const next = clone(rec),
       x = next.heats[heat];
-    x.places = x.places.filter((e: any) => e.lane !== lane && e.p !== p);
+    x.places = x.places.filter((e: SF.HeatPlace) => e.lane !== lane && e.p !== p);
     if (p !== null) x.places.push({ p, lane });
     return done(next);
   }
@@ -180,24 +184,24 @@ const RotLib = (function (root: any) {
     if (a.heat === b.heat && a.lane === b.lane) return { error: 'Those are the same place.' };
     if (ha.locked) return locked(a.heat);
     if (hb.locked) return locked(b.heat);
-    const at = (h: any, l: any) => h.places.find((e: any) => e.lane === l) || null,
+    const at = (h: any, l: number) => h.places.find((e: SF.HeatPlace) => e.lane === l) || null,
       ea = at(ha, a.lane),
       eb = at(hb, b.lane);
     if (!ea && !eb) return { error: 'Both places are empty.' };
     const next = clone(rec),
       xa = next.heats[a.heat],
       xb = next.heats[b.heat];
-    xa.places = xa.places.filter((e: any) => e.lane !== a.lane);
-    xb.places = xb.places.filter((e: any) => e.lane !== b.lane);
+    xa.places = xa.places.filter((e: SF.HeatPlace) => e.lane !== a.lane);
+    xb.places = xb.places.filter((e: SF.HeatPlace) => e.lane !== b.lane);
     if (ea) xb.places.push({ p: ea.p, lane: b.lane });
     if (eb) xa.places.push({ p: eb.p, lane: a.lane });
     for (const x of new Set([xa, xb]))
-      if (new Set(x.places.map((e: any) => e.p)).size !== x.places.length)
+      if (new Set(x.places.map((e: SF.HeatPlace) => e.p)).size !== x.places.length)
         return { error: 'That would put a participant in the same heat twice.' };
     return done(next);
   }
   // A whole group in one heat: the members take lane 1, 2, 3... in the order of their numbers, and the other places of the heat are emptied.
-  function assignGroup(rec: any, heat: any, group: any) {
+  function assignGroup(rec: any, heat: number, group: number) {
     const h = heatAt(rec, heat),
       g = rec.groups[group];
     if (!h) return { error: 'That heat is not in the rotation.' };
@@ -209,7 +213,7 @@ const RotLib = (function (root: any) {
         error: `The group "${g.name || 'Group ' + (group + 1)}" has ${g.members.length} participants, and a heat holds only ${rec.lanes}.`
       };
     const next = clone(rec);
-    next.heats[heat].places = g.members.map((p: any, k: any) => ({ p, lane: k }));
+    next.heats[heat].places = g.members.map((p: number, k: number) => ({ p, lane: k }));
     return done(next);
   }
 
@@ -232,14 +236,14 @@ const RotLib = (function (root: any) {
     if (!who.length) return { error: 'There is nobody to put in a heat.' };
     return mapHeats(rec, (hs: any) => [...hs, { label: '', locked: false, places: who.map((p, k) => ({ p, lane: k })) }]);
   }
-  function removeHeat(rec: any, i: any) {
+  function removeHeat(rec: any, i: number) {
     const h = heatAt(rec, i);
     if (!h) return { error: 'That heat is not in the rotation.' };
     if (h.locked) return locked(i);
-    return mapHeats(rec, (hs: any) => hs.filter((_: any, n: any) => n !== i));
+    return mapHeats(rec, (hs: any) => hs.filter((_: any, n: number) => n !== i));
   }
   // A copy of a heat straight after it (not locked).
-  function duplicateHeat(rec: any, i: any) {
+  function duplicateHeat(rec: any, i: number) {
     const h = heatAt(rec, i);
     if (!h) return { error: 'That heat is not in the rotation.' };
     if (rec.heats.length >= LIMITS.maxHeats) return { error: `A rotation holds at most ${LIMITS.maxHeats} heats.` };
@@ -250,7 +254,7 @@ const RotLib = (function (root: any) {
       return hs;
     });
   }
-  function clearHeat(rec: any, i: any) {
+  function clearHeat(rec: any, i: number) {
     const h = heatAt(rec, i);
     if (!h) return { error: 'That heat is not in the rotation.' };
     if (h.locked) return locked(i);
@@ -260,7 +264,7 @@ const RotLib = (function (root: any) {
     });
   }
   // A heat moves one place up (dir -1) or down (dir 1). A locked heat stays where it is, and a heat does not move past a locked heat.
-  function moveHeat(rec: any, i: any, dir: any) {
+  function moveHeat(rec: any, i: number, dir: number) {
     const h = heatAt(rec, i),
       j = i + (dir < 0 ? -1 : 1),
       o = heatAt(rec, j);
@@ -287,14 +291,14 @@ const RotLib = (function (root: any) {
       return hs;
     });
   }
-  function setLabel(rec: any, i: any, label: any) {
+  function setLabel(rec: any, i: number, label: string | null) {
     if (!heatAt(rec, i)) return { error: 'That heat is not in the rotation.' };
     return mapHeats(rec, (hs: any) => {
       hs[i].label = String(label === undefined || label === null ? '' : label);
       return hs;
     });
   }
-  function setLocked(rec: any, i: any, on: any) {
+  function setLocked(rec: any, i: number, on: string | boolean) {
     if (!heatAt(rec, i)) return { error: 'That heat is not in the rotation.' };
     return mapHeats(rec, (hs: any) => {
       hs[i].locked = !!on;
@@ -304,40 +308,40 @@ const RotLib = (function (root: any) {
   // The heats that are not locked take the free positions in another order; locked heats stay where they are.
   const reorder = (rec: any, f: any) =>
     mapHeats(rec, (hs: any) => {
-      const free = hs.map((h: any, i: any) => (h.locked ? -1 : i)).filter((i: any) => i >= 0),
-        order = f(free.map((i: any) => hs[i]));
-      free.forEach((i: any, n: any) => {
+      const free = hs.map((h: any, i: number) => (h.locked ? -1 : i)).filter((i: number) => i >= 0),
+        order = f(free.map((i: number) => hs[i]));
+      free.forEach((i: number, n: number) => {
         hs[i] = order[n];
       });
       return hs;
     });
-  const shuffleOrder = (rec: any, seed?: any) => reorder(rec, (list: any) => shuffled(list, Heats.makeRng(seed || Heats.newSeed())));
+  const shuffleOrder = (rec: any, seed?: number) => reorder(rec, (list: any) => shuffled(list, Heats.makeRng(seed || Heats.newSeed())));
   const reverseOrder = (rec: any) => reorder(rec, (list: any) => list.slice().reverse());
   // Inside every heat that is not locked, the participants stand in other lanes (of the lanes that heat uses).
-  function shuffleLanes(rec: any, seed?: any) {
+  function shuffleLanes(rec: any, seed?: number) {
     const rnd = Heats.makeRng(seed || Heats.newSeed());
     return mapHeats(rec, (hs: any) => {
       hs.forEach((h: any) => {
         if (h.locked || h.places.length < 2) return;
-        const lanes = h.places.map((e: any) => e.lane),
+        const lanes = h.places.map((e: SF.HeatPlace) => e.lane),
           mix = shuffled(
-            h.places.map((e: any) => e.p),
+            h.places.map((e: SF.HeatPlace) => e.p),
             rnd
           );
-        h.places = lanes.map((l: any, n: any) => ({ p: mix[n], lane: l }));
+        h.places = lanes.map((l: number, n: number) => ({ p: mix[n], lane: l }));
       });
       return hs;
     });
   }
   // The lanes of the heats that are not locked are given out again, so that every participant drives in every lane about equally often (who races in which heat stays as it is).
-  function evenLanes(rec: any, seed?: any) {
-    const idx = rec.heats.map((h: any, i: any) => (h.locked || !h.places.length ? -1 : i)).filter((i: any) => i >= 0);
+  function evenLanes(rec: any, seed?: number) {
+    const idx = rec.heats.map((h: any, i: number) => (h.locked || !h.places.length ? -1 : i)).filter((i: number) => i >= 0);
     if (!idx.length) return { error: 'There are no heats to change.' };
-    const groups = idx.map((i: any) => rec.heats[i].places.map((e: any) => e.p)),
+    const groups = idx.map((i: number) => rec.heats[i].places.map((e: SF.HeatPlace) => e.p)),
       out = Heats.assignLanes(groups, rec.lanes, Heats.makeRng(seed || Heats.newSeed()));
     return mapHeats(rec, (hs: any) => {
-      idx.forEach((i: any, n: any) => {
-        hs[i].places = out[n].map((e: any) => ({ p: e.p, lane: e.lane }));
+      idx.forEach((i: number, n: number) => {
+        hs[i].places = out[n].map((e: SF.HeatPlace) => ({ p: e.p, lane: e.lane }));
       });
       return hs;
     });
@@ -345,14 +349,14 @@ const RotLib = (function (root: any) {
 
   // ---- names and groups ----
   // The participants are drivers (chosen on Home) or teams (a team and a car are chosen on Home; the drivers of the team take turns in the heats).
-  function setParticipantsAre(rec: any, kind: any) {
+  function setParticipantsAre(rec: any, kind: string) {
     if (kind !== 'drivers' && kind !== 'teams') return { error: 'The participants are drivers or teams.' };
     const next = clone(rec);
     if (kind === 'teams') next.participantsAre = 'teams';
     else delete next.participantsAre;
     return done(next);
   }
-  function setName(rec: any, p: any, name: any) {
+  function setName(rec: any, p: number, name?: string | null) {
     if (!(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     const next = clone(rec);
     next.names[p] = String(name === undefined || name === null ? '' : name);
@@ -364,20 +368,20 @@ const RotLib = (function (root: any) {
     next.groups.push({ name: 'Group ' + (rec.groups.length + 1), members: [] });
     return done(next);
   }
-  function removeGroup(rec: any, i: any) {
+  function removeGroup(rec: any, i: number) {
     if (!rec.groups[i]) return { error: 'That group does not exist.' };
     const next = clone(rec);
     next.groups.splice(i, 1);
     return done(next);
   }
-  function renameGroup(rec: any, i: any, name: any) {
+  function renameGroup(rec: any, i: number, name?: string | null) {
     if (!rec.groups[i]) return { error: 'That group does not exist.' };
     const next = clone(rec);
     next.groups[i].name = String(name === undefined || name === null ? '' : name);
     return done(next);
   }
   // A participant is in the group or not (a participant can be in several groups).
-  function toggleMember(rec: any, i: any, p: any) {
+  function toggleMember(rec: any, i: number, p: number) {
     if (!rec.groups[i]) return { error: 'That group does not exist.' };
     if (!(Number.isInteger(p) && p >= 0 && p < rec.participants)) return { error: 'That participant does not exist.' };
     const next = clone(rec),
@@ -399,7 +403,7 @@ const RotLib = (function (root: any) {
       schedule: any[] = [],
       labels: any[] = [],
       heatNos: any[] = [];
-    rec.heats.forEach((h: any, i: any) => {
+    rec.heats.forEach((h: any, i: number) => {
       const places = h.places.filter((e: any) => at.has(e.p)).map((e: any) => ({ p: at.get(e.p), lane: e.lane }));
       if (places.length) {
         schedule.push(places);
@@ -415,8 +419,8 @@ const RotLib = (function (root: any) {
     JSON.stringify([
       rec.participants,
       rec.lanes,
-      rec.heats.map((h: any) => h.places.map((e: any) => e.p + ':' + e.lane).join(',')),
-      (absent || []).slice().sort((a: any, b: any) => a - b)
+      rec.heats.map((h: any) => h.places.map((e: SF.HeatPlace) => e.p + ':' + e.lane).join(',')),
+      (absent || []).slice().sort((a: number, b: number) => a - b)
     ]);
 
   // What stops this rotation from being raced here? rows: the number of participants on Home; trackLanes: the lanes of the track; here: how many are here today.
@@ -438,7 +442,7 @@ const RotLib = (function (root: any) {
   // Participants whose name is the name of one driver: the driver ids per participant ('' when there is no match), and what was left over.
   // keysOf(driver): the texts that may match (the name as shown, the plain name).
   function matchDrivers(rec: any, drivers: any, keysOf: any) {
-    const norm = (x: any) =>
+    const norm = (x?: string) =>
         String(x || '')
           .trim()
           .toLowerCase(),
@@ -451,7 +455,7 @@ const RotLib = (function (root: any) {
         picks.push('');
         continue;
       }
-      const hit = drivers.filter((d: any) => keysOf(d).some((k: any) => norm(k) === nm));
+      const hit = drivers.filter((d: any) => keysOf(d).some((k?: string) => norm(k) === nm));
       if (hit.length === 1) picks.push(hit[0].id);
       else {
         picks.push('');
@@ -461,21 +465,21 @@ const RotLib = (function (root: any) {
     return {
       picks,
       matched: picks.filter(Boolean).length,
-      named: rec.names.filter((x: any) => String(x || '').trim()).length,
+      named: rec.names.filter((x: string) => String(x || '').trim()).length,
       missing,
       ambiguous
     };
   }
 
   // ---- what a rotation means ----
-  const list = (items: any, max = 8) =>
+  const list = (items: number[] | string[], max = 8) =>
     items.length <= max ? items.join(', ') : items.slice(0, max).join(', ') + ` and ${items.length - max} more`;
   // Remarks for the editor: [{ level: 'warn' | 'info', kind (what it is about: none, empty, idle, lone, dup, range, equal, small, lanes, meet: 1.77.0, so the rail can tell which section it belongs to), text, fix? }]
   function check(rec: any) {
     const out = [],
       sched = rec.heats.filter((h: any) => h.places.length).map((h: any) => h.places);
     if (!rec.heats.length) return [{ level: 'warn', kind: 'none', text: 'There are no heats yet. Add a heat, or start from a plan.' }];
-    const empty = rec.heats.map((h: any, i: any) => (h.places.length ? 0 : i + 1)).filter(Boolean);
+    const empty = rec.heats.map((h: any, i: number) => (h.places.length ? 0 : i + 1)).filter(Boolean);
     if (empty.length)
       out.push({
         level: 'warn',
@@ -484,8 +488,8 @@ const RotLib = (function (root: any) {
       });
     if (!sched.length) return out;
     const st = Heats.stats(sched, rec.participants, rec.lanes),
-      idle = st.per.map((x: any, p: any) => (x.heats ? '' : shortOf(rec, p))).filter(Boolean);
-    const idleP = st.per.map((x: any, p: any) => (x.heats ? -1 : p)).filter((p: any) => p >= 0); // (their numbers: the editor offers a heat for them)
+      idle = st.per.map((x: any, p: number) => (x.heats ? '' : shortOf(rec, p))).filter(Boolean);
+    const idleP = st.per.map((x: any, p: number) => (x.heats ? -1 : p)).filter((p: number) => p >= 0); // (their numbers: the editor offers a heat for them)
     if (idle.length)
       out.push({
         level: 'warn',
@@ -493,7 +497,7 @@ const RotLib = (function (root: any) {
         text: `${idle.length === 1 ? 'This participant races' : 'These participants race'} no heat: ${list(idle)}.`,
         fix: { kind: 'idle', ps: idleP }
       });
-    const lone = rec.heats.map((h: any, i: any) => (h.places.length === 1 ? i + 1 : 0)).filter(Boolean);
+    const lone = rec.heats.map((h: any, i: number) => (h.places.length === 1 ? i + 1 : 0)).filter(Boolean);
     if (lone.length)
       out.push({
         level: 'warn',
@@ -501,9 +505,9 @@ const RotLib = (function (root: any) {
         text: `${lone.length === 1 ? 'Heat ' : 'Heats '}${list(lone)} ${lone.length === 1 ? 'has' : 'have'} one car only.`
       });
     const first = new Set<number>();
-    rec.names.forEach((nm: any, p: any) => {
+    rec.names.forEach((nm: string, p: number) => {
       const k = nm.trim().toLowerCase(),
-        at = rec.names.findIndex((x: any) => x.trim().toLowerCase() === k);
+        at = rec.names.findIndex((x: string) => x.trim().toLowerCase() === k);
       if (k && at !== p) first.add(at);
     }); // (the first one who has a name that is used again)
     const dup = [...first].sort((a, b) => a - b).map(i => rec.names[i].trim());
@@ -522,7 +526,7 @@ const RotLib = (function (root: any) {
       });
     else if (raced.length && st.equal)
       out.push({ level: 'info', kind: 'equal', text: `Every participant races ${st.maxHeats === 1 ? '1 heat' : st.maxHeats + ' heats'}.` });
-    const small = rec.heats.map((h: any, i: any) => (h.places.length > 1 && h.places.length < rec.lanes ? i + 1 : 0)).filter(Boolean);
+    const small = rec.heats.map((h: any, i: number) => (h.places.length > 1 && h.places.length < rec.lanes ? i + 1 : 0)).filter(Boolean);
     if (small.length)
       out.push({
         level: 'info',
@@ -556,18 +560,19 @@ const RotLib = (function (root: any) {
     const per = perParticipant(rec),
       L = rec.lanes;
     const uneven: any[] = [];
-    per.forEach((x: any, p: any) => {
+    per.forEach((x: any, p: number) => {
       if (!x.heats) return;
       const max = Math.max(...x.lanes),
         min = Math.min(...x.lanes),
         fair = Math.ceil(x.heats / L);
-      const none = x.heats >= L ? x.lanes.map((n: any, l: any) => (n ? -1 : l)).filter((l: any) => l >= 0) : [];
-      const over = max - min > 1 || none.length ? x.lanes.map((n: any, l: any) => (n > fair ? l : -1)).filter((l: any) => l >= 0) : [];
+      const none = x.heats >= L ? x.lanes.map((n: number, l: number) => (n ? -1 : l)).filter((l: number) => l >= 0) : [];
+      const over =
+        max - min > 1 || none.length ? x.lanes.map((n: number, l: number) => (n > fair ? l : -1)).filter((l: number) => l >= 0) : [];
       if (over.length || none.length) uneven.push({ p, over, none });
     });
-    const times = (n: any) => (n === 2 ? 'twice' : n + ' times');
-    const list = (ls: any) => {
-      const w = ls.map((l: any) => String(l + 1));
+    const times = (n: number) => (n === 2 ? 'twice' : n + ' times');
+    const list = (ls: number[]) => {
+      const w = ls.map((l: number) => String(l + 1));
       return w.length > 1 ? 'lanes ' + w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w.length ? 'lane ' + w[0] : '';
     };
     const parts = uneven.slice(0, 3).map(u => {
@@ -585,7 +590,7 @@ const RotLib = (function (root: any) {
   // A colour for each participant (1.16.0), to see who stands where at a glance. It follows the number, nothing of it is saved: ten colours that are far apart (so P1 to P4 look different),
   // then the same ten lighter for P11 to P20, then darker for P21 to P30, and so on. The name or number is always on the chip as well.
   const PALETTE = ['#4c9aff', '#ff7a3d', '#3ecf8e', '#f2b705', '#a46bff', '#e5484d', '#1fb5ad', '#ff6fb5', '#9bd13e', '#b07a4a'];
-  const mixHex = (hex: any, to: any, k: any) =>
+  const mixHex = (hex: string, to: number, k: number) =>
     '#' +
     [1, 3, 5]
       .map(i =>
@@ -594,7 +599,7 @@ const RotLib = (function (root: any) {
           .padStart(2, '0')
       )
       .join('');
-  function colorOf(p: any) {
+  function colorOf(p: number) {
     const n = Math.max(0, Math.floor(Number(p)) || 0),
       base = PALETTE[n % PALETTE.length],
       round = Math.floor(n / PALETTE.length) % 3;

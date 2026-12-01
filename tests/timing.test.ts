@@ -20,8 +20,8 @@ const flash = new Map();
 const mkS = (now: number, over: any = {}) => {
   const st = eng.standings();
   return { eng, now, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null,
-    carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c),
-    flashOf: (c: any) => flash.get(c), personalBest: (id: string) => (id === 'd0' ? 5000 : Infinity), ...over };
+    carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c),
+    flashOf: (c: SF.Car) => flash.get(c), personalBest: (id: string) => (id === 'd0' ? 5000 : Infinity), ...over };
 };
 const w = (type: string, lane: number | null, opt?: any) => ({ type, lane, opt });
 const C = (type: string, lane: number | null, now = 16000, over?: any, opt?: any) => T.content(w(type, lane, opt), mkS(now, over));
@@ -32,7 +32,7 @@ ok('avatar: a driver without a picture gets the standard avatar of the lane', ((
 ok('avatar: "No avatars" shows the first letter of the name, as before', C('avatar', 0, 16000, undefined, { imageSet: 'none' }).html.includes('>A<') && C('avatar', 1, 16000, undefined, { imageSet: 'none' }).html.includes('>S<'));
 ok('avatar: the picture of the driver wins over the avatar of the lane', (() => { const own = 'data:image/png;base64,AAAA', o = [{ ...people[0], avatar: own }, people[1]];
   const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: o }); e2.start(0);
-  const h = T.content(w('avatar', 0, {}), { ...mkS(16000), eng: e2, carByLane: (l: number) => e2.cars.find((c: any) => c.lane === l) || null }).html;
+  const h = T.content(w('avatar', 0, {}), { ...mkS(16000), eng: e2, carByLane: (l: number) => e2.cars.find((c: SF.Car) => c.lane === l) || null }).html;
   return h.includes(own) && !h.includes('svg%2Bxml') && !h.includes('image/svg+xml'); })());
 ok('avatar: a picture set of avatars replaces the standard ones lane by lane (an empty lane keeps the standard one)', (() => { const Av = require('../renderer/avatars.js'), Wd = require('../renderer/widgets.js'), mine = 'data:image/png;base64,BBBB';
   const set = { id: 's1', kind: 'avatars', images: { 1: mine } }, o = Wd.resolveOpt({ type: 'avatar', opt: { imageSet: 's1' } }, [set]);
@@ -78,7 +78,7 @@ ok('lane colour widget: its own background colour wins, the lane colour itself i
   ok('a chosen flag set gives a picture per state, none for the others', (() => { const o = Wd2.resolveOpt({ type: 'flag', opt: { imageSet: 'GS' } }, [flagSet]); return o.img_running === 'green.png' && o.img_yellow === 'yellow.png' && !o.img_red; })());
   ok('no set, a missing set or the wrong kind of set: the widget\'s own settings are used', Wd2.resolveOpt({ type: 'fuel', opt: { mode: 'bar' } }, [fuelSet]).mode === 'bar' && Wd2.resolveOpt({ type: 'fuel', opt: { imageSet: 'gone', mode: 'bar' } }, [fuelSet]).mode === 'bar' && Wd2.resolveOpt({ type: 'fuel', opt: { imageSet: 'GS', mode: 'bar' } }, [flagSet]).mode === 'bar');
   const eng2 = createRace({ type: 'race', laps: 5, minLap: 100, fuel: { on: true, tank: 100, perLap: 10, rate: 10, pitHold: 2000, empty: 'warn', extra: 0, saving: 0 }, entries: people }); eng2.start(0);
-  const SF = { ...mkS(1000), eng: eng2, carByLane: (l: number) => eng2.cars.find((c: any) => c.lane === l) || null, imageSets: [fuelSet, flagSet] };
+  const SF = { ...mkS(1000), eng: eng2, carByLane: (l: number) => eng2.cars.find((c: SF.Car) => c.lane === l) || null, imageSets: [fuelSet, flagSet] };
   ok('the Fuel widget shows the picture of the set for the tank level', T.content({ type: 'fuel', lane: 0, opt: { imageSet: 'FS' } }, SF).html.includes('src="a.png"') && !T.content({ type: 'fuel', lane: 0, opt: {} }, SF).html.includes('a.png'));
   const SG = { ...mkS(1000), imageSets: [fuelSet, flagSet], phase: 'running' };
   ok('the Race flag widget shows the picture of the set', T.content({ type: 'flag', opt: { imageSet: 'GS' } }, SG).html.includes('src="green.png"'));
@@ -206,7 +206,7 @@ eng.cars[0].avatar = '';
   const fe = createRace({ type: 'race', laps: 50, minLap: 100, fuel: { on: true, tank: 100, perLap: 10, rate: 10, empty: 'warn', pitHold: 2000 }, entries: people.map(p => ({ ...p })) });
   fe.start(0); [1000, 2000, 3000].forEach(t => fe.cross(0, t)); // 70 L left
   const st2 = fe.standings();
-  const SF = (now: number, over: any = {}) => ({ eng: fe, now, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 50 }, heat: null, carByLane: (l: number) => fe.cars.find((c: any) => c.lane === l) || null,
+  const SF = (now: number, over: any = {}) => ({ eng: fe, now, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 50 }, heat: null, carByLane: (l: number) => fe.cars.find((c: SF.Car) => c.lane === l) || null,
     rowOf: (c: any) => st2.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, standings: () => st2, laneColorsOf: () => ({}), ...over });
   const F = (type: string, lane: number, now: number, opt?: any) => T.content({ type, lane, opt }, SF(now));
   ok('fuel widget: bar with number by default', F('fuel', 0, 3500).html.includes('class="fbar"') && F('fuel', 0, 3500).html.includes('70 L') && F('fuel', 0, 3500).html.includes('width:70%'));
@@ -361,12 +361,12 @@ ok('controls are marked as buttons', b('start', 'ready').button === true && C('c
 { const Wd = require('../renderer/widgets.js');
   const fuel = { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 };
   const e2 = createRace({ type: 'race', laps: 9, endRule: 'all', entries: people, fuel, bop: { mode: 'manual', tank: true } }); e2.start(0); e2.bopSet(0, -20, 0); e2.bopSet(1, 10, 0); [5000, 10000].forEach(t => e2.cross(0, t)); [5000].forEach(t => e2.cross(1, t));
-  const S2 = (over?: any) => ({ ...mkS(11000), eng: e2, carByLane: (l: number) => e2.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => e2.standings().find((r: any) => r.car === c), ...over });
+  const S2 = (over?: any) => ({ ...mkS(11000), eng: e2, carByLane: (l: number) => e2.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => e2.standings().find((r: any) => r.car === c), ...over });
   const B = (lane: number, opt?: any, over?: any) => T.content(w('bop', lane, opt), S2(over));
   ok('the Balance of Power widget: hindered shows the arrow down and the percentage on the colour, helped the arrow up', B(0).html === 'BoP ▼ −20%' && B(0).bg === '#ff8c00' && B(0).color === '#000' && B(1).html === 'BoP ▲ +10%' && B(1).bg === '#3ddc84');
   ok('...the colours are the ones of the options, with a text that can be read on them', (() => { const x = B(0, { hinderColor: '#7a0000', helpColor: '#ffffff' }), y = B(1, { hinderColor: '#7a0000', helpColor: '#ffffff' }); return x.bg === '#7a0000' && x.color === '#fff' && y.bg === '#ffffff' && y.color === '#000'; })());
   ok('...without the percentage it shows only the arrow', B(0, { showPercent: false }).html === 'BoP ▼' && B(1, { showPercent: false }).html === 'BoP ▲');
-  ok('a car without it says "BoP off" (or nothing, when that is switched off), with no colour', (() => { const e3 = createRace({ type: 'race', laps: 9, endRule: 'all', entries: people, fuel, bop: { mode: 'manual' } }); e3.start(0); const o = { eng: e3, carByLane: (l: number) => e3.cars.find((c: any) => c.lane === l) || null }; const a = T.content(w('bop', 0, {}), S2(o)), b = T.content(w('bop', 0, { showOff: false }), S2(o)); return a.html === 'BoP off' && !a.bg && b.html === ''; })());
+  ok('a car without it says "BoP off" (or nothing, when that is switched off), with no colour', (() => { const e3 = createRace({ type: 'race', laps: 9, endRule: 'all', entries: people, fuel, bop: { mode: 'manual' } }); e3.start(0); const o = { eng: e3, carByLane: (l: number) => e3.cars.find((c: SF.Car) => c.lane === l) || null }; const a = T.content(w('bop', 0, {}), S2(o)), b = T.content(w('bop', 0, { showOff: false }), S2(o)); return a.html === 'BoP off' && !a.bg && b.html === ''; })());
   ok('a race without Balance of Power (no fuel, or the race setup has it off) shows "BoP off", an empty lane nothing', C('bop', 0).html === 'BoP off' && C('bop', 7).html === '');
   ok('the fuel % variable uses the size of the tank of the car (a hindered car has 80 litres, a helped one 110)', (() => { const pct = T.content(w('textlane', 0, { text: '{fuelpct}' }), S2()).html, other = T.content(w('textlane', 1, { text: '{fuelpct}' }), S2()).html; return e2.tankOf(0) === 80 && e2.tankOf(1) === 110 && pct === Math.round(e2.fuelOf(0, 11000) / 80 * 100) + '%' && other === Math.round(e2.fuelOf(1, 11000) / 110 * 100) + '%' && pct === '94%' && other === '89%'; })());
   ok('...and the Fuel widget draws the fuel against that tank too', (() => { const Wd2 = require('../renderer/widgets.js'); return T.content(w('fuel', 0, {}), S2()).html === Wd2.fuelHtml(e2.fuelOf(0, 11000), 80, {}) && T.content(w('fuel', 1, {}), S2()).html === Wd2.fuelHtml(e2.fuelOf(1, 11000), 110, {}); })());

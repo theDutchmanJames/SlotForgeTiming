@@ -101,7 +101,7 @@ const twLifeText = (t: any, unit: any) => {
 };
 const twHead = (unit: string) =>
   `<div class="twrow twprimary twhead muted"><span>Tyre</span><span>Lasts about at normal pace</span><span>${twWearLabel(unit)} at normal pace</span><span></span></div>`;
-const twIconLetter = (ty: any) => ((ty.icon || ty.code) === 'INT' ? 'I' : ty.icon || ty.code);
+const twIconLetter = (ty: SF.TyreDef) => ((ty.icon || ty.code) === 'INT' ? 'I' : ty.icon || ty.code);
 // Keep unfinished names visible while editing; saving still requires a nonblank name.
 const twDraftTyres = (tyres: any) =>
   Object.fromEntries(
@@ -122,7 +122,7 @@ const twCustomFields = (ty: any) =>
     )}</select></label><div class="field"><button type="button" class="btn danger" data-twremove="${ty.code}">Remove custom tyre</button></div><p class="muted full">Icon controls appearance. Weather category controls weather effects and mandatory compound rules. Choose this tyre in Race Director → Tyre Change.</p></div>`;
 const twRows = (tyres: any, unit: string, sel: string) =>
   Wx.withTyres(twDraftTyres(tyres))
-    .TYRES.map((ty: any) => {
+    .TYRES.map((ty: SF.TyreDef) => {
       const t = tyres[ty.code] || {},
         c = ty.color;
       const life = twLife(t, unit);

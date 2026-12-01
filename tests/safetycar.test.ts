@@ -42,10 +42,10 @@ const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, d
 const race = (rec: any, o: any = {}) => {
   const r = E.createRace({ type: o.type || 'race', laps: o.laps || 20, duration: 30, endRule: 'all', entries: entries(o.cars || 2), fuel: o.fuel === false ? undefined : fuel(), penalty: o.penalty === false ? undefined : PEN,
     safetycar: rec === null ? undefined : Sc.clean(rec), ...(o.cfg || {}) });
-  r.start(0); r.cars.forEach((c: any) => { c.started = true; }); return r;
+  r.start(0); r.cars.forEach((c: SF.Car) => { c.started = true; }); return r;
 };
-const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
-const sc = (r: any) => evs(r, 'safetycar').map((e: any) => [e.out, e.laps]);
+const evs = (r: SF.Race, ...types: any[]) => r.events.filter((e: SF.RaceEvent) => types.includes(e.type));
+const sc = (r: SF.Race) => evs(r, 'safetycar').map((e: SF.RaceEvent) => [e.out, e.laps]);
 
 // no system: nothing changes
 { const r = race(null, { cfg: { yellow: { target: 12000, points: 1 } } });
@@ -86,22 +86,22 @@ const fast = (rec: any, o: any = {}) => {
   r.cross(0, 8000); r.cross(0, 16000); r.cross(0, 31000); r.cross(0, 46000); return r;
 };
 { const r = fast({ target: 15, points: 2 });
-  ok('under the Safety Car a lap faster than the limit is called out (the lap, its time, the limit) and gets the penalty points: laps of 8 s and 8 s are too fast, 15 s is not (exactly the limit is allowed), neither is 15 s again', same(evs(r, 'yellowfast').map((e: any) => [e.lap, e.ms, e.target, e.points]), [[1, 8000, 15000, 2], [2, 8000, 15000, 2]]) && r.cars[0].points === 4 && same(r.cars[0].yellowFast, [0, 1]));
-  ok('...the call-out comes before the penalty (the order in the log)', r.events.findIndex((e: any) => e.type === 'yellowfast') < r.events.findIndex((e: any) => e.type === 'penalty' || e.type === 'points'));
+  ok('under the Safety Car a lap faster than the limit is called out (the lap, its time, the limit) and gets the penalty points: laps of 8 s and 8 s are too fast, 15 s is not (exactly the limit is allowed), neither is 15 s again', same(evs(r, 'yellowfast').map((e: SF.RaceEvent) => [e.lap, e.ms, e.target, e.points]), [[1, 8000, 15000, 2], [2, 8000, 15000, 2]]) && r.cars[0].points === 4 && same(r.cars[0].yellowFast, [0, 1]));
+  ok('...the call-out comes before the penalty (the order in the log)', r.events.findIndex((e: SF.RaceEvent) => e.type === 'yellowfast') < r.events.findIndex((e: SF.RaceEvent) => e.type === 'penalty' || e.type === 'points'));
   const s = fast({ target: 15, points: 0 });
-  ok('0 penalty points: the lap is called out and marked, nobody gets a point', evs(s, 'yellowfast').length === 2 && evs(s, 'yellowfast').every((e: any) => e.points === 0) && s.cars[0].points === 0 && s.cars[0].yellowFast.length === 2);
+  ok('0 penalty points: the lap is called out and marked, nobody gets a point', evs(s, 'yellowfast').length === 2 && evs(s, 'yellowfast').every((e: SF.RaceEvent) => e.points === 0) && s.cars[0].points === 0 && s.cars[0].yellowFast.length === 2);
   const n = fast({ target: 15, points: 2 }, { penalty: false });
-  ok('...also without a penalty system (only called out and marked: the points need that system)', evs(n, 'yellowfast').length === 2 && evs(n, 'yellowfast').every((e: any) => e.points === 0) && n.cars[0].points === 0);
+  ok('...also without a penalty system (only called out and marked: the points need that system)', evs(n, 'yellowfast').length === 2 && evs(n, 'yellowfast').every((e: SF.RaceEvent) => e.points === 0) && n.cars[0].points === 0);
   const z = fast({ target: 0, points: 2 });
   ok('no limit (0 seconds): no lap is too fast, whatever the points say', evs(z, 'yellowfast').length === 0 && z.cars[0].points === 0 && z.scOut() === true);
   const o = race({ target: 15, points: 1 }); o.cross(0, 8000); o.cross(1, 7000); o.setFlag('yellow', 9000); o.cross(0, 16000); o.cross(1, 15000);
-  ok('a lap that began before the Safety Car came out does not count, even if it is fast; the next one does', evs(o, 'yellowfast').length === 0 && (o.cross(0, 24000), o.cross(1, 23000), evs(o, 'yellowfast').map((e: any) => e.car).join() === '0,1'));
+  ok('a lap that began before the Safety Car came out does not count, even if it is fast; the next one does', evs(o, 'yellowfast').length === 0 && (o.cross(0, 24000), o.cross(1, 23000), evs(o, 'yellowfast').map((e: SF.RaceEvent) => e.car).join() === '0,1'));
   const g = race({ target: 15, points: 1 }); g.setFlag('yellow', 0); g.cross(0, 8000); g.setFlag('yellow', 9000); g.cross(0, 16000);
   ok('...a lap that ended after the Safety Car went in does not count either (it was partly green)', evs(g, 'yellowfast').length === 1 && evs(g, 'yellowfast')[0].lap === 1 && g.scOut() === false);
   const w = race({ target: 15, points: 1 }, { cfg: { yellow: { target: 5000, points: 9 } } }); w.setFlag('yellow', 0); w.cross(0, 8000); w.cross(1, 4000);
-  ok('a system replaces the Yellow flag fields of the race setup: the limit of the system counts (8 s is too fast for it, not for the 5 s of the setup) and so do its points', evs(w, 'yellowfast').length === 2 && w.cars[0].points === 1 && w.cars[1].points === 1 && evs(w, 'yellowfast').every((e: any) => e.target === 15000));
+  ok('a system replaces the Yellow flag fields of the race setup: the limit of the system counts (8 s is too fast for it, not for the 5 s of the setup) and so do its points', evs(w, 'yellowfast').length === 2 && w.cars[0].points === 1 && w.cars[1].points === 1 && evs(w, 'yellowfast').every((e: SF.RaceEvent) => e.target === 15000));
   const k = race({ target: 15, points: 1 }); k.setFlag('yellow', 0); k.cross(0, 8000); k.setFlag('yellow', 9000); k.setFlag('yellow', 10000); k.cross(0, 16000); k.cross(0, 40000); k.cross(0, 48000);
-  ok('...it is the Safety Car that is out that counts: a new one starts again with a new start of the laps (the lap that ends at 48 s began at 40 s, after the second one went out at 10 s: too fast)', evs(k, 'yellowfast').map((e: any) => e.lap).join() === '1,4' && k.cars[0].points === 2); }
+  ok('...it is the Safety Car that is out that counts: a new one starts again with a new start of the laps (the lap that ends at 48 s began at 40 s, after the second one went out at 10 s: too fast)', evs(k, 'yellowfast').map((e: SF.RaceEvent) => e.lap).join() === '1,4' && k.cars[0].points === 2); }
 
 // the work in a stop
 const stopTyres = (rec: any, scOut: boolean) => {

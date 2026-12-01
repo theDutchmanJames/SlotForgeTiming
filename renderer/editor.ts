@@ -856,7 +856,7 @@ const COND_SLOTS = [
   ['windspeed', 'Wind speed'],
   ['winddir', 'Wind direction (draw it pointing up: it is turned the way the wind blows)']
 ];
-const TYRE_SLOTS = Wx.TYRES.map((t: any) => [t.code, `${t.name} (${t.code})`]);
+const TYRE_SLOTS = Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]);
 const setSlots = (d: any) =>
   d.kind === 'avatars'
     ? AVATAR_SLOTS

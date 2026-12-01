@@ -770,7 +770,7 @@ const LiveView = (() => {
         st.cfg.bop && !useCards
           ? BopPanel.build($('dir-bop'), {
               eng: () => V.engine(),
-              lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
+              lanes: st.cfg.entries.map((e: SF.RaceEntry) => e.lane).sort((a: number, b: number) => a - b),
               phase: () => V.dyn().phase,
               send: (l: number, how: string) => send({ type: 'bop', lane: l, how })
             })
@@ -779,7 +779,7 @@ const LiveView = (() => {
         ? WeatherPanel.build($('dir-wx'), {
             buttons: !useCards,
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
+            lanes: st.cfg.entries.map((e: SF.RaceEntry) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase,
             now: () => V.clock(performance.now()),
             send: (state: string) => send({ type: 'weather', state })
@@ -824,7 +824,7 @@ const LiveView = (() => {
       enPanel = st.cfg.endurance
         ? EndurancePanel.build($('dir-en'), {
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
+            lanes: st.cfg.entries.map((e: SF.RaceEntry) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase,
             now: () => V.clock(performance.now()),
             send: (l: any, what: any, id: any) =>
@@ -835,7 +835,7 @@ const LiveView = (() => {
         st.cfg.damage && !useCards
           ? DamagePanel.build($('dir-dm'), {
               eng: () => V.engine(),
-              lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
+              lanes: st.cfg.entries.map((e: SF.RaceEntry) => e.lane).sort((a: number, b: number) => a - b),
               incidents: st.cfg.damage.incidents,
               phase: () => V.dyn().phase,
               now: () => V.clock(performance.now()),
@@ -858,7 +858,7 @@ const LiveView = (() => {
       cardsPanel = useCards
         ? LaneCards.build($('dir-cards'), {
             eng: () => V.engine(),
-            lanes: st.cfg.entries.map((e: any) => e.lane).sort((a: number, b: number) => a - b),
+            lanes: st.cfg.entries.map((e: SF.RaceEntry) => e.lane).sort((a: number, b: number) => a - b),
             phase: () => V.dyn().phase,
             now: () => V.clock(performance.now()),
             settings: padSettings,
@@ -1066,7 +1066,7 @@ const LiveView = (() => {
       // (2.4.0) the laps are made again only when something in them changed, as in the race window: not ten times a second
       const R = Review.ui,
         sig = JSON.stringify([
-          eng.cars.map((c: any) => [c.laps.length, c.best, c.invalid, c.removed, c.dq, c.done, c.driverName]),
+          eng.cars.map((c: SF.Car) => [c.laps.length, c.best, c.invalid, c.removed, c.dq, c.done, c.driverName]),
           [...R.open],
           R.del,
           R.filter,
@@ -1151,7 +1151,7 @@ const LiveView = (() => {
         T,
         phase: () => V.dyn().phase,
         label: (l: number) => {
-          const c = V.engine().cars.find((x: any) => x.lane === l);
+          const c = V.engine().cars.find((x: SF.Car) => x.lane === l);
           return (c && c.driverId) || '';
         },
         ops: {

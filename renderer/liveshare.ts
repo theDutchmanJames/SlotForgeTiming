@@ -122,7 +122,7 @@ const LiveShare = (() => {
       heat: ctx.heat,
       carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || (eng.rivals || []).find((c: any) => c.lane === l) || null,
       rowOf: (c: any) => st.find((x: any) => x.car === c),
-      flashOf: (c: any) => ctx.flash.get(c),
+      flashOf: (c: SF.Car) => ctx.flash.get(c),
       standings: () => st,
       tokens: tk,
       laneColorsOf: (lane: number) => {
@@ -281,7 +281,7 @@ const LiveShare = (() => {
       d = core(c),
       number = wireNumber(c);
     d.events = (e.events || []).slice();
-    d.cars = e.cars.map((car: any) => ({ ...carCore(car, e, number), laps: car.laps.map(number), bad: car.bad.slice() }));
+    d.cars = e.cars.map((car: SF.Car) => ({ ...carCore(car, e, number), laps: car.laps.map(number), bad: car.bad.slice() }));
     return d;
   }
 
@@ -317,7 +317,7 @@ const LiveShare = (() => {
           base = last || { raceId: c.raceId, events: [], cars: e.cars.map(() => ({ laps: [], bad: [] })) };
         const number = wireNumber(c),
           d = core(c),
-          cars = e.cars.map((car: any) => carCore(car, e, number)),
+          cars = e.cars.map((car: SF.Car) => carCore(car, e, number)),
           { sentNow, ...rest } = d;
         const key = JSON.stringify([rest, cars]);
         let changed = first || key !== lastKey;
@@ -327,14 +327,14 @@ const LiveShare = (() => {
           if (raw.length || from < prev.length) changed = true;
           return { from, raw, tail: raw.map(map) };
         };
-        const lapParts = e.cars.map((car: any, i: number) => ({
+        const lapParts = e.cars.map((car: SF.Car, i: number) => ({
           laps: part(base.cars[i].laps, car.laps, number),
           bad: part(base.cars[i].bad, car.bad, same)
         }));
         // (audit 2026-11, speed) an event is written out once and remembered; the last few are written again each time (an event can still be
         // filled in just after it was logged, like the points of a fast yellow lap)
         const evs = e.events || [],
-          evStr = evs.map((x: any, i: number) => {
+          evStr = evs.map((x: SF.RaceEvent, i: number) => {
             if (!x || typeof x !== 'object' || i >= evs.length - 4) return JSON.stringify(x);
             let k = evText.get(x);
             if (k === undefined) evText.set(x, (k = JSON.stringify(x)));
@@ -428,7 +428,7 @@ const LiveShare = (() => {
         // These overrides only affect the read-only viewer's presentation helpers.
         const reference = eng.psRef,
           info = eng.psInfo;
-        eng.psRef = (car: any) => car?.paceReference || reference(car);
+        eng.psRef = (car: SF.Car) => car?.paceReference || reference(car);
         eng.psInfo = (car: any) => {
           const value = info(car),
             ref = car?.paceReference;

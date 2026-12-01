@@ -98,7 +98,7 @@ ok('...and the places exist: the tabs of the app and the pages of the Database',
 // ---- 1.26.0: the Weather card and the Tyres Available card (for show: set by hand under Customize) ----
 const W = require('../renderer/weather.js');
 const mk = (card: string, opt: any = {}) => ({ c: 1, r: 1, w: 1, h: 1, opt: { card, ...opt } }), o = (b: any, k: string) => G.optionOf(b, k);
-ok('the tyre rows are the tyres of the weather system, in its order, with its names', same(G.TYRE_PRESETS, W.TYRES.map((t: any) => [t.code, t.name])));
+ok('the tyre rows are the tyres of the weather system, in its order, with its names', same(G.TYRE_PRESETS, W.TYRES.map((t: SF.TyreDef) => [t.code, t.name])));
 ok('the states of the weather are those of the weather system', same(G.WEATHER_STATES, W.STATES));
 ok('the Weather card has the weather, a line, the units, the four numbers, five ticks, the way to put them and two picture sets', G.info('weather').options.map((x: any) => x.key).join() === 'state,line,units,track,air,wind,dir,showTrack,showAir,showWind,showDir,showDegrees,layout,weatherSet,condSet');
 ok('...its numbers begin with the dry values of the weather system (30, 24, 10 and 225), Celsius and km/h, two by two, no line', ['track', 'air', 'wind', 'dir'].every(k => o(mk('weather'), k) === W.COND.dry[k]) && o(mk('weather'), 'units') === 'metric' && o(mk('weather'), 'layout') === 'grid' && o(mk('weather'), 'line') === '' && o(mk('weather'), 'state') === 'dry');

@@ -12,7 +12,7 @@ const tick = () => new Promise(r => setImmediate(r));
     feed(1000, 'A'); feed(500, 'A'); feed(500, 'A'); assert.ok(r.cars[0].pitHold);
     feed(800); assert.ok(r.cars[0].pitHold); feed(100); assert.ok(r.cars[0].pitHold);
     feed(100, 'A'); assert.equal(r.cars[0].laps.length, 1); feed(800);
-    assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].lastPit.duration, 2128); assert.equal(r.events.find((e: any)=>e.type==='pitrelease').early,true); assert.equal(link.hits, 2); sensor.off();
+    assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].lastPit.duration, 2128); assert.equal(r.events.find((e: SF.RaceEvent)=>e.type==='pitrelease').early,true); assert.equal(link.hits, 2); sensor.off();
   });
   for (const separate of [false, true]) await test(`real Parallel Port link and race binding: ${separate ? 'separate' : 'shared'} pits, remove/return and disconnect`, async () => {
     let at = 0; const link = PP.createLink({ config: { lanes: 2, map: [10, 11], pitMode: separate ? 'separate' : 'shared', pitPins: [12, 13] } }), r = mk(); link.setConnected(true);

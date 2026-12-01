@@ -7,7 +7,7 @@ const profile=(extra?: any)=>V.clean({name:'Replay',trackId:'track',trackName:'C
 const entry=(p?: any)=>({driverId:'virtual',driverName:'Rival',profile:p||profile()});
 const cfg=(extra?: any)=>({type:'race',laps:20,endRule:'all',entries:[{lane:0,driverId:'human',driverName:'Human',carId:'car'}],virtualRivals:[entry()],...extra});
 const mk=(extra?: any)=>{const r=E.createRace(cfg(extra));r.start(100);return r;};
-const context=(eng: any,t: number)=>({eng,now:t,phase:eng.status,track:{id:'track',length:20},setup:{sessionType:'race',laps:20},layout:{laneColors:[]},base:{personal:new Map(),track:Infinity,trackName:''},flash:new Map(),bestBy:new Map(),bestAll:Infinity,bestAllName:'',raceId:'r'});
+const context=(eng: SF.Race,t: number)=>({eng,now:t,phase:eng.status,track:{id:'track',length:20},setup:{sessionType:'race',laps:20},layout:{laneColors:[]},base:{personal:new Map(),track:Infinity,trackName:''},flash:new Map(),bestBy:new Map(),bestAll:Infinity,bestAllName:'',raceId:'r'});
 test('source copy excludes invalid/red/slow laps, preserves pit provenance and heat boundaries',()=>{
  const laps=[{sessionId:'s',driverId:'d',heat:1,lapNumber:1,time:8000},{sessionId:'s',driverId:'d',heat:1,lapNumber:2,time:19000,pit:true},{sessionId:'s',driverId:'d',heat:1,lapNumber:3,time:1000,redFlag:true},{sessionId:'s',driverId:'d',heat:2,lapNumber:1,time:7000}];
  const p=V.capture({id:'s',trackId:'track',standings:[{driverId:'d',driverName:'Driver'}]},laps,'d',1);assert.equal(p.recording.length,3);assert.equal(V.clean(p).sourceHeat,'1');assert.deepEqual(V.sequence(p).map((l: any)=>l.time),[8000]);assert.deepEqual(V.sequence({...p,includePits:true}).map((l: any)=>l.time),[8000,19000]);laps[0].time=1;assert.equal(p.recording[0].time,8000);

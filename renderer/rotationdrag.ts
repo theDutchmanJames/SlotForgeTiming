@@ -11,7 +11,8 @@ const RotDrag = (() => {
   // gives { rec } or { error } (what the buttons give), or null when the drop changes nothing
   function plan(d: any, from: any, to: any) {
     if (!from || !to) return null;
-    const at = (heat: number, lane: number) => (d.heats[heat] ? d.heats[heat].places.find((e: any) => e.lane === lane) || null : null);
+    const at = (heat: number, lane: number) =>
+      d.heats[heat] ? d.heats[heat].places.find((e: SF.HeatPlace) => e.lane === lane) || null : null;
     if (from.kind === 'chip' && to.kind === 'cell') {
       const here = at(to.heat, to.lane);
       if (here && here.p === from.p) return null;

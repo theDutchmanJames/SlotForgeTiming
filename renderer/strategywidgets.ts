@@ -58,9 +58,9 @@ const StrategyWidgetsLib = (function (root: any) {
   const TYPES = new Set(DEFINITIONS.map(d => d[0]));
   const model = (value: string, note = '', tone = '', progress: number | null = null) => ({ value, note, tone, progress });
   const unavailable = (note: string) => model('—', note);
-  const timeAt = (e: any, t: number) => (e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : t);
-  const out = (c: any) => (c.dq ? model('DQ', 'Driver disqualified', 'bad') : c.retired ? model('OUT', 'Driver retired') : null);
-  const pendingMs = (c: any) =>
+  const timeAt = (e: SF.Race, t: number) => (e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : t);
+  const out = (c: SF.Car) => (c.dq ? model('DQ', 'Driver disqualified', 'bad') : c.retired ? model('OUT', 'Driver retired') : null);
+  const pendingMs = (c: SF.Car) =>
     (c.pending || []).reduce((n: number, p: any) => n + (p.kind === 'stopgo' ? Math.max(0, Number(p.seconds) || 0) * 1000 : 0), 0);
   function read(type: string, c: any, S: any, opt: any = {}) {
     const e = S.eng,

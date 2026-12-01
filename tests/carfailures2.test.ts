@@ -12,9 +12,9 @@ const LIST = (ch = [0, 0, 0]) => [F1(ch[0], 8, 'Heavy damage', 'Slow Puncture'),
 const mk = (o: any = {}) => RE.createRace({ type: 'race', laps: o.laps ?? 10, minLap: 800, rnd: o.rnd || seq(0.99),
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5, ...(o.penaltyOver || {}) }),
   damage: o.damage === null ? undefined : Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: LIST(), ...(o.rec || {}) }, 0), entries: o.entries || [entry(0), entry(1)] });
-const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
-const types = (R: any, ty: string, car?: any) => R.events.filter((e: any) => e.type === ty && (car === undefined || e.car === car));
-const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const started = (o?: any) => { const R = mk(o); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
+const types = (R: SF.Race, ty: string, car?: any) => R.events.filter((e: SF.RaceEvent) => e.type === ty && (car === undefined || e.car === car));
+const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 
 // ---- who can be given a failure, and who can have one cleared ----
 { const N = mk(); const R = started();
@@ -68,7 +68,7 @@ const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) =>
   R.giveFailure(0, 0, 5 * SEC); drive(R, 0, 0, 100 * SEC);
   ok('...does not get it while it has the failure that was given: one failure, no second', R.cars[0].failN === 1 && R.cars[0].flPlan.length === 1);
   R.block(0, 101 * SEC); R.tick(110 * SEC); R.unblock(0, 111 * SEC); R.cross(0, 130 * SEC);
-  ok('...the planned one starts when the car has cleared the first', R.cars[0].failN === 2 && R.cars[0].flPlan.length === 0 && R.cars[0].fail !== null && types(R, 'failure').map((e: any) => !!e.by).join() === 'true,false'); }
+  ok('...the planned one starts when the car has cleared the first', R.cars[0].failN === 2 && R.cars[0].flPlan.length === 0 && R.cars[0].fail !== null && types(R, 'failure').map((e: SF.RaceEvent) => !!e.by).join() === 'true,false'); }
 
 // ---- clearing a failure ----
 { const R = started(); drive(R, 0, 0, 40 * SEC);
@@ -135,7 +135,7 @@ const outRace = (how = 'retire', o: any = {}) => {
 // the real thing: a heat race
 { const people = [0, 1].map(i => ({ driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i }));
   const H = RE.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }]], resultBy: 'laps', points: [] });
-  const heat = () => { const R = RE.createRace({ type: 'race', laps: 2, endRule: 'all', minLap: 800, rnd: seq(0.99), damage: Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: LIST() }, 0), entries: H.entries() }); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
+  const heat = () => { const R = RE.createRace({ type: 'race', laps: 2, endRule: 'all', minLap: 800, rnd: seq(0.99), damage: Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: LIST() }, 0), entries: H.entries() }); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
   const R1 = heat(); R1.giveFailure(0, 0, 5 * SEC); R1.block(0, 10 * SEC); R1.tick(20 * SEC); R1.unblock(0, 21 * SEC); R1.giveFailure(0, 2, 30 * SEC);
   R1.cross(0, 40 * SEC); R1.cross(0, 80 * SEC); R1.cross(1, 30 * SEC); R1.cross(1, 60 * SEC);
   const a = H.record(R1).rows, a0 = a.find((x: any) => x.participant === 0), a1 = a.find((x: any) => x.participant === 1);
@@ -156,7 +156,7 @@ const outRace = (how = 'retire', o: any = {}) => {
   ok('the new word {failure} is explained and has a sample; every word of a sentence is a word of its call', A.VARS.failure && A.SAMPLE.failure === 'Slow Puncture' && calls.every((c: any) => c.vars.includes('driver') && c.lines.every((l: string) => [...l.matchAll(/\{(\w+)\}/g)].every(m => c.vars.includes(m[1]) || m[1] === 'team')) && c.vars.every((v: string) => A.VARS[v] && A.SAMPLE[v] !== undefined)));
   const mkA = (o?: any) => { const r = RE.createRace({ type: 'timed', duration: 600, minLap: 800, rnd: seq(0.99), penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }),
     damage: Dm.clean({ ...Dm.defaults(), failuresOn: 'on', failFrom: 0, failTo: 100, failures: LIST(), ...(o || {}) }, 0), entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', carId: 'c1' }] }); r.start(0); r.cars[0].started = true; return r; };
-  const obs = (eng: any, an: any, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
+  const obs = (eng: SF.Race, an: any, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
   const fnames = (ev: any) => ev.filter((e: any) => /^failure|^penalty$|^disqualified$/.test(e.call)).map((e: any) => e.call).join();
   const eng = mkA(), an = A.create({ driverBy: 'name' }); obs(eng, an, 0);
   let out = (eng.giveFailure(0, 0, 1 * SEC), obs(eng, an, 1 * SEC)); const f = out.find((x: any) => x.call === 'failure');

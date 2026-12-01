@@ -47,7 +47,7 @@ const race = (o: any = {}) => { const r = E.createRace({ type: 'race', laps: 2, 
 const sched = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
 const heatRace = () => E.createHeatRace({ participants: people, schedule: sched, resultBy: 'laps', points: [], lanes: 2, finals: 'none' });
 const heatEngine = (H: any) => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries().map((e: any) => ({ ...e })) }); q.start(100000); return q; };
-const finish = (q: any, times: number[][]) => times.forEach(([i, a, b]: any) => { q.cross(i, 100000 + a); q.cross(i, 100000 + b); }); // (two laps: the finish times are b)
+const finish = (q: SF.Race, times: number[][]) => times.forEach(([i, a, b]: any) => { q.cross(i, 100000 + a); q.cross(i, 100000 + b); }); // (two laps: the finish times are b)
 const H = heatRace();
 let q1 = heatEngine(H); finish(q1, [[0, 5000, 11000], [1, 6000, 13000]]); q1.addTime(1, 2000);
 const rec1 = H.record(q1);
@@ -77,9 +77,9 @@ ok('a heat race that has not raced yet has nothing', heatRace().spentBy().length
 }
 
 // ---- the widget ----
-const mkS = (eng: any, over: any = {}) => {
+const mkS = (eng: SF.Race, over: any = {}) => {
   const st = eng.standings();
-  return { eng, now: 100000 + 20000, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: null, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c),
+  return { eng, now: 100000 + 20000, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c),
     flashOf: () => null, personalBest: () => Infinity, ...over };
 };
 const heatInfo = (h: any, more: any = {}) => ({ idx: h.idx, count: h.count, by: 'laps', list: [], ...(h.results.length ? { before: h.spentBy() } : {}), ...more });

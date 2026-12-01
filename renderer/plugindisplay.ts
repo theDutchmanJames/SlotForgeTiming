@@ -4,7 +4,7 @@ const PluginDisplayLib = (function (root: any) {
       throw Error(m);
     },
     obj = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
-  const check = (v: any, m: string) => {
+  const check = (v: boolean, m: string) => {
     if (!v) fail(m);
   };
   const keys = (v: any, allowed: any) => {
@@ -25,7 +25,7 @@ const PluginDisplayLib = (function (root: any) {
     );
     return v;
   };
-  const num = (v: any, min: any, max: any) => {
+  const num = (v: any, min: number, max: number) => {
     check(Number.isFinite(v) && v >= min && v <= max, 'Display number outside range.');
     return v;
   };

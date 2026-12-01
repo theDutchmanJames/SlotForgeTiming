@@ -56,7 +56,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
 const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const nowMs = () => run('performance.now()');
 const lookOf = (i: number) => eng().enLook(i, nowMs());
-const events = (type: string) => eng().events.filter((e: any) => e.type === type);
+const events = (type: string) => eng().events.filter((e: SF.RaceEvent) => e.type === type);
 const pressSwap = (lane: number, over: any = {}) => E('enpanel').onclick({ target: { closest: () => ({ disabled: false, dataset: { en: 'swap' }, blur() {}, closest: () => ({ dataset: { lane: String(lane) }, querySelector: () => ({ hidden: true, value: '' }), ...over }) }) } });
 
 (async () => {
@@ -121,7 +121,7 @@ const pressSwap = (lane: number, over: any = {}) => E('enpanel').onclick({ targe
   await openRace(esetup(), store.tracks[0], eRows);
   say('the race screen names the race and how it swaps', E('racehost').innerHTML.includes('Endurance Race on Living room') && E('racehost').innerHTML.includes('6 laps, a swap every 2 laps'));
   say('each team is one car with the driver who starts, the roster of its drivers, and the team (name, picture) in the car', eng().cars.length === 2 && eng().cars[0].driverName === 'Alex' && eng().cars[0].teamName === 'Red Bulls' && eng().cars[0].roster.map((r: any) => r.id).join() === 'd1,d2' && eng().cars[1].driverName === 'Kim' && eng().cars[0].teamPicture === 'data:image/jpeg;base64,RED' && eng().cars[0].asTeam === true);
-  say('...the rules are in the race: swaps counted in laps, every 2 laps', eng().endurance.unit === 'laps' && eng().endurance.every === 2 && eng().cars.every((c: any) => c.en));
+  say('...the rules are in the race: swaps counted in laps, every 2 laps', eng().endurance.unit === 'laps' && eng().endurance.every === 2 && eng().cars.every((c: SF.Car) => c.en));
   say('...the swap panel is there (the Race Director sees who is at the wheel)', E('enpanel').hidden === false);
   say('...the nickname and flag of the starting driver are in the car (the widgets use them)', eng().cars[0].nickname === 'Speedy' && eng().cars[0].flag === 'NL' && eng().cars[0].avatar === 'av1');
   key(' '); await until(() => phase() === 'running', 5000); await wait(60);
@@ -143,7 +143,7 @@ const pressSwap = (lane: number, over: any = {}) => E('enpanel').onclick({ targe
   run('live.pitBtns[1].b.onclick()'); await wait(80);
   say('standing on the sensor for a short time is not enough yet (the setup wants 0.2 seconds)', eng().cars[1].driverName === 'Kim');
   await wait(300);
-  say('...standing long enough swaps the driver (by the sensor), once for the stop', eng().cars[1].driverName === 'Lee' && events('swapdone').filter((e: any) => e.car === 1).length === 1 && events('swapdone').filter((e: any) => e.car === 1)[0].by === 'sensor');
+  say('...standing long enough swaps the driver (by the sensor), once for the stop', eng().cars[1].driverName === 'Lee' && events('swapdone').filter((e: SF.RaceEvent) => e.car === 1).length === 1 && events('swapdone').filter((e: SF.RaceEvent) => e.car === 1)[0].by === 'sensor');
   run('live.pitBtns[1].b.onclick()'); await wait(40);
   // finish: 6 laps each
   for (let n = 0; n < 10 && eng().cars[0].laps.length < 6; n++) await lapOn(0);
@@ -232,14 +232,14 @@ const pressSwap = (lane: number, over: any = {}) => E('enpanel').onclick({ targe
   // ---------- a race that is not an Endurance Race is as it was ----------
   await openRace({ name: 'Plain', sessionType: 'race', laps: 2, endRule: 'all', layout: '' }, store.tracks[0], [{ driverId: 'd1', carId: 'c1' }, { driverId: 'd2', carId: 'c2' }]);
   say('a plain race has no swap panel', run('live.enPanel') === undefined);
-  say('...and the cars have no swap state', eng().endurance === null && eng().cars.every((c: any) => !c.en));
+  say('...and the cars have no swap state', eng().endurance === null && eng().cars.every((c: SF.Car) => !c.en));
   key('s'); await until(() => phase() === 'finished', 5000); await wait(100);
   run('state.race = null; live = null'); saved.length = 0;
 
   // ---------- heat-based: every heat is an endurance race of its own ----------
   const hsetup = (over?: any) => esetup({ enduranceBy: 'heats', heatBy: 'laps', laps: 4, heatPlan: 'manual', heats: 2, resultBy: 'laps', teamDriver: 'order', ...over });
   const plan2 = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 0, lane: 0 }, { p: 1, lane: 1 }]];
-  const hdrivers = () => eng().cars.map((c: any) => c.lane + ':' + c.teamName + ':' + c.driverName).join();
+  const hdrivers = () => eng().cars.map((c: SF.Car) => c.lane + ':' + c.teamName + ':' + c.driverName).join();
   const toLaps = async (lane: number, n: number) => { for (let k = 0; k < 12 && eng().cars[lane].laps.length < n; k++) await lapOn(lane); };
   const oldSnap = { v: 1, sentinel: true }; kept.snap = oldSnap; kept.saves = 0; kept.clears = 0; // (a race that was interrupted earlier and is still kept)
   await openRace(hsetup(), store.tracks[0], [{ teamId: 'T1', carId: 'c1' }, { teamId: 'T2', carId: 'c2' }], { byTeam: true, schedule: plan2 });
@@ -337,13 +337,13 @@ const pressSwap = (lane: number, over: any = {}) => E('enpanel').onclick({ targe
     say('while the race runs, a snapshot of it is kept: the race setup, the track, the lanes, the clock and the engine', kept.saves > 2 && snap && snap.v === 1 && snap.name === 'Day race' && snap.kind === 'Endurance Race' && snap.trackName === 'Living room' && snap.race.setup.name === 'Day race' && snap.race.track.id === 't1' && same_(snap.race.rows, eRows) && snap.elapsed > 0 && snap.phase === 'running' && typeof snap.savedAt === 'string');
     say('...it has the laps, and who is at the wheel (Sam, after the swap) and the swap state', snap!.eng.cars[0].laps.length === 3 && snap!.eng.cars[1].laps.length === 1 && snap!.eng.cars[0].driverId === 'd2' && snap!.eng.cars[0].en.swaps === 1 && snap!.eng.status === 'running');
     say('...it is plain text, small, and has no pictures in it (a team picture or a track picture is not written again every few seconds)', JSON.stringify(snap).length < 20000 && !JSON.stringify(snap).includes('base64'));
-    const before = eng().cars.map((c: any) => c.laps.slice()), elapsed0 = eng().elapsed(nowMs());
+    const before = eng().cars.map((c: SF.Car) => c.laps.slice()), elapsed0 = eng().elapsed(nowMs());
     // the app is gone (what is running stops with it) and starts again later
     run('clearInterval(live.timers); live.sim.forEach(clearTimeout); live.alive = false; state.race = null; live = null'); await wait(30);
     await wait(150);
     await openRace(setupR, store.tracks[0], eRows, { resume: snap });
     say('the race is back, paused', phase() === 'paused' && eng().status === 'paused' && run('live.cpOff') !== true);
-    say('...the laps, the driver at the wheel (Sam) and the swaps are back', same_(eng().cars.map((c: any) => c.laps), before) && eng().cars[0].driverName === 'Sam' && eng().cars[0].driverId === 'd2' && eng().cars[0].en.swaps === 1 && eng().cars[1].driverName === 'Kim');
+    say('...the laps, the driver at the wheel (Sam) and the swaps are back', same_(eng().cars.map((c: SF.Car) => c.laps), before) && eng().cars[0].driverName === 'Sam' && eng().cars[0].driverId === 'd2' && eng().cars[0].en.swaps === 1 && eng().cars[1].driverName === 'Kim');
     say('...the race clock stands where it was at the last snapshot, and does not run while it waits', Math.abs(eng().elapsed(nowMs()) - snap!.elapsed) < 1 && eng().elapsed(nowMs() + 5000) === eng().elapsed(nowMs()) && Math.abs(snap!.elapsed - elapsed0) < 5000);
     say('...the swap panel and the widgets show the race (the swap state is there)', E('enpanel').hidden === false && lookOf(0).driver === 'd2' && lookOf(0).state === 'soon');
     say('...the other screens are told (the race window shares it again)', sent.stat && sent.stat.cfg.endurance && sent.dyn && sent.dyn.cars[0].driverName === 'Sam');

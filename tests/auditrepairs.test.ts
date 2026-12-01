@@ -9,7 +9,7 @@ const test = (name: string, fn: any) => { fn(); groups++; console.log('ok ' + na
 const config = () => ({ type: 'race', laps: 100, entries: [{ lane: 0, driverName: 'Alex', tyre: 'S' }],
   fuel: { on: true, tank: 100, perLap: 1, rate: 5 }, tyrewear: Tw.clean({ paceWear: 'on', effect: 'off' }), pushsave: Ps.clean(Ps.defaults()) });
 const make = () => { const r = E.createRace(config()); r.start(0); r.cars[0].started = true; return r; };
-const drive = (r: any, times: number[]) => { let at = r.cars[0].last; times.forEach((dt: number) => r.cross(0, at += dt)); return at; };
+const drive = (r: SF.Race, times: number[]) => { let at = r.cars[0].last; times.forEach((dt: number) => r.cross(0, at += dt)); return at; };
 const near = (a: number, b: number) => assert(Math.abs(a - b) < .00001, `${a} != ${b}`);
 
 test('live corrections change future consumption, never rewrite consumed fuel or wear', () => {

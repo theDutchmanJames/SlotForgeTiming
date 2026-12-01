@@ -4,11 +4,11 @@ let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' 
 const SEC = 1000;
 const mk = (withDamage = true) => { const R = RE.createRace({ type: 'timed', duration: 600, minLap: 800, penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }),
   damage: withDamage ? Dm.clean({ ...Dm.defaults() }, 0) : undefined,
-  entries: [{ lane: 0, driverId: 'd1', driverName: 'Alex <A>', carId: 'c1' }, { lane: 1, driverId: 'd2', driverName: 'Sam', carId: 'c2' }] }); R.start(0); R.cars.forEach((c: any) => { c.started = true; }); return R; };
-const S = (eng: any, at: number) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
-const C = (eng: any, at: number, type: string, lane: number, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, S(eng, at)); };
-const TXT = (eng: any, at: number, lane: number) => C(eng, at, 'textlane', lane, { text: '{damage}|{damagelevel}|{repairs}' }).html;
-const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+  entries: [{ lane: 0, driverId: 'd1', driverName: 'Alex <A>', carId: 'c1' }, { lane: 1, driverId: 'd2', driverName: 'Sam', carId: 'c2' }] }); R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; }); return R; };
+const S = (eng: SF.Race, at: number) => { const st = eng.standings(); return { eng, now: at, phase: 'running', lights: 0, setup: { sessionType: 'timed', duration: 600 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() } }; };
+const C = (eng: SF.Race, at: number, type: string, lane: number, opt: any) => { eng.tick(at); return Tm.content({ type, lane, opt }, S(eng, at)); };
+const TXT = (eng: SF.Race, at: number, lane: number) => C(eng, at, 'textlane', lane, { text: '{damage}|{damagelevel}|{repairs}' }).html;
+const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 
 // ---- a race without a Damage System ----
 { const R = mk(false);

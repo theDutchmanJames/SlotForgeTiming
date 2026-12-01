@@ -4,7 +4,7 @@ const R = require('../renderer/rotation.js'), H = require('../renderer/heats.js'
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
-const grid = (rec: any) => rec.heats.map((h: any) => h.places.map((e: any) => e.p + '@' + e.lane).join(' '));
+const grid = (rec: any) => rec.heats.map((h: any) => h.places.map((e: SF.HeatPlace) => e.p + '@' + e.lane).join(' '));
 const order = (rec: any) => rec.heats.map((h: any) => h.label || h.places.map((e: any) => e.p).join(''));
 // a rotation of 8 participants on 4 lanes with 3 heats, written out: heat 1: 0 1 2 3, heat 2: 4 5 6 7, heat 3: 0 2 4 6
 const mk = (extra: any = {}) => R.clean({ name: 'Club night', participants: 8, lanes: 4, heats: [
@@ -23,7 +23,7 @@ const err = (r: any) => (r && r.error) || '';
   ok('a group without a name is "Group 2" (the second), a rotation without a name is "Rotation"; while it is being edited the empty name stays empty and the spaces stay', R.clean({ groups: [{}, {}] }).groups[1].name === 'Group 2' && R.clean({ name: '' }).name === 'Rotation' && R.clean({ name: '', groups: [{}] }, true).name === '' && R.clean({ name: '', groups: [{}] }, true).groups[0].name === '' && R.clean({ name: 'a b ' }, true).name === 'a b ' && R.clean({ name: 'a b ' }).name === 'a b');
   const bad = R.clean({ participants: 4, lanes: 3, heats: [{ places: [{ p: 0, lane: 0 }, { p: 0, lane: 1 }, { p: 1, lane: 0 }, { p: 9, lane: 1 }, { p: 1, lane: 5 }, { p: -1, lane: 2 }, { p: 1.5, lane: 2 }, null, { p: 3, lane: 2 }] }, null, { places: 'x' }] });
   ok('places that do not exist are thrown away: a participant who is not there, a lane that is not there, a participant twice in a heat (the first counts), a lane twice (the first counts)', same(bad.heats[0].places, [{ p: 0, lane: 0 }, { p: 3, lane: 2 }]) && bad.heats.length === 3 && bad.heats[1].places.length === 0 && bad.heats[2].places.length === 0);
-  ok('the places of a heat are in the order of the lanes, and "locked" is only true when it is true', same(R.clean({ heats: [{ places: [{ p: 3, lane: 2 }, { p: 1, lane: 0 }, { p: 2, lane: 1 }], locked: true }, { locked: 1 }, { locked: 'yes' }, {}] }).heats.map((h: any) => [h.places.map((e: any) => e.lane), h.locked]), [[[0, 1, 2], true], [[], false], [[], false], [[], false]]));
+  ok('the places of a heat are in the order of the lanes, and "locked" is only true when it is true', same(R.clean({ heats: [{ places: [{ p: 3, lane: 2 }, { p: 1, lane: 0 }, { p: 2, lane: 1 }], locked: true }, { locked: 1 }, { locked: 'yes' }, {}] }).heats.map((h: any) => [h.places.map((e: SF.HeatPlace) => e.lane), h.locked]), [[[0, 1, 2], true], [[], false], [[], false], [[], false]]));
   const many = R.clean({ heats: Array.from({ length: 250 }, () => ({})), groups: Array.from({ length: 30 }, () => ({})) });
   ok('at most 200 heats and 20 groups are kept', many.heats.length === 200 && many.groups.length === 20);
   const grp = R.clean({ participants: 5, groups: [{ name: 'Pros', members: [4, 1, 1, 9, -1, 2.5, 'x', 0] }] });
@@ -40,10 +40,10 @@ const err = (r: any) => (r && r.error) || '';
 
 // ---- a new rotation ----
 { const b = R.blank(20, 4, 'Club');
-  ok('a new rotation lets everybody race once: 20 participants on 4 lanes is 5 heats of 4, in the order of the numbers, lane 1 first', b.name === 'Club' && b.participants === 20 && b.lanes === 4 && b.heats.length === 5 && b.heats.every((h: any) => h.places.length === 4) && b.heats[0].places.map((e: any) => e.p).join() === '0,1,2,3' && b.heats[4].places.map((e: any) => e.p).join() === '16,17,18,19' && b.heats[1].places.map((e: any) => e.lane).join() === '0,1,2,3');
+  ok('a new rotation lets everybody race once: 20 participants on 4 lanes is 5 heats of 4, in the order of the numbers, lane 1 first', b.name === 'Club' && b.participants === 20 && b.lanes === 4 && b.heats.length === 5 && b.heats.every((h: any) => h.places.length === 4) && b.heats[0].places.map((e: SF.HeatPlace) => e.p).join() === '0,1,2,3' && b.heats[4].places.map((e: SF.HeatPlace) => e.p).join() === '16,17,18,19' && b.heats[1].places.map((e: SF.HeatPlace) => e.lane).join() === '0,1,2,3');
   const odd = R.blank(9, 4); ok('...the heats are as even as can be: 9 participants on 4 lanes are 3 heats of 3, not 4 + 4 + 1', odd.heats.map((h: any) => h.places.length).join() === '3,3,3' && odd.name === 'New rotation');
   ok('...10 on 4 lanes are 4, 3, 3; 3 on 4 lanes are one heat of 3; 2 on 1 lane are 2 heats of 1', R.blank(10, 4).heats.map((h: any) => h.places.length).join() === '4,3,3' && R.blank(3, 4).heats.map((h: any) => h.places.length).join() === '3' && R.blank(2, 1).heats.map((h: any) => h.places.length).join() === '1,1');
-  ok('...the numbers are kept within the limits, and every participant is in exactly one heat', R.blank(500, 99).participants === 64 && R.blank(500, 99).lanes === 8 && new Set(R.blank(64, 8).heats.flatMap((h: any) => h.places.map((e: any) => e.p))).size === 64 && R.blank(1, 4).participants === 2); }
+  ok('...the numbers are kept within the limits, and every participant is in exactly one heat', R.blank(500, 99).participants === 64 && R.blank(500, 99).lanes === 8 && new Set(R.blank(64, 8).heats.flatMap((h: any) => h.places.map((e: SF.HeatPlace) => e.p))).size === 64 && R.blank(1, 4).participants === 2); }
 
 // ---- starting from a plan ----
 { const base = mk({ names: ['Piet'], groups: [{ name: 'Pros', members: [0, 1] }] });
@@ -71,10 +71,10 @@ const err = (r: any) => (r && r.error) || '';
 
 // ---- places ----
 { const r = mk();
-  const p1 = R.place(r, 1, 1, 0); ok('a participant is put in a place; the one who was there leaves the heat, and the participant is taken out of the lane he was in (heat 2: 0 5 → lane 1, 4 6 7)', same(p1.rec.heats[1].places, [{ p: 4, lane: 0 }, { p: 0, lane: 1 }, { p: 6, lane: 2 }, { p: 7, lane: 3 }]) && same(r.heats[1].places.map((e: any) => e.p), [4, 5, 6, 7]));
+  const p1 = R.place(r, 1, 1, 0); ok('a participant is put in a place; the one who was there leaves the heat, and the participant is taken out of the lane he was in (heat 2: 0 5 → lane 1, 4 6 7)', same(p1.rec.heats[1].places, [{ p: 4, lane: 0 }, { p: 0, lane: 1 }, { p: 6, lane: 2 }, { p: 7, lane: 3 }]) && same(r.heats[1].places.map((e: SF.HeatPlace) => e.p), [4, 5, 6, 7]));
   const mv = R.place(r, 0, 3, 0); ok('...a participant who is already in the heat moves: the old lane is empty', same(mv.rec.heats[0].places, [{ p: 1, lane: 1 }, { p: 2, lane: 2 }, { p: 0, lane: 3 }]));
   ok('...into an empty place', same(R.place(R.addHeat(r).rec, 3, 2, 5).rec.heats[3].places, [{ p: 5, lane: 2 }]));
-  const e = R.place(r, 0, 2, null); ok('null empties a place', same(e.rec.heats[0].places.map((x: any) => x.p), [0, 1, 3]) && R.place(r, 0, 3, null).rec.heats[0].places.length === 3);
+  const e = R.place(r, 0, 2, null); ok('null empties a place', same(e.rec.heats[0].places.map((x: SF.HeatPlace) => x.p), [0, 1, 3]) && R.place(r, 0, 3, null).rec.heats[0].places.length === 3);
   ok('an empty place that is emptied again is no problem', same(R.place(R.addHeat(r).rec, 3, 0, null).rec.heats[3].places, []));
   ok('a heat or lane that is not there, and a participant who is not there, are refused with a sentence', /not in the rotation/.test(err(R.place(r, 5, 0, 1))) && /not in the rotation/.test(err(R.place(r, -1, 0, 1))) && /not in the rotation/.test(err(R.place(r, 0, 4, 1))) && /not in the rotation/.test(err(R.place(r, 0, -1, 1))) && /not in the rotation/.test(err(R.place(r, 0.5, 1, 1))) && /does not exist/.test(err(R.place(r, 0, 0, 8))) && /does not exist/.test(err(R.place(r, 0, 0, -1))) && /does not exist/.test(err(R.place(r, 0, 0, 1.5))) && /does not exist/.test(err(R.place(r, 0, 0, undefined))));
   const lk = R.setLocked(r, 0, true).rec;
@@ -83,10 +83,10 @@ const err = (r: any) => (r && r.error) || '';
 
 // ---- swapping two places ----
 { const r = mk();
-  const s = R.swap(r, { heat: 0, lane: 0 }, { heat: 1, lane: 3 }); ok('two places swap, also in different heats', same(s.rec.heats[0].places.map((e: any) => e.p), [7, 1, 2, 3]) && same(s.rec.heats[1].places.map((e: any) => e.p), [4, 5, 6, 0]));
+  const s = R.swap(r, { heat: 0, lane: 0 }, { heat: 1, lane: 3 }); ok('two places swap, also in different heats', same(s.rec.heats[0].places.map((e: SF.HeatPlace) => e.p), [7, 1, 2, 3]) && same(s.rec.heats[1].places.map((e: SF.HeatPlace) => e.p), [4, 5, 6, 0]));
   ok('...in the same heat the lanes swap', same(R.swap(r, { heat: 0, lane: 0 }, { heat: 0, lane: 2 }).rec.heats[0].places, [{ p: 2, lane: 0 }, { p: 1, lane: 1 }, { p: 0, lane: 2 }, { p: 3, lane: 3 }]));
   const h = R.addHeat(r).rec; const mvd = R.swap(h, { heat: 0, lane: 1 }, { heat: 3, lane: 0 });
-  ok('...a participant moves to an empty place (the place he leaves is empty), in the same heat as well', same(mvd.rec.heats[0].places.map((e: any) => e.p), [0, 2, 3]) && same(mvd.rec.heats[3].places, [{ p: 1, lane: 0 }]) && same(R.swap(R.clean({ participants: 4, lanes: 3, heats: [{ places: [{ p: 0, lane: 0 }] }] }, true), { heat: 0, lane: 0 }, { heat: 0, lane: 2 }).rec.heats[0].places, [{ p: 0, lane: 2 }]));
+  ok('...a participant moves to an empty place (the place he leaves is empty), in the same heat as well', same(mvd.rec.heats[0].places.map((e: SF.HeatPlace) => e.p), [0, 2, 3]) && same(mvd.rec.heats[3].places, [{ p: 1, lane: 0 }]) && same(R.swap(R.clean({ participants: 4, lanes: 3, heats: [{ places: [{ p: 0, lane: 0 }] }] }, true), { heat: 0, lane: 0 }, { heat: 0, lane: 2 }).rec.heats[0].places, [{ p: 0, lane: 2 }]));
   ok('...the same place, two empty places, and places that are not there are refused', err(R.swap(r, { heat: 0, lane: 0 }, { heat: 0, lane: 0 })) === 'Those are the same place.' && err(R.swap(h, { heat: 3, lane: 0 }, { heat: 3, lane: 1 })) === 'Both places are empty.' && /not in the rotation/.test(err(R.swap(r, { heat: 0, lane: 0 }, { heat: 9, lane: 0 }))) && /not in the rotation/.test(err(R.swap(r, { heat: 0, lane: 9 }, { heat: 1, lane: 0 }))) && /not in the rotation/.test(err(R.swap(r, null, { heat: 1, lane: 0 }))) && /not in the rotation/.test(err(R.swap(r, { heat: 0, lane: 0 }, undefined))));
   const dup = R.swap(r, { heat: 0, lane: 1 }, { heat: 2, lane: 1 }); ok('...a swap that would put a participant in the same heat twice is refused (1 in heat 1 with 2 in heat 3: heat 1 would hold 2 twice)', /same heat twice/.test(err(dup)) && dup.rec === undefined);
   ok('...a refused swap changes nothing', grid(r).join('|') === grid(mk()).join('|')); }
@@ -137,18 +137,18 @@ const err = (r: any) => (r && r.error) || '';
 // ---- shuffling the lanes and evening them out ----
 { const r = R.blank(8, 4);
   const s = R.shuffleLanes(r, 9).rec;
-  ok('the lanes inside the heats are shuffled: the same participants in every heat, in the same lanes (all four are in use)', s.heats.every((h: any, i: number) => same(h.places.map((e: any) => e.p).sort((x: number, y: number) => x - y), r.heats[i].places.map((e: any) => e.p)) && same(h.places.map((e: any) => e.lane), [0, 1, 2, 3])) && !same(grid(s), grid(r)));
+  ok('the lanes inside the heats are shuffled: the same participants in every heat, in the same lanes (all four are in use)', s.heats.every((h: any, i: number) => same(h.places.map((e: SF.HeatPlace) => e.p).sort((x: number, y: number) => x - y), r.heats[i].places.map((e: SF.HeatPlace) => e.p)) && same(h.places.map((e: SF.HeatPlace) => e.lane), [0, 1, 2, 3])) && !same(grid(s), grid(r)));
   ok('...with the same seed the same lanes', same(R.shuffleLanes(r, 9).rec, s) && !same(R.shuffleLanes(r, 10).rec, s));
   const part = R.clean({ participants: 5, lanes: 4, heats: [{ places: [{ p: 0, lane: 0 }, { p: 1, lane: 2 }, { p: 2, lane: 3 }] }, { places: [{ p: 3, lane: 1 }] }] }, true);
-  ok('...a heat uses the lanes it used (heat 1: lanes 1, 3 and 4), a heat with one car stays', R.shuffleLanes(part, 3).rec.heats[0].places.map((e: any) => e.lane).join() === '0,2,3' && same(R.shuffleLanes(part, 3).rec.heats[1].places, [{ p: 3, lane: 1 }]));
+  ok('...a heat uses the lanes it used (heat 1: lanes 1, 3 and 4), a heat with one car stays', R.shuffleLanes(part, 3).rec.heats[0].places.map((e: SF.HeatPlace) => e.lane).join() === '0,2,3' && same(R.shuffleLanes(part, 3).rec.heats[1].places, [{ p: 3, lane: 1 }]));
   const lk = R.setLocked(r, 0, true).rec; ok('...a locked heat is not shuffled', same(R.shuffleLanes(lk, 5).rec.heats[0], lk.heats[0]) && R.shuffleLanes(R.blank(4, 4)).rec.heats.length === 1);
   // 4 participants, 4 heats of the same 4 participants, all in the same lanes: lane 1 for P1 every time
   const unfair = R.clean({ participants: 4, lanes: 4, heats: Array.from({ length: 4 }, () => ({ places: [0, 1, 2, 3].map(p => ({ p, lane: p })) })) }, true);
   const fair = R.evenLanes(unfair, 2).rec;
-  ok('evening out the lanes gives every participant every lane once in 4 heats of 4 (the heats keep their participants)', R.perParticipant(fair).every((x: any) => x.lanes.every((n: number) => n === 1)) && fair.heats.every((h: any) => same(h.places.map((e: any) => e.p).sort(), [0, 1, 2, 3])) && R.perParticipant(unfair).every((x: any) => x.lanes.filter((n: number) => n === 4).length === 1));
+  ok('evening out the lanes gives every participant every lane once in 4 heats of 4 (the heats keep their participants)', R.perParticipant(fair).every((x: any) => x.lanes.every((n: number) => n === 1)) && fair.heats.every((h: any) => same(h.places.map((e: SF.HeatPlace) => e.p).sort(), [0, 1, 2, 3])) && R.perParticipant(unfair).every((x: any) => x.lanes.filter((n: number) => n === 4).length === 1));
   ok('...with the same seed the same lanes; the heats and their labels stay', same(R.evenLanes(unfair, 2).rec, fair) && R.evenLanes(mk(), 4).rec.heats.map((h: any) => h.label).join('') === 'ABC');
   const half = R.setLocked(unfair, 0, true).rec, hf = R.evenLanes(half, 1).rec;
-  ok('...a locked heat is not changed, and the others are given lanes', same(hf.heats[0], half.heats[0]) && hf.heats.length === 4 && hf.heats.slice(1).every((h: any) => new Set(h.places.map((e: any) => e.lane)).size === 4));
+  ok('...a locked heat is not changed, and the others are given lanes', same(hf.heats[0], half.heats[0]) && hf.heats.length === 4 && hf.heats.slice(1).every((h: any) => new Set(h.places.map((e: SF.HeatPlace) => e.lane)).size === 4));
   ok('...with nothing to change it says so', err(R.evenLanes(R.clean({ participants: 4 }, true), 1)) === 'There are no heats to change.' && /no heats to change/.test(err(R.evenLanes(R.setLocked(R.blank(4, 4), 0, true).rec, 1))) && !R.evenLanes(R.blank(4, 4)).error); }
 
 // ---- the rotation in a race ----
@@ -157,7 +157,7 @@ const err = (r: any) => (r && r.error) || '';
   ok('...and it is a plan the race can use', H.fits(all.schedule, 8, 4) && H.stats(all.schedule, 8, 4).heats === 3);
   const away = R.scheduleFor(r, [1, 5]);
   ok('participants who are not here are left out and the others move up in number: 1 and 5 away, heat 1 is 0 2 3 (as 0 1 2), the lanes stay', same(away.keep, [0, 2, 3, 4, 6, 7]) && same(away.schedule[0], [{ p: 0, lane: 0 }, { p: 1, lane: 2 }, { p: 2, lane: 3 }]) && same(away.schedule[1], [{ p: 3, lane: 0 }, { p: 4, lane: 2 }, { p: 5, lane: 3 }]) && H.fits(away.schedule, 6, 4));
-  ok('...heat 3 (0 2 4 6) with 1 and 5 away is 0 1 3 4 in the new numbers', same(away.schedule[2].map((e: any) => e.p), [0, 1, 3, 4]));
+  ok('...heat 3 (0 2 4 6) with 1 and 5 away is 0 1 3 4 in the new numbers', same(away.schedule[2].map((e: SF.HeatPlace) => e.p), [0, 1, 3, 4]));
   const none = R.scheduleFor(r, [4, 5, 6, 7]); ok('...a heat with nobody left is left out, and the labels and the heat numbers follow the heats that stay', none.schedule.length === 2 && same(none.labels, ['A', 'C']) && same(none.heatNos, [1, 3]) && none.keep.length === 4);
   ok('...absent can be anything: nothing, nothing useful, a number twice', R.scheduleFor(r, undefined).schedule.length === 3 && R.scheduleFor(r, ['x', null, 1.5]).keep.length === 8 && same(R.scheduleFor(r, [2, 2]).keep, [0, 1, 3, 4, 5, 6, 7]));
   ok('an empty heat is left out of the race', R.scheduleFor(R.addHeat(r).rec).schedule.length === 3 && same(R.scheduleFor(R.addHeat(r).rec).heatNos, [1, 2, 3]));

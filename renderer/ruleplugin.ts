@@ -147,7 +147,7 @@ const RulePluginLib = (function (root: any) {
     const skip = new Set([...(c.invalid || []), ...(c.removed || [])]);
     return c.pluginLaps.reduce((n: number, x: any, i: number) => n + (skip.has(i) ? 0 : x?.timeMs || 0), 0);
   }
-  function points(p: any, c: any, position: number) {
+  function points(p: any, c: SF.Car, position: number) {
     if (!p || c.virtualRival || c.dq || c.retired || !c.laps?.length) return 0;
     return Math.round(Math.max(-10000, Math.min(10000, evaluate(p.plan.points, context(c, 0, { position })))) * 100) / 100;
   }

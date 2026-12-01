@@ -48,9 +48,9 @@ const ResourcesLib = (function (root: any) {
   function validate(p: any, entries: any) {
     if (!p) return [];
     return entries
-      .filter((c: any) => !owner(p, c))
+      .filter((c: SF.Car) => !owner(p, c))
       .map(
-        (c: any) =>
+        (c: SF.Car) =>
           `${c.teamName || c.driverName || 'Entry'} needs a ${p.owner === 'car' ? 'slotcar' : p.owner} for its resource allocation.`
       );
   }
@@ -114,7 +114,7 @@ const ResourcesLib = (function (root: any) {
     s.revision++;
     return true;
   }
-  function adjust(s: any, c: any, heat: number, kind: string, n: number, reason: string | null | undefined, at = 0) {
+  function adjust(s: any, c: SF.Car, heat: number, kind: string, n: number, reason: string | null | undefined, at = 0) {
     if (!Number.isInteger(n) || !n || Math.abs(n) > 100000 || !String(reason || '').trim()) return false;
     if (!(kind in limits(s.profile))) return false;
     const a = account(s, c, heat);
@@ -131,13 +131,13 @@ const ResourcesLib = (function (root: any) {
     s.revision++;
     return true;
   }
-  function attach(R: any, cfg: any) {
+  function attach(R: SF.Race, cfg: any) {
     if (!cfg.resources) return;
     const s = (R.resources = cfg.resources),
       heat = cfg.resourceHeat ?? 0,
       p = s.profile;
     R.resourceHeat = heat;
-    R.resourceBalance = (c: any) => (owner(p, c) ? { ...account(s, c, heat).balance } : {});
+    R.resourceBalance = (c: SF.Car) => (owner(p, c) ? { ...account(s, c, heat).balance } : {});
     R.resourceAdjust = (i: number, k: string, n: number, reason: string, t?: number) => {
       const c = R.cars[i];
       return !!c && !!owner(p, c) && adjust(s, c, heat, k, n, reason, t);
@@ -163,7 +163,7 @@ const ResourcesLib = (function (root: any) {
       s.revision++;
       return true;
     };
-    R.resourceCost = (c: any, job: string, t: number) => {
+    R.resourceCost = (c: SF.Car, job: string, t: number) => {
       if (!owner(p, c)) {
         R.resourceError = validate(p, [c]).join(' ');
         return false;
@@ -201,7 +201,7 @@ const ResourcesLib = (function (root: any) {
       return ok;
     };
     R.resourceStart = () => {
-      const entries = R.cars.filter((c: any) => !c.resourceStarted && !c.virtualRival);
+      const entries = R.cars.filter((c: SF.Car) => !c.resourceStarted && !c.virtualRival);
       const errors = validate(p, entries);
       if (errors.length) {
         R.resourceError = errors.join(' ');
@@ -214,9 +214,9 @@ const ResourcesLib = (function (root: any) {
           R.resourceError = `Not enough ${c.tyre} starting sets for ${account(s, c, heat).name}. Grant more resources before starting.`;
           return false;
         }
-      entries.forEach((c: any) => account(trial, c, heat));
+      entries.forEach((c: SF.Car) => account(trial, c, heat));
       Object.assign(s, trial);
-      entries.forEach((c: any) => {
+      entries.forEach((c: SF.Car) => {
         c.resourceStarted = true;
         if (p.tyresOn) c.resourceTyreAccount = key(s, c, heat);
       });

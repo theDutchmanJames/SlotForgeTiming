@@ -86,7 +86,7 @@ const WidgetPreviewLib = (function (root: any) {
       for (let lap = 1; lap <= (history ? 90 : 5); lap++)
         for (let lane = 0; lane < 8; lane++)
           eng.cross(lane, lap * (10000 + lane * 73) + (history ? Math.round(Math.sin(lap * 2.4 + lane) * 160) : 0));
-    eng.cars.forEach((car: any, lane: number) => {
+    eng.cars.forEach((car: SF.Car, lane: number) => {
       car.bop = [-20, 0, 15][lane % 3];
       if (lane % 4 && !playing) eng.addDamage(lane, [0, 3, 9, 10][lane % 4], history ? 949000 : 60000);
     });
@@ -106,12 +106,12 @@ const WidgetPreviewLib = (function (root: any) {
       eng.cars[4].retired = true;
     }
     if (scenario === 'warning')
-      eng.cars.forEach((c: any) => {
+      eng.cars.forEach((c: SF.Car) => {
         c.fuel = 12;
         c.twLife = 9;
       });
     if (scenario === 'pit') {
-      eng.cars.forEach((_c: any, i: number) => {
+      eng.cars.forEach((_c: SF.Car, i: number) => {
         eng.pitSensor(i, true, 78000);
         eng.block(i, 78000);
       });
@@ -201,7 +201,7 @@ const WidgetPreviewLib = (function (root: any) {
       (S.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign)?.style === 'track'
     ) {
       S.track = assets.chartPreviewTrack;
-      S.eng = { ...S.eng, cars: S.eng.cars.filter((c: any) => c.lane < Number(S.track.lanes)), rivals: [] };
+      S.eng = { ...S.eng, cars: S.eng.cars.filter((c: SF.Car) => c.lane < Number(S.track.lanes)), rivals: [] };
     }
     if (w.type === 'tokenclock')
       S.tokens = dep('tokens', 'Tokens').view({
@@ -233,7 +233,7 @@ const WidgetPreviewLib = (function (root: any) {
   // (2.4.0, "Try It") the sample race at a moment: the shared state the widgets read, and a line for the bar (lap and clock)
   function play(o: any = {}) {
     const S = context('play', o),
-      lead = Math.max(0, ...S.eng.cars.map((c: any) => c.laps.length)),
+      lead = Math.max(0, ...S.eng.cars.map((c: SF.Car) => c.laps.length)),
       sec = Math.floor((Number(o.t) || 0) / 1000);
     return { shared: S, lap: lead, clock: `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` };
   }

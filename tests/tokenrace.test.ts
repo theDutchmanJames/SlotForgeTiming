@@ -57,7 +57,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   // ---------- opening the session ----------
   await openRace(setupTok, store.tracks[1], rows(1, 2)); // 4 lanes, only two have a driver
   say('a token session runs on the free practice engine, with a car for every lane of the track', eng().type === 'practice' && eng().cars.length === 4);
-  say('lanes without a driver are Guests, the others have theirs', eng().cars.map((c: any) => c.driverName).join() === 'Alex,Sam,Guest,Guest');
+  say('lanes without a driver are Guests, the others have theirs', eng().cars.map((c: SF.Car) => c.driverName).join() === 'Alex,Sam,Guest,Guest');
   say('the default token layout is used: a Token Clock for each of the 4 lanes', run("live.nodes.filter(n=>n.w.type==='tokenclock').length") === 4 && run('live.nodes.every(n => n.w.lane === null || n.w.lane < 4)'));
   say('nothing is sold yet: every lane is idle and dimmed, nothing is red', [0, 1, 2, 3].every(l => clockOf(l) === '00:00' && colorOf('tokenclock', l) === 'var(--muted)' && !bgOf('name', l)));
   say('the lane controls are on the page; there are no pit buttons', !!run('live.tkPanel') && run('live.pitBtns.length') === 0);
@@ -481,7 +481,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     lr('removelap', { car: '0', lap: '0', recalc: '1' }); await wait(30);
     say('from the race too: one lap fewer in the race and in the stint, the corrections of the later laps move up', eng().cars[0].laps.join() === lapsBefore.slice(1).join() && tokens().stintOf(0).laps.length === 3 && eng().cars[0].removed.join() === '1' && eng().cars[0].invalid.join() === '2' && flags(0) && Math.abs(eng().cars[0].total - (totalBefore - lapsBefore[0])) < 1e-6); // (1.39.1: the time of the lap leaves the total; whatever came before the first crossing stays in it)
     // wrong or foreign commands do nothing during the session
-    const snap = () => JSON.stringify([eng().cars.map((c: any) => [c.laps, c.invalid, c.removed, c.points, c.dq, c.extraMs]), tokens().snapshot().lates, phase()]);
+    const snap = () => JSON.stringify([eng().cars.map((c: SF.Car) => [c.laps, c.invalid, c.removed, c.points, c.dq, c.extraMs]), tokens().snapshot().lates, phase()]);
     const s0 = snap();
     [{ op: 'invalid', car: '0', lap: 0, on: true }, { op: 'invalid', car: 0, lap: '0', on: true }, { op: 'invalid', car: 9, lap: 0, on: true }, { op: 'invalid', car: -1, lap: 0, on: true }, { op: 'invalid', car: 0, lap: 99, on: true }, { op: 'invalid', car: 0, lap: -1, on: true }, { op: 'invalid', car: 0, lap: 1.5, on: true }, { op: 'removelap', car: 0, lap: 99 }, { op: 'removelap', car: 2, lap: 0 },
       { op: 'nullify', car: 0, lap: 0 }, { op: 'dq', car: 0, lap: 0 }, { op: 'addtime', car: 0, lap: 0, ms: 5000 }, { op: 'forgive', car: 0, lap: 0, k: 0 }, { op: 'finalize' }, { op: 'discard' }, { op: 'tkinvalid', sid: 1, lap: 0 }, { op: 'tkremove', sid: 1, lap: 0 }, { op: 'laps', car: 0 }, {}, null, 'x', 7].forEach(c => cmd(c));
@@ -667,10 +667,10 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('Pause all on the page pauses the session, and again resumes it', last().type === 'pause' && phase() === 'paused');
     fresh(); await wait(150); /* (audit 2026-11: the page has heard of the pause, so this tap resumes) */ press('pause'); await wait(100); say('...', phase() === 'running');
     ops().who(1, 'd3'); await wait(250); // (a real driver on lane 2: an unknown or missing driver must not turn it into a Guest)
-    const sets = ends(), who0 = eng().cars.map((c: any) => c.driverName).join();
+    const sets = ends(), who0 = eng().cars.map((c: SF.Car) => c.driverName).join();
     [{ type: 'addtime', lane: 1, minutes: -5 }, { type: 'addtime', lane: 1, minutes: 99999 }, { type: 'addtime', lane: 1, minutes: '10' }, { type: 'addtime', lane: 1, minutes: NaN }, { type: 'addtime', lane: 9, minutes: 5 }, { type: 'addtime', lane: '1', minutes: 5 }, { type: 'addtime', lane: 1.5, minutes: 5 }, { type: 'addtime', minutes: 5 },
       { type: 'undotime', lane: 'x' }, { type: 'endtime' }, { type: 'cleartime', lane: -1 }, { type: 'setdriver', lane: 1, driverId: 'nobody' }, { type: 'setdriver', lane: 1, driverId: 7 }, { type: 'setdriver', lane: 1 }, { type: 'setdriver', lane: 1, driverId: null }, { type: 'setdriver', lane: 1, driverId: {} }, { type: 'setdriver', lane: 99, driverId: 'd2' }].forEach(c => cbs.cmd.forEach((f: any) => f(c)));
-    say('the race window checks the commands again: a wrong lane or number does nothing, and an unknown or missing driver does not turn a lane into a Guest', ends() === sets && eng().cars.map((c: any) => c.driverName).join() === who0 && who0.split(',')[1] === 'Kim');
+    say('the race window checks the commands again: a wrong lane or number does nothing, and an unknown or missing driver does not turn a lane into a Guest', ends() === sets && eng().cars.map((c: SF.Car) => c.driverName).join() === who0 && who0.split(',')[1] === 'Kim');
     press('add', 3, 5);
     say('lane 4 of the 4-lane track can be sold from the page too', last().lane === 3 && tokens().stateOf(3, T()) === 'running');
     // in a browser on another device: the same login as the Race Director, once

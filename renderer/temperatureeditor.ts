@@ -34,9 +34,9 @@ const TemperatureEditor = (() => {
     const catalog = Wx.withTyres(tyres).TYRES,
       cfg = TyreWear.Temperature.clean(
         value,
-        catalog.map((x: any) => x.code)
+        catalog.map((x: SF.TyreDef) => x.code)
       ),
-      code = catalog.some((x: any) => x.code === selected) ? selected : catalog[0].code,
+      code = catalog.some((x: SF.TyreDef) => x.code === selected) ? selected : catalog[0].code,
       s = cfg.tyres[code];
     return `<div class="tt-editor"><section class="tt-panel"><h4>Ambient conditions</h4><label class="tt-choose">Temperature source<select data-tt-source><option value="weather"${cfg.ambientSource === 'weather' ? ' selected' : ''}>Weather System air temperature</option><option value="manual"${cfg.ambientSource === 'manual' ? ' selected' : ''}>Own temperatures below</option></select></label><p class="muted">Weather mode inherits air temperatures from the active Weather System and converts Fahrenheit to Celsius. The values below are used in manual mode, and dry is the fallback without Weather. The preview uses these values.</p><div class="tt-fields">${Object.entries(
       cfg.ambient
@@ -47,7 +47,7 @@ const TemperatureEditor = (() => {
       )
       .join(
         ''
-      )}</div></section><section class="tt-panel"><label class="tt-choose">Compound<select data-tt-select>${catalog.map((t: any) => `<option value="${esc(t.code)}"${t.code === code ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label><div class="tt-fields">${fields.map(([k, label, unit, min, max]) => `<label>${label}<span><input type="number" data-tt-code="${esc(code)}" data-tt-key="${k}" value="${s[k]}" min="${min}" max="${max}" step="0.1" required> ${unit}</span></label>`).join('')}</div><p class="muted">Warm-up moves toward the pace target by at most this many degrees each eligible lap. Zero disables that warming or cooling. Extra wear rises gradually outside the working range, capped at the chosen percentage.</p><button type="button" class="btn" data-tt-reset="${esc(code)}">Reset this compound’s temperatures</button></section><section class="tt-panel tt-preview"><h4>Warm-up preview</h4><div id="tt-chart">${chart(cfg, code)}</div></section></div>`;
+      )}</div></section><section class="tt-panel"><label class="tt-choose">Compound<select data-tt-select>${catalog.map((t: SF.TyreDef) => `<option value="${esc(t.code)}"${t.code === code ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label><div class="tt-fields">${fields.map(([k, label, unit, min, max]) => `<label>${label}<span><input type="number" data-tt-code="${esc(code)}" data-tt-key="${k}" value="${s[k]}" min="${min}" max="${max}" step="0.1" required> ${unit}</span></label>`).join('')}</div><p class="muted">Warm-up moves toward the pace target by at most this many degrees each eligible lap. Zero disables that warming or cooling. Extra wear rises gradually outside the working range, capped at the chosen percentage.</p><button type="button" class="btn" data-tt-reset="${esc(code)}">Reset this compound’s temperatures</button></section><section class="tt-panel tt-preview"><h4>Warm-up preview</h4><div id="tt-chart">${chart(cfg, code)}</div></section></div>`;
   }
   return { html, chart };
 })();

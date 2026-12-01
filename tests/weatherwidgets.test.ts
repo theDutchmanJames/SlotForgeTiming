@@ -8,17 +8,17 @@ const TYRES = ['S', 'M', 'H', 'W'];
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: TYRES[i] }));
 const REC = { startAt: 3, rainFor: 3, cloudyFor: 1, clearingFor: 2 }; // cloudy@2 wet@3 clearing@6 dry@8
 const race = (rec: any, o: any = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2), weather: rec === null ? undefined : W.clean(rec, 1) }); r.start(0); return r; };
-const at = (r: any, i: number, t: number) => r.cross(i, t), pit = (r: any, i: number, tb: number, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
-const S = (eng: any, over: any = {}) => ({ eng, now: 20000, phase: 'running', setup: { sessionType: 'race', laps: 60 }, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => eng.standings().find((x: any) => x.car === c), flashOf: () => null, personalBest: () => Infinity, ...over });
+const at = (r: SF.Race, i: number, t: number) => r.cross(i, t), pit = (r: SF.Race, i: number, tb: number, held = 2500) => { r.block(i, tb); r.tick(tb + held); };
+const S = (eng: SF.Race, over: any = {}) => ({ eng, now: 20000, phase: 'running', setup: { sessionType: 'race', laps: 60 }, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => eng.standings().find((x: any) => x.car === c), flashOf: () => null, personalBest: () => Infinity, ...over });
 const wd = (type: string, lane: number | null, opt: any) => ({ type, lane, opt });
-const C = (eng: any, type: string, lane: number | null, opt?: any, over?: any) => T.content(wd(type, lane, opt), S(eng, over));
+const C = (eng: SF.Race, type: string, lane: number | null, opt?: any, over?: any) => T.content(wd(type, lane, opt), S(eng, over));
 const count = (h: string, re: RegExp) => (h.match(re) || []).length;
 // the race is at the end of the first lap: 'laps' crossings for both cars
-const lap = (r: any, n: number) => { for (let k = 1; k <= n; k++) r.cars.forEach((_: any, i: number) => at(r, i, k * 10000)); };
+const lap = (r: SF.Race, n: number) => { for (let k = 1; k <= n; k++) r.cars.forEach((_: SF.Car, i: number) => at(r, i, k * 10000)); };
 
 // ---- the pictures that are drawn ----
-{ const tyres = W.TYRES.map((t: any) => WW.tyreSvg(t.code, 'x')), svgs = W.STATES.map(([s]: any) => WW.stateSvg(s, 'x')), conds = ['tracktemp', 'airtemp', 'windspeed', 'winddir'].map(k => WW.condSvg(k, 0, 'x'));
-  ok('a tyre is drawn for each modern and historical compound, with its colour and screen-reader name', W.TYRES.every((t: any, i: number) => tyres[i].startsWith('<svg') && tyres[i].includes(`fill="${t.color}"`) && tyres[i].includes(`aria-label="${t.name} tyres"`)));
+{ const tyres = W.TYRES.map((t: SF.TyreDef) => WW.tyreSvg(t.code, 'x')), svgs = W.STATES.map(([s]: any) => WW.stateSvg(s, 'x')), conds = ['tracktemp', 'airtemp', 'windspeed', 'winddir'].map(k => WW.condSvg(k, 0, 'x'));
+  ok('a tyre is drawn for each modern and historical compound, with its colour and screen-reader name', W.TYRES.every((t: SF.TyreDef, i: number) => tyres[i].startsWith('<svg') && tyres[i].includes(`fill="${t.color}"`) && tyres[i].includes(`aria-label="${t.name} tyres"`)));
   ok('...the icon prints the compound code, while Intermediate is I; unknown tyres are Medium', ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'I', 'W'].every((l, i) => tyres[i].includes('data-tyre-letter="' + l + '"')) && WW.tyreSvg('x', 'x').includes('aria-label="Medium tyres"') && WW.tyreSvg(undefined, 'x').includes('data-tyre-letter="M"'));
   ok('...the class is the one that is asked for', tyres.every((h: string) => h.includes('class="x"')) && WW.tyreSvg('S', 'wxic').includes('class="wxic"'));
   ok('the weather is drawn for the four states, each with its own picture and its name (the sun, a cloud, a cloud with rain, the sun behind a cloud)', svgs.length === 4 && new Set(svgs).size === 4 && W.STATES.every(([_s, n]: any, i: number) => svgs[i].includes(`aria-label="${n}"`)) && svgs[0].includes('#ffc400') && !svgs[1].includes('#ffc400') && svgs[2].includes('#3b82f6') && svgs[3].includes('#ffc400') && svgs[3].includes('#cdd5e0') && WW.stateSvg('x', 'c').includes('aria-label="Dry"'));
@@ -148,7 +148,7 @@ const lap = (r: any, n: number) => { for (let k = 1; k <= n; k++) r.cars.forEach
   ok('...in the units of the weather system', WW.raceVars(imp, 0).tracktemp === '86 °F' && WW.raceVars(imp, 0).windspeed === '6 mph'); }
 
 // ---- 1.5.0: what the mutation check asked for ----
-{ const colours = W.TYRES.map((t: any) => WW.onColor(t.color)); race(REC, { cars: 1 });
+{ const colours = W.TYRES.map((t: SF.TyreDef) => WW.onColor(t.color)); race(REC, { cars: 1 });
   ok('black or white letters keep every modern and historical compound readable', same(colours, ['#000', '#000', '#fff', '#fff', '#fff', '#000', '#000', '#fff', '#fff']));
   ok('...in between: a grey of 60% is still white, a lighter grey is black; something that is not a colour (nothing, a word, a short code) is white', WW.onColor('#999999') === '#fff' && WW.onColor('#aaaaaa') === '#000' && WW.onColor('#808080') === '#fff' && WW.onColor('#bbbbbb') === '#000' && WW.onColor('') === '#fff' && WW.onColor(undefined) === '#fff' && WW.onColor('red') === '#fff' && WW.onColor('#fff') === '#fff');
   const names = ['S', 'M', 'H', 'SS', 'US', 'HS', 'SH', 'INT', 'W'].map(code => { const e = E.createRace({ type: 'race', laps: 5, endRule: 'all', entries: [{ lane: 0, driverId: 'd', carId: 'c', driverName: 'D', carName: 'x', tyre: code }] }); e.start(0); return C(e, 'tyre', 0, { tyreShow: 'name' }); });

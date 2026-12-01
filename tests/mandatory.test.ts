@@ -16,7 +16,7 @@ const race = (rec: any = {}, o: any = {}) => {
 const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
 // one more lap of car i (10 seconds each)
 const lap = (r: any, i: number) => { r.__t[i] = (r.__t[i] || 0) + 10000; return r.cross(i, r.__t[i]); };
-const drive = (r: any, i: number, n: number) => { for (let k = 0; k < n; k++) lap(r, i); };
+const drive = (r: SF.Race, i: number, n: number) => { for (let k = 0; k < n; k++) lap(r, i); };
 // a stop with no time for the tyres: the car stops on the sensor, the stop starts after the hold, the car leaves 3 s later
 const stop = (r: any, i: number) => { const tb = (r.__t[i] || 0) + 1000; r.block(i, tb); r.tick(tb + 2500); r.unblock(i, tb + 3000); r.__t[i] = tb + 3000; };
 
@@ -105,11 +105,11 @@ ok('what a car is told, from the events (nothing when it kept the rule)', T.mand
 { const r = race({ mandStops: 1 }); drive(r, 0, 3); r.stop(r.__t[0] + 1000);
   ok('a race that the Race Director stops by hand is not judged (the cars had no time left to stop)', r.status === 'finished' && r.endedBy === 'Stopped' && evs(r, 'mandatory').length === 0 && r.cars[0].extraMs === 0); }
 { const r = race({ mandStops: 1 }, { cfg: { endRule: 'leader' } }); drive(r, 1, 3); drive(r, 0, 6);
-  ok('when the lead car finishes and the race ends, the cars still driving are judged (as they are classified)', r.status === 'finished' && r.endedBy === 'The lead car finished' && evs(r, 'mandatory').map((e: any) => e.car).sort().join() === '0,1' && r.cars[1].extraMs === 30000); }
+  ok('when the lead car finishes and the race ends, the cars still driving are judged (as they are classified)', r.status === 'finished' && r.endedBy === 'The lead car finished' && evs(r, 'mandatory').map((e: SF.RaceEvent) => e.car).sort().join() === '0,1' && r.cars[1].extraMs === 30000); }
 { const r = race({ mandStops: 1 }, { cfg: { endRule: 'leader' } }); drive(r, 0, 6);
-  ok('...a car that drove no lap is not judged', evs(r, 'mandatory').map((e: any) => e.car).join() === '0' && r.cars[1].extraMs === 0); }
+  ok('...a car that drove no lap is not judged', evs(r, 'mandatory').map((e: SF.RaceEvent) => e.car).join() === '0' && r.cars[1].extraMs === 0); }
 { const r = race({ mandStops: 1 }); drive(r, 0, 2); r.cars[0].retired = true; r.cars[0].done = true; drive(r, 1, 6); // (the first car retired: it is out)
-  ok('a car that retired is not judged', evs(r, 'mandatory').every((e: any) => e.car !== 0)); }
+  ok('a car that retired is not judged', evs(r, 'mandatory').every((e: SF.RaceEvent) => e.car !== 0)); }
 { const r = race({ mandStops: 1 }, { type: 'timed', laps: 0, cfg: { duration: 1 } }); drive(r, 0, 3); r.tick(60001); r.__t[0] = r.__t[1] = 60000; lap(r, 0); lap(r, 1); // (2.2.5: crossings stamped after the time is up; one stamped before it is not the finish, even when it is read after the timer tick)
   ok('a timed race: a car is judged on its crossing after the time is up', r.cars[0].done === true && evs(r, 'mandatory').length >= 1 && evs(r, 'mandatory')[0].car === 0 && evs(r, 'mandatory')[0].ok === false); }
 { const rec = { mandStops: 1, practice: 'on', qualifying: 'on' }, p = race(rec, { type: 'practice' }), q = race(rec, { type: 'qualifying', cfg: { duration: 1 } });

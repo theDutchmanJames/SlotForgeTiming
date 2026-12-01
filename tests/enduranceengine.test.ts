@@ -10,8 +10,8 @@ const entry = (lane: number, over?: any) => ({ lane, driverId: 'a', driverName: 
 const mk = (setup: any, o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 600 : o.duration, laps: o.laps || 0, endurance: setup === null ? undefined : En.clean({ sessionType: 'endurance', ...setup }),
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }), entries: o.entries || [entry(0)], rnd: o.rnd, minLap: 800 });
 // the car drives laps of 'lapMs' from 'from' until 'to' (a crossing at every multiple of the lap time that lies in between)
-const drive = (R: any, i: number, from: number, to: number, lapMs = 30000) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
-const types = (R: any, ty: string) => R.events.filter((e: any) => e.type === ty);
+const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30000) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const types = (R: SF.Race, ty: string) => R.events.filter((e: SF.RaceEvent) => e.type === ty);
 
 // ---- which cars swap ----
 { const R = mk({}, { entries: [entry(0), entry(1, { roster: [roster[0]] }), entry(2, { roster: undefined })] });
@@ -42,12 +42,12 @@ const types = (R: any, ty: string) => R.events.filter((e: any) => e.type === ty)
   ok('...within the grace time (30 seconds) there is no penalty', types(R, 'swaplate').length === 0 && R.cars[0].points === 0);
   R.tick(30 * MIN + 31000);
   const late = types(R, 'swaplate');
-  ok('after the grace time the swap that is not made costs the penalty points (2), once, and it is logged', late.length === 1 && late[0].n === 1 && late[0].points === 2 && R.cars[0].points === 2 && R.events.some((e: any) => e.type === 'penalty' && e.car === 0 && e.why === 'swaplate' && e.delta === 2));
+  ok('after the grace time the swap that is not made costs the penalty points (2), once, and it is logged', late.length === 1 && late[0].n === 1 && late[0].points === 2 && R.cars[0].points === 2 && R.events.some((e: SF.RaceEvent) => e.type === 'penalty' && e.car === 0 && e.why === 'swaplate' && e.delta === 2));
   R.tick(40 * MIN);
   ok('...and the laps keep counting (the standard)', types(R, 'swaplate').length === 1 && R.cars[0].swapLost === 0 && R.lapsOf ? R.lapsOf(R.cars[0]) === R.cars[0].laps.length : true); }
 { const R = mk({ swapEvery: 30, swapGrace: 0, swapPenalty: 1, swapRepeat: 60 }); R.start(0);
   R.tick(30 * MIN); R.tick(31 * MIN + 500); R.tick(33 * MIN);
-  ok('a penalty that repeats every 60 seconds: at the moment it is due, after a minute and after three minutes: 1 + 1 + 2 more points', types(R, 'swaplate').length === 3 && R.cars[0].points === 4 && types(R, 'swaplate').map((e: any) => e.total).join() === '1,2,4'); }
+  ok('a penalty that repeats every 60 seconds: at the moment it is due, after a minute and after three minutes: 1 + 1 + 2 more points', types(R, 'swaplate').length === 3 && R.cars[0].points === 4 && types(R, 'swaplate').map((e: SF.RaceEvent) => e.total).join() === '1,2,4'); }
 { const R = mk({ swapEvery: 30, swapGrace: 10, swapPenalty: 0 }, { penalty: false }); R.start(0);
   R.tick(30 * MIN); R.tick(30 * MIN + 11000);
   ok('without penalty points (or without a penalty system) the swap that is refused is still logged, with no points', types(R, 'swaplate').length === 1 && types(R, 'swaplate')[0].points === 0 && R.cars[0].points === 0);
@@ -208,7 +208,7 @@ const types = (R: any, ty: string) => R.events.filter((e: any) => e.type === ty)
 // ---- two cars ----
 { const R = mk({ swapEvery: 30 }, { entries: [entry(0), entry(1, { driverId: 'c', driverName: 'Cy', teamId: 'T2', teamName: 'Blue Moons', roster: [{ id: 'c', name: 'Cy' }, { id: 'd', name: 'Dee' }] })] }); R.start(0);
   R.tick(30 * MIN + 100);
-  ok('every car has its own swap: both are due at 30 minutes, each logged for its own car', types(R, 'swapdue').map((e: any) => e.car).join() === '0,1' && types(R, 'swapdue')[1].driverName === 'Cy' && types(R, 'swapdue')[1].nextName === 'Dee');
+  ok('every car has its own swap: both are due at 30 minutes, each logged for its own car', types(R, 'swapdue').map((e: SF.RaceEvent) => e.car).join() === '0,1' && types(R, 'swapdue')[1].driverName === 'Cy' && types(R, 'swapdue')[1].nextName === 'Dee');
   ok('...a driver who is in both teams (c) can not step in while he is at the wheel of the other car: car 1 swaps (c to d) and car 0 then gets b, then c', R.swap(0, 30 * MIN + 200).to === 'b' && R.swap(1, 30 * MIN + 300).to === 'd' && R.swap(0, 31 * MIN).to === 'c'); }
 
 // ---- edges ----
@@ -221,8 +221,8 @@ const types = (R: any, ty: string) => R.events.filter((e: any) => e.type === ty)
   drive(R, 0, 0, 11 * MIN); // the time is up at 10 minutes; car 0 finishes at its next crossing, car 1 is still going
   ok('a car that has finished is no longer swapped or told (car 0 is done, the race goes on for car 1)', R.cars[0].done === true && R.status === 'running');
   const n = R.events.length; R.tick(35 * MIN); R.tick(36 * MIN);
-  ok('...the swap that would be due for it at 30 minutes is not called, nor penalised', R.events.slice(n).filter((e: any) => e.car === 0).length === 0 && R.cars[0].points === 0 && types(R, 'swapdue').filter((e: any) => e.car === 0).length === 0);
-  ok('...(the car that is still racing is told)', types(R, 'swapdue').filter((e: any) => e.car === 1).length === 1);
+  ok('...the swap that would be due for it at 30 minutes is not called, nor penalised', R.events.slice(n).filter((e: SF.RaceEvent) => e.car === 0).length === 0 && R.cars[0].points === 0 && types(R, 'swapdue').filter((e: SF.RaceEvent) => e.car === 0).length === 0);
+  ok('...(the car that is still racing is told)', types(R, 'swapdue').filter((e: SF.RaceEvent) => e.car === 1).length === 1);
   R.block(0, 37 * MIN); R.tick(37 * MIN + 20000);
   ok('...and a finished car that stands on the sensor does not swap', R.cars[0].driverId === 'a' && types(R, 'swapdone').length === 0); }
 { const R = mk({ swapEvery: 30, swapNext: 'chosen' }, { duration: 1 }); R.start(0);
@@ -249,7 +249,7 @@ const types = (R: any, ty: string) => R.events.filter((e: any) => e.type === ty)
   ok('a race that is stopped: the stint ends when the race was stopped, not at the last lap', R.cars[0].en.stints[0].ms1 === 10 * MIN + 20000); }
 { const R = mk({ swapEvery: 30, totalMin: 20, minPenalty: 2 }, { duration: 60, penalty: false }); R.start(0);
   drive(R, 0, 0, 61 * MIN);
-  ok('the shortest total without a penalty system: the drivers who are short are told, with no points', types(R, 'swapshort').length === 2 && types(R, 'swapshort').every((e: any) => e.points === 0) && R.cars[0].points === 0); }
+  ok('the shortest total without a penalty system: the drivers who are short are told, with no points', types(R, 'swapshort').length === 2 && types(R, 'swapshort').every((e: SF.RaceEvent) => e.points === 0) && R.cars[0].points === 0); }
 
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('ALL ENDURANCE ENGINE TESTS PASSED');

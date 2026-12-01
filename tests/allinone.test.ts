@@ -3,9 +3,9 @@ const A=require('../renderer/allinone'),W=require('../renderer/widgets'),T=requi
 const entries=[{lane:0,driverName:'James',driverId:'a',carName:'NSR Mosler MT900R'},{lane:1,driverName:'Bjornie',driverId:'b',carName:'NSR Corvette'}];
 const fuel={on:true,tank:100,perLap:2,rate:2,pitHold:2000,empty:'warn'};
 const race=(extra={})=>{const e=E.createRace({type:'race',laps:65,minLap:100,entries,...extra});e.start(0);for(let lap=1;lap<=5;lap++){e.cross(0,lap*10000);e.cross(1,lap*10300);}return e;};
-const context=(eng: any,now: string | number | boolean=55000,more: any={})=>({raceId:'aio',eng,now,phase:eng.status,setup:{name:'Club night',sessionType:'race',laps:65},track:{name:'Club track'},layout:{widgets:[],laneColors:[]},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity,...more});
-const view=(e: any,t: number,more?: any)=>Share.makeShared(context(e,t,more));
-const draw=(e: any,type: string,opt={},now=55000,more={},lane=0)=>T.content({...W.newWidget(type,lane,0,0),opt},view(e,now,more)).html;
+const context=(eng: SF.Race,now: string | number | boolean=55000,more: any={})=>({raceId:'aio',eng,now,phase:eng.status,setup:{name:'Club night',sessionType:'race',laps:65},track:{name:'Club track'},layout:{widgets:[],laneColors:[]},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity,...more});
+const view=(e: SF.Race,t: number,more?: any)=>Share.makeShared(context(e,t,more));
+const draw=(e: SF.Race,type: string,opt={},now=55000,more={},lane=0)=>T.content({...W.newWidget(type,lane,0,0),opt},view(e,now,more)).html;
 let count=0;const test=(name: string,fn: any)=>{fn();count++;console.log('ok   '+name);};
 test('seven registered cards, sensible samples, presets and no outer title by default',()=>{
  assert.equal(A.DEFINITIONS.length,7);assert.equal(new Set(W.REGISTRY.map((x: any)=>x.type)).size,W.REGISTRY.length);

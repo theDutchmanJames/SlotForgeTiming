@@ -103,16 +103,16 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   const car = (i: number) => eng().cars[i], lap = async () => { key('1'); key('2'); await wait(80); }, state_ = () => eng().wxState;
   key(' '); await until(() => phase() === 'running', 3000); await wait(60);
   await lap();
-  say('the forecast follows the laps of the leader: after one lap it is cloudy', state_() === 'cloudy' && eng().events.filter((e: any) => e.type === 'weather').length === 1);
+  say('the forecast follows the laps of the leader: after one lap it is cloudy', state_() === 'cloudy' && eng().events.filter((e: SF.RaceEvent) => e.type === 'weather').length === 1);
   await lap();
   say('...after two laps it rains: the cars on dry tyres have to stop within 2 laps, and are hindered by 25% (more fuel a lap)', state_() === 'wet' && car(0).wxDue && car(0).wxDue.kind === 'wet' && car(0).wx === -25 && car(1).wx === -25);
   run('live.actions.weather')('dry'); await wait(30);
   say('the forecast is not changed by hand (the buttons are for a weather system that leaves it to the Race Director)', state_() === 'wet');
   run('live.pitBtns')[0].b.onclick(); await wait(400);
-  say('a pit stop of a car changes its tyres to Wet when the stop starts, and takes the hindrance off', car(0).tyre === 'W' && car(0).pit !== null && car(0).wx === 0 && car(0).wxDue === null && eng().events.some((e: any) => e.type === 'tyres' && e.car === 0 && e.tyre === 'W' && e.was === 'S'));
+  say('a pit stop of a car changes its tyres to Wet when the stop starts, and takes the hindrance off', car(0).tyre === 'W' && car(0).pit !== null && car(0).wx === 0 && car(0).wxDue === null && eng().events.some((e: SF.RaceEvent) => e.type === 'tyres' && e.car === 0 && e.tyre === 'W' && e.was === 'S'));
   run('live.pitBtns')[0].b.onclick(); await wait(60);
   await lap(); await lap();
-  say('the car that did not stop has the penalty points of the penalty system after its time (2 laps) is up, and the points are in the log with their reason', car(1).points === 2 && eng().events.some((e: any) => e.type === 'tyredue' && e.car === 1 && e.points === 2) && eng().events.some((e: any) => e.type === 'penalty' && e.car === 1 && e.why === 'tyres'));
+  say('the car that did not stop has the penalty points of the penalty system after its time (2 laps) is up, and the points are in the log with their reason', car(1).points === 2 && eng().events.some((e: SF.RaceEvent) => e.type === 'tyredue' && e.car === 1 && e.points === 2) && eng().events.some((e: SF.RaceEvent) => e.type === 'penalty' && e.car === 1 && e.why === 'tyres'));
   say('...and the weather has moved on: clearing, then dry (the car that went through the rain on Wet tyres has to switch back)', ['clearing', 'dry'].includes(state_()));
   { const h = E('wxpanel').innerHTML; say('the controls name the lanes with their tyres', h.includes('data-wx="tyre"') && h.includes('data-wx="todo"')); }
   key('s'); await until(() => phase() === 'finished', 3000); await wait(150);
@@ -158,7 +158,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('a press before the start sets it (the cars are on the track from the start in the weather he chose)', state_() === 'cloudy' && eng().events.at(-1).by === 'director');
   key(' '); await until(() => phase() === 'running', 3000); await wait(60);
   run('live.actions.weather')('wet'); run('live.actions.weather')('rain'); run('live.actions.weather')(undefined); run('live.actions.weather')('wet');
-  say('...in the race too; a state that is not one, and the state it already is, do nothing', state_() === 'wet' && eng().events.filter((e: any) => e.type === 'weather').length === 2);
+  say('...in the race too; a state that is not one, and the state it already is, do nothing', state_() === 'wet' && eng().events.filter((e: SF.RaceEvent) => e.type === 'weather').length === 2);
   api.liveCommand({ type: 'weather', state: 'clearing' }); await wait(30);
   say('the Race Director page can press them too (the command goes to the race window)', state_() === 'clearing');
   api.liveCommand({ type: 'weather', state: 'sunny' }); api.liveCommand({ type: 'weather' }); await wait(30);
@@ -174,7 +174,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- 1.31.0 / 1.32.0: the Race Director gives a car another tyre (the Tyre Change folder; the dry tyre in a race with weather) ----------
   { const upd: any[] = [], keepUpdate = api.update; api.update = async (e: string, id: string, p: any) => { upd.push([e, id, p]); return {}; };
-    const own = (i: number) => eng().cars[i].tyreOwn, now_ = (i: number) => eng().cars[i].tyre, tyres = () => eng().events.filter((e: any) => e.type === 'tyreset');
+    const own = (i: number) => eng().cars[i].tyreOwn, now_ = (i: number) => eng().cars[i].tyre, tyres = () => eng().events.filter((e: SF.RaceEvent) => e.type === 'tyreset');
     say('the cars start on the dry tyre of their Slotcar (lane 1 Soft from its Database entry, lane 2 the standard Medium)', own(0) === 'S' && own(1) === 'M' && now_(0) === 'S' && now_(1) === 'M');
     say('...the Tyre Change folder of this race (it has weather) has Intermediate and Wet greyed out, the dry tyres open', E('typanel').innerHTML.includes('value="INT" disabled') && E('typanel').innerHTML.includes('value="W" disabled') && !E('typanel').innerHTML.includes('value="S" disabled') && E('typanel').innerHTML.includes('pit stops'));
     run("live.tyCount = 0; (function (f) { live.tyPanel.update = function () { live.tyCount++; return f.apply(this, arguments); }; })(live.tyPanel.update)");
@@ -278,7 +278,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       say('the Race Director gives a car an Intermediate tyre, and another a Wet one (and the Database of that one is changed too): there is no weather to refuse them', eng().cars[0].tyre === 'INT' && eng().cars[0].tyreOwn === 'INT' && eng().cars[1].tyre === 'W' && upd.length === n + 1 && same_(upd.at(-1), ['slotcars', 'c2', { tyreCompound: 'W' }]));
       key(' '); await until(() => phase() === 'running', 3000); await wait(60);
       run('live.actions.tyre')(0, 'SS'); api.liveCommand({ type: 'tyre', lane: 1, tyre: 'H' }); await wait(60);
-      say('...also while the race runs, from the race screen and from the Race Director page', eng().cars[0].tyre === 'SS' && eng().cars[1].tyre === 'H' && eng().events.filter((e: any) => e.type === 'tyreset').length === 4);
+      say('...also while the race runs, from the race screen and from the Race Director page', eng().cars[0].tyre === 'SS' && eng().cars[1].tyre === 'H' && eng().events.filter((e: SF.RaceEvent) => e.type === 'tyreset').length === 4);
       for (let k = 0; k < 2; k++) { key('1'); key('2'); await wait(80); }
       const host2 = document.createElement('div'); await run('LiveView.mount')(host2, {}); await wait(50); run('LiveView.go')('director'); await wait(80);
       say('the Race Director page of that race has the Tyre Change folder with the choices (all nine open, there is no weather), and no Weather folder', E('lv-body').innerHTML.includes('data-dirf="tyre"') && E('dir-ty').innerHTML.includes('data-ty-own="1"') && !E('dir-ty').innerHTML.includes(' disabled>') && !(E('lv-body').innerHTML.includes('data-dirf="weather"')) && !E('lv-body').innerHTML.includes('id="dir-wx"'));
@@ -351,7 +351,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       say('...with lane 2 picked + is on and − is off (the damage panel allows a hit, and there is no damage to take back yet)', pads[1].btns[0].disabled === false && pads[1].btns[1].disabled === true);
       const c0 = cmds.length; clickA('[data-pad-do]', { padDo: 'damage', v: '2', sign: '1' }); await again(() => sent.dyn && sent.dyn.cars[1].dmg === 2);
       say('+2 gives lane 2 two damage points, through the damage system, and then − is on', cmds.length === c0 + 1 && cmds[c0].type === 'pad' && cmds[c0].group === 'damage' && cmds[c0].lane === 1 && cmds[c0].amount === 2 && eng().cars[1].dmg === 2 && pads[1].btns[1].disabled === false && E('adj-last').textContent === `Last: +2 damage points to ${eng().cars[1].driverName}`);
-      say('...the damage log has it as a hit of the Race Director', eng().events.some((e: any) => e.type === 'damage' && e.car === 1 && e.delta === 2 && e.why === 'director'));
+      say('...the damage log has it as a hit of the Race Director', eng().events.some((e: SF.RaceEvent) => e.type === 'damage' && e.car === 1 && e.delta === 2 && e.why === 'director'));
       clickA('[data-adj-undo]', {}); await again(() => sent.dyn!.cars[1].dmg === 0);
       say('Undo takes the 2 points back', cmds[cmds.length - 1].amount === -2 && eng().cars[1].dmg === 0 && pads[1].btns[1].disabled === true);
       const n = eng().cars[1].dmg; api.liveCommand({ type: 'pad', group: 'damage', lane: 1, amount: 21 }); api.liveCommand({ type: 'pad', group: 'damage', lane: 1, amount: 1.5 }); api.liveCommand({ type: 'pad', group: 'damage', lane: 7, amount: 1 }); await wait(60);
@@ -392,11 +392,11 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     const hd2 = { id: 'hs-tyre', name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, heatPlan: 'manual', heats: 2, weather: 'w2', fuelRules: 'f1', lightsMin: 0, lightsMax: 0, endRule: 'all', resultBy: 'laps' };
     for (const save of [false, true]) {
       await openRace(hd2, store.tracks[0], rows(1, 2)); await wait(50); key(' '); await until(() => phase() === 'running', 3000); await wait(60);
-      const ci = () => eng().cars.findIndex((c: any) => c.carId === 'c1'), first = eng().cars[ci()].tyreOwn;
+      const ci = () => eng().cars.findIndex((c: SF.Car) => c.carId === 'c1'), first = eng().cars[ci()].tyreOwn;
       run('live.actions.tyre')(eng().cars[ci()].lane, 'H', save); const during = eng().cars[ci()].tyreOwn;
       for (let n = 0; n < 3; n++) { key('1'); key('2'); await wait(80); }
       await until(() => phase() === 'between', 4000); await wait(60);
-      say(save ? 'in a heat race the Race Director gives a car Hard; with the tick box the next heat starts on Hard (the Slotcar was changed)' : 'in a heat race the Race Director gives a car Hard; without the tick box the next heat starts from the Slotcar again (Soft)', first === 'S' && during === 'H' && phase() === 'between' && eng().cars[ci()].tyreOwn === (save ? 'H' : 'S') && eng().cars.find((c: any) => c.carId === 'c2').tyreOwn === 'M');
+      say(save ? 'in a heat race the Race Director gives a car Hard; with the tick box the next heat starts on Hard (the Slotcar was changed)' : 'in a heat race the Race Director gives a car Hard; without the tick box the next heat starts from the Slotcar again (Soft)', first === 'S' && during === 'H' && phase() === 'between' && eng().cars[ci()].tyreOwn === (save ? 'H' : 'S') && eng().cars.find((c: SF.Car) => c.carId === 'c2').tyreOwn === 'M');
       key('s'); await until(() => phase() === 'finished', 3000); await wait(100);
     } }
 
@@ -418,8 +418,8 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     store.weathersystems = [sim];
     await openRace({ ...setupWx, weather: 'w3', laps: 40 }, store.tracks[0], rows(1, 2)); await wait(30);
     E('sim').checked = true; key(' '); await until(() => phase() === 'running', 3000);
-    await until(() => eng().events.filter((e: any) => e.type === 'tyres').length >= 2, 12000);
-    say('simulated cars change their tyres in the pits when the weather asks for it (both cars did, without any button)', eng().events.filter((e: any) => e.type === 'tyres' && e.tyre === 'W').map((e: any) => e.car).sort().join() === '0,1' && eng().cars.every((c: any) => c.tyre === 'W'));
+    await until(() => eng().events.filter((e: SF.RaceEvent) => e.type === 'tyres').length >= 2, 12000);
+    say('simulated cars change their tyres in the pits when the weather asks for it (both cars did, without any button)', eng().events.filter((e: SF.RaceEvent) => e.type === 'tyres' && e.tyre === 'W').map((e: SF.RaceEvent) => e.car).sort().join() === '0,1' && eng().cars.every((c: SF.Car) => c.tyre === 'W'));
     E('sim').checked = false; key('s'); await until(() => phase() === 'finished', 3000); await wait(100); }
 
   // ---------- the controls: what they show ----------

@@ -31,7 +31,7 @@ const PushSavePanel = (() => {
     };
   }
   // the rows of the lap by lap list of one car: its last laps, newest last
-  function lapsHtml(car: any, cfg: any) {
+  function lapsHtml(car: SF.Car, cfg: any) {
     const n = car.laps.length,
       from = Math.max(0, n - SHOWN),
       rows = [];
@@ -70,7 +70,7 @@ const PushSavePanel = (() => {
       set(box.querySelector('[data-ps="rules"]'), rulesLine(cfg));
       o.lanes.forEach((l: number) => {
         const tr = box.querySelector(`tr[data-lane="${l}"]`),
-          c = e.cars.find((x: any) => x.lane === l);
+          c = e.cars.find((x: SF.Car) => x.lane === l);
         if (!tr || !c) return;
         const q = (s: string) => tr.querySelector(`[data-ps="${s}"]`),
           t = rowTexts(e, c, cfg);
@@ -83,7 +83,7 @@ const PushSavePanel = (() => {
         }
       });
       const sel = box.querySelector('[data-ps-lane]'),
-        car = e.cars.find((x: any) => x.lane === Number(sel && sel.value)),
+        car = e.cars.find((x: SF.Car) => x.lane === Number(sel && sel.value)),
         body = box.querySelector('[data-ps="laps"]');
       if (body && car) {
         const html = lapsHtml(car, cfg);

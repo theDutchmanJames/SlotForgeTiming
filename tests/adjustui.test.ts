@@ -66,9 +66,9 @@ const hidden = (pg: any) => pg.pads.map((p: any) => p.hidden).join();
   const RE = require('../renderer/engine.js');
   const R = RE.createRace({ type: 'timed', duration: 600, laps: 0, minLap: 800, penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5, dqPoints: '' }), damage: Damage.clean({ ...Damage.defaults() }, 0),
     entries: [0, 1].map(l => ({ lane: l, driverId: 'd' + l, driverName: 'Driver' + l, carId: 'c' + l })) });
-  R.start(0); R.cars.forEach((c: any) => { c.started = true; });
+  R.start(0); R.cars.forEach((c: SF.Car) => { c.started = true; });
   eng = R; phase = 'running'; champ = false; let dmgOn = true;
-  pg = page(); panel = make(pg, { damage: () => dmgOn, now: () => 1000, send: (_g: string, l: number, a: number) => R.addDamage(R.cars.findIndex((c: any) => c.lane === l), a, 1000, 'director') });
+  pg = page(); panel = make(pg, { damage: () => dmgOn, now: () => 1000, send: (_g: string, l: number, a: number) => R.addDamage(R.cars.findIndex((c: SF.Car) => c.lane === l), a, 1000, 'director') });
   panel.update();
   say('with a damage system the damage pad is shown (after the penalty points)', hidden(pg) === 'false,false,false,false,true');
   pg.click('[data-adj-lane]', { adjLane: '0' });

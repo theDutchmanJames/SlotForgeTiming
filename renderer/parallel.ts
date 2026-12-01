@@ -44,7 +44,7 @@ const ParallelPortLib = (function (root: any) {
   const addressOf = (c: any) =>
     (({ lpt1: 0x378, lpt2: 0x278, lpt3: 0x3bc }) as any)[c.port] ??
     (/^(?:0x)?[0-9a-f]{1,4}$/i.test(String(c.address).trim()) ? parseInt(String(c.address).trim().replace(/^0x/i, ''), 16) : NaN);
-  function outputRoles(lanes: any) {
+  function outputRoles(lanes: number) {
     return [
       ['none', 'Unused'],
       ['master', 'Master track power'],
@@ -61,11 +61,11 @@ const ParallelPortLib = (function (root: any) {
     const out = [],
       lanes = Number.isInteger(c.lanes) ? Math.max(0, Math.min(8, c.lanes)) : 0;
     if (Array.isArray(c.map))
-      c.map.slice(0, lanes).forEach((pin: any, lane: any) => {
+      c.map.slice(0, lanes).forEach((pin: number, lane: number) => {
         if (pin) out.push({ pin, kind: 'lap', lane, label: 'Lane ' + (lane + 1) + ' sensor', section: 'sensors' });
       });
     if (c.pitMode === 'separate' && Array.isArray(c.pitPins))
-      c.pitPins.slice(0, lanes).forEach((pin: any, lane: any) => {
+      c.pitPins.slice(0, lanes).forEach((pin: number, lane: number) => {
         if (pin) out.push({ pin, kind: 'pit', lane, label: 'Lane ' + (lane + 1) + ' pit', section: 'pits' });
       });
     if (c.trackcall && c.callPin) out.push({ pin: c.callPin, kind: 'call', label: 'Track-call button', section: 'pits' });
@@ -78,7 +78,7 @@ const ParallelPortLib = (function (root: any) {
   }
   function validate(c: any) {
     const errors: any[] = [],
-      add = (text: any, section: any, pin?: any) => errors.push({ text, section, pin });
+      add = (text: string, section: string, pin?: number) => errors.push({ text, section, pin });
     if (!c || typeof c !== 'object') return [{ text: 'The parallel-port settings are missing.', section: 'connection' }];
     if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 40)
       add('Give this connection a name of up to 40 characters.', 'connection');
@@ -144,18 +144,18 @@ const ParallelPortLib = (function (root: any) {
       }
     }
     if (Array.isArray(c.map))
-      c.map.slice(0, c.lanes).forEach((pin: any, i: any) => {
+      c.map.slice(0, c.lanes).forEach((pin: number, i: number) => {
         if (!pin) add('Choose a sensor pin for lane ' + (i + 1) + '.', 'sensors');
       });
     if (c.pitMode === 'separate' && Array.isArray(c.pitPins))
-      c.pitPins.slice(0, c.lanes).forEach((pin: any, i: any) => {
+      c.pitPins.slice(0, c.lanes).forEach((pin: number, i: number) => {
         if (!pin) add('Choose a pit sensor pin for lane ' + (i + 1) + ', or choose another pit mode.', 'pits');
       });
     if (c.trackcall && !c.callPin) add('Choose a pin for the track-call button.', 'pits');
     return errors;
   }
   // Actual voltage levels: pin 11 and control pins 1, 14, 17 are inverted by the PC registers.
-  function decode(status: any, control: any) {
+  function decode(status: number, control: number) {
     const out = {};
     for (const [pin, bit] of [
       [15, 3],
@@ -269,11 +269,11 @@ const ParallelPortLib = (function (root: any) {
     L.setHold = (ms: any) => {
       holdMs = Number.isFinite(ms) ? Math.max(0, ms) : 2000;
     };
-    L.setPower = (on: any) => {
+    L.setPower = (on: boolean) => {
       L.power = !!on;
       status();
     };
-    L.setConnected = (on: any) => {
+    L.setConnected = (on: boolean) => {
       on = !!on;
       if (on === L.connected) return;
       L.connected = on;
@@ -332,7 +332,7 @@ const ParallelPortLib = (function (root: any) {
         const signal = a.kind === 'lap' ? c.signal[a.lane] : a.kind === 'pit' ? c.pitSignal[a.lane] : c.callSignal,
           active = L.pins[a.pin] === (signal === 'high');
         let st = sensors.get(a.pin);
-        const presence = (on: any, when: any) => {
+        const presence = (on: boolean, when: number) => {
           st.observed = on;
           observations.forEach(f => {
             try {
@@ -347,7 +347,7 @@ const ParallelPortLib = (function (root: any) {
           sensors.set(a.pin, st);
           presence(active, at);
         }
-        const accept = (endAt: any) => {
+        const accept = (endAt: number) => {
           if (st.raw && !st.observed && endAt - st.start >= c.filter) presence(true, st.start + c.filter);
           if (st.raw && st.armed && !st.accepted && endAt - st.start >= c.filter) {
             st.accepted = true;

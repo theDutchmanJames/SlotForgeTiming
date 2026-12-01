@@ -1,6 +1,6 @@
 // Home / landing page: pick a race setup, assign drivers and cars to its lanes, start the race.
 // taken (2.5.2): id -> where it is used already ("on lane 2"): shown grey, and it cannot be picked a second time
-const optionsOf = (entity: any, list: any, chosen: any, blank = '(choose)', taken = null) =>
+const optionsOf = (entity: string, list: any, chosen?: string, blank = '(choose)', taken = null) =>
   `<option value="">${esc(blank)}</option>` +
   list
     .filter((i: any) => entity !== 'slotcars' || !i.paddock?.archived || i.id === chosen)
@@ -30,7 +30,7 @@ const homeFieldId = (t: any) => (t && typeof t.id === 'string' && t.id.startsWit
 // 2.4.0: how many lane cards stand side by side on Home: up to 3 lanes in one row, 4 and more in two rows (2×2, 3×2, 4×2), never more than 4 in a row.
 // (A narrow Start a race card drops to 2 and then 1 column in styles.css.)
 // (2.4.0) the most lanes on a row: up to 4 lanes all on one row, 5 or 6 in rows of 3, 7 or 8 in rows of 4 (less when the card is narrow: styles.css, Grid Slot)
-const laneCols = (n: any) => (n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : 4);
+const laneCols = (n: number) => (n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : 4);
 
 let homeChampAuto = '';
 const homeAvatarCache = new Map(); // (2.4.0: the pictures of drivers in the lanes, by driver id: '' while it is read or when the driver has none) // (2.4.0: the session of a championship that Home loaded by itself last)
@@ -47,7 +47,7 @@ function resetHome() {
 }
 
 // Starting a race while the timing hardware that was chosen is not connected: the person is told and asked (OK: start anyway with the keys or simulated cars, Cancel: go and connect it). true = go on.
-async function timingReady(lanes: any) {
+async function timingReady(lanes: number) {
   const hw = Hardware.timingChosen(state.settings);
   // A connected interface that is not the one in use counts nothing: say so before the race, not after it
   const unused = typeof unusedTimingText === 'function' ? unusedTimingText(state.settings) : '';
@@ -256,13 +256,13 @@ async function renderHome(opts: any = {}) {
   if (api.homeSessions) sessions.push(...(await api.homeSessions({ trackId: track?.id || '', champId: ch?.c?.id || saved.champId || '' })));
   if (draw !== homeDraw || state.tab !== 'home') return;
   const layout = (setup && (layouts || []).find((x: any) => x.id === setup.layout)) || null,
-    laneHue = (i: any) => HomeStats.laneColor(layout, i); // (the colour of a lane on the race screen, else one of eight)
+    laneHue = (i: number) => HomeStats.laneColor(layout, i); // (the colour of a lane on the race screen, else one of eight)
   const heats = setup?.sessionType === 'heats',
     tokens = setup?.sessionType === 'tokens';
   const endu = !!(setup && setup.endurance),
     enduSingle = endu && !heats; // (an Endurance Race in one go: every lane is a team, with the driver who starts) // (a Time Token Session: the driver and car of a lane are optional, a lane without a driver is a Guest)
   const lanes = Math.max(0, Math.floor(Number(track?.lanes)) || 0);
-  const known = (list: any, id: any) => (list.some((x: any) => x.id === id) ? id : '');
+  const known = (list: any, id?: string) => (list.some((x: any) => x.id === id) ? id : '');
 
   // saved assignments for this setup, cleaned of anything that has since been deleted
   let rows = ((saved.assignments || {})[setupId] || []).map((r: any) => ({
@@ -296,9 +296,9 @@ async function renderHome(opts: any = {}) {
     rows.forEach((r: any) => {
       delete r.teamId;
     }); // (1.10.1: a session without teams has no Team choice on Home, so a team that was chosen for it earlier is not used)
-  const teamOf = (id: any) => teams.find((t: any) => t.id === id) || null,
+  const teamOf = (id: string) => teams.find((t: any) => t.id === id) || null,
     membersOf = (t: any) =>
-      (t && Array.isArray(t.drivers) ? t.drivers : []).map((id: any) => drivers.find((d: any) => d.id === id)).filter(Boolean);
+      (t && Array.isArray(t.drivers) ? t.drivers : []).map((id: string) => drivers.find((d: any) => d.id === id)).filter(Boolean);
   const wanted = rot ? rot.participants : heats ? Math.max(rows.length, 2) : solo ? 1 : lanes;
   while (rows.length < wanted) rows.push({ driverId: '', carId: '' });
   rows = rows.slice(0, heats ? rows.length : solo ? 1 : lanes);
@@ -321,7 +321,7 @@ async function renderHome(opts: any = {}) {
   const winRow = qual ? rows.findIndex((r: any) => r.driverId === qual.driverId) : -1;
 
   // a rotation: who is not here today, and what stops it from being raced here (the number of participants, the lanes of the track)
-  const absent = rot ? rows.map((r: any, i: any) => (r.absent ? i : -1)).filter((i: any) => i >= 0) : [],
+  const absent = rot ? rows.map((r: any, i: number) => (r.absent ? i : -1)).filter((i: number) => i >= 0) : [],
     here = rot ? rows.filter((r: any) => !r.absent) : rows;
   const rotProblems = rot ? Rot.problems(rot, { rows: rows.length, trackLanes: lanes, here: here.length }) : [];
 
@@ -337,7 +337,7 @@ async function renderHome(opts: any = {}) {
     !tokens && !solo && setup?.multiClass && !mc
       ? ['The selected Multi-Class System is missing. Choose another in Race Setup.']
       : MultiClass.validate(mc, [], setup);
-  const mcRowErrors = rows.map((r: any, i: any) =>
+  const mcRowErrors = rows.map((r: any, i: number) =>
     !mc || r.absent || isRival(r)
       ? ''
       : ([...MultiClass.entryIssues(mc, [r], { cars, drivers, teams }), ...MultiClass.validate(mc, [mcRows[i]])][0] || '').replace(
@@ -353,7 +353,7 @@ async function renderHome(opts: any = {}) {
       }</details>`
     : '';
   // (2.4.0) the class of an entry is chosen here, for this race (kept with the setup's entry list); the system or the database gives the default
-  const classChoice = (r: any, i: any) => {
+  const classChoice = (r: any, i: number) => {
     if (!mc || r.absent) return '';
     const now = mcRows[i].raceClass,
       dflt = MultiClass.resolve({ ...r, raceClass: '' }, mc, { cars, drivers, teams }),
@@ -389,7 +389,7 @@ async function renderHome(opts: any = {}) {
 
   const rivalSelection = allowRival ? VirtualRival.gridEntries(rows, allDrivers, rivalProfiles, track?.id) : { entries: [], errors: [] };
   const rivalFor = (r: any) => rivalSelection.entries.find(e => e.driverId === r.driverId);
-  const rivalSelect = (r: any, i: any) => {
+  const rivalSelect = (r: any, i: number) => {
     const driver = allDrivers.find((d: any) => d.id === r.driverId),
       linked = rivalProfiles.find((p: any) => p.id === driver?.virtualRivalSystem);
     return sel2(
@@ -410,7 +410,7 @@ async function renderHome(opts: any = {}) {
       : ''
   );
   issues.push(...rivalSelection.errors.filter(e => !rivalRowErr.includes(e))); // (the lane says the rest, below)
-  const rowMsg = (i: any, t: any) => {
+  const rowMsg = (i: number, t: string) => {
     issues.push(t);
     (rowMsgs as any)[i] = t;
   };
@@ -424,10 +424,10 @@ async function renderHome(opts: any = {}) {
     if (distProblem) issues.push(distProblem); // (1.35.0: a race by distance needs the length of the lanes)
     const swapProblem = Distance.swapProblem(setup, track, lanes);
     if (swapProblem && !/no length/.test(distProblem)) issues.push(swapProblem); // (1.35.1: so do driver swaps counted in distance)
-    const label = (i: any) => (heats ? (byTeam ? 'Team ' : 'Participant ') + (i + 1) : 'Lane ' + (i + 1));
+    const label = (i: number) => (heats ? (byTeam ? 'Team ' : 'Participant ') + (i + 1) : 'Lane ' + (i + 1));
     rotProblems.forEach(t => issues.push(t));
     if (byTeam)
-      rows.forEach((r: any, i: any) => {
+      rows.forEach((r: any, i: number) => {
         if (rot && r.absent) return;
         if (!r.teamId || (!seats && !r.carId)) rowMsg(i, label(i) + (seats ? ' needs a team.' : ' needs a team and a car.'));
         else if (!membersOf(teamOf(r.teamId)).length)
@@ -438,7 +438,7 @@ async function renderHome(opts: any = {}) {
           );
       });
     else if (enduSingle) {
-      rows.forEach((r: any, i: any) => {
+      rows.forEach((r: any, i: number) => {
         if (!r.teamId || !r.carId) rowMsg(i, label(i) + ' needs a team and a car.');
         else if (membersOf(teamOf(r.teamId)).length < 2)
           issues.push(
@@ -448,7 +448,7 @@ async function renderHome(opts: any = {}) {
       const st = rows.map((r: any) => r.driverId).filter(Boolean);
       if (st.length !== new Set(st).size) issues.push('A driver starts for two teams. Choose another starting driver.');
     } else if (!tokens)
-      rows.forEach((r: any, i: any) => {
+      rows.forEach((r: any, i: number) => {
         if (rot && r.absent) return;
         if (isRival(r)) {
           if (!rivalFor(r))
@@ -458,13 +458,13 @@ async function renderHome(opts: any = {}) {
             ); // (2.4.0: why, in its lane)
         } else if (!r.driverId || (!seats && !r.carId)) rowMsg(i, label(i) + (seats ? ' needs a driver.' : ' needs a driver and a car.'));
       });
-    mcRowErrors.forEach((message: any, i: any) => {
+    mcRowErrors.forEach((message: string, i: number) => {
       if (message && !(rowMsgs as any)[i]) rowMsg(i, message);
     });
     if (!allowRival && rows.some(isRival))
       issues.push('Virtual drivers are available in individual races, not team or Time Token sessions.');
     if (allowRival && !here.some((r: any) => r.driverId && !isRival(r))) issues.push('Choose at least one human driver.');
-    const dup = (key: any) => {
+    const dup = (key: string) => {
       const ids = here.map((r: any) => r[key]).filter(Boolean);
       return ids.length !== new Set(ids).size;
     };
@@ -556,12 +556,12 @@ async function renderHome(opts: any = {}) {
           const i = r.driverId ? q.standings.findIndex((x: any) => x.driverId === r.driverId) : -1;
           return i < 0 ? null : i;
         });
-        if (ranks.every((x: any) => x === null)) {
+        if (ranks.every((x: number | null) => x === null)) {
           ranks = null;
           notes.push('None of these drivers took part in the latest qualifying, so they are shuffled.');
         } else
           notes.push(
-            `Seeded by the latest qualifying on this track${q.date ? ' (' + (Number.isFinite(Date.parse(q.date)) ? (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date(q.date)) : String(q.date).slice(0, 10)) + ')' : ''}${ranks.some((x: any) => x === null) ? '; drivers who did not take part are placed last' : ''}.`
+            `Seeded by the latest qualifying on this track${q.date ? ' (' + (Number.isFinite(Date.parse(q.date)) ? (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date(q.date)) : String(q.date).slice(0, 10)) + ')' : ''}${ranks.some((x: number) => x === null) ? '; drivers who did not take part are placed last' : ''}.`
           );
       }
     }
@@ -570,7 +570,7 @@ async function renderHome(opts: any = {}) {
     const edited = !!(edit && edit.key === key && Heats.fits(edit.schedule, rows.length, lanes)); // a plan you changed by hand is kept as long as nothing it was made from changes
     const schedule = edited ? edit.schedule : Heats.plan({ count: rows.length, lanes, setup, seed, ranks });
     if (edited) notes.push('You changed this plan by hand. "Reset my changes" brings back the plan that was made.');
-    const names = rows.map((r: any, i: any) => {
+    const names = rows.map((r: any, i: number) => {
       const d = byTeam ? teamOf(r.teamId) : allDrivers.find((x: any) => x.id === r.driverId);
       return d ? titleOf(byTeam ? 'teams' : 'drivers', d) : (byTeam ? 'Team ' : 'Participant ') + (i + 1);
     });
@@ -602,11 +602,11 @@ async function renderHome(opts: any = {}) {
       ${[...Heats.summary({ stats: st, setup, names: heatPlan.names, custom: heatPlan.rotation, unit: Speed.distUnitOf(state.settings) }), ...heatPlan.notes].map(t => `<p class="hint2${/do not race the same|not shared evenly/.test(t) ? ' hpwarn' : ''}">${esc(t)}</p>`).join('')}
       <div class="wrap"><table class="fields heatplan-table"><thead><tr><th>Heat</th>${Array.from({ length: lanes }, (_, l) => `<th>Lane ${l + 1}</th>`).join('')}</tr></thead><tbody>${heatPlan.schedule
         .map(
-          (h: any, i: any) =>
+          (h: SF.HeatPlace[], i: number) =>
             `<tr><td>${i + 1}${heatPlan.labels && heatPlan.labels[i] ? ` <span class="muted">${esc(heatPlan.labels[i])}</span>` : ''}</td>${Array.from(
               { length: lanes },
               (_, l) => {
-                const e = h.find((x: any) => x.lane === l),
+                const e = h.find((x: SF.HeatPlace) => x.lane === l),
                   on = !!(sel && sel.heat === i && sel.lane === l);
                 return `<td><button type="button" class="hpcell${on ? ' sel' : ''}" data-hp="${i}:${l}" aria-pressed="${on}" title="Click this place, then another one, to swap the two">${e ? nm(e.p) : '<span class="muted">–</span>'}</button></td>`;
               }
@@ -622,10 +622,9 @@ async function renderHome(opts: any = {}) {
       })();
 
   const typeLabel = rawSetup
-    ? (state.schema.racesetups.fields.find((f: any) => f.key === 'sessionType').options.find((o: any) => o[0] === rawSetup.sessionType) || [
-        ,
-        ''
-      ])[1]
+    ? (state.schema.racesetups.fields
+        .find((f: any) => f.key === 'sessionType')
+        .options.find((o: string[]) => o[0] === rawSetup.sessionType) || [, ''])[1]
     : '';
   // 1.58.0: the facts of the race setup as little pills under its name: the kind, how long (laps or minutes, where that is one number), the track and the number of lanes
   const lenText = !setup
@@ -646,7 +645,7 @@ async function renderHome(opts: any = {}) {
   const away = (r: any) => !!rot && r.absent === true; // (not here today: the places of this participant in the rotation stay empty)
   // a row: the team (only in a session with teams: the team is the participant, or the team of an Endurance Race), the driver (the drivers of the team when there is one) and the car
   // 1.55.0: a session of a championship lists the drivers of its roster first (those who have joined by this round); anybody else drives as a guest
-  const driverOpts = (list: any, chosen: any, blank = '(choose)', taken = null) => {
+  const driverOpts = (list: any, chosen: string, blank = '(choose)', taken = null) => {
     // (2.4.0) a Rival Setup without a virtual driver yet can be chosen right here: the driver is made when it is picked
     const rivalAdd =
       allowRival && blank === '(choose)' && rivalProfiles.length
@@ -680,17 +679,17 @@ async function renderHome(opts: any = {}) {
     );
   };
   // (2.5.2) what the other rows use already: a driver or a car on two lanes is never right (a team race and Swap Seats have their own rules)
-  const usedOf = (taken: any, d: any, chosen: any) => (taken && d.id !== chosen ? taken.get(d.id) || '' : '');
-  const takenBy: any = (key: any, i: any) => {
+  const usedOf = (taken: Map<unknown, unknown> | null, d: any, chosen: string) => (taken && d.id !== chosen ? taken.get(d.id) || '' : '');
+  const takenBy: any = (key: string, i: number) => {
     if (display || (key === 'driverId' && withTeam) || (key === 'carId' && seats)) return null;
     const m = new Map();
-    rows.forEach((x: any, k: any) => {
+    rows.forEach((x: any, k: number) => {
       if (k !== i && !x.absent && x[key] && !m.has(x[key]))
         m.set(x[key], heats ? `${byTeam ? 'team' : 'participant'} ${k + 1}` : `on lane ${k + 1}`);
     });
     return m;
   };
-  const teamSelect = (r: any, i: any) =>
+  const teamSelect = (r: any, i: number) =>
     `<select data-k="teamId" aria-label="Team for ${byTeam ? 'participant' : 'row'} ${i + 1}"${away(r) ? ' disabled' : ''}>${optionsOf('teams', teams, r.teamId, '(choose a team)')}</select>`;
   const driverList = (r: any) => {
     // the drivers a row can have: the members of its team, and the driver it has now (a stand-in who is not in the team stays visible)
@@ -701,11 +700,11 @@ async function renderHome(opts: any = {}) {
     return cur && !m.includes(cur) ? [...m, cur] : m;
   };
   // 1.58.0: a row is a dark inset row in the colour of its lane: the number in a circle, the choices with a little picture in front, and a tick when the row is filled in. What it still needs is said inside the row.
-  const sel2 = (ico: any, html: any) =>
+  const sel2 = (ico: string, html: string) =>
     `<div class="hs-sel${ico ? '' : ' hs-noico'}">${ico ? `<span class="hs-sico" aria-hidden="true">${Icons.svg(ico, { size: ico === 'car' ? 22 : 17 })}</span>` : ''}${html}<span class="hs-chev" aria-hidden="true">${Icons.svg('chevron', { size: 16, stroke: 2 })}</span></div>`;
-  const onLane = (c: any) => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
+  const onLane = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
   // Swap Seats: how many heats a participant races, and how many of the lane cars that makes (the plan on Home; a rotation counts the participants who are here)
-  const seatNote = (i: any) => {
+  const seatNote = (i: number) => {
     if (!seats || !heatPlan || rot) return '';
     const mine = heatPlan.schedule.flat().filter((e: any) => e.p === i);
     if (!mine.length) return '';
@@ -720,7 +719,7 @@ async function renderHome(opts: any = {}) {
           `<div class="lane${id ? '' : ' need'}" data-lanecar-row="${l}" style="--c:${esc(laneHue(l))}"><strong class="hs-num" style="--on:${onLane(laneHue(l))}" title="Lane ${l + 1}"><span class="hs-vh">Lane ${l + 1}</span><span aria-hidden="true">${l + 1}</span></strong><div class="hs-fields">${sel2('car', `<select data-lanecar="${l}" aria-label="Car for lane ${l + 1}"${raceOn ? ' disabled' : ''}>${optionsOf('slotcars', cars, id, '(choose a car)')}</select>`)}<small class="muted hs-seat">Lane car</small></div><span class="hs-tick ${id ? 'ok' : 'warn'}" role="img" aria-label="${id ? 'Ready' : 'No car yet'}">${Icons.svg(id ? 'check' : 'alert', { size: 13, stroke: 2.6 })}</span></div>`
       )
       .join('')}</div>`;
-  const rowHtml = (r: any, i: any) => {
+  const rowHtml = (r: any, i: number) => {
     const gone = away(r),
       ready = rowOk.has(i) ? rowOk.get(i) : true, // (an away row is in no lamp, and has no message: it is never marked)
       who = solo
@@ -790,7 +789,7 @@ async function renderHome(opts: any = {}) {
     if (!champShown) return null;
     const c: any = champShown,
       p = Champ.progress(c, sessions),
-      order = c.rounds.flatMap((r: any, ri: any) => r.sessions.map((x: any, si: any) => ({ ri, si, r, s: x }))),
+      order = c.rounds.flatMap((r: any, ri: number) => r.sessions.map((x: any, si: number) => ({ ri, si, r, s: x }))),
       open = (x: any) => !x.s.skipped && !p.done.has(Champ.keyOf(x.r.id, x.s.id)),
       next = p.next ? order.find((x: any) => x.ri === p.next!.round && x.si === p.next!.session) : null,
       again = !!(ch && ch.c.id === c.id && saved.champTag && saved.champTag.again), // (a session that was picked by hand, to drive it again)
@@ -841,17 +840,17 @@ async function renderHome(opts: any = {}) {
             setups
           }),
           lead = ChampPts.leadText(stand);
-        const line = (cls: any, tag: any, x: any, extra = '') => {
+        const line = (cls: string, tag: string, x: any, extra = '') => {
           const t = sessionText(x);
           return `<div class="hs-cline ${cls}"><span class="hs-ctag">${tag}</span><b>${esc(t.what)}</b><span class="muted">${esc(t.more)}</span>${extra}</div>`;
         };
         const empty = !c.rounds.length || !p.total;
         const nowKind = now ? sessionText(now).kind : '';
         const picks = c.rounds
-          .map((q: any, i: any) =>
+          .map((q: any, i: number) =>
             q.sessions.length
               ? `<optgroup label="${esc(Champ.roundLabel(c, i))}">${q.sessions
-                  .map((x: any, k: any) => {
+                  .map((x: any, k: number) => {
                     const st = setups.find((y: any) => y.id === x.setup),
                       kind = Champ.kindOf(st);
                     return `<option value="${i}:${k}">${p.done.has(Champ.keyOf(q.id, x.id)) ? '✓ ' : x.skipped ? 'Skipped · ' : ''}${esc(kind ? Champ.KIND_LABEL[kind] : '?')}: ${esc(st ? st.name || '(unnamed)' : '(no race setup)')}</option>`;
@@ -898,7 +897,7 @@ async function renderHome(opts: any = {}) {
       heats ? (byTeam ? 'team' : 'participant') : 'lane',
       issues.length > 0
     ),
-    shown = rows.map((r: any, i: any) => ({ r, i })).filter((x: any) => !x.r.absent);
+    shown = rows.map((r: any, i: number) => ({ r, i })).filter((x: any) => !x.r.absent);
   const laneSub = solo
     ? 'One driver and one car. Switch lane whenever you like.'
     : tokens
@@ -911,7 +910,7 @@ async function renderHome(opts: any = {}) {
   const rowSaid = new Set(Object.values(rowMsgs)),
     otherIssues = issues.filter(x => !rowSaid.has(x) && !(champNow && champNow.bad.includes(x))); // (the list under the rows keeps what is not about one row; the championship band says its own)
   const homeMsg = state.homeMsg && Date.now() - (state.homeMsgAt || 0) < 30000 ? state.homeMsg : ''; // (2.4.0: what the race page says when it sends you here, for half a minute: a race whose data was deleted)
-  const rowOk = new Map(shown.map((x: any, k: any) => [x.i, lt.ok[k]])),
+  const rowOk = new Map(shown.map((x: any, k: number) => [x.i, lt.ok[k]])),
     allReady = !issues.length; // (1.58.0: a tick for every row, and one pill that says whether the race can start: nothing is wrong, and then every row is filled in, because what a row lacks is one of the issues)
   // (2.4.0, SlotForgeRestyle.md "Status Lights") what Home sees of the next race goes to the lights of the main menu (racecheck.js): their drop-down
   // is the check before the start, on every page; the pill by Start race opens it
@@ -973,7 +972,7 @@ async function renderHome(opts: any = {}) {
   }
   const lightsHtml =
     setup && track && lanes && rows.length
-      ? `<button type="button" class="hs-status ${allReady ? 'ok' : 'warn'}" data-open-status title="The check before the start: what is ready, what to know, what to fix"><div class="hm-lights" aria-hidden="true">${shown.map((x: any, k: any) => `<i${lt.ok[k] ? ' class="on"' : ''} style="--c:${esc(laneHue(x.i))}"></i>`).join('')}</div><span class="hm-ready">${esc(lt.text)}</span><span class="hs-check">Check ▾</span></button>`
+      ? `<button type="button" class="hs-status ${allReady ? 'ok' : 'warn'}" data-open-status title="The check before the start: what is ready, what to know, what to fix"><div class="hm-lights" aria-hidden="true">${shown.map((x: any, k: number) => `<i${lt.ok[k] ? ' class="on"' : ''} style="--c:${esc(laneHue(x.i))}"></i>`).join('')}</div><span class="hm-ready">${esc(lt.text)}</span><span class="hs-check">Check ▾</span></button>`
       : '';
   // 1.25.0: Customize, set up like the Leaderboard grid: the little squares (up to 6 columns by 4 rows), a card for every cell, and the settings of the card that is picked
   const HG = HomeGrid,
@@ -983,8 +982,8 @@ async function renderHome(opts: any = {}) {
     const g = grid,
       sel = hc.sel,
       b = g.boards[sel],
-      same = (n: any, one: any, many: any) => `${n} ${n === 1 ? one : many}`;
-    const choice = (cur: any, i: any) =>
+      same = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const choice = (cur: string, i: number) =>
       `<option value=""${cur ? '' : ' selected'}>(empty)</option>${HG.available(g, i)
         .map(c => `<option value="${esc(c.key)}"${c.key === cur ? ' selected' : ''}>${esc(c.label)}</option>`)
         .join('')}`;
@@ -1004,11 +1003,11 @@ async function renderHome(opts: any = {}) {
     if (b) {
       const ms = HG.maxSpan(g, b),
         cd = HG.info(HG.cardOf(b));
-      const span = (key: any, n: any, max: any, label: any) =>
+      const span = (key: string, n: number, max: number, label: string) =>
         `<div class="field"><label for="hg-${key}">${label}</label><select id="hg-${key}" data-hspan="${key}">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${n === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div>`;
       // one option of the card: a tick, a choice, a number, a line of text or a picture set. The options of a row (a tyre: tick, name, how many) sit on one line (1.26.0).
       const attrs = (o: any) => `id="hg-${esc(o.key)}" data-hopt="${esc(o.key)}"`;
-      const input = (o: any, v: any) =>
+      const input = (o: any, v: string | boolean) =>
         o.type === 'check'
           ? `<input id="hg-${esc(o.key)}" type="checkbox" data-hopt="${esc(o.key)}" ${v ? 'checked' : ''}>`
           : o.type === 'number'
@@ -1036,7 +1035,7 @@ async function renderHome(opts: any = {}) {
           : `${input(o, v)}${o.suffix ? `<span class="muted">${esc(o.suffix)}</span>` : ''}`;
       };
       const optsHtml = cd.options.reduce(
-        (out: any, o: any, k: any, all: any) =>
+        (out: string, o: any, k: number, all: any) =>
           o.row
             ? k > 0 && all[k - 1].row === o.row
               ? out
@@ -1183,7 +1182,7 @@ async function renderHome(opts: any = {}) {
     }
   }
   // 1.55.0: a session of the championship is loaded: its race setup is the one on Home, its track is the track of the round, and the race that is started counts for the championship
-  const loadSession = (ri: any, si: any, again = false) => {
+  const loadSession = (ri: number, si: number, again = false) => {
     const c: any = champShown,
       r = c && c.rounds[ri],
       s = r && r.sessions[si];
@@ -1252,7 +1251,7 @@ async function renderHome(opts: any = {}) {
   };
   // (the grid is saved for this computer; Customize stays open. soft: a field was left, so the drawing waits a moment.) The changes are made on the grid as it was saved last, not on the one this drawing started from.
   const cur = () => hc.latest || HG.gridOf(state.settings); // (hc.latest: a grid that is being saved right now)
-  const saveGrid = async (g: any, soft?: any) => {
+  const saveGrid = async (g: any, soft?: boolean) => {
     hc.latest = g;
     try {
       state.settings = await api.setSettings({ homeGrid: g });
@@ -1609,7 +1608,7 @@ async function renderHome(opts: any = {}) {
     if (b.id === 'heatsheet' && heatPlan) {
       // the heat list as a PDF (a sheet with the driver of every lane and a place for the winner)
       const msg = document.getElementById('heatsheetmsg'),
-        say = (t: any) => {
+        say = (t: string) => {
           if (msg) msg.textContent = t;
         };
       say('Making the PDF...');
@@ -1894,28 +1893,28 @@ async function renderHome(opts: any = {}) {
     }
   } // (!display: the status chips follow the hardware on the race computer only)
   // ---- the other cards of the grid (1.25.0). The cards that need races come when the laps are in; Rules of this race needs the names of the rule sets of the setup. ----
-  const dateText = (iso: any) => {
+  const dateText = (iso: string) => {
     const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
     return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   };
-  const shortDate = (iso: any) => {
+  const shortDate = (iso: string) => {
     const d: any = iso ? new Date(iso) : null; // (isNaN of a Date: its time)
     return d && !isNaN(d) ? d.toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
   };
-  const dn = (id: any) => {
+  const dn = (id: string) => {
       const d = drivers.find((x: any) => x.id === id);
       return d ? titleOf('drivers', d) : '';
     },
-    cn = (id: any) => {
+    cn = (id: string) => {
       const c: any = cars.find((x: any) => x.id === id);
       return c ? titleOf('slotcars', c) : '';
     };
-  const trackNameOf = (id: any) => {
+  const trackNameOf = (id: string) => {
     const t = tracks.find((x: any) => x.id === id);
     return t ? t.name || '(unnamed)' : '';
   };
   const others = grid.boards.filter((b: any) => HG.cardOf(b) !== 'start'),
-    wants = (key: any) => others.some((b: any) => HG.cardOf(b) === key);
+    wants = (key: string) => others.some((b: any) => HG.cardOf(b) === key);
   const pictureCards: any[] = [];
   const cardsHtml = (laps: any, lists: any, summary: any) => {
     const now = new Date(),
@@ -1924,7 +1923,7 @@ async function renderHome(opts: any = {}) {
     const d: any = {
       fmtDate: dateText,
       fmtShort: shortDate,
-      fmtDist: (m: any) => Stats.fmtDist(m, Speed.distUnitOf(state.settings)),
+      fmtDist: (m: number) => Stats.fmtDist(m, Speed.distUnitOf(state.settings)),
       trackName: track ? track.name || '' : '',
       trackId: track ? track.id : '',
       hasTrack: !!track,
@@ -1932,17 +1931,17 @@ async function renderHome(opts: any = {}) {
       setupName: setup ? setup.name || '' : '',
       last
     };
-    const setImages = (kind: any, id: any) => {
+    const setImages = (kind: string, id: string) => {
       const r = id ? imageSets.find(x => x.id === id && x.kind === kind) : null;
       return r && r.images && typeof r.images === 'object' ? r.images : null;
     }; // (the pictures of a picture set; none when it was deleted)
-    const nameIn = (list: any, id: any) => {
+    const nameIn = (list: any, id?: string) => {
       const x = id && (list || []).find((r: any) => r.id === id);
       return x ? x.name || '(unnamed)' : '';
     };
     others.forEach((b: any) => {
       const key = HG.cardOf(b),
-        n = (o: any) => Number(HG.optionOf(b, o));
+        n = (o: string) => Number(HG.optionOf(b, o));
       if (HomeCards.NEEDS_RACES.includes(key) && !last) {
         out.set(key, '');
         return;
@@ -1992,7 +1991,7 @@ async function renderHome(opts: any = {}) {
           laps,
           tracks,
           carName: cn,
-          carPicture: (id: any) => {
+          carPicture: (id: string) => {
             const c: any = cars.find((x: any) => x.id === id);
             return c && typeof c.picture === 'string' ? c.picture : '';
           },
@@ -2011,9 +2010,9 @@ async function renderHome(opts: any = {}) {
         d.serviceSet = cars.filter((c: any) => CarStats.intervalOf(c) > 0).length;
       } else if (key === 'bests') {
         const grid2: any[] = [];
-        rows.forEach((r: any, i: any) => {
+        rows.forEach((r: any, i: number) => {
           if (r.absent) return;
-          (byTeam ? membersOf(teamOf(r.teamId)).map((m: any) => m.id) : [r.driverId]).forEach((id: any) =>
+          (byTeam ? membersOf(teamOf(r.teamId)).map((m: any) => m.id) : [r.driverId]).forEach((id: string) =>
             grid2.push({ driverId: id, color: laneHue(i) })
           );
         });
@@ -2082,7 +2081,7 @@ async function renderHome(opts: any = {}) {
       if (key === 'champ') d.champ = lists.champ || null;
       // the lanes of the grid: the colour of every driver, in lane order (the cards of the grid draw them)
       d.laneOf = {};
-      rows.forEach((r: any, i: any) => {
+      rows.forEach((r: any, i: number) => {
         if (!r.absent && r.driverId && !(r.driverId in d.laneOf)) d.laneOf[r.driverId] = { lane: i + 1, color: laneHue(i) };
       });
       d.laneColor = (i: any) => laneHue(i);

@@ -62,7 +62,7 @@ const eng = () => run('live.engine()');
   const tx: any[] = []; ctx.__tx = tx;
   const sentNow = () => tx.splice(0).join(' ');
   const hit = (lane: number) => run(`ArduinoBox.link.emit({ type: 'hit', lane: ${lane}, at: performance.now() })`);
-  const lapsOf = () => JSON.stringify(eng().cars.map((c: any) => c.laps.length));
+  const lapsOf = () => JSON.stringify(eng().cars.map((c: SF.Car) => c.laps.length));
   const setup = { id: 's1', name: 'Race', sessionType: 'race', laps: 3, endRule: 'all', startPower: 'on' };
 
   // ---- a race without a box connected: nothing is bound, nothing is sent ----

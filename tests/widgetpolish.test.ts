@@ -10,7 +10,7 @@ function raceState(): any {
   const eng = E.createRace({ type: 'race', laps: 20, minLap: 100, entries: [{ lane: 0, driverName: 'Alex' }, { lane: 1, driverName: 'Sam' }] });
   eng.start(0); eng.cross(0, 5000); eng.cross(1, 6000);
   const standings = () => eng.standings();
-  return { eng, setup: { sessionType: 'race', laps: 20 }, now: 6000, phase: 'running', standings, rowOf: (c: any) => standings().find((r: any) => r.car === c), carByLane: (lane: number) => eng.cars[lane], flashOf: () => null };
+  return { eng, setup: { sessionType: 'race', laps: 20 }, now: 6000, phase: 'running', standings, rowOf: (c: SF.Car) => standings().find((r: any) => r.car === c), carByLane: (lane: number) => eng.cars[lane], flashOf: () => null };
 }
 
 test('Gap to Leader keeps the familiar time gap by default', () => {

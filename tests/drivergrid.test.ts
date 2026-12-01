@@ -101,7 +101,7 @@ ok('remembering is on unless it is switched off', D.rememberOn({}) && D.remember
 // ---- a phone keeps its own layout (webapi.js) ----
 { // the browser of another device, in a stand-in: the computer's settings come over the network, what the device chooses stays in its own storage
   const mem = new Map(), computer = { theme: 'dark', driverGrid: { cols: 2, rows: 1, boards: [board(1, 1, 1, 1, 'fuel')] }, driverLane: 3 };
-  const win: any = {}, ctx = vm.createContext({ window: win, localStorage: { getItem: (k: string) => (mem.has(k) ? mem.get(k) : null), setItem: (k: string, v: string) => mem.set(k, String(v)), removeItem: (k: any) => mem.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  const win: any = {}, ctx = vm.createContext({ window: win, localStorage: { getItem: (k: string) => (mem.has(k) ? mem.get(k) : null), setItem: (k: string, v: string) => mem.set(k, String(v)), removeItem: (k: string) => mem.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     fetch: async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(computer)) }), location: { hash: '#live' }, JSON, Promise, Error });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'webapi.js'), 'utf8'), ctx);
   const api = win.api, mine = () => JSON.parse(mem.get('slt-viewer') || '{}');

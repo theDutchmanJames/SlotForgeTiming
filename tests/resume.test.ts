@@ -11,7 +11,7 @@ const entry = (lane: number, over?: any) => ({ lane, driverId: 'a', driverName: 
 const mk = (o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 20 : o.duration, laps: o.laps || 0,
   endurance: o.endurance === null ? undefined : En.clean({ sessionType: 'endurance', swapUnit: 'minutes', swapMode: 'every', swapEvery: 5, swapWarn: 1, swapGrace: 30, swapPenalty: 2, swapConfirm: 'button', ...(o.endurance || {}) }),
   penalty: RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }), entries: o.entries || [entry(0), entry(1, { driverId: 'b', driverName: 'Bea' })], minLap: 800 });
-const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
+const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
 
 // ---- the snapshot ----
 { const R = mk(); R.start(1000);
@@ -20,7 +20,7 @@ const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) =>
   const at = 1000 + 4 * MIN + 30 * SEC, snap = R.snapshot(at);
   ok('a snapshot is plain data: it goes through JSON and comes back the same', same(JSON.parse(JSON.stringify(snap)), snap) && snap.v === 1 && snap.at === at);
   ok('...it holds the cars with their laps, the swap state, the events and the clock, and not the settings', snap.cars.length === 2 && snap.cars[0].laps.length === R.cars[0].laps.length && snap.cars[0].en.swaps === 1 && snap.events.length === R.events.length && snap.status === 'running' && snap.t0 === 1000 && !('cfg' in snap) && !('endurance' in snap));
-  ok('...taking it changes nothing in the race (the race goes on as before)', R.status === 'running' && R.cars[0].driverId === 'c' && !R.cars.some((c: any) => c.resumed));
+  ok('...taking it changes nothing in the race (the race goes on as before)', R.status === 'running' && R.cars[0].driverId === 'c' && !R.cars.some((c: SF.Car) => c.resumed));
   R.cars[0].laps.push(1); ok('...and it is a copy: later laps are not in it', snap.cars[0].laps.length === R.cars[0].laps.length - 1); R.cars[0].laps.pop();
 }
 
@@ -31,7 +31,7 @@ const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) =>
   const B = mk();
   ok('a snapshot is put into an engine made with the same settings', B.restore(file) === true);
   ok('...the race is back, paused, with its clock where it was (the race was running when the snapshot was made)', B.status === 'paused' && B.pausedAt === at && B.t0 === 1000 && B.elapsed(0) === at - 1000);
-  ok('...the cars have their laps, the driver at the wheel, the points and the swap state', same(B.cars.map((c: any) => c.laps), A.cars.map((c: any) => c.laps)) && B.cars[0].driverId === 'c' && B.cars[0].driverName === 'Cy' && B.cars[0].en.swaps === 1 && B.cars[1].points === 3 && same(B.cars[0].en, A.cars[0].en));
+  ok('...the cars have their laps, the driver at the wheel, the points and the swap state', same(B.cars.map((c: SF.Car) => c.laps), A.cars.map((c: SF.Car) => c.laps)) && B.cars[0].driverId === 'c' && B.cars[0].driverName === 'Cy' && B.cars[0].en.swaps === 1 && B.cars[1].points === 3 && same(B.cars[0].en, A.cars[0].en));
   ok('...the log of the race is back, and the engine says how often the race was continued', same(B.events, A.events) && B.resumes === 1 && A.resumes === 0);
   ok('...the standings are those of the race when it was saved', same(B.standings().map((x: any) => [x.pos, x.car.lane, B.lapsOf(x.car)]), A.standings().map((x: any) => [x.pos, x.car.lane, A.lapsOf(x.car)])));
   // carry on: 90 seconds went by while the app was away (the new clock starts at 500)
@@ -73,7 +73,7 @@ const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) =>
   const D = mk({ type: 'race', duration: 0, laps: 2, endurance: { swapEvery: 50 } }); D.start(0); drive(D, 0, 0, MIN); drive(D, 1, 0, MIN);
   ok('(the race by laps finished)', D.status === 'finished');
   const E = mk({ type: 'race', duration: 0, laps: 2, endurance: { swapEvery: 50 } }); E.restore(JSON.parse(JSON.stringify(D.snapshot(MIN))));
-  ok('a race that had finished comes back finished, with its result and the end', E.status === 'finished' && E.endedBy === D.endedBy && E.endAt === D.endAt && E.cars[0].done === true && E.cars[0].place === D.cars[0].place && E.resumes === 1 && !E.cars.some((c: any) => c.resumed));
+  ok('a race that had finished comes back finished, with its result and the end', E.status === 'finished' && E.endedBy === D.endedBy && E.endAt === D.endAt && E.cars[0].done === true && E.cars[0].place === D.cars[0].place && E.resumes === 1 && !E.cars.some((c: SF.Car) => c.resumed));
   const F = mk({ entries: [entry(0)] });
   ok('a snapshot of a race with other cars does not fit', F.restore(JSON.parse(JSON.stringify(A.snapshot(0)))) === false && F.status === 'ready' && F.resumes === 0);
   ok('...and neither does nothing, or something that is not a snapshot', mk().restore(null) === false && mk().restore({}) === false && mk().restore({ v: 2, cars: [], status: 'running' }) === false);
@@ -92,7 +92,7 @@ const drive = (R: any, i: number, from: number, to: number, lapMs = 30 * SEC) =>
   };
   const plain = run(false), cut = run(true);
   ok('a race that was interrupted and carried on ends where the same race without the interruption ends: the same laps, swaps and drivers', same(plain.cars.map((c: any) => [c.laps.length, c.en.swaps, c.driverId]), cut.cars.map((c: any) => [c.laps.length, c.en.swaps, c.driverId])));
-  ok('...only the lap that was being driven is left out of the records (one lap per car)', cut.cars.every((c: any) => c.bad.filter(Boolean).length === 1) && plain.cars.every((c: any) => c.bad.every((b: boolean) => !b)));
+  ok('...only the lap that was being driven is left out of the records (one lap per car)', cut.cars.every((c: SF.Car) => c.bad.filter(Boolean).length === 1) && plain.cars.every((c: SF.Car) => c.bad.every((b: boolean) => !b)));
   ok('...the stints are the same too', same(plain.cars.map((c: any) => c.en.stints.map((q: any) => [q.d, q.l0])), cut.cars.map((c: any) => c.en.stints.map((q: any) => [q.d, q.l0]))));
 }
 

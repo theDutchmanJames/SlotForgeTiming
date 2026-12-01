@@ -84,7 +84,7 @@ const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringi
   await startHeat();
   await lapOn(0); await lapOn(1); await wait(200);
   const midHeat = kept.snap;
-  say('heat 2 is racing: the snapshot has the engine of heat 2 (one lap each) and the heat that is done', midHeat!.eng && midHeat!.eng.cars.every((c: any) => c.laps.length === 1) && midHeat!.heat.state.idx === 1 && midHeat!.heat.state.results.length === 1 && /into heat 2 of 3$/.test(midHeat!.where) && midHeat!.heat.laps.every((l: any) => l.heat === 1));
+  say('heat 2 is racing: the snapshot has the engine of heat 2 (one lap each) and the heat that is done', midHeat!.eng && midHeat!.eng.cars.every((c: SF.Car) => c.laps.length === 1) && midHeat!.heat.state.idx === 1 && midHeat!.heat.state.results.length === 1 && /into heat 2 of 3$/.test(midHeat!.where) && midHeat!.heat.laps.every((l: any) => l.heat === 1));
   say('...and the plan of the heats (the cars swap lanes in heat 2), so the same heats come back', same_(midHeat!.heat.state.schedule, plan3) && same_(midHeat!.race.schedule, plan3));
   run('live.alive = false; clearInterval(live.timers); clearInterval(live.breakTimer); (live.sim || []).forEach(clearTimeout); document.removeEventListener("keydown", live.key)'); // (the crash: the race screen is gone, nothing more is written)
   const n0 = kept.saves; await wait(200); say('...a race that is not there any more writes nothing', kept.saves === n0);
@@ -100,9 +100,9 @@ const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringi
   const st = JSON.parse(run('JSON.stringify(state.race)'));
   say('Resume the race opens the Race tab with the saved race: the setup, the track, the lanes, and the plan of the heats', run('state.tab') === 'race' && st.setup.name === 'Heat night' && st.track.id === 't1' && same_(st.rows, rows(1, 2)) && same_(st.schedule, plan3) && st.resume.heat.state.idx === 1 && !st.resume.stopNow);
   await wait(60);
-  say('the race comes back paused in heat 2, with one lap each and the clock where it was', phase() === 'paused' && eng().cars.every((c: any) => c.laps.length === 1) && eng().resumes === 1 && E('msg').textContent.includes('The race was interrupted and is back'));
+  say('the race comes back paused in heat 2, with one lap each and the clock where it was', phase() === 'paused' && eng().cars.every((c: SF.Car) => c.laps.length === 1) && eng().resumes === 1 && E('msg').textContent.includes('The race was interrupted and is back'));
   say('...heat 1 is still in the overall result and in the plan (Done)', E('overall').innerHTML.includes('<td class="num">1</td>') && E('heatlist').innerHTML.includes('Done') && E('heatlist').innerHTML.includes('Racing now'));
-  say('...the lanes of the cars are the lanes of heat 2 of the plan', eng().cars.map((c: any) => c.lane + ':' + c.participant).join() === plan3[1].map(x => x.lane + ':' + x.p).join());
+  say('...the lanes of the cars are the lanes of heat 2 of the plan', eng().cars.map((c: SF.Car) => c.lane + ':' + c.participant).join() === plan3[1].map(x => x.lane + ':' + x.p).join());
   key(' '); await until(() => phase() === 'running', 5000); await wait(60);
   say('Space carries on', phase() === 'running');
   await bothLaps(2); await until(() => phase() === 'between', 6000); await wait(150);
@@ -128,8 +128,8 @@ const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringi
   // ---------- the race comes back between two heats ----------
   kept.snap = atBreak; saved.length = 0; kept.saves = 0;
   await homeView(); await click({ id: 'resumego' }); await wait(60);
-  say('a race that was interrupted between two heats comes back between two heats, and does not start by itself', phase() === 'between' && E('msg').textContent.includes('back, between two races') && eng().status === 'ready' && eng().cars.every((c: any) => c.laps.length === 0));
-  say('...heat 1 is done and heat 2 is next, with the lanes of the plan', E('heatlist').innerHTML.includes('Done') && E('heatlist').innerHTML.includes('Next') && eng().cars.map((c: any) => c.lane + ':' + c.participant).join() === plan3[1].map(x => x.lane + ':' + x.p).join());
+  say('a race that was interrupted between two heats comes back between two heats, and does not start by itself', phase() === 'between' && E('msg').textContent.includes('back, between two races') && eng().status === 'ready' && eng().cars.every((c: SF.Car) => c.laps.length === 0));
+  say('...heat 1 is done and heat 2 is next, with the lanes of the plan', E('heatlist').innerHTML.includes('Done') && E('heatlist').innerHTML.includes('Next') && eng().cars.map((c: SF.Car) => c.lane + ':' + c.participant).join() === plan3[1].map(x => x.lane + ':' + x.p).join());
   await wait(200);
   say('...the state is kept again (the same heat that is done), also before the first key is pressed', kept.saves > 0 && kept.snap && kept.snap.heat.state.idx === 1 && kept.snap.eng === null);
   say('...the figures of the heat that is done come back too: its laps, the best laps, and the pits and penalty points of every driver', run('live.laps.length') === 4 && run('live.priorAll') < 1e12 && run('live.priorBy.size') === 2 && run('live.extraBy.size') === 2);
@@ -176,7 +176,7 @@ const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringi
     const first = (picked!.heat.state.picks.A || [{}])[0].p;
     run('live.alive = false; clearInterval(live.timers); clearInterval(live.breakTimer); (live.sim || []).forEach(clearTimeout); document.removeEventListener("keydown", live.key)'); run('state.race = null; live = null');
     await homeView(); await click({ id: 'resumego' }); await wait(80);
-    say('the race comes back between the heats and the final, with the lanes that were chosen', phase() === 'between' && E('finalpick').hidden === false && E('finalpick').innerHTML.includes('Lane 2: ') && E('finalpick').innerHTML.includes('All lanes are chosen') && eng().cars.find((c: any) => c.lane === 1).participant === first);
+    say('the race comes back between the heats and the final, with the lanes that were chosen', phase() === 'between' && E('finalpick').hidden === false && E('finalpick').innerHTML.includes('Lane 2: ') && E('finalpick').innerHTML.includes('All lanes are chosen') && eng().cars.find((c: SF.Car) => c.lane === 1).participant === first);
     run('live.pickAction("clear")'); await wait(60);
     say('...and the choices can be changed again: after Clear choices the first driver chooses', E('finalpick').innerHTML.includes('chooses a lane') && !E('finalpick').innerHTML.includes('All lanes are chosen'));
     run('live.pickAction("lane", 0)'); await wait(60);
@@ -190,7 +190,7 @@ const eng = () => run('live.engine()'), same_ = (a: any, b: any) => JSON.stringi
     store.teams = [{ id: 'T1', name: 'Red Bulls', drivers: ['d1', 'd2', 'd3'] }, { id: 'T2', name: 'Blue Moons', drivers: ['d4'] }];
     run('state.rand = () => 0'); // (by lot, and the lot always takes the first driver who has driven the fewest heats: so what the history holds decides who drives in heat 3)
     const trows = [{ teamId: 'T1', carId: 'c1' }, { teamId: 'T2', carId: 'c2' }];
-    const who = () => eng().cars.map((c: any) => c.teamName + ':' + c.driverName).sort().join();
+    const who = () => eng().cars.map((c: SF.Car) => c.teamName + ':' + c.driverName).sort().join();
     kept.snap = null; saved.length = 0; kept.saves = 0;
     await openRace(hset({ id: 'hr3', teamDriver: 'random' }), track, trows, { byTeam: true, schedule: plan3 });
     say('teams race: heat 1 has the first driver of each team', who() === 'Blue Moons:Lee,Red Bulls:Alex');

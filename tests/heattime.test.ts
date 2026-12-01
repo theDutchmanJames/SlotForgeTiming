@@ -25,7 +25,7 @@ const race = (laps: number, n: number, extra: any = {}) => { const r = E.createR
   ok('the lead car finishes its three laps: the race is over', r.status === 'finished' && r.cars[0].done === true && r.endedBy === 'The lead car finished');
   const r2 = race(3, 3);
   [10000, 20000].forEach(t => r2.cross(0, t)); [11000, 22000].forEach(t => r2.cross(1, t)); r2.cross(2, 15000);
-  ok('before the race is over nobody has finished, and the limit is known', r2.lapLimit === 3 && r2.cars.every((c: any) => !r2.finishedLaps(c)));
+  ok('before the race is over nobody has finished, and the limit is known', r2.lapLimit === 3 && r2.cars.every((c: SF.Car) => !r2.finishedLaps(c)));
   [30000].forEach(t => r2.cross(0, t));
   ok('a car that drove all its laps has finished; the others have not', r2.finishedLaps(r2.cars[0]) === true && r2.finishedLaps(r2.cars[1]) === false && r2.finishedLaps(r2.cars[2]) === false);
   ok('the time of a car is the time of its last crossing', r2.timeOf(r2.cars[0]) === 30000 && r2.timeOf(r2.cars[1]) === 22000 && r2.timeOf(r2.cars[2]) === 15000);
@@ -49,7 +49,7 @@ const fake = (rows: any) => ({
   standings: () => rows.map((r: any, i: number) => ({ pos: i + 1, car: { participant: r.p, laps: Array(r.laps).fill(0), total: r.time ?? null, best: r.best ?? null, fin: !!r.fin, time: r.time ?? null, estimate: r.estimate ?? null } })),
   finishedLaps: (c: any) => c.fin, timeOf: (c: any) => c.time, estimateOf: (c: any) => c.estimate
 });
-const make = (n: number, cfg: any = {}, sched?: any) => E.createHeatRace({ participants: people(n), schedule: sched || [Array.from({ length: n }, (_, i) => ({ p: i, lane: i }))], resultBy: 'time', ...cfg });
+const make = (n: number, cfg: any = {}, sched?: SF.HeatPlace[][]) => E.createHeatRace({ participants: people(n), schedule: sched || [Array.from({ length: n }, (_, i) => ({ p: i, lane: i }))], resultBy: 'time', ...cfg });
 { const h = make(3, { unfinished: 'below' }), res = h.record(fake([{ p: 0, laps: 3, fin: true, time: 30000, best: 9000 }, { p: 1, laps: 2, time: 22000, estimate: 33000 }, { p: 2, laps: 0 }]));
   ok('with "below" a finisher has its time, and a car that did not finish has none (and says it did not finish)', res.rows[0].fin === true && res.rows[0].tm === 30000 && res.rows[1].fin === false && res.rows[1].tm === null && res.rows[2].tm === null && res.rows.every((r: any) => r.est === undefined));
   const h2 = make(3, { unfinished: 'estimate' }), res2 = h2.record(fake([{ p: 0, laps: 3, fin: true, time: 30000 }, { p: 1, laps: 2, time: 22000, estimate: 33000 }, { p: 2, laps: 0 }]));

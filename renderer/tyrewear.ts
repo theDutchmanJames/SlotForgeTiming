@@ -18,7 +18,7 @@ const TyreWearLib = (function (root: any) {
   const Temperature = typeof module !== 'undefined' ? require!('./tyretemperature.js') : root.TyreTemperature;
   const contexts = new WeakMap();
   function create(Wx: any) {
-    const CODES = Wx.TYRES.map((t: any) => t.code);
+    const CODES = Wx.TYRES.map((t: SF.TyreDef) => t.code);
     const STATE_KEYS = Wx.STATES.map((s: string[]) => s[0]);
     const CLASSES = Wx.CLASSES;
     const NUMS = [
@@ -108,7 +108,7 @@ const TyreWearLib = (function (root: any) {
     ];
     // the sets: how many sets of each tyre a car (or a team) has, the one it starts on counted; 0 = that tyre is not allowed in the race. setsMode: none (no limit, as in 1.40.0), car, team
     const DEFAULT_SETS = { H: 2, M: 2, S: 2, SS: 1, US: 1, HS: 1, SH: 2, INT: 2, W: 2 };
-    Wx.TYRES.filter((t: any) => t.custom).forEach((t: any) => {
+    Wx.TYRES.filter((t: SF.TyreDef) => t.custom).forEach((t: any) => {
       (DEFAULT_SETS as any)[t.code] = (DEFAULT_SETS as any)[t.icon];
     });
     const SETS_MODES = [
@@ -506,7 +506,7 @@ const TyreWearLib = (function (root: any) {
           hidden: false
         }
       ];
-      Wx.TYRES.forEach((t: any) => {
+      Wx.TYRES.forEach((t: SF.TyreDef) => {
         const n = lim ? Math.max(0, Number(row.sets[t.code]) || 0) : null;
         out.push({
           value: t.code,
@@ -579,16 +579,16 @@ const TyreWearLib = (function (root: any) {
       if (!cfg) return { on: false, cfg: null, rows: [] };
       const rows: any[] = [];
       (lanes || []).forEach((l: number) => {
-        const i = eng.cars.findIndex((c: any) => c.lane === l);
+        const i = eng.cars.findIndex((c: SF.Car) => c.lane === l);
         if (i < 0) return;
         const c = eng.cars[i],
           d = eng.twOf(i, t);
         if (!d) return;
         const ty = Wx.tyreOf(d.tyre) || Wx.tyreOf(Wx.DEFAULT_TYRE);
         const setsMode = d.setsMode || cfg.sets.mode;
-        const team = d.sets && setsMode === 'team' && c.teamId ? eng.cars.filter((x: any) => x.teamId === c.teamId) : null; // (the cars that share the sets)
+        const team = d.sets && setsMode === 'team' && c.teamId ? eng.cars.filter((x: SF.Car) => x.teamId === c.teamId) : null; // (the cars that share the sets)
         rows.push({
-          ...(Wx.TYRES.some((t: any) => t.custom) ? { icon: ty.icon || ty.code, catalog: Wx.TYRES } : {}),
+          ...(Wx.TYRES.some((t: SF.TyreDef) => t.custom) ? { icon: ty.icon || ty.code, catalog: Wx.TYRES } : {}),
           lane: l,
           who: c.teamName ? `${c.teamName} · ${c.driverName}` : c.driverName || '',
           code: ty.code,
@@ -613,7 +613,7 @@ const TyreWearLib = (function (root: any) {
           setsTotal: setsTotal(d.sets),
           setsMode,
           teamName: team ? c.teamName || '' : '',
-          teamDrivers: team ? team.map((x: any) => x.driverName || `Lane ${x.lane + 1}`) : [],
+          teamDrivers: team ? team.map((x: SF.Car) => x.driverName || `Lane ${x.lane + 1}`) : [],
           mand: eng.mandOf ? eng.mandOf(i) : null
         });
       });
@@ -699,7 +699,7 @@ const TyreWearLib = (function (root: any) {
     };
   }
   const baseView = api.view;
-  api.view = (eng: any, ...rest: any[]) => {
+  api.view = (eng: SF.Race, ...rest: any[]) => {
     const local = withTyres(eng?.cfg?.tyrewear?.tyres || eng?.tyrewear?.tyres);
     return (local === api ? baseView : local.view)(eng, ...rest);
   };

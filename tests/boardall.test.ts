@@ -8,13 +8,13 @@ const people = [0, 1, 2].map(i => ({ driverId: 'd' + i, carId: 'c' + i, driverNa
 const sched = [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]];
 const heatRace = (o: any = {}) => E.createHeatRace({ participants: people, schedule: sched, resultBy: 'laps', points: [], lanes: 2, finals: 'none', ...o });
 const heatEngine = (H: any) => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries().map((e: any) => ({ ...e })) }); q.start(100000); return q; };
-const finish = (q: any, list: number[][]) => list.forEach(([i, ...at]: any) => at.forEach((a: number) => q.cross(i, 100000 + a))); // (the crossings of car i, the race clock in ms after the start)
+const finish = (q: SF.Race, list: number[][]) => list.forEach(([i, ...at]: any) => at.forEach((a: number) => q.cross(i, 100000 + a))); // (the crossings of car i, the race clock in ms after the start)
 
 // what race.js keeps and sends (the same rules, written out here), to build the state of a screen from
 const memo = new Map();
-const keep = (H: any, q: any) => { H.record(q); q.cars.forEach((c: any) => { memo.set(c.participant, E.memoStep(memo.get(c.participant), c, NaN)); }); }; // (the same step the race screen takes)
+const keep = (H: any, q: SF.Race) => { H.record(q); q.cars.forEach((c: SF.Car) => { memo.set(c.participant, E.memoStep(memo.get(c.participant), c, NaN)); }); }; // (the same step the race screen takes)
 const priorOf = (H: any) => { const raced = new Set(); H.results.forEach((hr: any) => hr.rows.forEach((x: any) => raced.add(x.participant))); return (H.results.length ? H.overall() : []).filter((o: any) => raced.has(o.participant)).map((o: any) => { const m = memo.get(o.participant); return { p: o.participant, laps: o.laps, pts: o.points, best: o.best, ...(m ? { valid: m.laps } : {}) }; }); };
-const orderOf = (H: any, q: any) => H.overall(q ? H.preview(q) : null).map((o: any) => [o.participant, Number.isFinite(o.score) ? o.score : null]);
+const orderOf = (H: any, q: SF.Race) => H.overall(q ? H.preview(q) : null).map((o: any) => [o.participant, Number.isFinite(o.score) ? o.score : null]);
 const roster = people.map(p => ({ driverId: p.driverId, carId: p.carId, driverName: p.driverName, nickname: p.nickname, callsign: p.callsign, flag: p.flag, avatar: p.avatar, carName: p.carName, carPicture: p.carPicture, carScale: p.carScale, ...(p.teamId ? { teamId: p.teamId, teamName: p.teamName, teamPicture: p.teamPicture } : {}) }));
 
 // ---- the engine: the result of a race that is not over yet ----
@@ -41,15 +41,15 @@ const heat3 = () => { const q = heatEngine(H); finish(q, [[0, 4000]]); return q;
 const q3 = heat3();
 const NOW = 100000 + 9000;
 const heatInfo = (more: any = {}) => ({ idx: H.idx, count: H.count, by: 'laps', order: orderOf(H, q3), ovBy: 'laps', list: [], before: H.spentBy(), ...more });
-const mkS = (eng: any, over: any = {}) => { const st = eng.standings(); return { eng, now: NOW, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: heatInfo(), roster, prior: priorOf(H), standings: () => st, carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null,
-  rowOf: (c: any) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), distUnit: 'm', champ: { on: false, list: [], done: new Map() }, ...over }; };
+const mkS = (eng: SF.Race, over: any = {}) => { const st = eng.standings(); return { eng, now: NOW, phase: 'running', lights: 0, setup: { sessionType: 'heats', laps: 2 }, heat: heatInfo(), roster, prior: priorOf(H), standings: () => st, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null,
+  rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), flashOf: () => null, personalBest: () => Infinity, laneColorsOf: () => ({}), distUnit: 'm', champ: { on: false, list: [], done: new Map() }, ...over }; };
 const strip = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const show = (S: any, type: string, driver: string, opt?: any) => { const O = T.overallState(S), c = O.standings().find((x: any) => x.car.driverName === driver).car; return T.content({ type, lane: c.lane, opt: opt || {} }, O).html; };
 
 ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 1 in the heat that runs), Alex 2', JSON.stringify(heatInfo().order.map((x: number[]) => x[0])) === JSON.stringify([1, 2, 0]));
 { const S = mkS(q3), O = T.overallState(S), rows = O.standings();
   ok('the overall state lists every participant in that order, with the places 1 to 3', rows.map((x: any) => x.car.driverName).join() === 'Sam,Kim,Alex' && rows.map((x: any) => x.pos).join() === '1,2,3');
-  ok('...a driver who is racing now is the car on track (lane 0 for Kim), one who is not has a lane of his own beyond the track', O.carByLane(0) === rows[1].car && rows[1].car.real === q3.cars.find((c: any) => c.participant === 2) && rows[0].car.real === null && rows[0].car.lane >= 1000);
+  ok('...a driver who is racing now is the car on track (lane 0 for Kim), one who is not has a lane of his own beyond the track', O.carByLane(0) === rows[1].car && rows[1].car.real === q3.cars.find((c: SF.Car) => c.participant === 2) && rows[0].car.real === null && rows[0].car.lane >= 1000);
   ok('...it is made once for a state and then reused, and the state itself is left as it was', T.overallState(S) === O && S.standings().length === 2 && S.standings()[0].car === q3.standings()[0].car && !Object.keys(S).includes('__over'));
   ok('the gap to the leader is what the result counts (laps here): the leader has none, Kim is a lap down, Alex 2 laps', rows.map((x: any) => x.gap).join('|') === '|+1 lap|+2 laps');
   ok('Name, nickname, callsign and flag of a driver who is not racing now come from the roster', show(S, 'name', 'Sam') === 'Sam' && show(S, 'nickname', 'Sam') === 'NSam' && show(S, 'callsign', 'Sam') === 'C1' && show(S, 'driverflag', 'Alex') === '<span class="fi fi-nl"></span>');
@@ -152,8 +152,8 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
 { const Sx = mkS(q3); T.overallState(Sx); const carOf = (O_: any, n: string) => O_.standings().find((x: any) => x.car.driverName === n).car;
   // the laps that do not count in the heat that runs sit behind the laps of the heats before: Kim has 7.000 and 7.000 from heat 2, then 4.000 and 5.000
   const avgKim = (fn: any) => { const q = heatEngine(H); finish(q, [[0, 4000, 9000]]); fn(q.cars[0]); return show(mkS(q), 'avglap', 'Kim'); };
-  ok('a lap that does not count (removed, invalid, a pit lap or a bad lap) of the heat that runs is left out at its own place, behind the laps of the heats before: 7.000 7.000 4.000 = 6.000, not 5.750', avgKim(() => {}) === '5.750' && avgKim((c: any) => { c.removed = [1]; }) === '6.000');
-  ok('...the same for an invalid lap, a pit lap and a bad lap', avgKim((c: any) => { c.invalid = [1]; }) === '6.000' && avgKim((c: any) => { c.pitLaps = [1]; }) === '6.000' && avgKim((c: any) => { c.bad = [false, true]; }) === '6.000');
+  ok('a lap that does not count (removed, invalid, a pit lap or a bad lap) of the heat that runs is left out at its own place, behind the laps of the heats before: 7.000 7.000 4.000 = 6.000, not 5.750', avgKim(() => {}) === '5.750' && avgKim((c: SF.Car) => { c.removed = [1]; }) === '6.000');
+  ok('...the same for an invalid lap, a pit lap and a bad lap', avgKim((c: SF.Car) => { c.invalid = [1]; }) === '6.000' && avgKim((c: SF.Car) => { c.pitLaps = [1]; }) === '6.000' && avgKim((c: SF.Car) => { c.bad = [false, true]; }) === '6.000');
   ok('the last lap of a driver who is not racing now is the last lap of the heats before him (Sam 8.000)', /8\.000/.test(show(Sx, 'lastlap', 'Sam')));
   // laps that do not count in the average are laps all the same
   const pri2 = priorOf(H).map((x: any) => (x.p === 1 ? { ...x, valid: x.valid.slice(0, 3) } : x)), S3 = mkS(q3, { prior: pri2 }), O3 = T.overallState(S3);
@@ -162,8 +162,8 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   const S4 = mkS(q3, { heat: heatInfo({ before: [[0, 20500, 20000], [1, 27000, 26500], [2, 14000, 14000]] }) }), O4 = T.overallState(S4);
   ok('the total time of a driver who is not racing is what the heats before kept, with the penalties or without them as the widget says', show(S4, 'totaltime', 'Sam') === '27.000' && show(S4, 'totaltime', 'Sam', { penalties: 'without' }) === '26.500');
   ok('...ordering by total time counts the penalties (both choices of the order), for a driver who is not racing and for the car that finished', T.orderValue('totaltime', carOf(O4, 'Sam'), O4, NOW) === 27000 && T.orderValue('totaltimeall', carOf(O4, 'Sam'), O4, NOW) === 27000);
-  const qf = heat3(); qf.cars.find((c: any) => c.participant === 2).done = true; const Sf = mkS(qf), Of = T.overallState(Sf);
-  ok('...a car on track is ordered by its total time only when it has finished, and not when it is also out', Number.isFinite(T.orderValue('totaltime', carOf(Of, 'Kim'), Of, NOW)) && (() => { qf.cars.find((c: any) => c.participant === 2).retired = true; return T.orderValue('totaltime', carOf(Of, 'Kim'), Of, NOW) === null; })());
+  const qf = heat3(); qf.cars.find((c: SF.Car) => c.participant === 2).done = true; const Sf = mkS(qf), Of = T.overallState(Sf);
+  ok('...a car on track is ordered by its total time only when it has finished, and not when it is also out', Number.isFinite(T.orderValue('totaltime', carOf(Of, 'Kim'), Of, NOW)) && (() => { qf.cars.find((c: SF.Car) => c.participant === 2).retired = true; return T.orderValue('totaltime', carOf(Of, 'Kim'), Of, NOW) === null; })());
   // championship points
   const champ = { on: true, list: [10, 6, 3], done: new Map([['d0', 3], ['d1', 8], ['d2', 10], ['t1', 5]]) };
   const pts = (over: any, who: string, opt?: any) => show(mkS(q3, { champ, ...over }), 'champpoints', who, opt);
@@ -228,9 +228,9 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   ok('...once the heat is recorded the car that did not finish counts with its laps as before (the rule is for the heat that runs only)', Ht.overall().find((x: any) => x.participant === 1).laps === 1); }
 { const Hs = heatRace(), q = () => heatEngine(Hs), base = Hs.stamp(q());
   const changes = (_name: string, fn: any) => { const x = q(); fn(x.cars[0]); return Hs.stamp(x) !== base; };
-  ok('the stamp of a race that is racing changes with a lap, a finish, a time, a disqualification, a retirement and a penalty', changes('lap', (c: any) => c.laps.push(5000)) && changes('done', (c: any) => { c.done = true; }) && changes('total', (c: any) => { c.total = 5000; }) && changes('dq', (c: any) => { c.dq = true; }) && changes('retired', (c: any) => { c.retired = true; }) && changes('points', (c: any) => { c.points = 3; }));
-  ok('...with what the Race Director corrects in the review (time, laps, points, removed and invalid laps, extra time)', changes('adjMs', (c: any) => { c.adjMs = 500; }) && changes('adjLaps', (c: any) => { c.adjLaps = 1; }) && changes('adjPoints', (c: any) => { c.adjPoints = 2; }) && changes('removed', (c: any) => { c.removed.push(0); }) && changes('invalid', (c: any) => { c.invalid.push(0); }) && changes('extraMs', (c: any) => { c.extraMs = 100; }));
-  ok('...with the sector of a car and its order in the sector, and with the best lap', changes('sector', (c: any) => { c.sector = 2; }) && changes('secOrder', (c: any) => { c.secOrder = 1; }) && changes('best', (c: any) => { c.best = 1234; }));
+  ok('the stamp of a race that is racing changes with a lap, a finish, a time, a disqualification, a retirement and a penalty', changes('lap', (c: SF.Car) => c.laps.push(5000)) && changes('done', (c: SF.Car) => { c.done = true; }) && changes('total', (c: SF.Car) => { c.total = 5000; }) && changes('dq', (c: SF.Car) => { c.dq = true; }) && changes('retired', (c: SF.Car) => { c.retired = true; }) && changes('points', (c: SF.Car) => { c.points = 3; }));
+  ok('...with what the Race Director corrects in the review (time, laps, points, removed and invalid laps, extra time)', changes('adjMs', (c: SF.Car) => { c.adjMs = 500; }) && changes('adjLaps', (c: SF.Car) => { c.adjLaps = 1; }) && changes('adjPoints', (c: SF.Car) => { c.adjPoints = 2; }) && changes('removed', (c: SF.Car) => { c.removed.push(0); }) && changes('invalid', (c: SF.Car) => { c.invalid.push(0); }) && changes('extraMs', (c: SF.Car) => { c.extraMs = 100; }));
+  ok('...with the sector of a car and its order in the sector, and with the best lap', changes('sector', (c: SF.Car) => { c.sector = 2; }) && changes('secOrder', (c: SF.Car) => { c.secOrder = 1; }) && changes('best', (c: SF.Car) => { c.best = 1234; }));
   ok('...a car that is not changed has the same stamp, a race that is not racing has a stamp of its own, and a heat that is recorded changes it', Hs.stamp(q()) === base && Hs.stamp(null) === '0:-' && (() => { const x = q(); finish(x, [[0, 5000, 11000], [1, 6000, 13000]]); Hs.record(x); return Hs.stamp(null) === '1:-' && Hs.stamp(q()) !== base; })()); }
 
 console.log(fails ? fails + ' BOARD ALL HEATS TESTS FAILED' : 'ALL BOARD ALL HEATS TESTS PASSED'); process.exit(fails ? 1 : 0);

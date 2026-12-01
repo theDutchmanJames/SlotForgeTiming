@@ -30,7 +30,7 @@ const S0 = (over: any = {}) => {
   const e = Object.create(eng); e.pitTime = (i: number) => ((pits as any)[i] !== undefined ? { ms: (pits as any)[i], live: false } : null); // (a stop of 7.000 for lane 1, 8.200 for lane 2, none for lane 3)
   const st = eng.standings();
   return { eng: e, now: 16000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, track: {},
-    carByLane: (l: number) => eng.cars.find((c: any) => c.lane === l) || null, rowOf: (c: any) => st.find((r: any) => r.car === c), standings: () => st, flashOf: () => null,
+    carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: any) => r.car === c), standings: () => st, flashOf: () => null,
     personalBest: (id: string) => (PB as any)[id] ?? Infinity, sessionRecord: () => ({ time: 4800, name: 'Kim' }), trackRecord: () => ({ time: 4500, name: 'Old' }), ...over };
 };
 const S = S0(), car = (l: number) => eng.cars[l];
@@ -78,7 +78,7 @@ ok('the record widgets are always compared with their record: a lane or a leader
 // ---- when there is nothing to show ----
 {
   const blank = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); blank.start(0);
-  const SB = S0({ eng: blank, carByLane: (l: number) => blank.cars.find((c: any) => c.lane === l) || null, standings: () => blank.standings(), personalBest: () => Infinity, sessionRecord: () => null, trackRecord: () => null });
+  const SB = S0({ eng: blank, carByLane: (l: number) => blank.cars.find((c: SF.Car) => c.lane === l) || null, standings: () => blank.standings(), personalBest: () => Infinity, sessionRecord: () => null, trackRecord: () => null });
   const w = (type: string, lane: number, opt: any) => D.compute(type, opt, blank.cars[lane], SB, 1000);
   ok('a lane without a lap has no number: "mine"', ['dlaptime', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dsessionrecord', 'dtrackrecord'].every(t => w(t, 0, {}).ms === null && w(t, 0, {}).why === 'mine'));
   ok('...and a lap against a record that does not exist yet has nothing to compare with: "ref"', (() => { blank.cross(0, 5000); return w('dsessionrecord', 0, {}).why === 'ref' && w('dtrackrecord', 0, { measure: 'live' }).why === 'ref' && w('dbestlap', 0, { compare: 'track' }).why === 'ref' && w('dbestlap', 0, { compare: 'session' }).why === 'ref'; })());
@@ -137,7 +137,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('a lane without a car shows nothing at all', C('drecordlap', 5, {}).html === '' && C('dlaptime', 6, {}).html === '');
   ok('a lane without a number yet shows a dash on the left and a dim dash in the badge', (h => h.includes('<span class="dlt-val">–</span>') && h.includes('dlt-none'))(C('drecordlap', 1, { targetLane: '1' }, { personalBest: () => Infinity }).html));
   ok('Session Record Delta shows the record and who set it on the left; its Show who set it setting works', C('dsessionrecord', 0, {}).html.includes('4.800</span><small class="rn">Kim</small>') && !C('dsessionrecord', 0, { showName: false }).html.includes('Kim') && C('dtrackrecord', 0, {}).html.includes('4.500</span><small class="rn">Old</small>'));
-  ok('Laptime Delta leaves lap colours to the shared highlight layer', (o => o.bg === undefined && o.html.includes('dlt-badge'))(T.content({ type: 'dlaptime', lane: 0, opt: { targetLane: '3' } }, S0({ flashOf: (c: any) => (c === car(0) ? { at: 15900, time: 5100, kind: 'pb' } : null) }))));
+  ok('Laptime Delta leaves lap colours to the shared highlight layer', (o => o.bg === undefined && o.html.includes('dlt-badge'))(T.content({ type: 'dlaptime', lane: 0, opt: { targetLane: '3' } }, S0({ flashOf: (c: SF.Car) => (c === car(0) ? { at: 15900, time: 5100, kind: 'pb' } : null) }))));
   { // Lap to Lap Delta: the last lap stays on the left for the whole lap (the Laptime widget runs a clock), the badge says how far it is from the lap before it
     const l0 = C('dlaplap', 0, {}).html, l1 = C('dlaplap', 1, {}).html, l2 = C('dlaplap', 2, {}).html;
     ok('Lap to Lap Delta shows the last lap on the left and a badge against the lap before: lane 1 5.100 with a green −0.100, lane 2 6.100 with a red +0.100, lane 3 5.500 with a red +0.700', l0.includes('<span class="dlt-val">5.100</span>') && l0.includes('−0.100') && l0.includes('dlt-fast') && l0.includes('▲') && l1.includes('<span class="dlt-val">6.100</span>') && l1.includes('+0.100') && l1.includes('dlt-slow') && l1.includes('▼') && l2.includes('<span class="dlt-val">5.500</span>') && l2.includes('+0.700'));
@@ -148,7 +148,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     ok('Lap to Lap Delta preserves its background while shared highlights animate', ['pb','record'].every(kind=>[11100,12900,15900].every(at=>hot(kind,at).bg===undefined&&hot(kind,at).color===undefined)));
     ok('...a lane without a car shows nothing, as every lane widget does', C('dlaplap', 6, {}).html === '');
     const e3 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); e3.start(0);
-    const L = (over?: any, lane = 0) => T.content({ type: 'dlaplap', lane, opt: {} }, S0({ eng: Object.assign(Object.create(e3), { pitTime: () => null }), carByLane: (l: number) => e3.cars.find((c: any) => c.lane === l) || null, ...over }));
+    const L = (over?: any, lane = 0) => T.content({ type: 'dlaplap', lane, opt: {} }, S0({ eng: Object.assign(Object.create(e3), { pitTime: () => null }), carByLane: (l: number) => e3.cars.find((c: SF.Car) => c.lane === l) || null, ...over }));
     const h0 = L().html; e3.cross(0, 5000); const h1 = L().html; e3.cross(0, 10200); const h2 = L().html; e3.cross(0, 15150); const h3 = L().html;
     e3.cars[1].laps.push(NaN); const hn = L({}, 1).html; e3.cars[1].laps.length = 0;
     ok('...a lap that is not a number is no lap: a dash on the left, not NaN', hn.includes('<span class="dlt-val">–</span>') && !hn.includes('NaN'));
@@ -178,8 +178,8 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('"last lap against its own best lap" shows that best lap on the left: Laptime Delta on lane 2 shows 6.000 (its best), the badge is the last lap 6.100 against it: +0.100', (h => h.includes('>6.000</span>') && h.includes('+0.100') && h.includes('title="Shows its own best lap"'))(C('dlaptime', 1, { measure: 'self', leftShows: 'ref' }).html));
   ok('"last lap against their average": the left shows their average (lane 1: 5.100), the badge the lane\'s last lap (6.100) against it: +1.000', (h => h.includes('>5.100</span>') && h.includes('+1.000'))(C('davglap', 1, { measure: 'live', targetLane: '1', leftShows: 'ref' }).html));
   ok('the pit stop delta shows the other lane\'s pit stop: lane 2 (8.200) with lane 1 (7.000) on the left, +1.200', (h => h.includes('>7.000</span>') && h.includes('+1.200'))(C('dpitstop', 1, { targetLane: '1', leftShows: 'ref' }).html));
-  ok('the laptime widget of the other lane is the ordinary laptime widget: it shows the other lane\'s clock, and the colours of its flash are not taken over', (o => o.bg === undefined && o.color === undefined && o.html.includes('dlt-val'))(T.content({ type: 'dlaptime', lane: 0, opt: { targetLane: '3', leftShows: 'ref' } }, S0({ flashOf: (c: any) => (c.lane === 2 ? { kind: 'record', time: 4800, at: 15900 } : null) }))));
-  ok('...the own-lane value also leaves surface colour to shared highlights', (o => o.bg === undefined)(T.content({ type: 'dlaptime', lane: 2, opt: { targetLane: '1' } }, S0({ flashOf: (c: any) => (c.lane === 2 ? { kind: 'record', time: 4800, at: 15900 } : null) }))));
+  ok('the laptime widget of the other lane is the ordinary laptime widget: it shows the other lane\'s clock, and the colours of its flash are not taken over', (o => o.bg === undefined && o.color === undefined && o.html.includes('dlt-val'))(T.content({ type: 'dlaptime', lane: 0, opt: { targetLane: '3', leftShows: 'ref' } }, S0({ flashOf: (c: SF.Car) => (c.lane === 2 ? { kind: 'record', time: 4800, at: 15900 } : null) }))));
+  ok('...the own-lane value also leaves surface colour to shared highlights', (o => o.bg === undefined)(T.content({ type: 'dlaptime', lane: 2, opt: { targetLane: '1' } }, S0({ flashOf: (c: SF.Car) => (c.lane === 2 ? { kind: 'record', time: 4800, at: 15900 } : null) }))));
   ok('a lane without a time yet still shows the other value on the left (lane 2 without a personal best next to lane 1\'s 4.900), with a dim dash in the badge', (h => h.includes('>4.900</span>') && h.includes('dlt-none'))(C('drecordlap', 1, { targetLane: '1', leftShows: 'ref' }, { personalBest: (id: string) => (id === 'd0' ? 4900 : Infinity) }).html));
   ok('nothing to show on the left yet (the other lane has no number): a dash, and the badge too', (h => h.includes('<span class="dlt-val">–</span>') && h.includes('dlt-none'))(C('drecordlap', 1, { targetLane: '1', leftShows: 'ref' }, { personalBest: (id: string) => (id === 'd1' ? 5900 : Infinity) }).html));
   ok('a lane the chosen lane does not exist for shows a dash as well (no car in lane 6)', (h => h.includes('<span class="dlt-val">–</span>'))(C('drecordlap', 1, { targetLane: '6', leftShows: 'ref' }).html));

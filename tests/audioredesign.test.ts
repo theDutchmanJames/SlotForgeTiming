@@ -2,9 +2,9 @@ const assert=require('node:assert/strict');
 const E=require('../renderer/engine'),A=require('../renderer/announcer'),C=A.catalogue,S=require('../renderer/sound'),Tw=require('../renderer/tyrewear');
 let count=0;function test(name: string,fn: any){S.stop();S.resetCool();fn();count++;console.log('ok '+name);}
 const entries=[{lane:0,driverId:'a',driverName:'Alex',nickname:'Ace',tyre:'S'},{lane:1,driverId:'b',driverName:'Sam',tyre:'M'}];
-const race=(cfg={})=>{const r=E.createRace({type:'race',laps:100,entries,...cfg});r.start(0);r.cars.forEach((c: any)=>c.started=true);return r;};
+const race=(cfg={})=>{const r=E.createRace({type:'race',laps:100,entries,...cfg});r.start(0);r.cars.forEach((c: SF.Car)=>c.started=true);return r;};
 const opts=(...ids: any[])=>({calls:Object.fromEntries(ids.map(id=>[id,{on:true}]))});
-const watch=(r: any,o: any)=>{const a=A.create(o);a.observe(r,{phase:'running',now:0});return (t: number,phase='running',extra={})=>a.observe(r,{phase,now:t,...extra});};
+const watch=(r: SF.Race,o: any)=>{const a=A.create(o);a.observe(r,{phase:'running',now:0});return (t: number,phase='running',extra={})=>a.observe(r,{phase,now:t,...extra});};
 const has=(es: any,id: string)=>es.filter((e: any)=>e.call===id);
 test('new calls are unique, documented and quiet in new and old audio sets',()=>{
  assert.equal(C.definitions.length,42);assert.equal(new Set(A.CALLS.map((c: any)=>c.id)).size,A.CALLS.length);

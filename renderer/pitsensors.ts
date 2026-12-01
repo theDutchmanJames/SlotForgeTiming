@@ -16,7 +16,7 @@ const PitSensorsLib = (function (root: any) {
       if (i >= 0 && relevant(e)) r.pitSensor(i, e.on, Math.min(Number.isFinite(e.at) ? e.at : o.now(), o.now()));
     };
     const levels = () => {
-      if (!link.connected || o.disabled) return o.eng().cars.map((c: any) => ({ lane: c.lane, on: null, direct: true }));
+      if (!link.connected || o.disabled) return o.eng().cars.map((c: SF.Car) => ({ lane: c.lane, on: null, direct: true }));
       // (audit 2026-11) sensor n is the lane chosen for it in Lane Check (link.pitMap), the same lane the stop itself uses (arduinorace.js)
       if (o.hardware === 'arduino')
         return (link.pitCovered || []).map((on: boolean, pit: number) => ({
@@ -29,7 +29,7 @@ const PitSensorsLib = (function (root: any) {
       levels().forEach((e: any) => {
         if (e.direct) {
           const r = o.eng(),
-            i = r.cars.findIndex((c: any) => c.lane === e.lane);
+            i = r.cars.findIndex((c: SF.Car) => c.lane === e.lane);
           r.pitSensor(i, null, o.now());
         } else observe(e);
       });

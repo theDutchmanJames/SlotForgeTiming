@@ -101,12 +101,12 @@ const entries = (n: number, rec?: number[]) => Array.from({ length: n }, (_, i) 
 const race = (rec: any, o: any = {}) => {
   const r = E.createRace({ type: 'race', laps: o.laps || 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2, o.rec), fuel: o.fuel === false ? undefined : fuel(o.fuel), tyrewear: o.tyres === false ? undefined : T.clean({}),
     pushsave: rec === null ? undefined : Ps.clean(rec), ...(o.cfg || {}) });
-  r.start(0); r.cars.forEach((c: any) => { c.started = true; }); return r;
+  r.start(0); r.cars.forEach((c: SF.Car) => { c.started = true; }); return r;
 };
-const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
-const lapsOf = (r: any, i: number, times: number[]) => { const go = clock(r); times.forEach((ms: number) => go(i, ms)); };
+const clocks = new WeakMap(), clock = (r: SF.Race) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
+const lapsOf = (r: SF.Race, i: number, times: number[]) => { const go = clock(r); times.forEach((ms: number) => go(i, ms)); };
 const lit = (r: any, i: number) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
-const life = (r: any, i: number) => r.cars[i].twLife;
+const life = (r: SF.Race, i: number) => r.cars[i].twLife;
 const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the standard system)
 
 // no system: nothing changes

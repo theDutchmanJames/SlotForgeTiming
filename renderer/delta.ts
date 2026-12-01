@@ -52,9 +52,9 @@ const DeltaLib = (function (root: any) {
       const g = E.averageLaps(c);
       return g.length ? medianOf(c, 'average', g) : null;
     },
-    bestlap: (c: any) => fin(c.best),
-    recordlap: (c: any, S: any) => fin(S.personalBest(c.driverId)),
-    pitstop: (c: any, S: any, t: number) => {
+    bestlap: (c: SF.Car) => fin(c.best),
+    recordlap: (c: SF.Car, S: any) => fin(S.personalBest(c.driverId)),
+    pitstop: (c: SF.Car, S: any, t: number) => {
       const p = S.eng.pitTime(S.eng.cars.indexOf(c), t);
       return p ? fin(p.ms) : null;
     }
@@ -193,14 +193,14 @@ const DeltaLib = (function (root: any) {
   const compareOf = (k: any, opt: any) => (opt && k.targets.includes(opt.compare) ? opt.compare : 'lane');
 
   // the number of the car itself
-  const mineOf = (k: any, measure: string, car: any, S: any, t: number) => {
+  const mineOf = (k: any, measure: string, car: SF.Car, S: any, t: number) => {
     if (measure !== 'static') return lastLap(car);
     if (k.record === 'session') return fin(car.best);
     if (k.record === 'track') return STAT.recordlap(car, S);
     return (STAT as any)[k.stat](car, S, t);
   };
   // what it is compared with: { time, who } or { why }
-  function referenceOf(k: any, measure: string, opt: any, car: any, S: any, t: number) {
+  function referenceOf(k: any, measure: string, opt: any, car: SF.Car, S: any, t: number) {
     if (k.record) {
       const r = recordTime(k.record, S);
       return r === null ? { why: 'ref' } : { time: r, who: `the ${k.record} record`, record: k.record };
@@ -221,7 +221,7 @@ const DeltaLib = (function (root: any) {
     let other = null,
       who = '';
     if (mode === 'lane') {
-      const lanes = S.eng.cars.map((c: any) => c.lane).sort((a: number, b: number) => a - b);
+      const lanes = S.eng.cars.map((c: SF.Car) => c.lane).sort((a: number, b: number) => a - b);
       const own =
         opt && opt.targetLane !== undefined && opt.targetLane !== ''
           ? Number(opt.targetLane) - 1
@@ -254,7 +254,7 @@ const DeltaLib = (function (root: any) {
 
   // type: a delta widget; opt: its settings; car: the lane's car; S: the shared race state; t: the race time.
   // Gives { ms } (this lane's number minus the other: negative is faster) and who it was compared with, or { ms: null, why } when there is nothing to show.
-  function compute(type: string, opt: any, car: any, S: any, t: number) {
+  function compute(type: string, opt: any, car: SF.Car, S: any, t: number) {
     const k = (KINDS as any)[type];
     if (!k || !car) return { ms: null, why: 'mine' };
     const measure = measureOf(k, opt),

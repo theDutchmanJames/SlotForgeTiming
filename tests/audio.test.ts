@@ -166,7 +166,7 @@ ok('ordinal', A.ordinal(2) === 'second' && A.ordinal(11) === '11th');
   ok('...and every variable a call lists, and every example, is in the help', A.CALLS.every((c: any) => c.vars.every((v: string) => v in A.VARS)) && Object.keys(A.VARS).every(k => k in A.SAMPLE) && A.EVERY_DRIVER.concat(A.EVERY_CALL).every((k: string) => k in A.VARS)); }
 
 // ============ 0.87.0: race progress, gaps and battles, new variables ============
-const lapsOf = (eng: any, an: any, id: string, n: number, step: number, from = 0, who = 0) => { const got: any[] = []; for (let k = 1; k <= n; k++) { eng.cross(who, from + k * step); an.observe(eng, { phase: 'running', now: from + k * step }).forEach((e: any) => e.call === id && got.push(e)); } return got; };
+const lapsOf = (eng: SF.Race, an: any, id: string, n: number, step: number, from = 0, who = 0) => { const got: any[] = []; for (let k = 1; k <= n; k++) { eng.cross(who, from + k * step); an.observe(eng, { phase: 'running', now: from + k * step }).forEach((e: any) => e.call === id && got.push(e)); } return got; };
 const one = [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', carName: 'NSR GT40' }];
 const two = [...one, { lane: 1, driverId: 'b', driverName: 'Sam', nickname: 'Sammy', callsign: 'SAM', carName: 'Porsche 956' }];
 const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 10, minLap: 1000, entries: ents, ...o });
@@ -263,7 +263,7 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
 {
   const gapCalls = (ev: any) => ev.filter((x: any) => ['closing', 'battle', 'lapped'].includes(x.call));
   const race = (o: any = {}) => { const e = mk2({ laps: 50 }, two); e.start(0); const a = A.create({ lapLimit: 50, closeGap: 1, battleLaps: 3, ...o }); a.observe(e, { phase: 'running', now: 0 }); return [e, a]; };
-  const lapPair = (e: any, a: any, k: number, behind: number, mid?: any) => { e.cross(0, k * 5000); a.observe(e, { phase: 'running', now: k * 5000 }); if (mid) mid(); e.cross(1, k * 5000 + behind); return gapCalls(a.observe(e, { phase: 'running', now: k * 5000 + behind })); };
+  const lapPair = (e: SF.Race, a: any, k: number, behind: number, mid?: any) => { e.cross(0, k * 5000); a.observe(e, { phase: 'running', now: k * 5000 }); if (mid) mid(); e.cross(1, k * 5000 + behind); return gapCalls(a.observe(e, { phase: 'running', now: k * 5000 + behind })); };
   let [e, a] = race(); const log: any[] = [];
   for (let k = 1; k <= 5; k++) lapPair(e, a, k, 400).forEach((x: any) => log.push(k + ':' + x.call));
   ok('a driver who is close to the car in front: "closing in" once, then the battle after 3 laps in a row, and nothing more', log.join() === '1:closing,3:battle');
@@ -318,7 +318,7 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
 
 // ---------- 0.88.0: laps and records, pits and fuel, penalties, safety, and the new words ----------
 {
-  const run = (e: any, a: any, t: number, ctx: any = {}) => a.observe(e, { phase: 'running', now: t, ...ctx });
+  const run = (e: SF.Race, a: any, t: number, ctx: any = {}) => a.observe(e, { phase: 'running', now: t, ...ctx });
   const of = (ev: any, id: string) => ev.filter((x: any) => x.call === id);
   // the first lap
   { const e = mk2({ laps: 5 }, two), a = A.create({ lapLimit: 5 }); e.start(0); run(e, a, 0);
@@ -409,10 +409,10 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
     ev = run(e, a, 70000); ok('...a new stretch is announced again', of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Sam').length === 0);
     e.cross(1, 71000); run(e, a, 71000); ev = run(e, a, 91000); ok('...after a lap, the next quiet stretch is', of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Sam').length === 1);
     [e, a] = mks(); e.block(1, 1000); ev = run(e, a, 25000); ok('...a car in the pits is not asked about', of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Sam').length === 0);
-    [['finished', (c: any) => { c.done = true; }], ['retired', (c: any) => { c.retired = true; }], ['disqualified', (c: any) => { c.dq = true; }], ['out of fuel', (c: any) => { c.outOfFuel = true; }]].forEach(([why, f]) => {
+    [['finished', (c: SF.Car) => { c.done = true; }], ['retired', (c: SF.Car) => { c.retired = true; }], ['disqualified', (c: SF.Car) => { c.dq = true; }], ['out of fuel', (c: SF.Car) => { c.outOfFuel = true; }]].forEach(([why, f]) => {
       [e, a] = mks(); (f as any)(e.cars[1]); ev = run(e, a, 25000); ok(`...nor a car that is ${why}`, of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Sam').length === 0 && of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Alex').length === 1);
     });
-    [e, a] = mks(); ev = run(e, a, 25000, { idle: (c: any) => c.driverName === 'Sam' }); ok('...nor a lane without paid time (a Time Token Session)', of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Sam').length === 0 && of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Alex').length === 1);
+    [e, a] = mks(); ev = run(e, a, 25000, { idle: (c: SF.Car) => c.driverName === 'Sam' }); ok('...nor a lane without paid time (a Time Token Session)', of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Sam').length === 0 && of(ev, 'nolap').filter((x: any) => x.vars.driver === 'Alex').length === 1);
     [e, a] = mks(); ev = a.observe(e, { phase: 'paused', now: 25000 }); ok('...nothing while the race is paused', of(ev, 'nolap').length === 0);
     [e, a] = mks({ noLapSeconds: 0 }); ev = run(e, a, 99000); ok('...0 seconds means never', of(ev, 'nolap').length === 0);
     [e, a] = mks({ noLapSeconds: 9999 }); ev = run(e, a, 590000); ok('...at most 600 seconds', of(ev, 'nolap').length === 0 && of(run(e, a, 600000), 'nolap').length === 2);
@@ -538,7 +538,7 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
 
 // ---------- 0.99.0: the yellow flag target lap time ----------
 {
-  const run = (e: any, a: any, t: number, ctx: any = {}) => a.observe(e, { phase: 'running', now: t, ...ctx });
+  const run = (e: SF.Race, a: any, t: number, ctx: any = {}) => a.observe(e, { phase: 'running', now: t, ...ctx });
   const of = (ev: any, id: string) => ev.filter((x: any) => x.call === id);
   const P = penaltyConfig({ timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 9, types: [] });
   const mky = (o: any = {}) => { const e = mk2({ laps: 50, penalty: P, yellow: { target: 15000, points: 1 }, ...o }, two), a = A.create({ lapLimit: 50 }); e.start(0); run(e, a, 0); return [e, a]; };
@@ -594,7 +594,7 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
   const En = require('../renderer/endurance.js'), MIN = 60000, roster = [{ id: 'a', name: 'Alex', nickname: 'Speedy', callsign: 'ALX' }, { id: 'b', name: 'Bea', nickname: 'B', callsign: 'BEE' }];
   const mkE = (over: any = {}) => createRace({ type: 'timed', duration: 120, minLap: 800, penalty: penaltyConfig({ everyPoints: 5, everySeconds: 5 }), endurance: En.clean({ sessionType: 'endurance', swapUnit: 'minutes', swapEvery: 30, swapWarn: 2, swapGrace: 30, swapConfirm: 'button', ...over }),
     entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', teamId: 'T1', teamName: 'Red Bulls', roster }] });
-  const obs = (eng: any, an: any, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
+  const obs = (eng: SF.Race, an: any, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
   const eng = mkE(), an = A.create({ driverBy: 'name' }); eng.start(0); obs(eng, an, 0);
   ok('nothing is said about the swaps before the warning', names(obs(eng, an, 27 * MIN)) === '');
   let out = obs(eng, an, 28 * MIN + 100);
@@ -627,7 +627,7 @@ const mk2 = (o: any = {}, ents: any = one) => createRace({ type: 'race', laps: 1
   const Dm = require('../renderer/damage.js'), SEC = 1000;
   const mkD = (over: any = {}) => { const r = createRace({ type: 'timed', duration: 600, minLap: 800, penalty: penaltyConfig({ everyPoints: 5, everySeconds: 5 }), damage: Dm.clean({ ...Dm.defaults(), ...over }, 0),
     entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', carId: 'c1' }] }); r.start(0); r.cars[0].started = true; return r; };
-  const obs = (eng: any, an: any, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
+  const obs = (eng: SF.Race, an: any, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
   const dnames = (ev: any) => ev.filter((e: any) => /^(damage|repair)/.test(e.call)).map((e: any) => e.call).join(); // (the calls of the Damage System; the pit and the lap calls are not what is tested here)
   const eng = mkD(), an = A.create({ driverBy: 'name' }); obs(eng, an, 0);
   ok('damage points below the first level: only the (optional) hit call', (eng.addDamage(0, 2, 1 * SEC, 'hit'), names(obs(eng, an, 1 * SEC))) === 'damagehit');

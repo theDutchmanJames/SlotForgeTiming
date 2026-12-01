@@ -4,13 +4,13 @@ const R = path.join(__dirname, '..') + '/';
 const schema = require(R + 'schema.js');
 let fails = 0;
 process.on('unhandledRejection', (e: any) => { console.log('UNHANDLED:', e.stack || e.message); process.exit(1); });
-const fakeStyle=()=>({borderRadius:'',get cssText(): any{return (this as any)._cssText||'';},set cssText(text){(this as any)._cssText=text;for(const field of text.split(';')){const colon=field.indexOf(':');if(colon<0)continue;const k=field.slice(0,colon).trim().replace(/-([a-z])/g,(_: any,c: any)=>c.toUpperCase());(this as any)[k]=field.slice(colon+1).trim();}}});
+const fakeStyle=()=>({borderRadius:'',get cssText(): any{return (this as any)._cssText||'';},set cssText(text){(this as any)._cssText=text;for(const field of text.split(';')){const colon=field.indexOf(':');if(colon<0)continue;const k=field.slice(0,colon).trim().replace(/-([a-z])/g,(_: string,c: string)=>c.toUpperCase());(this as any)[k]=field.slice(colon+1).trim();}}});
 const mk = () => new Proxy({ innerHTML: '', style: fakeStyle(), dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },
   { get: (t, k) => (k in t ? (t as any)[k] : k === 'parentElement' ? mk() : () => mk()), set: (t, k, v) => { (t as any)[k] = v; return true; } });
 const els: any = {};
 const fsCalls: any[] = []; let fsWas = false; // what the window was asked: full screen or back, and how it was before
-const keyListeners = new Set(); const document: any = { addEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: any, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
-  getElementById: (id: any) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true, appended: [] as any[], appendChild(e: any) { this.appended.push(e); const body = this; try { e.parentNode = { removeChild(c: any) { body.appended = body.appended.filter(x => x !== c); return c; } }; } catch (x) { /* not settable */ } return e; } }, createElement: () => mk() };
+const keyListeners = new Set(); const document: any = { addEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.add(f); }, removeEventListener(t: string, f: any) { if (t === 'keydown') keyListeners.delete(f); }, querySelector: () => mk(), querySelectorAll: () => [mk(), mk(), mk()],
+  getElementById: (id: string) => els[id] || (els[id] = mk()), documentElement: { dataset: {}, style: { setProperty() {} } }, body: { contains: () => true, appended: [] as any[], appendChild(e: any) { this.appended.push(e); const body = this; try { e.parentNode = { removeChild(c: any) { body.appended = body.appended.filter(x => x !== c); return c; } }; } catch (x) { /* not settable */ } return e; } }, createElement: () => mk() };
 const store: any = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }, { id: 't4', name: 'Big track', lanes: 4 }],
   drivers: [{ id: 'd1', name: 'Alex', nickname: 'Speedy', flag: 'NL' }, { id: 'd2', name: 'Sam' }, { id: 'd3', name: 'Kim' }, { id: 'd4', name: 'Lee' }],
@@ -23,9 +23,9 @@ const merge = (state: any, m: any) => vm.runInContext('LiveShare', ctx).applyDyn
 const plain = (d: any) => { const x = { ...d }; delete x.seq; return x; }; // a whole state without a message number (what an older race window sends): always accepted
 const api: any = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(structuredClone(s))); sent.dyn = null; sent.last = null; sent.fresh = true; }, livePush: (d: any) => { const m: any = JSON.parse(JSON.stringify(structuredClone(d))); sent.last = m; sent.log.push(m); if (sent.fresh) { sent.full.add(m); sent.fresh = false; } // (the first message after a static part holds the whole lists: a heat race shares its static part again when the last heat is recorded, 1.68.0)
     sent.n++; const r = merge(sent.dyn, m); if (r.ok) { if (!r.stale) sent.dyn = r.state; } else { sent.dyn = null; sent.gaps++; } },
-  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), windowFullscreen: async (on: any) => { fsCalls.push(on); return { on: !!on, was: fsWas }; }, liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
+  liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), windowFullscreen: async (on: boolean) => { fsCalls.push(on); return { on: !!on, was: fsWas }; }, liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
-  list: async (e: any) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
+  list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
   saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async () => ({}), update: async () => ({}), remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
@@ -34,14 +34,14 @@ for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'resultsview.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
-const run = (s: any): any => vm.runInContext(s, ctx), E = (id: any) => document.getElementById(id);
+const run = (s: string): any => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say: (...args: any[]) => any = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const until = async (cond: any, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 25) await wait(25); };
-const key = (k: any) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
+const key = (k: string) => run('live').key({ key: k, target: { matches: () => false }, preventDefault() {} });
 const phase = () => run('live.phase');
-const node = (type: any) => run('live.nodes').find((n: any) => n.w.type === type);
-const flagIs = (name: any) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
+const node = (type: string) => run('live.nodes').find((n: any) => n.w.type === type);
+const flagIs = (name: string) => { const h = node('flag').val.innerHTML; return h.includes('class="flagsvg"') && h.includes('aria-label="' + name + '"'); }; // the Race Flag widget draws a flag; its label names the state
 const rows = (...ids: any[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c' + i }));
 const openRace = async (setup: any, track: any, r: any) => { setup = { restartAfterRed: 'resume', ...setup }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track, rows: r })}; state.tab='race'`); await run('render()'); };
 
@@ -67,7 +67,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   node('pause').val.onclick({ currentTarget: { blur() {} } }); say('the Pause widget works like Space', phase() === 'paused');
   node('pause').val.onclick({ currentTarget: { blur() {} } });
   // manual crossings by hand: number keys and Lap buttons, no simulated cars
-  const lapOf = (lane: any) => run(`live.nodes.find(n=>n.w.type==='lap'&&n.w.lane===${lane}).val.innerHTML`);
+  const lapOf = (lane: number) => run(`live.nodes.find(n=>n.w.type==='lap'&&n.w.lane===${lane}).val.innerHTML`);
   say('before any crossing both cars are on lap 1', lapOf(0) === '1/3' && lapOf(1) === '1/3');
   await wait(60); key('1'); say('key 1 crosses the line on lane 1', lapOf(0) === '2/3' && lapOf(1) === '1/3');
   await wait(60); run('live.lapBtns[1].b.onclick()'); say('the Lap 2 button crosses the line on lane 2', lapOf(1) === '2/3');
@@ -79,7 +79,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   // ---------- highlights against earlier laps ----------
   saved.length = 0;
   store.laps = [{ id: 'x1', driverId: 'd1', trackId: 't1', time: 9000, lapNumber: 1 }, { id: 'x2', driverId: 'd2', trackId: 't1', time: 9500, lapNumber: 1 }];
-  const W = (type: any, lane: any, x: any, y: any) => ({ id: type + lane, type, lane, x, y, w: 200, h: 80, textSize: '', textColor: '', bgColor: '', opt: {} });
+  const W = (type: string, lane: number | null, x: number, y: number) => ({ id: type + lane, type, lane, x, y, w: 200, h: 80, textSize: '', textColor: '', bgColor: '', opt: {} });
   store.layouts = [{ id: 'H1', name: 'Highlights', ratioW: 16, ratioH: 9, widgets: [W('recordlap', 0, 0, 0), W('laptime', 0, 200, 0), W('laptime', 1, 400, 0), W('bestlap', 0, 600, 0)] }];
   await openRace({ name: 'Practice', sessionType: 'practice', layout: 'H1' }, store.tracks[0], rows(1, 2));
   say('record lap widget starts from the saved personal best', run("live.nodes.find(n=>n.w.type==='recordlap'&&n.w.lane===0).val.innerHTML") === '9.000');
@@ -101,7 +101,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     W('drecordlap', 0, 0, 0), W('drecordlap', 1, 200, 0), W('dtrackrecord', 0, 400, 0), W('dbestlap', 0, 600, 0),
     { ...W('dlaptime', 1, 0, 100), opt: { measure: 'self', decimals: '2', arrow: 'none' } }, { ...W('drecordlap', 0, 200, 100), opt: { compare: 'leader' } }] }];
   await openRace({ name: 'Deltas', sessionType: 'practice', layout: 'D1' }, store.tracks[0], rows(1, 2));
-  const dn = (type: any, lane: any, i = 0) => run(`live.nodes.filter(n=>n.w.type==='${type}'&&n.w.lane===${lane})[${i}]`);
+  const dn = (type: string, lane: number, i = 0) => run(`live.nodes.filter(n=>n.w.type==='${type}'&&n.w.lane===${lane})[${i}]`);
   const badgeOf = (n: any) => { const m = /<span class="dlt-badge dlt-(\w+)"[^>]*>(.*?)<\/span>(?:<\/span>)?$/.exec(n.val.innerHTML) || /class="dlt-badge dlt-(\w+)"[^>]*>(.*)$/.exec(n.val.innerHTML); return m ? { kind: m[1], text: m[2].replace(/<[^>]+>/g, '') } : null; };
   say('delta widgets are drawn on the live page', run("live.nodes.filter(n=>/^d(recordlap|trackrecord|bestlap|laptime)$/.test(n.w.type)).length") === 6);
   say('before the start: lane 1 personal best 9.000 against lane 2 (9.500) is a green −0.500', (b => b && b.kind === 'fast' && b.text === '▲−0.500')(badgeOf(dn('drecordlap', 0, 0))) && /9\.000/.test(dn('drecordlap', 0, 0).val.innerHTML));
@@ -138,7 +138,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   let n = 0;
   while (phase() !== 'finished' && n++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); if (phase() === 'between') { say('between heats: start button names heat ' + (run('live.nodes').length ? (n + 1) : ''), node('start').val.innerHTML === 'Start heat ' + (n + 1) && node('start').val.disabled === false); } }
   say('3 heats run, race finished, one session saved', n === 3 && saved.length === 1 && saved[0][0].heatResults.length === 3 && saved[0][0].standings.length === 3);
-  say('points total 3 heats x (10+8)', saved[0][0].standings.reduce((s: any, x: any) => s + x.points, 0) === 54);
+  say('points total 3 heats x (10+8)', saved[0][0].standings.reduce((s: number, x: any) => s + x.points, 0) === 54);
 
   // 0.94.0: how the heats add up (average, worst heat dropped, a bonus for the fastest lap, the tie-breaker): the table on the race screen, the saved result
   { saved.length = 0;
@@ -149,9 +149,9 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     while (phase() !== 'finished' && m++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
     const sess = saved[0][0], rowsAll = sess.heatResults.flatMap((h: any) => h.rows);
     say('3 heats run and saved with the way they were counted', m === 3 && saved.length === 1 && sess.scoring.countBy === 'average' && sess.scoring.dropWorst === true && sess.scoring.fastestBonus === 2 && sess.scoring.tieBreak === 'wins');
-    say('every heat gave one bonus of 2 points for the fastest lap (and the points of that row include it)', sess.heatResults.every((h: any) => h.rows.filter((r: any) => r.bonus === 2).length === 1 && h.rows.every((r: any) => r.points === [10, 8][r.pos - 1] + (r.bonus || 0))) && rowsAll.reduce((t: any, r: any) => t + r.points, 0) === 3 * (10 + 8 + 2));
-    say('the saved overall result has the number that counts, the heats that counted and the heats driven', sess.standings.length === 3 && sess.standings.every((x: any) => Number.isFinite(x.score) && x.counted >= 1 && x.counted <= x.heats && x.heats === 2 && x.counted === 1) && sess.standings.every((x: any, i: any, a: any) => i === 0 || a[i - 1].score >= x.score));
-    say('...and the points and laps still show everything that was driven', sess.standings.reduce((t: any, x: any) => t + x.points, 0) === 60);
+    say('every heat gave one bonus of 2 points for the fastest lap (and the points of that row include it)', sess.heatResults.every((h: any) => h.rows.filter((r: any) => r.bonus === 2).length === 1 && h.rows.every((r: any) => r.points === [10, 8][r.pos - 1] + (r.bonus || 0))) && rowsAll.reduce((t: number, r: any) => t + r.points, 0) === 3 * (10 + 8 + 2));
+    say('the saved overall result has the number that counts, the heats that counted and the heats driven', sess.standings.length === 3 && sess.standings.every((x: any) => Number.isFinite(x.score) && x.counted >= 1 && x.counted <= x.heats && x.heats === 2 && x.counted === 1) && sess.standings.every((x: any, i: number, a: any) => i === 0 || a[i - 1].score >= x.score));
+    say('...and the points and laps still show everything that was driven', sess.standings.reduce((t: number, x: any) => t + x.points, 0) === 60);
     say('the Result column on the race screen is filled in', E('overall').innerHTML.includes('(1 of 2 heats)') && E('overall').innerHTML.includes(' avg'));
     saved.length = 0;
     await openRace({ name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'roundrobin', resultBy: 'points', points: '10, 8, 6', fastestBonus: 1, layout: '' }, store.tracks[0], rows(1, 2, 3));
@@ -181,13 +181,13 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     const sess = saved[0] && saved[0][0];
     say('3 heats run and one session saved as a result by time', m === 3 && saved.length === 1 && sess.resultBy === 'time' && sess.scoring && sess.scoring.byTime === true);
     say('every heat row has a finish time and the saved standings carry the time that counts', sess.heatResults.every((h: any) => h.rows.every((r: any) => r.fin === true || r.fin === false)) && sess.standings.length === 3 && sess.standings.every((x: any) => Number.isFinite(x.score) && x.score > 0));
-    say('the standings are ordered by the lowest total time', sess.standings.every((x: any, i: any, a: any) => i === 0 || a[i - 1].score <= x.score));
+    say('the standings are ordered by the lowest total time', sess.standings.every((x: any, i: number, a: any) => i === 0 || a[i - 1].score <= x.score));
     say('the Result column on the race screen shows times', /\d:\d\d\.\d\d\d|\d+\.\d\d\d/.test(E('overall').innerHTML));
   }
 
   // 1.63.0: the Total Time widget over the heats: on the race screen, in the data for the other screens, in the saved result, and as the order of a leaderboard
   { saved.length = 0; const layoutsWere = store.layouts;
-    const TW = (lane: any, y: any, opt: any) => ({ ...W('totaltime', lane, 0, y), id: 'tt' + lane + y, opt });
+    const TW = (lane: number, y: number, opt: any) => ({ ...W('totaltime', lane, 0, y), id: 'tt' + lane + y, opt });
     store.layouts = [...layoutsWere, { id: 'TT', name: 'Total time', ratioW: 16, ratioH: 9, widgets: [TW(0, 0, {}), TW(0, 100, { scope: 'all' }), TW(0, 200, { scope: 'both' }), TW(1, 300, { scope: 'all', penalties: 'without' }), { ...W('leaderboard', null, 300, 0), w: 500, h: 300, opt: { orderBy: 'totaltimeall' } }] }];
     await openRace({ name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'roundrobin', resultBy: 'laps', layout: 'TT' }, store.tracks[0], rows(1, 2, 3));
     const tt = () => run("live.nodes.filter(n => n.w.type === 'totaltime')").map((n: any) => n.val.innerHTML), dh = () => (sent.dyn && sent.dyn.heat) || null, fmt = (ms: any) => run(`RaceEngine.fmtTime(${ms})`);
@@ -197,7 +197,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('...while the heat races the time counts up (this heat, and all heats are the same in the first heat)', (() => { const t = tt(); return phase() === 'running' ? (t[0] !== '0.000' && t[0] === t[1] && t[2].startsWith(t[0] + '<small') && !isNaN(parseFloat(t[0]))) : true; })());
     await until(() => ['between', 'finished'].includes(phase())); await until(() => dh() && dh()!.before && dh()!.before.length === 2);
     const b1 = dh()!.before, eg = () => run('live.engine()'), car0 = () => eg().cars.find((c: any) => c.lane === 0), car1 = () => eg().cars.find((c: any) => c.lane === 1), ent = (b: any, p: any) => b.find((x: any) => x[0] === p);
-    say('when the first heat is done the data for the other screens has the time of its two drivers: [participant, with penalties, without]', b1.length === 2 && b1.every((x: any) => x.length === 3 && Number.isFinite(x[1]) && Number.isFinite(x[2]) && x[1] >= x[2] && x[2] > 0) && b1[0][0] !== b1[1][0]);
+    say('when the first heat is done the data for the other screens has the time of its two drivers: [participant, with penalties, without]', b1.length === 2 && b1.every((x: number[]) => x.length === 3 && Number.isFinite(x[1]) && Number.isFinite(x[2]) && x[1] >= x[2] && x[2] > 0) && b1[0][0] !== b1[1][0]);
     say('...the next heat waits: this heat is 0 for everybody, and the sum is what a driver raced before (or 0 for the driver who did not race yet)', phase() === 'between' && tt()[0] === '0.000' && tt()[1] === (ent(b1, car0().participant) ? fmt(ent(b1, car0().participant)[1]) : '0.000') && tt()[3] === (ent(b1, car1().participant) ? fmt(ent(b1, car1().participant)[2]) : '0.000'));
     let n = 1; while (phase() !== 'finished' && n++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
     await until(() => dh() && dh()!.before && dh()!.before.length === 3 && dh()!.idx === 3); await wait(300);
@@ -205,9 +205,9 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('after the last heat all three drivers have raced two heats: the time of a driver who raced before is more than it was after his first heat', phase() === 'finished' && b3.length === 3 && b3.every((x: any) => x[2] > 0) && b1.every((x: any) => ent(b3, x[0])[1] > x[1] && ent(b3, x[0])[2] > x[2]));
     say('...the widget does not add the last heat a second time: it shows the figures of the data, and this heat alone is shorter than the sum', tt()[1] === fmt(ent(b3, car0().participant)[1]) && tt()[3] === fmt(ent(b3, car1().participant)[2]) && tt()[0] !== tt()[1] && tt()[2] === tt()[0] + '<small class="rn">' + tt()[1] + ' in all</small>');
     say('the saved result keeps the time of every driver in every heat, without and with penalties (the figures the Total Time widget adds up)', saved.length === 1 && saved[0][0].heatResults.length === 3 && saved[0][0].heatResults.every((h: any) => h.rows.every((r: any) => Number.isFinite(r.spent) && Number.isFinite(r.spentPen) && r.spentPen >= r.spent && r.spent > 0)));
-    say('...and the figures of the data for the other screens are the sums of those of the saved result', b3.every((x: any) => { const rs = saved[0][0].heatResults.flatMap((h: any) => h.rows).filter((r: any) => r.participant === x[0]); return rs.length === 2 && Math.abs(rs.reduce((t: any, r: any) => t + r.spentPen, 0) - x[1]) < 0.01 && Math.abs(rs.reduce((t: any, r: any) => t + r.spent, 0) - x[2]) < 0.01; }));
+    say('...and the figures of the data for the other screens are the sums of those of the saved result', b3.every((x: number[]) => { const rs = saved[0][0].heatResults.flatMap((h: any) => h.rows).filter((r: any) => r.participant === x[0]); return rs.length === 2 && Math.abs(rs.reduce((t: number, r: any) => t + r.spentPen, 0) - x[1]) < 0.01 && Math.abs(rs.reduce((t: number, r: any) => t + r.spent, 0) - x[2]) < 0.01; }));
     ctx.__sent = sent; // (the data the race window shared, for the window that draws it from far away)
-    const viewer = (body: any) => run(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); const S = V.shared(performance.now()); return ${body}; })()`);
+    const viewer = (body: string) => run(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); const S = V.shared(performance.now()); return ${body}; })()`);
     say('a window that shows the race from far away (a phone, the second screen) draws the same times as the race screen', viewer(`JSON.stringify([[0, {}], [0, { scope: 'all' }], [0, { scope: 'both' }], [1, { scope: 'all', penalties: 'without' }]].map(([l, o]) => Timing.content({ type: 'totaltime', lane: l, opt: o }, S).html))`) === JSON.stringify(tt()));
     const names = (html: any) => eg().cars.map((c: any) => c.driverName).sort((a: any, b: any) => html.indexOf(a) - html.indexOf(b)), want = eg().cars.map((c: any) => c).sort((a: any, b: any) => ent(b3, a.participant)[1] === ent(b3, b.participant)[1] ? 0 : ent(b3, a.participant)[1] - ent(b3, b.participant)[1]).map((c: any) => c.driverName);
     const board = (o: any) => viewer(`Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(o)} }, S).html`);
@@ -215,7 +215,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('...the one of the layout on the race screen has it too', names(node('leaderboard').val.innerHTML).join() === want.join());
     // a race that is not simulated: the clock counts up by itself, and stops for a car that has finished
     E('sim').checked = false; await openRace({ name: 'Sprint', sessionType: 'race', laps: 2, endRule: 'all', layout: 'TT' }, store.tracks[0], rows(1, 2));
-    const secs = (html: any) => parseFloat(html);
+    const secs = (html: string) => parseFloat(html);
     key(' '); await until(() => phase() === 'running'); await wait(250);
     const a = tt(); await wait(250); const b = tt();
     say('in a race that is not a heat race the time counts up for every driver while the cars are racing, and "all heats" is this race', secs(a[0]) > 0 && secs(b[0]) > secs(a[0]) && a[0] === a[1] && b[0] === b[1] && b[2] === b[0] + '<small class="rn">' + b[0] + ' in all</small>' && secs(b[3]) > secs(a[3]));
@@ -225,7 +225,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     key('2'); await wait(100); key('2'); await until(() => ['review', 'finished', 'between'].includes(phase()));
     await wait(150);
     const e: any = tt(); await wait(250);
-    say('...and when the race is over all the clocks stand still', JSON.stringify(e) === JSON.stringify(tt()) && e.every((h: any) => secs(h) > 0));
+    say('...and when the race is over all the clocks stand still', JSON.stringify(e) === JSON.stringify(tt()) && e.every((h: string) => secs(h) > 0));
     store.layouts = layoutsWere;
   }
 
@@ -254,7 +254,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     let m = 1;
     while (phase() !== 'finished' && m++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
     say('...after the last heat the Next Heat widget says the race is finished (1.62.0)', phase() === 'finished' && node('nextheat').val.innerHTML.includes('Race finished'));
-    say('after the last heat every heat is done and has a winner', rowsOf().every((x: any) => x === '<tr class="hl-done"') && (E('heatlist').innerHTML.match(/>Done<\/span>/g) || []).length === 3);
+    say('after the last heat every heat is done and has a winner', rowsOf().every((x: string) => x === '<tr class="hl-done"') && (E('heatlist').innerHTML.match(/>Done<\/span>/g) || []).length === 3);
     // a race by laps and a race by time: the last column and its heading
     await openRace({ name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'roundrobin', resultBy: 'laps', layout: '' }, store.tracks[0], rows(1, 2, 3));
     say('a result by laps: the last column of the heat list is the laps (and there is no second laps column)', E('heatlist').innerHTML.includes('<th>Laps</th>') && (E('heatlist').innerHTML.match(/<th>Laps<\/th>/g) || []).length === 1 && (await until(() => dh() && dh()!.by === 'laps'), dh()!.by === 'laps'));
@@ -330,7 +330,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   // 0.96.0: finals. 4 drivers on 2 lanes, 2 heats of 2 laps, then a final B and a final A of 3 laps; the drivers choose their lanes
   { saved.length = 0;
     const mkFin = (over: any) => openRace({ name: 'Finals', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'manual', heats: 2, resultBy: 'points', points: '10, 8, 6, 5', layout: '', finals: 'ab', finalLaps: 3, ...over }, store.tracks[0], rows(1, 2, 3, 4));
-    const infoText = () => node('info').val.innerHTML, msg = () => E('msg').textContent, pickBox = () => E('finalpick'), click = (fp: any, lane?: any) => pickBox().onclick({ target: { closest: () => ({ dataset: { fp, lane }, disabled: false }) } });
+    const infoText = () => node('info').val.innerHTML, msg = () => E('msg').textContent, pickBox = () => E('finalpick'), click = (fp: string, lane?: string) => pickBox().onclick({ target: { closest: () => ({ dataset: { fp, lane }, disabled: false }) } });
     const lanesNow = () => run("live.engine().cars.map(c => c.lane + ':' + c.driverName).join()");
     await mkFin({});
     say('before the heats: no lane panel, the race info says Heat 1 of 2, and the title that is shared tells about the finals', pickBox().hidden === true && infoText().startsWith('Heat 1 of 2') && /2 heats, each 2 laps, then finals B and A of 3 laps/.test(sent.stat!.title));
@@ -407,7 +407,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('...the Result column of the race screen shows the sum', /\+ \d+ final = /.test(E('overall').innerHTML));
   }
   // 0.92.0: the plan that was made on the Home tab is the plan that is raced (and a plan that does not fit is not used)
-  { const mkRace = (schedule: any) => { const setup = { restartAfterRed: 'resume', name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'roundrobin', resultBy: 'laps', layout: '' }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track: store.tracks[0], rows: rows(1, 2, 3), schedule })}; state.tab='race'`); return run('render()'); };
+  { const mkRace = (schedule?: SF.HeatPlace[][]) => { const setup = { restartAfterRed: 'resume', name: 'Heats', sessionType: 'heats', heatBy: 'laps', laps: 2, endRule: 'all', heatPlan: 'roundrobin', resultBy: 'laps', layout: '' }; run(`state.speed=40; state.race=${JSON.stringify({ setup, track: store.tracks[0], rows: rows(1, 2, 3), schedule })}; state.tab='race'`); return run('render()'); };
     await mkRace([[{ p: 2, lane: 0 }, { p: 0, lane: 1 }], [{ p: 1, lane: 0 }, { p: 2, lane: 1 }]]);
     say('a plan from the Home tab is used: heat 1 has participant 3 in lane 1 and participant 1 in lane 2, and there are 2 heats (the setup alone would make 3)', run("live.engine().cars.map(c => c.lane + ':' + c.driverId).sort().join()") === '0:d3,1:d1' && node('info').val.innerHTML.startsWith('Heat 1 of 2'));
     await mkRace([[{ p: 9, lane: 0 }]]);
@@ -441,12 +441,12 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   key('s'); await wait(80); say('...S still ends the race', phase() === 'finished');
 
   // ---------- titles and lane colours on the live page ----------
-  const WD = (type: any, lane: any, extra: any = {}) => ({ id: type + lane, type, lane, x: 0, y: lane * 100, w: 300, h: 80, textSize: '', textColor: '', bgColor: '', opt: {}, ...extra });
+  const WD = (type: string, lane: any, extra: any = {}) => ({ id: type + lane, type, lane, x: 0, y: lane * 100, w: 300, h: 80, textSize: '', textColor: '', bgColor: '', opt: {}, ...extra });
   store.layouts = [{ id: 'T1', name: 'Titles', ratioW: 16, ratioH: 9,
     laneColors: [{ text: '#ff0000', bg: '#001122' }, { text: '', bg: '#003300' }],
     widgets: [WD('bestlap', 0), WD('bestlap', 1, { title: 'Fastest', textColor: '#00ff00' }), WD('name', 0, { showTitle: false }), WD('start', null, { y: 400 }), WD('clock', null, { y: 300, bgColor: '#abcdef' })] }];
   await openRace({ name: 'Titles', sessionType: 'practice', layout: 'T1' }, store.tracks[0], rows(1, 2));
-  const nodeOf = (type: any, lane: any) => run('live.nodes').find((n: any) => n.w.type === type && n.w.lane === lane);
+  const nodeOf = (type: string, lane: number | null) => run('live.nodes').find((n: any) => n.w.type === type && n.w.lane === lane);
   say('a widget shows its own name as its title', nodeOf('bestlap', 0).tit && nodeOf('bestlap', 0).tit.textContent === 'Best lap');
   say('a renamed title is shown', nodeOf('bestlap', 1).tit.textContent === 'Fastest');
   say('a hidden title is not built', nodeOf('name', 0).tit === null);
@@ -493,11 +493,11 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   // ---------- 1.60.8: the pictures of the start lights are made ready when the race screen is built ----------
   { const P1 = 'data:image/png;base64,' + 'A'.repeat(3000), P2 = 'data:image/png;base64,' + 'B'.repeat(3000), P3 = 'data:image/png;base64,' + 'C'.repeat(3000);
     store.imagesets = [{ id: 'isL', name: 'Lights', kind: 'lights', images: { off: P2, on: P1, green: P3 } }];
-    const lay = (id: any, w: any) => ({ id, name: id, ratioW: 16, ratioH: 9, laneColors: [], widgets: w });
+    const lay = (id: string, w: any) => ({ id, name: id, ratioW: 16, ratioH: 9, laneColors: [], widgets: w });
     store.layouts = [lay('LL', [WD('clock', null, { y: 0 }), WD('lights', null, { y: 100, opt: { imageSet: 'isL' } })]), lay('LN', [WD('clock', null, { y: 0 })])];
     ctx.__prep = []; run("{ const p = PicMemo.prepare; __prepOrig = p; PicMemo.prepare = l => { __prep.push(Array.from(l)); return p(l); }; }");
     await openRace({ name: 'Lights', sessionType: 'practice', layout: 'LL' }, store.tracks[0], rows(1, 2));
-    say('opening the race screen hands the pictures of its start lights to the queue that makes them ready, the countdown pictures first', ctx.__prep.length >= 1 && JSON.stringify(ctx.__prep[ctx.__prep.length - 1]) === JSON.stringify([P2, P1, P3]), JSON.stringify(ctx.__prep.map((l: any) => l.length)));
+    say('opening the race screen hands the pictures of its start lights to the queue that makes them ready, the countdown pictures first', ctx.__prep.length >= 1 && JSON.stringify(ctx.__prep[ctx.__prep.length - 1]) === JSON.stringify([P2, P1, P3]), JSON.stringify(ctx.__prep.map((l: string[]) => l.length)));
     ctx.__prep.length = 0;
     await openRace({ name: 'No lights', sessionType: 'practice', layout: 'LN' }, store.tracks[0], rows(1, 2));
     say('...a layout with no start lights hands over nothing', ctx.__prep.every((l: any) => l.length === 0));
@@ -520,7 +520,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('the layout\'s setting is shared with the Race Director page and the tablets', sent.stat && sent.stat.layout.widgetTransparency === 40);
 
   // ---------- batch B widgets on the live page ----------
-  const WB = (type: any, lane: any, extra: any = {}) => ({ id: type + lane, type, lane, x: 0, y: 0, w: 300, h: 100, textSize: '', textColor: '', bgColor: '', opt: {}, ...extra });
+  const WB = (type: string, lane: number | null, extra: any = {}) => ({ id: type + lane, type, lane, x: 0, y: 0, w: 300, h: 100, textSize: '', textColor: '', bgColor: '', opt: {}, ...extra });
   store.drivers[0].callsign = 'ALX';
   store.laps = [{ id: 'old1', driverId: 'd2', carId: 'c2', trackId: 't1', time: 4500, date: 'x' }];
   store.layouts = [{ id: 'B1', name: 'B', ratioW: 16, ratioH: 9, laneColors: [{ text: '#ffffff', bg: '#aa0000' }], widgets: [WB('callsign', 0), WB('sessionrecord', null), WB('trackrecord', null), WB('leaderboard', null, { opt: { design: 'RD1', scale: 70, gaps: 0, fill: 'rows' } }), WB('lastlap', 0, { opt: { lapsPerColumn: 3, columns: 2 } })] }];
@@ -568,7 +568,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   store.laps = [];
   const fuelSetup = (o?: any) => ({ name: 'F', sessionType: 'practice', layout: 'F1', lightsMin: 0, lightsMax: 0, fuel: 'on', fuelTank: 3, fuelPerLap: 1, fuelRate: 100, fuelEmpty: 'retire', pitHold: 0.05, ...o });
   const eng0 = () => run('live.engine()');
-  const nodeL = (type: any) => run('live.nodes').find((n: any) => n.w.type === type && n.w.lane === 0);
+  const nodeL = (type: string) => run('live.nodes').find((n: any) => n.w.type === type && n.w.lane === 0);
   els.sim.checked = false; // earlier tests may have left simulated cars switched on
   await openRace(fuelSetup(), store.tracks[0], rows(1, 2));
   say('before the race the fuel widget shows a full tank', nodeL('fuel').val.innerHTML.includes('3 L'));
@@ -593,7 +593,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   await openRace(fuelSetup(), store.tracks[0], rows(1, 2)); els.sim.checked = true;
   key(' '); await until(() => phase() === 'running');
   await until(() => eng0().cars[0].pits.length >= 1 && eng0().cars[1].pits.length >= 1, 8000);
-  say('simulated cars make their own pit stops and do not run dry', eng0().cars.every((c: any) => c.pits.length >= 1 && !c.retired));
+  say('simulated cars make their own pit stops and do not run dry', eng0().cars.every((c: SF.Car) => c.pits.length >= 1 && !c.retired));
   key('s'); await until(() => phase() !== 'running' && phase() !== 'paused'); els.sim.checked = false; // (Stop asks first, in the app's own dialog: the race ends a moment later)
   // stop mode: laps stop counting
   await openRace(fuelSetup({ fuelEmpty: 'stop' }), store.tracks[0], rows(1, 2));
@@ -643,7 +643,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     const st = (saved[0] || [{ standings: [] }])[0].standings;
     say('3 heats with fuel: one session, three drivers, each of whom raced two heats', hn === 3 && saved.length === 1 && st.length === 3);
     say('...every driver has the pit stops of both heats added up (a 3 L tank and 4 laps of 1 L: at least one stop in each heat) and their time', st.every((x: any) => x.pits >= 2 && x.pitTime > 0));
-    say('...the lap rows know their lane, and some are marked as the lap with a pit stop', saved[0][1].every((l: any) => l.lane >= 1 && l.lane <= 2) && saved[0][1].some((l: any) => l.pit) && saved[0][1].filter((l: any) => l.pit).length <= st.reduce((a: any, x: any) => a + x.pits, 0));
+    say('...the lap rows know their lane, and some are marked as the lap with a pit stop', saved[0][1].every((l: any) => l.lane >= 1 && l.lane <= 2) && saved[0][1].some((l: any) => l.pit) && saved[0][1].filter((l: any) => l.pit).length <= st.reduce((a: number, x: any) => a + x.pits, 0));
   }
 
   { saved.length = 0; store.laps = []; store.penaltysystems = [{ id: 'p1', name: 'Std', timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 12 }];
@@ -698,7 +698,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('and the changing part many times', sent.n > 3 && sent.dyn!.cars[0].laps.length === 2 && sent.dyn!.cars[1].laps.length === 1 && sent.dyn!.phase === 'running');
   say('the changing part is small: no pictures or layout in it', JSON.stringify(sent.dyn).length < 2500 && JSON.stringify(sent.last).length < 2500 && !('layout' in sent.dyn!) && !('layout' in sent.last!));
   // ---- the changing part sends only what changed: new laps, and only when something happened ----
-  say('the first message after the static part holds everything of the lists (from 0), and the messages are numbered one after the other', sent.log.length > 1 && sent.log[0].cars.every((c: any) => c.laps.from === 0 && c.bad.from === 0) && sent.log[0].events.from === 0 && sent.log.every((m: any, i: any) => i === 0 || m.seq === sent.log[i - 1].seq + 1 || m.raceId !== sent.log[i - 1].raceId));
+  say('the first message after the static part holds everything of the lists (from 0), and the messages are numbered one after the other', sent.log.length > 1 && sent.log[0].cars.every((c: any) => c.laps.from === 0 && c.bad.from === 0) && sent.log[0].events.from === 0 && sent.log.every((m: any, i: number) => i === 0 || m.seq === sent.log[i - 1].seq + 1 || m.raceId !== sent.log[i - 1].raceId));
   // Earlier scenarios include accelerated simulations and corrections, which can
   // legitimately send more than two laps in a batch. Check this controlled race.
   const sharedRaceMessages = sent.log.slice(sharedRaceLogStart);
@@ -717,7 +717,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   run('LiveView.go')('timing');
   say('Live Race timing page builds the layout read-only (no control buttons)', run('LiveView.nodes()').length > 0 && run('LiveView.nodes()').every((n: any) => !n.w.type.match(/^(start|pause|stop|yellow|red)$/)));
   // ---------- the Race timing page of Live Race: only the widgets, as large as the window allows ----------
-  { const cls = new Set(), hostC: any = { innerHTML: '', classList: { add: (c: any) => cls.add(c), remove: (c: any) => cls.delete(c), contains: (c: any) => cls.has(c) } };
+  { const cls = new Set(), hostC: any = { innerHTML: '', classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c) } };
     await run('LiveView.mount')(hostC, {});
     say('the landing page of Live Race keeps its bar and is not the clean page', !cls.has('lv-clean') && E('lv-body').innerHTML.includes('lv-tiles'));
     run('LiveView.go')('timing');
@@ -744,7 +744,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   { // 1.10.0: the damage of a car travels to the other windows (and nothing for a car that never had any)
     const RE = run('RaceEngine'), LS = run('LiveShare'), Dm = run('Damage'), wire = (m: any) => JSON.parse(JSON.stringify(m));
     const r = RE.createRace({ type: 'timed', duration: 600, minLap: 800, damage: Dm.clean(Dm.defaults(), 0), entries: [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i, damageFactor: i ? 2 : 1 })) }); r.start(0);
-    const cx = (t: any) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
+    const cx = (t: number) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null });
     const S = LS.sender(), m1 = wire(S.pack(cx(1000), 1000));
     say('a car that never had damage sends no damage figures', m1.cars.every((c: any) => !('dmg' in c) && !('repairs' in c)));
     r.addDamage(0, 3, 2000); r.addDamage(1, 3, 2000);
@@ -758,10 +758,10 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     const RE = run('RaceEngine'), LS = run('LiveShare'), wire = (m: any) => JSON.parse(JSON.stringify(m));
     const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'C' + i }));
     const mkRace = (laps = 0) => { const r = RE.createRace({ type: 'practice', entries, minLap: 800 }); r.start(0); for (let k = 0; k < laps; k++) { r.cross(0, 5000 + k * 6000 + (k * k % 97) + 0.123456); r.cross(1, 5500 + k * 6100 + 0.7 * (k % 3) + (k * k % 89)); } return r; };
-    const cx = (r: any, t: any, extra: any = {}) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null, ...extra });
+    const cx = (r: SF.Race, t: number, extra: any = {}) => ({ raceId: 'x', eng: r, phase: 'running', calling: false, lights: 5, heat: null, flash: new Map(), bestAll: Infinity, bestAllName: '', bestBy: new Map(), now: t, champ: null, ...extra });
     const lapsOf = (st: any) => st.cars.map((c: any) => c.laps);
     const r1 = mkRace(30), S1 = LS.sender(), m1 = wire(S1.pack(cx(r1, 200000), 200000)), a1 = LS.applyDynamic(null, m1);
-    say('the first message of a sender holds all the laps, and a receiver with nothing builds the state from it', m1.seq === 1 && m1.cars.every((c: any) => c.laps.from === 0 && c.laps.tail.length === 30) && a1.ok && lapsOf(a1.state).every((l: any) => l.length === 30) && a1.state.cars[0].laps[0] === 5000.123 && a1.state.cars[0].laps[1] === LS.cap(r1.cars[0].laps[1]));
+    say('the first message of a sender holds all the laps, and a receiver with nothing builds the state from it', m1.seq === 1 && m1.cars.every((c: any) => c.laps.from === 0 && c.laps.tail.length === 30) && a1.ok && lapsOf(a1.state).every((l: number[]) => l.length === 30) && a1.state.cars[0].laps[0] === 5000.123 && a1.state.cars[0].laps[1] === LS.cap(r1.cars[0].laps[1]));
     say('...the state is what packDynamic gives (the whole thing in one go)', JSON.stringify(a1.state.cars.map((c: any) => [c.laps, c.bad])) === JSON.stringify(wire(LS.packDynamic(cx(r1, 200000))).cars.map((c: any) => [c.laps, c.bad])));
     say('when nothing changes, nothing is sent (not even once, after the message that told the change)', S1.pack(cx(r1, 200100), 200100) === null && S1.pack(cx(r1, 200200), 200200) === null && S1.pack(cx(r1, 200900), 200900) === null);
     const hb = wire(S1.pack(cx(r1, 201000), 201000));
@@ -777,7 +777,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     { // a lap removed from the middle (the race gets one lap fewer)
       const r = mkRace(10), S = LS.sender(), a = LS.applyDynamic(null, wire(S.pack(cx(r, 100000), 100000)));
       r.removeLap(0, 3, true); const m = wire(S.pack(cx(r, 100100), 100100)), b = LS.applyDynamic(a.state, m);
-      say('a lap taken out of the middle: the message says from where the list is different, and the receiver has the same list again', m.cars[0].laps.from === 3 && m.cars[0].laps.tail.length === 6 && m.cars[1].laps.tail.length === 0 && b.ok && b.state.cars[0].laps.length === 9 && JSON.stringify(lapsOf(b.state)) === JSON.stringify(r.cars.map((c: any) => c.laps.map(LS.cap))));
+      say('a lap taken out of the middle: the message says from where the list is different, and the receiver has the same list again', m.cars[0].laps.from === 3 && m.cars[0].laps.tail.length === 6 && m.cars[1].laps.tail.length === 0 && b.ok && b.state.cars[0].laps.length === 9 && JSON.stringify(lapsOf(b.state)) === JSON.stringify(r.cars.map((c: SF.Car) => c.laps.map(LS.cap))));
       r.setInvalid(1, 2, true); const m2 = wire(S.pack(cx(r, 100200), 100200)), c2 = LS.applyDynamic(b.state, m2);
       say('a lap marked invalid is a change too (the list of invalid laps is small and is sent whole)', m2 && c2.ok && JSON.stringify(c2.state.cars[1].invalid) === '[2]'); }
     { // an entry in the race log is a change by itself
@@ -813,12 +813,12 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
       const ok1 = V.feedDynamic(wire(a.state), 1000), okMiss = V.feedDynamic(next, 2000);
       say('a viewer that misses a message does not draw it, and says it needs the whole state', ok1 && !okMiss && V.needsSync());
       const whole = LS.applyDynamic(null, wire(LS.packDynamic(cx(r, 61001)))), ok3 = V.feedDynamic({ ...wire(whole.state), seq: next.seq }, 3000);
-      say('...given the whole state it carries on, and the engine of the viewer has the laps of the race', ok3 && !V.needsSync() && JSON.stringify(V.engine().cars.map((c: any) => c.laps)) === JSON.stringify(r.cars.map((c: any) => c.laps.map(LS.cap))));
+      say('...given the whole state it carries on, and the engine of the viewer has the laps of the race', ok3 && !V.needsSync() && JSON.stringify(V.engine().cars.map((c: SF.Car) => c.laps)) === JSON.stringify(r.cars.map((c: SF.Car) => c.laps.map(LS.cap))));
       r.cross(0, 70000); const after = wire(S.pack(cx(r, 70001), 70001)); after.seq = next.seq + 1; // the sender is a few messages further than that state, as it would be in the real thing
       const stale = V.feedDynamic(wire(lost), 4000);
       say('a message that is older than the state is ignored (it is in there already)', !stale && !V.needsSync());
       const V2 = LS.viewer(); V2.feedStatic(V.stat());
-      say('a window that opens late and is handed one of the small messages (not the whole state) cannot use it, and knows it', !V2.feedDynamic(next, 1) && V2.needsSync() && V2.engine().cars.every((c: any) => c.laps.length === 0)); }
+      say('a window that opens late and is handed one of the small messages (not the whole state) cannot use it, and knows it', !V2.feedDynamic(next, 1) && V2.needsSync() && V2.engine().cars.every((c: SF.Car) => c.laps.length === 0)); }
     { // a new race, and a new start of the sender
       const r = mkRace(4), S = LS.sender(); S.pack(cx(r, 10000), 10000); r.cross(0, 20000); S.pack(cx(r, 20001), 20001);
       const n1 = wire(S.pack(cx(r, 20002, { raceId: 'y' }), 20002));
@@ -828,7 +828,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     { // 3 decimals
       const r = mkRace(0); r.cross(0, 5000); r.cross(0, 5000 + 6713.334441091514); r.cross(1, 5100.123456789); r.cross(1, 11000.7654321);
       const m = wire(LS.sender().pack(cx(r, 12000.123456789), 12000.123456789));
-      say('numbers are sent with 3 decimals at most (the lap time 6713.334441091514 as 6713.334)', m.cars[0].laps.tail[1] === 6713.334 && m.cars.every((c: any) => c.laps.tail.every((v: any) => String(v).split('.')[1] === undefined || String(v).split('.')[1].length <= 3)) && m.sentNow === 12000.123);
+      say('numbers are sent with 3 decimals at most (the lap time 6713.334441091514 as 6713.334)', m.cars[0].laps.tail[1] === 6713.334 && m.cars.every((c: any) => c.laps.tail.every((v: number) => String(v).split('.')[1] === undefined || String(v).split('.')[1].length <= 3)) && m.sentNow === 12000.123);
       let seed = 99, rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296, differs = 0, cut = 0, same = 0;
       for (let i = 0; i < 200000; i++) { const x = i % 4 === 0 ? Math.floor(rnd() * 100000) + 0.5 + (rnd() - 0.5) * 0.002 : rnd() * 300000, c = LS.cap(x); if (RE.fmtTime(c) !== RE.fmtTime(x)) differs++; if (c === x) same++; else cut++; }
       say('cutting a time short never changes what is shown (200,000 times, a quarter of them right on the edge between two thousandths of a second)', differs === 0 && cut > 150000 && same > 0);
@@ -844,10 +844,10 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('Leaderboard page with a row design chosen shows the rows and hides the column choices', E('lv-board').innerHTML.includes('rrows') && !body().innerHTML.includes('data-lb="colLast"') && body().innerHTML.includes('value="RD1" selected'));
   say('...its text is fitted to the cells, and there is no size slider on that page', ctx.__fits > fits0 && !body().innerHTML.includes('Size of the rows'));
   run("state.settings.liveBoard = {}"); run('LiveView.go')('board');
-  const chg = (dataset: any, value: any, type?: any) => body().onchange({ target: { dataset, value, type } });
+  const chg = (dataset: any, value: string, type?: string) => body().onchange({ target: { dataset, value, type } });
   const clk = (dataset: any) => body().onclick({ target: { closest: () => ({ dataset }) } });
   const boards = () => E('lv-board').innerHTML.split('class="lv-board"').slice(1);
-  const cnt = (h: any, re: any) => (h.match(re) || []).length;
+  const cnt = (h: string, re: RegExp) => (h.match(re) || []).length;
   say('1.11.0: the page offers a grid: 24 squares to pick it (6 by 4), its size in words, and one cell with the classic table', cnt(body().innerHTML, /data-lbgrid=/g) === 24 && body().innerHTML.includes('1 column × 1 row') && body().innerHTML.includes('data-lbcell="0"') && boards().length === 1 && boards()[0].includes('<table class="lb">') && body().innerHTML.includes('data-lb="colLast"'));
   say('...the Customize list is closed when the page opens', body().innerHTML.includes('<details class="lv-opts"><summary>'));
   await clk({ lbgrid: '4,1' }); await wait(20);
@@ -856,10 +856,10 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   await chg({ lbadd: '2,1' }, 'RD1'); await wait(20);
   say('a row design for an empty cell makes a board there, next to the first', boards().length === 2 && boards()[0].includes('<table class="lb">') && boards()[1].includes('rrows') && boards()[1].includes('grid-column:2 / span 1') && cnt(body().innerHTML, /data-lbadd=/g) === 2);
   await chg({ lbadd: '3,1' }, '~classic'); await chg({ lbadd: '4,1' }, 'RD1'); await wait(20);
-  say('four boards side by side, each in its own column', boards().length === 4 && E('lv-board').innerHTML.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && boards().map((b: any) => b.includes('rrows') ? 'R' : 'C').join('') === 'CRCR' && cnt(body().innerHTML, /data-lbadd=/g) === 0);
+  say('four boards side by side, each in its own column', boards().length === 4 && E('lv-board').innerHTML.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && boards().map((b: string) => b.includes('rrows') ? 'R' : 'C').join('') === 'CRCR' && cnt(body().innerHTML, /data-lbadd=/g) === 0);
   say('...with a cell of its own in the Customize list: the leaderboard of every board is chosen there', cnt(body().innerHTML, /data-lbcell="\d"/g) === 4 && body().innerHTML.includes('aria-label="Leaderboard in column 3, row 1"'));
   // places from .. to, per board
-  const names = (h: any) => ['Alex', 'Sam'].filter(n => h.includes(n)).join();
+  const names = (h: string) => ['Alex', 'Sam'].filter(n => h.includes(n)).join();
   await clk({ lbsel: '0' }); await chg({ lb: 'from' }, '2', 'number'); await wait(20);
   say('board 1 with From place 2 shows the second place only; the other boards still show everybody', run('state.settings.liveGrid.boards[0].opt.from') === '2' && names(boards()[0]) !== '' && names(boards()[0]).split(',').length === 1 && names(boards()[2]).split(',').length === 2 && names(boards()[1]).split(',').length === 2);
   const second = names(boards()[0]);
@@ -902,7 +902,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   await chg({ lbspan: 'h' }, '2'); await wait(20);
   say('a taller board in a grid of two rows covers both', run('state.settings.liveGrid.boards[2].h') === 2 && boards()[2].includes('grid-row:1 / span 2') && cnt(body().innerHTML, /data-lbadd=/g) === 2);
   await clk({ lbgrid: '2,1' }); await wait(20);
-  say('a smaller grid drops the boards outside it and cuts back what sticks out', boards().length === 2 && run('state.settings.liveGrid.cols') === 2 && run('state.settings.liveGrid.rows') === 1 && boards().every((b: any) => b.includes('span 1;grid-row:1 / span 1')));
+  say('a smaller grid drops the boards outside it and cuts back what sticks out', boards().length === 2 && run('state.settings.liveGrid.cols') === 2 && run('state.settings.liveGrid.rows') === 1 && boards().every((b: string) => b.includes('span 1;grid-row:1 / span 1')));
   // the old two boards are read as a grid
   run("state.settings.liveGrid = undefined; state.settings.liveBoards = { count: 2, side: true }; state.settings.liveBoard = {}; state.settings.liveBoard2 = { design: 'RD1' }"); run('LiveView.go')('board');
   say('the old settings (two boards side by side) are a grid of 2 columns until a grid is saved', body().innerHTML.includes('2 columns × 1 row') && boards().length === 2 && boards()[0].includes('<table class="lb">') && boards()[1].includes('rrows') && !body().innerHTML.includes('<details class="lv-opts" open>'));
@@ -921,14 +921,14 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('...and back to the classic table', E('lv-board').innerHTML.includes('<table class="lb">') && body().innerHTML.includes('data-lb="colLast"'));
   { // the places in the widget itself (also for a viewer on a phone)
     const html = (o: any) => run(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); return Timing.content({ type: 'leaderboard', opt: ${JSON.stringify(o)} }, V.shared(performance.now())).html; })()`);
-    const who = (h: any) => ['Alex', 'Sam'].filter(n => h.includes(n));
+    const who = (h: string) => ['Alex', 'Sam'].filter(n => h.includes(n));
     say('the Leaderboard widget with From place and To place shows those places: the classic table', who(html({})).length === 2 && who(html({ from: 2 })).length === 1 && who(html({ to: 1 })).length === 1 && who(html({ from: 2 }))[0] !== who(html({ to: 1 }))[0] && who(html({ from: 3 })).length === 0);
     say('...and a row design', who(html({ design: 'RD1', from: 2 })).length === 1 && who(html({ design: 'RD1', to: 1 })).length === 1 && who(html({ design: 'RD1', from: 2 }))[0] !== who(html({ design: 'RD1', to: 1 }))[0] && who(html({ design: 'RD1' })).length === 2);
   }
   run('LiveView.go')('driver');
   say('Driver stats page shows the picked driver with laps and best lap', E('lv-dstats').innerHTML.includes('Alex') && E('lv-dstats').innerHTML.includes('Best lap') && E('lv-dstats').innerHTML.includes('Laps'));
   // ---------- 1.36.0: the Driver stats grid ----------
-  { const dh = () => E('lv-dstats').innerHTML, panel = () => E('lv-dgpanel').innerHTML, cellsIn = (h: any) => [...h.matchAll(/data-cell="(\w+)"/g)].map(m => m[1]), nQuiet = (h: any) => (h.match(/lv-dg quiet/g) || []).length;
+  { const dh = () => E('lv-dstats').innerHTML, panel = () => E('lv-dgpanel').innerHTML, cellsIn = (h: string) => [...h.matchAll(/data-cell="(\w+)"/g)].map(m => m[1]), nQuiet = (h: string) => (h.match(/lv-dg quiet/g) || []).length;
     const dclk = (dataset: any) => body().onclick({ target: { closest: () => ({ dataset, disabled: false }) } }), dchg = (dataset: any, props: any = {}) => body().onchange({ target: { dataset, value: '', ...props } });
     const mine = () => run('state.settings.driverGrid'), saved = () => JSON.parse(JSON.stringify(run('state.settings.driverGrid') ?? null)), settle = () => wait(40);
     const getWas = api.getSettings; api.getSettings = async () => JSON.parse(JSON.stringify(run('state.settings'))); // (the stand-in keeps nothing: this one hands back what the page saved, as the app does)
@@ -1025,7 +1025,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('Racing rules page shows the rules', body().innerHTML.includes('No bumping'));
   // on another device (browser): the Race Director asks for the password first
   let authed = false; api.web = true; api.directorAuthed = () => authed; api.directorInfo = async () => ({ passwordSet: true });
-  api.directorLogin = async (pw: any) => { if (pw !== 'pw') { const e: any = new Error('wrong'); e.code = 'wrong'; throw e; } authed = true; };
+  api.directorLogin = async (pw: string) => { if (pw !== 'pw') { const e: any = new Error('wrong'); e.code = 'wrong'; throw e; } authed = true; };
   run('LiveView.go')('director'); await wait(30);
   say('in a browser the Race Director page asks for the password', body().innerHTML.includes('id="lv-login"') && body().innerHTML.includes('type="password"') && !body().innerHTML.includes('data-cmd="start"'));
   document.getElementById('lv-pass').value = 'nope'; await E('lv-login').onsubmit({ preventDefault() {} }); await wait(20);
@@ -1045,8 +1045,8 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   { // the eight tiles draw the pictures of icons.js, the same ones the tabs use, at the size they always had
     const ids = ['timing', 'board', 'results', 'driver', 'database', 'rules', 'director', 'tokens'];
     await run('LiveView.mount')(host, {}); const tiles = body().innerHTML;
-    const badge = '<span class="lv-badge">Control</span>', control = (id: any) => id === 'director' || id === 'tokens';
-    const hasTileIcon = (id: any) => id === 'results'
+    const badge = '<span class="lv-badge">Control</span>', control = (id: string) => id === 'director' || id === 'tokens';
+    const hasTileIcon = (id: string) => id === 'results'
       ? tiles.includes('<button class="lv-tile" data-go="results"><svg class="trophy" viewBox="0 0 24 24" width="40" height="40"')
       : tiles.includes(`<button class="lv-tile${control(id) ? ' special' : ''}" data-go="${id}">${control(id) ? badge : ''}<svg class="lv-ico" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${run(`Icons.PATHS.${id}`)}</svg><strong>`);
     say('the Live Race page has eight tiles, each with its own picture (40 pixels; the Results tile uses its gold trophy) in front of the title', (tiles.match(/<button class="lv-tile( special)?"/g) || []).length === 8 && ids.every(hasTileIcon));
@@ -1079,7 +1079,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('a Penalties folder on the race screen when the setup has a penalty system (the table with the buttons, in place of the old Penalty buttons in the bar)', !!run('live.penPanel') && run('live.penBtns') === undefined && run('live.engine().penalty.on') === true && E('penpanel').innerHTML.includes('data-cmd="penalty"'));
   key(' '); await until(() => phase() === 'running'); await wait(60);
   const host2 = document.createElement('div'); await run('LiveView.mount')(host2, {}); run('LiveView.go')('director');
-  const click = (cmd: any, lane?: any, n?: any) => E('lv-body').onclick({ target: { closest: () => ({ dataset: { cmd, lane, n }, disabled: false }) } });
+  const click = (cmd: string, lane?: string, n?: string) => E('lv-body').onclick({ target: { closest: () => ({ dataset: { cmd, lane, n }, disabled: false }) } });
   click('penalty', '1', '1'); click('penalty', '1', '1');
   say('Race Director: a penalty point button reaches the race in the main window', run('live.engine().cars[1].points') === 2 && cmds.length === 2);
   click('penalty', '1', '-1'); say('and a point can be taken back', run('live.engine().cars[1].points') === 1);
@@ -1102,7 +1102,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   store.penaltysystems = [{ id: 'p1', name: 'Std', timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 12 }];
   els.sim.checked = false; saved.length = 0;
   await openRace({ name: 'Calls', sessionType: 'race', laps: 9, endRule: 'all', layout: '', penaltySystem: 'p1' }, store.tracks[0], rows(1, 2));
-  const ctrlKey = (n: any) => run('live').key({ key: String(n), code: 'Digit' + n, ctrlKey: true, target: { matches: () => false }, preventDefault() {} });
+  const ctrlKey = (n: number) => run('live').key({ key: String(n), code: 'Digit' + n, ctrlKey: true, target: { matches: () => false }, preventDefault() {} });
   const eng = () => run('live.engine()'), openCalls = () => eng().calls.filter((c: any) => c.open).map((c: any) => c.car).join();
   say('the race screen has a Call button for every lane', run('live.callBtns.length') === 2 && run('live.callBtns.every(x => x.b.textContent.startsWith("Call "))'));
   ctrlKey(1); run('live.callBtns[0].b.onclick')();
@@ -1116,7 +1116,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   ctrlKey(9); ctrlKey(3); say('Ctrl + a number of a lane that does not exist is nothing (and not a lap)', eng().calls.length === 1 && run('live.engine().cars.every(c => c.laps.length === 0)'));
   run('live.callBtns[1].b.onclick')();
   say('the Call 2 button is a call from lane 2', openCalls() === '0,1' && (E('calls').innerHTML.match(/data-call="dismiss"/g) || []).length === 2);
-  const strip = (call: any, id: any) => E('calls').onclick({ target: { closest: () => ({ dataset: { call, id: String(id) } }) } });
+  const strip = (call: string, id: number) => E('calls').onclick({ target: { closest: () => ({ dataset: { call, id: String(id) } }) } });
   key('y'); say('the Race Director can lift the yellow flag with the waiting calls still there', eng().flag === '' && openCalls() === '0,1');
   strip('penalty', 1);
   say('Penalty point in the strip gives the point to the lane that called and closes that call', run('live.engine().cars[0].points') === 1 && openCalls() === '1' && (E('calls').innerHTML.match(/data-call="dismiss"/g) || []).length === 1);
@@ -1128,12 +1128,12 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   // from the Race Director page (second screen, or a tablet)
   // The race shares its state at most about ten times a second (a last message follows a moment later), and a page that opens shows what was shared last.
   // So wait until the shared state has caught up with the calls settled above, then open the page: a fixed pause is not enough when the computer is busy.
-  const sharedCalls = (n: any) => run('__sent.dyn && __sent.dyn.calls.filter(c => c.open).length') === n;
+  const sharedCalls = (n: number) => run('__sent.dyn && __sent.dyn.calls.filter(c => c.open).length') === n;
   await until(() => sharedCalls(0), 5000);
   E('dir-calls').innerHTML = ''; delete E('dir-calls').dataset.key; // (the stand-in elements keep their content, and the list's key, from earlier pages; a real page starts empty)
   const host4 = document.createElement('div'); await run('LiveView.mount')(host4, {}); run('LiveView.go')('director'); await until(() => E('lv-body').innerHTML.includes('id="dir-calls"') && E('dir-calls').innerHTML !== '', 5000);
   const clickD = (dataset: any) => E('lv-body').onclick({ target: { closest: () => ({ dataset, disabled: false }) } });
-  const repaint = async (n: any) => { await until(() => sharedCalls(n), 3000); cbs.dyn.forEach((f: any) => f(plain(sent.dyn))); }; // the race shares it, and the pages get the message
+  const repaint = async (n: number) => { await until(() => sharedCalls(n), 3000); cbs.dyn.forEach((f: any) => f(plain(sent.dyn))); }; // the race shares it, and the pages get the message
   say('the Director page has a Calls panel with a Call button per lane', E('lv-body').innerHTML.includes('id="dir-calls"') && E('lv-body').innerHTML.includes('Call lane 1') && E('lv-body').innerHTML.includes('Call lane 2') && E('dir-calls').innerHTML.includes('No calls waiting'));
   const n0 = cmds.length; clickD({ cmd: 'call', lane: '1' }); await repaint(1);
   say('a Call button on the Director page reaches the race: yellow flag and a call for lane 2', cmds.length === n0 + 1 && cmds[n0].type === 'call' && cmds[n0].lane === 1 && eng().flag === 'yellow' && openCalls() === '1');
@@ -1150,14 +1150,14 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('the Director page has an Adjust folder between the Calls and the Penalties', page.indexOf('<h3>Calls</h3>') > 0 && page.indexOf('<h3>Calls</h3>') < page.indexOf('data-dirf="adjust"') && page.indexOf('data-dirf="adjust"') < page.indexOf('data-dirf="penalties"') && page.includes('id="dir-adj"'));
     say('...it has a button for every lane, the five pads in the order penalty points, damage points, time, laps, championship points, and Undo', ['data-adj-lane="0"', 'data-adj-lane="1"'].every(x => box.includes(x)) && ['points', 'damage', 'time', 'laps', 'champ'].map(g => box.indexOf(`data-pad="${g}"`)).every((x, i, a) => x > 0 && (i === 0 || x > a[i - 1])) && box.includes('data-adj-undo') && box.includes('data-adj-layout="h"') && box.includes('pad-h'));
     const mkb = (dataset: any, extra: any = {}) => ({ dataset, disabled: false, ...extra });
-    const laneB = [0, 1].map(l => mkb({ adjLane: String(l) }, { setAttribute(k: any, v: any) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
-    const padB = (id: any) => [mkb({ sign: '1' }), mkb({ sign: '-1' })].map(b => Object.assign(b, { id }));
+    const laneB = [0, 1].map(l => mkb({ adjLane: String(l) }, { setAttribute(k: string, v: string) { this[k] = v; }, querySelector: () => ({ textContent: '' }) }));
+    const padB = (id: string) => [mkb({ sign: '1' }), mkb({ sign: '-1' })].map(b => Object.assign(b, { id }));
     const pads = ['points', 'damage', 'time', 'laps', 'champ'].map(id => ({ dataset: { pad: id }, hidden: false, btns: padB(id), querySelectorAll() { return this.btns; } }));
-    const undoB = mkb({}), layB = ['h', 'v'].map(v => mkb({ adjLayout: v }, { setAttribute(k: any, x: any) { this[k] = x; } }));
-    E('dir-adj').querySelectorAll = (sel: any) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : sel === '[data-adj-layout]' ? layB : []);
-    const clickA = (sel: any, dataset: any, extra: any = {}) => E('lv-body').onclick({ target: { closest: (s: any) => (s === sel ? { dataset, disabled: false, ...extra } : null) } });
+    const undoB = mkb({}), layB = ['h', 'v'].map(v => mkb({ adjLayout: v }, { setAttribute(k: string, x: string) { this[k] = x; } }));
+    E('dir-adj').querySelectorAll = (sel: string) => (sel === '[data-adj-lane]' ? laneB : sel === '.pad' ? pads : sel === '[data-adj-undo]' ? [undoB] : sel === '[data-adj-layout]' ? layB : []);
+    const clickA = (sel: string, dataset: any, extra: any = {}) => E('lv-body').onclick({ target: { closest: (s: string) => (s === sel ? { dataset, disabled: false, ...extra } : null) } });
     const again = async (cond: any) => { await until(cond, 3000); cbs.dyn.forEach((f: any) => f(plain(sent.dyn))); };
-    const sentCar = (i: any) => run(`__sent.dyn.cars[${i}]`);
+    const sentCar = (i: number) => run(`__sent.dyn.cars[${i}]`);
     cbs.dyn.forEach((f: any) => f(plain(sent.dyn)));
     say('the Adjust folder has the normal colours of the theme, not the accent (plain)', page.includes('<details class="dbfolder dirfolder dir-plain" data-dirf="adjust"'));
     say('no lane picked yet: the page says so, every pad is switched off, and Undo too', E('adj-who').textContent.includes('Choose a lane') && pads.every(p => p.btns.every(b => b.disabled)) && undoB.disabled === true && E('adj-last').textContent === 'Nothing adjusted yet.');
@@ -1236,10 +1236,10 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   await openRace({ name: 'Rev', sessionType: 'race', laps: 3, endRule: 'all', layout: '', penaltySystem: 'p2', pitHold: 0.05, padLaps: '6, 3, 3', padSeconds: '2.5' }, store.tracks[0], rows(1, 2)); // (1.20.0: this race setup has pad values of its own for the laps and the time)
   key(' '); await until(() => phase() === 'running'); await wait(60);
   const host3 = document.createElement('div'); await run('LiveView.mount')(host3, {}); run('LiveView.go')('director');
-  const click2 = (cmd: any, lane: any, n: any, type?: any) => E('lv-body').onclick({ target: { closest: () => ({ dataset: { cmd, lane, n, type }, disabled: false }) } });
+  const click2 = (cmd: string, lane: string, n?: string, type?: string) => E('lv-body').onclick({ target: { closest: () => ({ dataset: { cmd, lane, n, type }, disabled: false }) } });
   for (let k = 0; k < 4; k++) click2('penalty', '0', '1');
   click2('assign', '0', undefined, '0');
-  { const has = (id: any, g: any, v: any) => E(id).innerHTML.includes(`data-pad-do="${g}" data-sign="1" data-v="${v}"`);
+  { const has = (id: string, g: string, v: number) => E(id).innerHTML.includes(`data-pad-do="${g}" data-sign="1" data-v="${v}"`);
     say('main-screen pads use App Settings and ignore retired setup overrides', has('adjpanel','laps',1) && has('adjpanel','laps',2) && !has('adjpanel','laps',6) && has('adjpanel','time',5) && has('adjpanel','time',30) && has('adjpanel','points',5));
     say('the remote Race Director uses the same App Settings pads', has('dir-adj','laps',1) && has('dir-adj','laps',2) && !has('dir-adj','laps',6) && has('dir-adj','time',5) && has('dir-adj','time',30) && has('dir-adj','points',5)); }
   say('Race Director: a Drivethrough costs 3 points and is pending', run('live.engine().cars[0].points') === 1 && run('live.engine().cars[0].pending.length') === 1);
@@ -1257,7 +1257,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   say('the review has the winner\'s cup in front of the winner (once)', (E('review').innerHTML.match(/<svg class="trophy"/g) || []).length === 1 && E('review').innerHTML.includes('rfinish-card winner'));
   await until(() => sent.dyn && sent.dyn.phase === 'review'); await wait(150); cbs.dyn.forEach((f: any) => f(plain(sent.dyn)));
   say('the Director page shows the review too', E('dir-review').innerHTML.includes('Finalize race results'));
-  const rv = (op: any, o: any = {}) => E('review').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
+  const rv = (op: string, o: any = {}) => E('review').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
   rv('laps', { car: '1' }); say('laps can be opened', E('review').innerHTML.includes('Mark invalid'));
   rv('deltry', { car: '1', lap: '0' }); say('deleting a lap asks how', E('review').innerHTML.includes('From the records only') && E('review').innerHTML.includes('From the race too'));
   rv('removelap', { car: '1', lap: '0', recalc: '0' }); say('...removed from the records only: still 3 laps in the race', run('live.engine().cars[1].laps.length') === 3 && run('live.engine().cars[1].removed.join()') === '0');
@@ -1306,7 +1306,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     key(' '); await until(() => phase() === 'running');
     for (let k = 0; k < 14 && phase() === 'running'; k++) { await wait(60); key('1'); key('2'); }
     await until(() => phase() === 'review');
-    const rvh = (op: any, o: any = {}) => E('review').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
+    const rvh = (op: string, o: any = {}) => E('review').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
     say('a heat decided on points: the review shows the championship points of the places (10 and 8)', phase() === 'review' && E('review').innerHTML.includes('<span>Points</span><b>10</b>') && E('review').innerHTML.includes('<span>Points</span><b>8</b>'));
     const second = run('live.engine().standings()[1].index'), nm = run(`live.engine().cars[${second}].driverName`);
     rvh('adjopen', { car: String(second) });
@@ -1323,7 +1323,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     while (phase() !== 'finished' && hn++ < 6) { key(' '); await until(() => ['between', 'finished'].includes(phase())); }
     const sess = saved[0] && saved[0][0], row1 = sess && sess.heatResults[0].rows.find((r: any) => r.driverName === nm), tot = sess && sess.standings.find((x: any) => x.driverName === nm);
     say('Finalize of the heat carries it into the heat result: the points of the place plus 5, the time plus 5 s, with the adjustment in the row', !!row1 && row1.adjPoints === 5 && row1.adjMs === 5000 && row1.points === 13 && sess.heatResults[0].rows.filter((r: any) => r.adjPoints !== undefined).length === 1);
-    say('...and into the overall result: 5 more points in the total and the adjustment in its row, the sum of all points is 54 + 5', !!tot && tot.adjPoints === 5 && tot.adjMs === 5000 && sess.standings.reduce((t: any, x: any) => t + x.points, 0) === 59 && sess.standings.filter((x: any) => x.adjPoints !== undefined).length === 1);
+    say('...and into the overall result: 5 more points in the total and the adjustment in its row, the sum of all points is 54 + 5', !!tot && tot.adjPoints === 5 && tot.adjMs === 5000 && sess.standings.reduce((t: number, x: any) => t + x.points, 0) === 59 && sess.standings.filter((x: any) => x.adjPoints !== undefined).length === 1);
     run('state.autoFinalize = true');
   }
 
@@ -1331,9 +1331,9 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   {
     saved.length = 0; run('state.autoFinalize = false'); els.sim.checked = false;
     await openRace({ name: 'Mid', sessionType: 'race', laps: 3, endRule: 'all', layout: '' }, store.tracks[0], rows(1, 2));
-    const E2 = () => run('live.engine()'), lr = (op: any, o: any = {}) => E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
-    const cmd = (c: any) => run('live.reviewCommand')(c), best = (id: any) => run(`live.bestBy.get('${id}')`);
-    const wanted = (c: any) => { const g = c.laps.filter((_t: any, n: any) => !c.bad[n] && !c.invalid.includes(n) && !c.removed.includes(n)); return g.length ? Math.min(...g) : undefined; };
+    const E2 = () => run('live.engine()'), lr = (op: string, o: any = {}) => E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
+    const cmd = (c: any) => run('live.reviewCommand')(c), best = (id: string) => run(`live.bestBy.get('${id}')`);
+    const wanted = (c: SF.Car) => { const g = c.laps.filter((_t: number, n: number) => !c.bad[n] && !c.invalid.includes(n) && !c.removed.includes(n)); return g.length ? Math.min(...g) : undefined; };
     say('before the start there is nothing to review: no button, no panel', E('lapsbtn').hidden === true && E('lapreview').hidden === true);
     key(' '); await until(() => phase() === 'running'); await wait(60);
     for (let k = 0; k < 20 && E2().cars[0].laps.length < 2; k++) { await wait(60); key('1'); key('2'); }
@@ -1368,9 +1368,9 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     cmd({ op: 'removelap', car: 1, lap: 0, recalc: false });
     say('...but it can be taken out of the records', E2().cars[1].removed.join() === '0' && E2().cars[1].laps.length === nDone && best('d2') === wanted(E2().cars[1]));
     cmd({ op: 'invalid', car: 1, lap: 1, on: true });
-    const s0 = JSON.stringify(E2().cars.map((c: any) => [c.laps, c.invalid, c.removed, c.points, c.dq, c.extraMs]));
+    const s0 = JSON.stringify(E2().cars.map((c: SF.Car) => [c.laps, c.invalid, c.removed, c.points, c.dq, c.extraMs]));
     [{ op: 'nullify', car: 0, lap: 0 }, { op: 'dq', car: 0, lap: 0 }, { op: 'forgive', car: 0, lap: 0, k: 0 }, { op: 'addtime', car: 0, lap: 0, ms: 5000 }, { op: 'restorepoints', car: 0, lap: 0 }, { op: 'finalize' }, { op: 'discard' }, { op: 'invalid', car: '0', lap: 0, on: true }, { op: 'invalid', car: 5, lap: 0, on: true }, { op: 'invalid', car: 0, lap: 50, on: true }, { op: 'removelap', car: 0, lap: -1 }, {}, null, 'x'].forEach(c => cmd(c));
-    say('during the race only lap corrections work: penalties, Finalize and Delete all data are for the review after the race', JSON.stringify(E2().cars.map((c: any) => [c.laps, c.invalid, c.removed, c.points, c.dq, c.extraMs])) === s0 && phase() === 'running');
+    say('during the race only lap corrections work: penalties, Finalize and Delete all data are for the review after the race', JSON.stringify(E2().cars.map((c: SF.Car) => [c.laps, c.invalid, c.removed, c.points, c.dq, c.extraMs])) === s0 && phase() === 'running');
     // the Race Director page
     const host4 = document.createElement('div'); await run('LiveView.mount')(host4, {}); run('LiveView.go')('director'); await wait(150); cbs.dyn.forEach((f: any) => f(plain(sent.dyn)));
     say('the Race Director page has the Review laps box while the race runs', E('dir-lapsbox').hidden === false && E('dir-laps').innerHTML.includes('Review laps') && E('dir-laps').innerHTML.includes('Alex'));
@@ -1386,7 +1386,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     for (let k = 0; k < 40 && phase() === 'running'; k++) { await wait(60); key('1'); }
     await until(() => phase() === 'review');
     say('after the race the panel is gone and the end review has the corrections made during the race', phase() === 'review' && E('lapsbtn').hidden === true && E('lapreview').hidden === true && E('review').innerHTML.includes('Finalize race results'));
-    rv2 = (op: any, o: any = {}) => E('review').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
+    rv2 = (op: string, o: any = {}) => E('review').onclick({ target: { closest: () => ({ dataset: { rv: op, ...o } }) } });
     const bestNow = best('d2'); rv2('invalid', { car: '1', lap: '2', on: '1' });
     say('a correction in the review after the race works out the best laps again', E2().cars[1].invalid.includes(2) && best('d2') === wanted(E2().cars[1]) && (best('d2') !== bestNow || E2().cars[1].laps[2] > bestNow));
     rv2('finalize'); await wait(200);
@@ -1417,7 +1417,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   run('state.autoFinalize = true');
 
   // ---------- audio: announcements while racing ----------
-  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
+  const spoken: any[] = []; ctx.Sound.state.backend = { speak: (t: string, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} };
   store.audiosets = [{ id: 'AU1', name: 'Test', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: { prerace: { on: true, lines: [{ text: 'Ready now', file: '' }] }, lightsout: { on: true, lines: [{ text: 'Away we go', file: '' }] }, yellowflag: { on: true, lines: [{ text: 'Yellow out', file: '' }] }, redflag: { on: false, lines: [{ text: 'Red out', file: '' }] } } }];
   run('state.rand = () => 0');
   await openRace({ name: 'AU', sessionType: 'practice', layout: 'C1', lightsMin: 0, lightsMax: 0, audioSet: 'AU1' }, store.tracks[0], rows(1, 2));
@@ -1432,11 +1432,11 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- the pre-race call: said when Start is pressed; the lights wait until it has been said ----------
   {
-    const holds: any[] = []; ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); holds.push(done); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); holds.push(done); }, stop: () => { holds.length = 0; } };
+    const holds: any[] = []; ctx.Sound.state.backend = { speak: (t: string, _o: any, done: any) => { spoken.push(t); holds.push(done); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); holds.push(done); }, stop: () => { holds.length = 0; } };
     const mkSet = (pre: any, over: any = {}) => ({ id: 'AU2', name: 'Pre', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: { prerace: pre }, ...over });
     const call = { on: true, lines: [{ text: 'Get ready now', file: '' }] };
     const said = () => spoken.filter(t => t.startsWith('Get ready') || t.startsWith('Drivers, get ready')).length; // (the countdown numbers are said too)
-    const open = (name: any, set: any) => { ctx.Sound.stop(); holds.length = 0; spoken.length = 0; store.audiosets = [set]; return openRace({ name, sessionType: 'practice', layout: 'C1', lightsMin: 0, lightsMax: 0, audioSet: 'AU2' }, store.tracks[0], rows(1, 2)); };
+    const open = (name: string, set: any) => { ctx.Sound.stop(); holds.length = 0; spoken.length = 0; store.audiosets = [set]; return openRace({ name, sessionType: 'practice', layout: 'C1', lightsMin: 0, lightsMax: 0, audioSet: 'AU2' }, store.tracks[0], rows(1, 2)); };
     const keepLayouts = store.layouts; store.layouts = [{ id: 'C1', name: 'C', ratioW: 16, ratioH: 9, widgets: [WB('lights', null), WB('flag', null), WB('start', null)] }]; // (this screen has a Start widget of its own)
     run('state.rand = () => 0');
     await open('PR1', mkSet(call));
@@ -1446,7 +1446,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('...and on this screen the Start widget is greyed out too', node('start').val.disabled === true);
     say('...a viewer rebuilt from what is shared knows it too, and the Start widget is off', run(`(() => { const V = LiveShare.viewer(); V.feedStatic(__sent.stat); V.feedDynamic(__sent.dyn, performance.now()); const S = V.shared(performance.now()); return S.calling === true && Timing.content({ type: 'start' }, S).disabled === true; })()`));
     { const hostD = document.createElement('div'); await run('LiveView.mount')(hostD, {}); run('LiveView.go')('director'); await wait(80);
-      const btn = { disabled: false, textContent: '', setAttribute() {} }, keepQ = E('lv-body').querySelectorAll; E('lv-body').querySelectorAll = (sel: any) => (sel === '[data-cmd="start"]' ? [btn] : []);
+      const btn = { disabled: false, textContent: '', setAttribute() {} }, keepQ = E('lv-body').querySelectorAll; E('lv-body').querySelectorAll = (sel: string) => (sel === '[data-cmd="start"]' ? [btn] : []);
       cbs.dyn.forEach((f: any) => f(plain(sent.dyn))); const whileCalling = btn.disabled; cbs.dyn.forEach((f: any) => f({ ...plain(sent.dyn), calling: false })); const after = btn.disabled; cbs.dyn.forEach((f: any) => f({ ...plain(sent.dyn), calling: true, phase: 'running' })); const running = btn.disabled;
       E('lv-body').querySelectorAll = keepQ;
       say('the Race Director page greys out its Start button while the call is said, and not otherwise', whileCalling === true && after === false && running === true); }
@@ -1490,7 +1490,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     ctx.Sound.state.backend = { speak: () => { throw new Error('no voice'); }, file: () => { throw new Error('no file'); }, stop: () => {} };
     await open('PR12', mkSet(call)); key(' '); await until(() => phase() === 'running', 3000);
     say('a sound that breaks does not hold up the start', phase() === 'running' && run('live.calling') === false); key('s'); await wait(60);
-    ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: any, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} }; // (as before this block)
+    ctx.Sound.stop(); ctx.Sound.state.backend = { speak: (t: string, _o: any, done: any) => { spoken.push(t); done(); }, file: (_u: any, _o: any, done: any) => { spoken.push('file'); done(); }, stop: () => {} }; // (as before this block)
     store.audiosets = [{ id: 'AU1', name: 'Test', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: { prerace: { on: true, lines: [{ text: 'Ready now', file: '' }] }, lightsout: { on: true, lines: [{ text: 'Away we go', file: '' }] }, yellowflag: { on: true, lines: [{ text: 'Yellow out', file: '' }] }, redflag: { on: false, lines: [{ text: 'Red out', file: '' }] } } }];
     store.layouts = keepLayouts; run('state.rand = null');
   }
@@ -1504,8 +1504,8 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     await openRace({ name: 'TG', sessionType: 'race', laps: 5, endRule: 'all', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AU3' }, store.tracks[0], rows(1, 2));
     E('sim').checked = true; key(' '); await until(() => phase() === 'finished', 30000);
     const m = marks(), tn = store.tracks[0].name;
-    say('a race by laps says the laps to go of the audio set (3 and 2), once each, in order, between the pre-race call (with the track) and the last lap', m[0] === `MARK ready at ${tn}` && m.indexOf('MARK 3 laps to go') === 1 && m.indexOf('MARK 2 laps to go') === 2 && m.filter((t: any) => t.includes('to go')).length === 2 && m.indexOf('MARK last lap') > 2, m.join(' | '));
-    say('...and the call for another driver on the last lap is a call of its own (it is said when the set has it)', m.filter((t: any) => t === 'MARK other last lap').length <= 1);
+    say('a race by laps says the laps to go of the audio set (3 and 2), once each, in order, between the pre-race call (with the track) and the last lap', m[0] === `MARK ready at ${tn}` && m.indexOf('MARK 3 laps to go') === 1 && m.indexOf('MARK 2 laps to go') === 2 && m.filter((t: string) => t.includes('to go')).length === 2 && m.indexOf('MARK last lap') > 2, m.join(' | '));
+    say('...and the call for another driver on the last lap is a call of its own (it is said when the set has it)', m.filter((t: string) => t === 'MARK other last lap').length <= 1);
     // a set that has no laps to go setting uses 3 (and a minute); an empty one says none
     ctx.Sound.stop(); spoken.length = 0; store.audiosets = [mkSet({ lapstogo: 'MARK {left} to go' })];
     await openRace({ name: 'TG2', sessionType: 'race', laps: 6, endRule: 'all', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AU3' }, store.tracks[0], rows(1, 2));
@@ -1519,7 +1519,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     ctx.Sound.stop(); spoken.length = 0; store.audiosets = [mkSet({ closing: 'MARK closing {driver}' }, { closeGap: 30 })];
     await openRace({ name: 'CG', sessionType: 'race', laps: 5, endRule: 'all', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AU3' }, store.tracks[0], rows(1, 2));
     E('sim').checked = true; key(' '); await until(() => phase() === 'finished', 30000);
-    say('a wide gap in the audio set (30 s) has the closing-in call said on the race screen', marks().length >= 1 && marks().every((t: any) => t.startsWith('MARK closing ')), marks().join(' | '));
+    say('a wide gap in the audio set (30 s) has the closing-in call said on the race screen', marks().length >= 1 && marks().every((t: string) => t.startsWith('MARK closing ')), marks().join(' | '));
     // a heat-based race: the heat in the pre-race call, the end of every heat but the last, the next heat while waiting, and the finish at the end
     ctx.Sound.stop(); spoken.length = 0;
     store.audiosets = [mkSet({ prerace: 'MARK heat {heat} of {heats}', nextheat: 'MARK next {heat}', heatend: 'MARK heat {heat} over', finished: 'MARK all over' })];
@@ -1587,10 +1587,10 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- 0.89.0: conditions of a sentence and the wait of a call, on the race screen ----------
   {
-    const line = (text: any, only?: any) => (only ? { text, file: '', only } : { text, file: '' });
+    const line = (text: string, only?: any) => (only ? { text, file: '', only } : { text, file: '' });
     const mkSet = (calls: any) => ({ id: 'AU5', name: 'Conditions', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: Object.fromEntries(Object.entries<any>(calls).map(([id, c]) => [id, { on: true, ...c }])) });
     const marks = () => spoken.filter(t => t.startsWith('MARK')), keepSets = store.audiosets;
-    const lapRace = async (name: any) => { await openRace({ name, sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AU5' }, store.tracks[0], rows(1, 2)); key(' '); await until(() => phase() === 'running', 3000); await wait(60); key('1'); await wait(40); key('2'); await wait(200); key('s'); await wait(60); };
+    const lapRace = async (name: string) => { await openRace({ name, sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AU5' }, store.tracks[0], rows(1, 2)); key(' '); await until(() => phase() === 'running', 3000); await wait(60); key('1'); await wait(40); key('2'); await wait(200); key('s'); await wait(60); };
     ctx.Sound.stop(); run('state.rand = () => 0'); spoken.length = 0;
     store.audiosets = [mkSet({ firstlap: { lines: [line('MARK for Alex {driver}', { driver: 'd1' })] } })];
     await lapRace('CD1');
@@ -1613,7 +1613,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
   }
 
   // ---------- Trackmate: sensors count laps, Trackcall flags the race ----------
-  const feed = (str: any) => run(`Trackmate.link.feed(Array.from(${JSON.stringify(str)}, c => c.charCodeAt(0)))`);
+  const feed = (str: string) => run(`Trackmate.link.feed(Array.from(${JSON.stringify(str)}, c => c.charCodeAt(0)))`);
   const quiet = () => feed('200\n\r200\n\r200\n\r');
   run('Trackmate.link.setConnected(false)');
   await openRace({ name: 'TM', sessionType: 'practice', layout: 'C1', lightsMin: 0, lightsMax: 0 }, store.tracks[0], rows(1, 2));
@@ -1707,7 +1707,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- the fullscreen widget view of the race screen ----------
   await openRace({ name: 'Fullscreen', sessionType: 'practice', layout: '' }, store.tracks[0], rows(1, 2));
-  { const emit = (k: any, o = {}) => [...keyListeners].forEach((f: any) => f({ key: k, target: { matches: () => false }, preventDefault() {}, ...o })), btn = () => E('fsbtn'), clickBtn = () => btn().onclick({ currentTarget: { blur() {} } });
+  { const emit = (k: string, o = {}) => [...keyListeners].forEach((f: any) => f({ key: k, target: { matches: () => false }, preventDefault() {}, ...o })), btn = () => E('fsbtn'), clickBtn = () => btn().onclick({ currentTarget: { blur() {} } });
     const k0 = keyListeners.size; say('the race screen listens for two things: the race keys and F (and nothing else)', k0 === 2);
     const opened = () => !!run('live.fsView');
     say('the race screen has a Full screen widgets button in the bar under the page, and the hint says F opens the view and Esc closes it', E('racehost').innerHTML.includes('id="fsbtn"') && E('racehost').innerHTML.includes('>Full screen widgets</button>') && /F shows the widgets full screen \(Esc closes it\)/.test(E('racehost').innerHTML));
@@ -1753,7 +1753,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     say('the next lap, a full lap under yellow and much faster than 15 seconds, is called out with the driver, the time and the target, and the penalty point after it', marks().length === 2 && /^MARK fast Alex \d+\.\d\d 15 seconds$/.test(marks()[0]) && marks()[1] === 'MARK pen Alex 1', marks().join(' | '));
     say('...the driver has the point, and the lap is marked in the race', E2().cars[0].points === 1 && E2().cars[0].yellowFast.join() === '1' && E2().cars[1].points === 0);
     E('lapsbtn').onclick({}); E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: 'laps', car: '0' } }) } });
-    say('the lap review shows the mark on that lap, and only on that lap', E('lapreview').innerHTML.split('class="rx-row').slice(1).filter((x: any) => x.includes('rx-tag-flag">Faster than the Safety Car')).length === 1);
+    say('the lap review shows the mark on that lap, and only on that lap', E('lapreview').innerHTML.split('class="rx-row').slice(1).filter((x: string) => x.includes('rx-tag-flag">Faster than the Safety Car')).length === 1);
     key('s'); await wait(60); ctx.Sound.stop(); spoken.length = 0;
     // a race without a target: only the yellow flag call
     await openRace({ name: 'YT0', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AUY', penaltySystem: 'py' }, store.tracks[0], rows(1, 2));
@@ -1770,7 +1770,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
 
   // ---------- 1.1.0: the race keeps running while another tab is shown ----------
   { const parked: any[] = [], tabs = () => run("tabsNow().map(t => t[0]).join()"), shown = () => (parked.length ? parked[parked.length - 1][1] === false : null);
-    E('racehost').classList = { toggle: (c: any, on: any) => parked.push([c, on]), add() {}, remove() {} };
+    E('racehost').classList = { toggle: (c: string, on: boolean) => parked.push([c, on]), add() {}, remove() {} };
     run('if (live && live.leave) live.leave()'); const k0 = keyListeners.size; // (the keys of the race that was left over from above are taken off first)
     // a race that has not started: it has its tab while it is open, and leaving it closes it as it always did
     await openRace({ name: 'Away0', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0 }, store.tracks[0], rows(1, 2));
@@ -1781,7 +1781,7 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     // a race that is on
     await openRace({ name: 'Away', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0 }, store.tracks[0], rows(1, 2));
     key(' '); await until(() => phase() === 'running', 3000); await wait(60);
-    const laps = (lane: any) => run(`live.engine().cars[${lane}].laps.length`), canvasHtml = E('racehost').innerHTML;
+    const laps = (lane: number) => run(`live.engine().cars[${lane}].laps.length`), canvasHtml = E('racehost').innerHTML;
     say('the Back button is off while the race runs', E('back').disabled === true);
     run("state.tab = 'home'"); await run('render()');
     say('another tab is shown while the race runs: the race goes on, its page is kept and parked, and the Race tab is there', phase() === 'running' && run('live.alive') === true && E('racehost').innerHTML === canvasHtml && shown() === false && E('view').hidden === false && tabs().includes('rules,race,live') && run('raceTabTitle()').includes('running'));
@@ -1834,8 +1834,8 @@ const openRace = async (setup: any, track: any, r: any) => { setup = { restartAf
     await openRace({ name: 'Fuel', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, fuel: 'on', fuelTank: 3, fuelPerLap: 1, fuelRate: 100, fuelEmpty: 'retire', pitHold: 0.05 }, store.tracks[0], rows(1, 2));
     E('sim').checked = true; key(' '); await until(() => phase() === 'running');
     const en = () => run('live.engine()');
-    await until(() => en().cars.some((c: any) => c.blockAt !== null), 15000);
-    const idx = en().cars.findIndex((c: any) => c.blockAt !== null);
+    await until(() => en().cars.some((c: SF.Car) => c.blockAt !== null), 15000);
+    const idx = en().cars.findIndex((c: SF.Car) => c.blockAt !== null);
     key(' '); await wait(150); key(' ');
     await until(() => en().cars[idx].blockAt === null, 6000);
     say('a simulated car in the pit during a pause drives off after the resume (it used to stay there and run out of fuel)', idx >= 0 && en().cars[idx].blockAt === null && !en().cars[idx].retired);

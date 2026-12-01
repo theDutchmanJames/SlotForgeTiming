@@ -66,11 +66,11 @@ test('a red flag raised while the race is already paused still invalidates the i
   r.cross(0, 5000); r.cross(1, 5100);
   r.pause(6000); r.setFlag('red', 7000);
   assert.equal(r.flag, 'red'); assert.equal(r.status, 'paused');
-  assert.equal(r.events.filter((e: any) => e.type === 'redlap').length, 2); assert.deepEqual(r.cars.map((c: any) => c.extraMs), [10000, 10000]);
+  assert.equal(r.events.filter((e: SF.RaceEvent) => e.type === 'redlap').length, 2); assert.deepEqual(r.cars.map((c: SF.Car) => c.extraMs), [10000, 10000]);
   r.setFlag('red', 20000); assert.equal(r.status, 'running'); r.cross(0, 24000);
   assert.deepEqual(r.cars[0].invalid, [1]); assert.deepEqual(r.cars[0].redLaps, [1]);
   const direct = E.createRace({ type: 'race', laps: 50, entries: entries(2), redFlagSeconds: 10 }); direct.start(0); direct.cross(0, 5000); direct.cross(1, 5100); direct.setFlag('red', 7000);
-  assert.deepEqual(direct.cars.map((c: any) => c.extraMs), r.cars.map((c: any) => c.extraMs)); // (the same as a red flag while running)
+  assert.deepEqual(direct.cars.map((c: SF.Car) => c.extraMs), r.cars.map((c: SF.Car) => c.extraMs)); // (the same as a red flag while running)
 });
 
 const ladder = E.penaltyConfig({ dqUnserved: 'on', rules: [{ from: 2, time: 0, laps: 0, pit: 5 }] });

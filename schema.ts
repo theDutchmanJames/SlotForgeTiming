@@ -350,7 +350,7 @@ module.exports = {
         label: 'Tyre choice (for the Weather System)',
         type: 'select',
         default: Wx.DEFAULT_TYRE,
-        options: Wx.TYRES.map((t: any) => [t.code, `${t.name} (${t.code})`]),
+        options: Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]),
         hint: 'The tyre this car races on (when the track is dry, in a race with a Weather System). There a pit stop changes it to Wet (or Intermediate) when it rains, and back to this one when the track is dry again. The Race Director can give a car another tyre during any race (in the Tyre Change folder), for that race only or here too.'
       },
       {

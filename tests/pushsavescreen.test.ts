@@ -24,7 +24,7 @@ const api = { liveStatic: (s: any) => { sent.stat = JSON.parse(JSON.stringify(st
   liveGet: async () => JSON.parse(JSON.stringify({ stat: sent.stat, dyn: sent.dyn })), onLive: (f: any) => { cbs.dyn.push(f); return () => {}; }, onLiveStatic: (f: any) => { cbs.stat.push(f); return () => {}; }, liveOpen: async () => ({ second: true }), liveCommand: (c: any) => { cmds.push(c); cbs.cmd.forEach((f: any) => f(JSON.parse(JSON.stringify(c)))); }, onCommand: (f: any) => { cbs.cmd.push(f); return () => { cbs.cmd = cbs.cmd.filter((x: any) => x !== f); }; },
   schema: async () => schema, getSettings: async () => ({ theme: 'dark', rules: 'Be kind. No bumping.' }), setSettings: async (p: any) => ({ ...(ctx.__ready ? vm.runInContext('state.settings', ctx) : {}), ...p }), dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])), customFields: async () => [], linkedLaps: async () => 0,
-  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: any, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
+  saveSession: async (s: any, l: any) => { saved.push([s, l]); }, add: async (e: string, rec: any) => { added.push([e, rec]); return {}; }, update: async (e: string, id: any, rec: any) => { updated.push([e, id, rec]); return {}; }, remove: async () => {} };
 // the app reports a screen that could not be drawn with console.error: that is a failed test (unless the test expects it)
 const appConsole = { ...console, expected: false, seen: 0, error: (...a: any[]) => { if (appConsole.expected) { appConsole.seen++; return; } console.log('FAIL the app reported an error: ' + a.map(x => (x && x.stack) || x).join(' ').slice(0, 300)); fails++; } };
 // the real app passes everything through Electron's structured clone, which refuses a function ("An object could not be cloned"): every call of the app interface is checked the same way here
@@ -130,7 +130,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   { await openRace(setupPs, store.tracks[0], rows(3, 1)); await wait(30);
     say('...a driver whose only lap on this track is from a time token session has no record (that lap is not a record), and the other driver still has his', !eng().cars[0].psRec && eng().psRef(eng().cars[0]).src === '' && eng().cars[1].psRec > 0); }
   { const off = { ...setupPs, pushSave: '' }; await openRace(off, store.tracks[0], rows(1, 2)); await wait(30);
-    say('a race setup with no push and save system has none: nothing in the engine, no records brought in, no folder panel', eng().pushSave === null && eng().cars.every((c: any) => !c.psRec) && !run('live.psPanel'));
+    say('a race setup with no push and save system has none: nothing in the engine, no records brought in, no folder panel', eng().pushSave === null && eng().cars.every((c: SF.Car) => !c.psRec) && !run('live.psPanel'));
     for (const t of ['practice', 'qualifying', 'timed', 'heats']) { await openRace({ ...setupPs, sessionType: t, duration: 5, heats: 2 }, store.tracks[0], rows(1, 2)); await wait(20);
       say(`...a ${t} has the system when the setup says so`, eng() && eng().pushSave !== null && eng().pushSave.normal === 3); }
     await openRace({ ...setupPs, pushSave: 'ps-deleted' }, store.tracks[0], rows(1, 2)); await wait(30);
@@ -142,7 +142,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
   { const E_ = vm.runInContext('RaceEngine', ctx), T_ = vm.runInContext('TyreWear', ctx), P = vm.runInContext('PushSavePanel', ctx);
     const entries = [0, 1].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'Alex' + i, carName: 'x', tyre: 'S', psRec: 10000 }));
     const r = E_.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries, fuel: { on: true, tank: 100, perLap: 2, rate: 10, target: 0, extra: 0, saving: 0, empty: 'retire', pitHold: 2000 }, tyrewear: T_.clean({}), pushsave: PS().clean({}) });
-    r.start(0); r.cars.forEach((c: any) => { c.started = true; }); let t = 0; [10000, 10000, 10040].forEach(ms => { t += ms; r.cross(0, t); });
+    r.start(0); r.cars.forEach((c: SF.Car) => { c.started = true; }); let t = 0; [10000, 10000, 10040].forEach(ms => { t += ms; r.cross(0, t); });
     const x = P.rowTexts(r, r.cars[0], r.pushSave), z = P.rowTexts(r, r.cars[1], r.pushSave);
     say('the row of a driver who pushes: PUSH, +0.4% over the reference, the last lap, the reference lap (record), the numbers and the litres a lap now and usually, and how long it lasts', x.pill === 'PUSH' && x.kind === 'push' && x.pct === '+0.4% over the reference' && x.last === '10.040' && x.ref === '10.000 (record)' && x.tmult === '×1.35' && x.fmult === '×1.22'
       && /^6\.1% a lap \(usual 4\.5%\)$/.test(x.tnow) && /^2\.\d L a lap \(usual 1\.9 L\)$/.test(x.fnow) && /^Tyres 1\d laps? · Fuel \d+ laps$/.test(x.tlaps) && x.who === 'Alex0');
@@ -153,7 +153,7 @@ const openRace = async (setup: any, track: any, r: any, extra: any = {}) => { se
       say('...one lap left is "1 lap", not "1 laps"', P.rowTexts(fake, { driverName: 'A', laps: [] }, PS().clean({})).tlaps === 'Tyres 1 lap · Fuel 1 lap'); }
     const lh = P.lapsHtml(r.cars[0], r.pushSave);
     say('the lap by lap list: a row for every lap with the time, the pace, the pill and the numbers; laps that wore as usual say why', (lh.match(/<tr>/g) || []).length === 3 && lh.includes('<td>3</td><td>10.040</td><td>+0.4%</td><td><span class="pspill psk-push">PUSH</span></td><td>×1.35</td><td>×1.22</td>') && lh.includes('the effect has not started yet') && P.lapsHtml(r.cars[1], r.pushSave).includes('No laps yet.'));
-    say('...only the last ten laps are listed', (() => { const q = E_.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries, pushsave: PS().clean({}) }); q.start(0); q.cars.forEach((c: any) => { c.started = true; }); let u = 0; for (let n = 0; n < 15; n++) { u += 10000; q.cross(0, u); } const h = P.lapsHtml(q.cars[0], q.pushSave); return (h.match(/<tr>/g) || []).length === 10 && h.includes('<td>15</td>') && !h.includes('<td>5</td>'); })());
+    say('...only the last ten laps are listed', (() => { const q = E_.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries, pushsave: PS().clean({}) }); q.start(0); q.cars.forEach((c: SF.Car) => { c.started = true; }); let u = 0; for (let n = 0; n < 15; n++) { u += 10000; q.cross(0, u); } const h = P.lapsHtml(q.cars[0], q.pushSave); return (h.match(/<tr>/g) || []).length === 10 && h.includes('<td>15</td>') && !h.includes('<td>5</td>'); })());
     say('the rules line above the table', P.rulesLine(r.pushSave) === 'Push and Save: normal pace is the best lap +3%; tyres ×1.40 to ×0.70, fuel ×1.25 to ×0.80. The pace counts from lap 3.');
     // the panel itself, against a stand-in for the page
     const parts = {}; const part = () => ({ textContent: '', style: {}, dataset: {}, className: '', classList: { add() {}, remove() {} } });

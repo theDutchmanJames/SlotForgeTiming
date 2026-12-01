@@ -4,15 +4,16 @@
 const crypto = require('node:crypto');
 const { shape } = require('./paddock-rich-read'),
   schema = require('./paddock-rich-schema');
-const fail = (message: any) => {
+const fail = (message: string) => {
   throw Object.assign(Error(message), { code: 'RICH_MAPPING_REQUIRED' });
 };
-const num = (v: any) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const text = (v: any, n = 200) => (typeof v === 'string' ? [...v].slice(0, n).join('') : '');
-const identity = (v: any) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
-const stable = (kind: any, v: any) => kind + '-' + crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 48);
-const nullableId = (v: any) => (identity(v) ? v : null);
-const date = (v: any) => {
+const num = (v?: number) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const text = (v: string, n = 200) => (typeof v === 'string' ? [...v].slice(0, n).join('') : '');
+const identity = (v?: string) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
+const stable = (kind: string, v: string | (string | number)[] | string[]) =>
+  kind + '-' + crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 48);
+const nullableId = (v: string) => (identity(v) ? v : null);
+const date = (v?: string | number | null) => {
   const ms = typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? Date.parse(v) : NaN;
   const d = new Date(ms);
   return Number.isFinite(d.getTime()) && d.getUTCFullYear() >= 0 && d.getUTCFullYear() <= 9999 ? d.toISOString() : null;
@@ -21,7 +22,7 @@ const flag = (v: any) => (typeof v === 'boolean' ? v : Number.isInteger(v) && v 
 const status = (r: any) => (r.dq ? 'disqualified' : r.retired ? 'dnf' : num(r.laps) === null ? 'unknown' : r.laps > 0 ? 'finished' : 'dns');
 function effects(r: any) {
   const out: any[] = [],
-    add = (kind: any, value: any, reason: any) => {
+    add = (kind: string, value: number | null | undefined, reason: string) => {
       if (value == null || value === 0) return;
       if (num(value) === null) fail('A saved adjustment is not a finite number.');
       out.push({ kind, amount: value, reason: reason + '. Already included in classification; not measured laps or distance.' });
@@ -56,7 +57,7 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
       teams.set(r.teamId, { id: r.teamId, name: text(r.teamName) || r.teamId });
     }
   }
-  const unit = (r: any, scope: any) => {
+  const unit = (r: any, scope: string) => {
     if (['practice', 'qualifying'].includes(s.sessionType)) return 'ms';
     let basis = s.resultBy;
     if (scope === 'class') {
@@ -76,7 +77,7 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
     const state = status(r),
       u = unit(r, scope),
       score = ['practice', 'qualifying'].includes(s.sessionType) ? num(r.best) : num(r.score);
-    const dropped = Array.isArray(r.dropped) ? r.dropped.map((n: any) => heatIds.get(String(n))).filter(Boolean) : [];
+    const dropped = Array.isArray(r.dropped) ? r.dropped.map((n: number) => heatIds.get(String(n))).filter(Boolean) : [];
     const driven = (s.heatResults || []).filter(
       (h: any) => !h.final && h.rows?.some((x: any) => Number.isInteger(x.participant) && byIndex.get(x.participant) === p)
     );
@@ -96,8 +97,8 @@ function context(s: any, participants: any, heatIds: any, warnings: any) {
         entries.length &&
         entries.every((e: any) => num(e.resultEffects?.penaltyMs) !== null && num(e.resultEffects?.pluginMs) !== null)
       ) {
-        const penalty = entries.reduce((n: any, e: any) => n + e.resultEffects.penaltyMs, 0),
-          plugin = entries.reduce((n: any, e: any) => n + e.resultEffects.pluginMs, 0);
+        const penalty = entries.reduce((n: number, e: any) => n + e.resultEffects.penaltyMs, 0),
+          plugin = entries.reduce((n: number, e: any) => n + e.resultEffects.pluginMs, 0);
         effectRow = { ...r, penalty: r.penalty ?? penalty + plugin, pluginTimeMs: r.pluginTimeMs ?? plugin };
       }
     }
@@ -207,7 +208,7 @@ function validate(bundle: any, { checkBytes = true } = {}) {
     )
       fail('Invalid saved classification reference.');
     unique(a.countedHeatIds.concat(a.droppedHeatIds));
-    if (a.countedHeatIds.concat(a.droppedHeatIds).some((id: any) => !r.heats.some((h: any) => h.id === id)))
+    if (a.countedHeatIds.concat(a.droppedHeatIds).some((id: string) => !r.heats.some((h: any) => h.id === id)))
       fail('Invalid counted/dropped heat reference.');
   }
   for (const p of r.participants) {
@@ -265,7 +266,7 @@ function validate(bundle: any, { checkBytes = true } = {}) {
     fail('Rich history exceeds the current 50,000-lap / 8 MiB limits.');
   return bundle;
 }
-function measured(session: any, rows: any, databaseId: any) {
+function measured(session: any, rows: any, databaseId: string) {
   const s = structuredClone(session),
     j = s.paddockJournal;
   if (!identity(s.id) || !identity(databaseId) || s.sessionType === 'tokens') fail('Unsupported saved session identity or type.');
@@ -274,7 +275,7 @@ function measured(session: any, rows: any, databaseId: any) {
   if (heats.some((h: any) => num(h.startedAt) === null || num(h.endedAt) === null || h.endedAt < h.startedAt))
     fail('Original heat boundaries are missing.');
   const began = Math.min(...heats.map((h: any) => h.startedAt)),
-    offset = (v: any) => v - began;
+    offset = (v: number) => v - began;
   const heatIds = new Map<any, any>(heats.map((h: any) => [String(h.id), stable('heat', String(h.id))])),
     participants = new Map<any, any>(),
     warnings = new Set<any>(),
@@ -290,7 +291,7 @@ function measured(session: any, rows: any, databaseId: any) {
   const track = {
     id: nullableId(s.trackId),
     name: text(s.trackName) || 'Unknown track',
-    lanes: j.lanes.map((v: any, i: any) => ({ lane: i + 1, lengthM: num(v) !== null && v > 0 ? v : null }))
+    lanes: j.lanes.map((v: number, i: number) => ({ lane: i + 1, lengthM: num(v) !== null && v > 0 ? v : null }))
   };
   for (const h of heats)
     for (const e of h.entries || []) {
@@ -476,7 +477,7 @@ function historical(bundle: any, e: any, groups: any) {
   // context is displayed after acceptance and after direct local adoption.
   bundle.context.notes = text('Historical Timing evidence. ' + bundle.context.notes, 4000);
   if (bundle.context.classification.length)
-    bundle.provenance.missing = bundle.provenance.missing.filter((k: any) => k !== 'classification');
+    bundle.provenance.missing = bundle.provenance.missing.filter((k: string) => k !== 'classification');
   bundle.provenance.evidence =
     'Saved Timing session and lap records. Original evidence is retained; missing timing boundaries are not reconstructed.';
   return validate(bundle, { checkBytes: false });

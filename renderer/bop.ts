@@ -297,7 +297,7 @@ const BopLib = (function (root: any) {
               ? `the fastest and slowest car are ${sec(eng.bopSpread)} apart, below ${sec(cfg.apply)}: nothing applies.`
               : 'waiting for laps from at least two cars.');
     const rows = (lanes || []).map(lane => {
-      const c = (eng.cars || []).find((x: any) => x.lane === lane),
+      const c = (eng.cars || []).find((x: SF.Car) => x.lane === lane),
         btn = (text: string, dis: boolean, on: boolean) => ({ text, disabled: !!dis, on: !!on });
       if (!c) return { lane, show: false };
       const bop = c.bop || 0,

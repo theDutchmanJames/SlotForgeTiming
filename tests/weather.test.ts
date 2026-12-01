@@ -7,9 +7,9 @@ const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
 
 // ---- the tyres ----
-ok('nine tyres include modern and historical Formula 1 colours', same(W.TYRES.map((t: any) => t.code), ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W']) && same(W.TYRES.map((t: any) => t.name), ['Hard', 'Medium', 'Soft', 'Supersoft', 'Ultrasoft', 'Hypersoft', 'Superhard', 'Intermediate', 'Wet'])
-  && same(W.TYRES.map((t: any) => t.color), ['#f4f4f4', '#ffd12e', '#e8002d', '#e8002d', '#9b4dff', '#f3a4d6', '#ff8700', '#43b02a', '#0067ff']));
-ok('...seven dry compounds, one intermediate, one wet', same(W.TYRES.map((t: any) => t.cls), ['dry', 'dry', 'dry', 'dry', 'dry', 'dry', 'dry', 'inter', 'wet']) && same(W.CLASSES, ['dry', 'inter', 'wet']));
+ok('nine tyres include modern and historical Formula 1 colours', same(W.TYRES.map((t: SF.TyreDef) => t.code), ['H', 'M', 'S', 'SS', 'US', 'HS', 'SH', 'INT', 'W']) && same(W.TYRES.map((t: SF.TyreDef) => t.name), ['Hard', 'Medium', 'Soft', 'Supersoft', 'Ultrasoft', 'Hypersoft', 'Superhard', 'Intermediate', 'Wet'])
+  && same(W.TYRES.map((t: SF.TyreDef) => t.color), ['#f4f4f4', '#ffd12e', '#e8002d', '#e8002d', '#9b4dff', '#f3a4d6', '#ff8700', '#43b02a', '#0067ff']));
+ok('...seven dry compounds, one intermediate, one wet', same(W.TYRES.map((t: SF.TyreDef) => t.cls), ['dry', 'dry', 'dry', 'dry', 'dry', 'dry', 'dry', 'inter', 'wet']) && same(W.CLASSES, ['dry', 'inter', 'wet']));
 ok('a tyre is found by its code, in any case; nothing or nonsense is a Medium', W.tyreOf('ss').name === 'Supersoft' && W.tyreOf('x') === null && W.cleanTyre('s') === 'S' && W.cleanTyre('') === 'M' && W.cleanTyre(undefined) === 'M' && W.cleanTyre('dance') === 'M' && W.cleanTyre('INT') === 'INT');
 ok('the class and the name of a tyre (an unknown tyre counts as a Medium)', W.classOf('H') === 'dry' && W.classOf('INT') === 'inter' && W.classOf('W') === 'wet' && W.classOf('x') === 'dry' && W.tyreName('W') === 'Wet' && W.tyreName('x') === 'Medium');
 ok('the four weather states, in order, with names', same(W.STATES, [['dry', 'Dry'], ['cloudy', 'Cloudy'], ['wet', 'Wet'], ['clearing', 'Clearing']]) && W.stateName('clearing') === 'Clearing' && W.stateName('x') === 'Dry');
@@ -90,32 +90,32 @@ const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, d
 const pen = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [], fuelPoints: 0 };
 const race = (rec: any, o: any = {}) => { const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2), fuel: o.noFuel ? undefined : fuel(o.fuel), penalty: o.noPenalty ? undefined : pen,
   weather: rec === null ? undefined : W.clean(rec, o.seed || 1), bop: o.bop, ...(o.cfg || {}) }); r.start(0); return r; };
-const clocks = new WeakMap(), clock = (r: any) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
-const drive = (r: any, laps: number, ms = 10000) => { const go = clock(r); for (let n = 0; n < laps; n++) r.cars.forEach((_: any, i: number) => go(i, ms)); };
+const clocks = new WeakMap(), clock = (r: SF.Race) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
+const drive = (r: SF.Race, laps: number, ms = 10000) => { const go = clock(r); for (let n = 0; n < laps; n++) r.cars.forEach((_: SF.Car, i: number) => go(i, ms)); };
 
 const REC = { startAt: 3, rainFor: 3, cloudyFor: 1, clearingFor: 2 }; // cloudy@2 wet@3 clearing@6 dry@8
-const at = (r: any, i: number, t: number) => r.cross(i, t), pit = (r: any, i: number, tb: number, held = 2500) => { r.block(i, tb); r.tick(tb + held); }; // (a car blocked for 2.5 s is in a pit stop: the stop starts after 2 s)
+const at = (r: SF.Race, i: number, t: number) => r.cross(i, t), pit = (r: SF.Race, i: number, tb: number, held = 2500) => { r.block(i, tb); r.tick(tb + held); }; // (a car blocked for 2.5 s is in a pit stop: the stop starts after 2 s)
 const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.includes(e.type));
 
 // no weather
 { const r = race(null);
-  ok('without a weather system nothing is there: no settings, no state changes, the tyres stay what the Slotcars have', r.weather === null && r.wxPlan === null && r.wxSet('wet', 0) === false && r.wxState === 'dry' && r.cars[0].tyre === 'S' && r.cars[1].tyre === 'M' && r.cars.every((c: any) => c.wx === 0 && c.wxDue === null));
+  ok('without a weather system nothing is there: no settings, no state changes, the tyres stay what the Slotcars have', r.weather === null && r.wxPlan === null && r.wxSet('wet', 0) === false && r.wxState === 'dry' && r.cars[0].tyre === 'S' && r.cars[1].tyre === 'M' && r.cars.every((c: SF.Car) => c.wx === 0 && c.wxDue === null));
   drive(r, 5); pit(r, 0, 60000);
   ok('...a pit stop changes no tyres and nothing is logged; the note is empty', r.cars[0].tyre === 'S' && evs(r, 'weather', 'tyres', 'tyredue').length === 0 && r.weatherNote() === '' && r.tyreNoteOf(0) === '' && same(r.wxOf(0), { tyre: 'S', own: 'S', need: '', hinder: 0 }) && r.wxOf(9) === null);
-  ok('a car has its own tyre: the compound of the Slotcar, a Medium when it has none or something else', (() => { const q = E.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, tyre: 'SS' }, { lane: 1 }, { lane: 2, tyre: 'x' }, { lane: 3, tyre: 'int' }] }); return same(q.cars.map((c: any) => [c.tyreOwn, c.tyre]), [['SS', 'SS'], ['M', 'M'], ['M', 'M'], ['INT', 'INT']]); })());
+  ok('a car has its own tyre: the compound of the Slotcar, a Medium when it has none or something else', (() => { const q = E.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, tyre: 'SS' }, { lane: 1 }, { lane: 2, tyre: 'x' }, { lane: 3, tyre: 'int' }] }); return same(q.cars.map((c: SF.Car) => [c.tyreOwn, c.tyre]), [['SS', 'SS'], ['M', 'M'], ['M', 'M'], ['INT', 'INT']]); })());
   ok('the weather is for a race and a timed race, not for practice or qualifying', ['practice', 'qualifying'].every(type => E.createRace({ type, duration: 10, entries: entries(2), weather: W.clean({}) }).weather === null) && ['race', 'timed'].every(type => E.createRace({ type, laps: 5, duration: 10, entries: entries(2), weather: W.clean({}) }).weather !== null)); }
 
 // the forecast, by laps
 { const r = race(REC), go = clock(r), seen = [];
   for (let n = 1; n <= 9; n++) { go(0, 10000); go(1, 10000); seen.push(r.wxState); }
   ok('the states follow the laps of the leader: dry, cloudy at 2, wet at 3, clearing at 6, dry at 8', same(seen, ['dry', 'cloudy', 'wet', 'wet', 'wet', 'clearing', 'clearing', 'dry', 'dry']));
-  ok('every change is in the race log (not the car, the leader\'s laps, the time, what it was and that the forecast did it)', same(evs(r, 'weather').map((e: any) => [e.state, e.was, e.lap, e.at, e.by, e.car]), [['cloudy', 'dry', 2, 20000, 'forecast', -1], ['wet', 'cloudy', 3, 30000, 'forecast', -1], ['clearing', 'wet', 6, 60000, 'forecast', -1], ['dry', 'clearing', 8, 80000, 'forecast', -1]]));
+  ok('every change is in the race log (not the car, the leader\'s laps, the time, what it was and that the forecast did it)', same(evs(r, 'weather').map((e: SF.RaceEvent) => [e.state, e.was, e.lap, e.at, e.by, e.car]), [['cloudy', 'dry', 2, 20000, 'forecast', -1], ['wet', 'cloudy', 3, 30000, 'forecast', -1], ['clearing', 'wet', 6, 60000, 'forecast', -1], ['dry', 'clearing', 8, 80000, 'forecast', -1]]));
   ok('...and in words: when each state began', r.weatherNote() === 'Cloudy from lap 3, rain from lap 4, clearing from lap 7, dry from lap 9' && r.wxStage === 4 && r.wxPlan.stages.length === 4); }
 { const r = race({ ...REC, startAt: 1, cloudyFor: 0, clearingFor: 0, rainFor: 2 }), go = clock(r), seen = [];
   for (let n = 1; n <= 4; n++) { go(0, 10000); seen.push(r.wxState); }
-  ok('with no Cloudy and no Clearing it goes straight from dry to wet and back to dry', same(seen, ['wet', 'wet', 'dry', 'dry']) && same(evs(r, 'weather').map((e: any) => e.state), ['wet', 'dry'])); }
+  ok('with no Cloudy and no Clearing it goes straight from dry to wet and back to dry', same(seen, ['wet', 'wet', 'dry', 'dry']) && same(evs(r, 'weather').map((e: SF.RaceEvent) => e.state), ['wet', 'dry'])); }
 { const r = race({ ...REC, startAt: 0, cloudyFor: 3 });
-  ok('rain at 0 is there from the start: no Cloudy, the first state is wet at once, and the cars have the reaction time from the start', r.wxState === 'wet' && same(evs(r, 'weather').map((e: any) => [e.state, e.at, e.lap]), [['wet', 0, 0]]) && r.cars.every((c: any) => c.wxDue && c.wxDue.lap === 2)); }
+  ok('rain at 0 is there from the start: no Cloudy, the first state is wet at once, and the cars have the reaction time from the start', r.wxState === 'wet' && same(evs(r, 'weather').map((e: SF.RaceEvent) => [e.state, e.at, e.lap]), [['wet', 0, 0]]) && r.cars.every((c: SF.Car) => c.wxDue && c.wxDue.lap === 2)); }
 { const r = race({ ...REC, startAt: 1, cloudyFor: 4 });
   ok('clouds longer than the time before the rain are there from the start', r.wxState === 'cloudy' && r.wxStage === 1); }
 
@@ -123,45 +123,45 @@ const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.inclu
 { const T = { unit: 'time', startAt: 1, rainFor: 1, cloudyFor: 0.5, clearingFor: 0.5 }; // cloudy@30 s wet@60 s clearing@120 s dry@150 s
   const r = race(T), seen = (t: number) => { r.tick(t); return r.wxState; };
   ok('by time the states follow the clock of the race: dry until 30 s, cloudy, wet at 60 s, clearing at 2 minutes, dry at 2:30', seen(29999) === 'dry' && seen(30000) === 'cloudy' && seen(59999) === 'cloudy' && seen(60000) === 'wet' && seen(119999) === 'wet' && seen(120000) === 'clearing' && seen(150000) === 'dry');
-  ok('...in the log and in words, with the time', r.weatherNote() === 'Cloudy from 0:30, rain from 1:00, clearing from 2:00, dry from 2:30' && same(evs(r, 'weather').map((e: any) => e.at), [30000, 60000, 120000, 150000]));
+  ok('...in the log and in words, with the time', r.weatherNote() === 'Cloudy from 0:30, rain from 1:00, clearing from 2:00, dry from 2:30' && same(evs(r, 'weather').map((e: SF.RaceEvent) => e.at), [30000, 60000, 120000, 150000]));
   const q = race(T); q.tick(35000); q.pause(35000); q.tick(200000);
   ok('a paused race does not go on (the time of the pause does not count)', q.wxState === 'cloudy'); q.resume(95000); q.tick(100000); q.tick(119999);
   ok('...after the pause it goes on from where it was (35 s + 60 s paused: 60 s of racing is at 2:00)', q.wxState === 'cloudy'); q.tick(120000);
   ok('...and the rain starts when 60 s have been raced', q.wxState === 'wet');
   const z = race(T); z.tick(400000);
-  ok('a late look goes through the states in order (nothing is skipped), and only once', same(evs(z, 'weather').map((e: any) => e.state), ['cloudy', 'wet', 'clearing', 'dry']) && (z.tick(500000), evs(z, 'weather').length === 4)); }
+  ok('a late look goes through the states in order (nothing is skipped), and only once', same(evs(z, 'weather').map((e: SF.RaceEvent) => e.state), ['cloudy', 'wet', 'clearing', 'dry']) && (z.tick(500000), evs(z, 'weather').length === 4)); }
 { const r = race(REC, { type: 'timed' }); clock(r); drive(r, 3);
   ok('a timed race has the weather too (by the laps of the leader)', r.wxState === 'wet'); }
 
 // the Race Director decides
 { const r = race({ startMode: 'director' });
   drive(r, 20);
-  ok('nothing happens by itself when the Race Director decides', r.wxState === 'dry' && evs(r, 'weather').length === 0 && r.wxPlan.director === true && r.cars.every((c: any) => c.tyre === c.tyreOwn));
+  ok('nothing happens by itself when the Race Director decides', r.wxState === 'dry' && evs(r, 'weather').length === 0 && r.wxPlan.director === true && r.cars.every((c: SF.Car) => c.tyre === c.tyreOwn));
   ok('he sets a state: it is logged as his (with the leader\'s laps); the same state again, and a state that is not one, do nothing', r.wxSet('cloudy', 250000) === true && r.wxState === 'cloudy' && r.wxSet('cloudy', 251000) === false && r.wxSet('rain', 252000) === false && r.wxSet(undefined, 252000) === false
-    && same(evs(r, 'weather').map((e: any) => [e.state, e.was, e.lap, e.by]), [['cloudy', 'dry', 20, 'director']]));
+    && same(evs(r, 'weather').map((e: SF.RaceEvent) => [e.state, e.was, e.lap, e.by]), [['cloudy', 'dry', 20, 'director']]));
   ok('...any state to any state, also back from rain to dry (and the stage counter is left alone)', r.wxSet('wet', 260000, 'director') && r.wxSet('dry', 270000) && r.wxSet('clearing', 280000) && r.wxState === 'clearing' && r.wxStage === 0);
   r.stop(300000);
   ok('...but not when the race is over', r.wxSet('wet', 310000) === false && r.wxState === 'clearing'); }
 { const r = E.createRace({ type: 'race', laps: 10, endRule: 'all', entries: entries(2), fuel: fuel(), weather: W.clean({ startMode: 'director' }) });
-  ok('before the start he can set it too (the race starts with that weather, at time 0)', r.wxSet('cloudy', 0) === true && same(evs(r, 'weather').map((e: any) => [e.state, e.at]), [['cloudy', 0]]) && (r.start(5000), r.wxState === 'cloudy')); }
+  ok('before the start he can set it too (the race starts with that weather, at time 0)', r.wxSet('cloudy', 0) === true && same(evs(r, 'weather').map((e: SF.RaceEvent) => [e.state, e.at]), [['cloudy', 0]]) && (r.start(5000), r.wxState === 'cloudy')); }
 
 // the tyres in a pit stop
 { const r = race(REC);
   at(r, 0, 10000); at(r, 1, 10000); at(r, 0, 20000); pit(r, 1, 20500); // car 1 (Medium) stops while it is Cloudy
-  ok('a stop in Cloudy gives Wet tyres, when the stop starts; it is logged with what it was, the weather and the laps', r.wxState === 'cloudy' && r.cars[1].tyre === 'W' && r.cars[0].tyre === 'S' && same(evs(r, 'tyres').map((e: any) => [e.car, e.tyre, e.was, e.state, e.lap, e.t]), [[1, 'W', 'M', 'cloudy', 2, 22500]]));
+  ok('a stop in Cloudy gives Wet tyres, when the stop starts; it is logged with what it was, the weather and the laps', r.wxState === 'cloudy' && r.cars[1].tyre === 'W' && r.cars[0].tyre === 'S' && same(evs(r, 'tyres').map((e: SF.RaceEvent) => [e.car, e.tyre, e.was, e.state, e.lap, e.t]), [[1, 'W', 'M', 'cloudy', 2, 22500]]));
   ok('...the car that did not stop keeps its own tyre; in Cloudy nobody has to change yet, and wet tyres on the dry track cost 10% (the table)', r.cars[0].wxDue === null && r.cars[1].wxDue === null && r.cars[0].wx === 0 && r.cars[1].wx === -10 && same(r.wxOf(1), { tyre: 'W', own: 'M', need: '', hinder: 10 }));
   r.unblock(1, 23000); at(r, 0, 30000);
   ok('the rain starts: the car on dry tyres has to stop and has 2 laps to do it; the car on wet tyres is fine and is not hindered any more; the car on dry tyres is, by 25%', r.wxState === 'wet' && r.cars[0].wxDue && r.cars[0].wxDue.kind === 'wet' && r.cars[0].wxDue.lap === 5 && r.cars[1].wxDue === null && r.cars[0].wx === -25 && r.cars[1].wx === 0 && r.wxOf(0).need === 'wet');
   at(r, 1, 33000); at(r, 0, 40000);
   ok('a lap before the reaction time has run out nothing happens', r.cars[0].points === 0 && evs(r, 'tyredue').length === 0);
   at(r, 0, 50000);
-  ok('after 2 laps a car that is still on dry tyres gets the 2 penalty points, as the penalty system says (and the log says why)', r.cars[0].points === 2 && same(evs(r, 'tyredue').map((e: any) => [e.car, e.kind, e.points, e.lap, e.tyre]), [[0, 'wet', 2, 5, 'S']]) && evs(r, 'penalty').length === 1 && evs(r, 'penalty')[0].why === 'tyres' && r.cars[0].wxDue === null);
+  ok('after 2 laps a car that is still on dry tyres gets the 2 penalty points, as the penalty system says (and the log says why)', r.cars[0].points === 2 && same(evs(r, 'tyredue').map((e: SF.RaceEvent) => [e.car, e.kind, e.points, e.lap, e.tyre]), [[0, 'wet', 2, 5, 'S']]) && evs(r, 'penalty').length === 1 && evs(r, 'penalty')[0].why === 'tyres' && r.cars[0].wxDue === null);
   at(r, 0, 60000); at(r, 0, 70000);
   ok('...once (not for every lap, the standard)', r.cars[0].points === 2 && evs(r, 'tyredue').length === 1);
   ok('the note of the car: the tyres it got and the points; the car that never changed has only the points', r.tyreNoteOf(1) === 'Wet tyres after lap 2' && r.tyreNoteOf(0) === '2 penalty points for the tyres after lap 5'); }
 { const r = race({ ...REC, repeat: 'every', rainFor: 6 }); // wet from lap 3 to 9
   drive(r, 3); const o = []; for (let n = 4; n <= 10; n++) { at(r, 0, n * 10000); o.push(r.cars[0].points); }
-  ok('penalty for every lap: from the lap it falls due the points come every lap (laps 5 to 8 here; it clears from lap 9 and nobody has to change any more)', same(o, [0, 2, 4, 6, 8, 8, 8]) && evs(r, 'tyredue').length === 4 && evs(r, 'tyredue').map((e: any) => e.lap).join() === '5,6,7,8'); }
+  ok('penalty for every lap: from the lap it falls due the points come every lap (laps 5 to 8 here; it clears from lap 9 and nobody has to change any more)', same(o, [0, 2, 4, 6, 8, 8, 8]) && evs(r, 'tyredue').length === 4 && evs(r, 'tyredue').map((e: SF.RaceEvent) => e.lap).join() === '5,6,7,8'); }
 { const r = race({ ...REC, repeat: 'every' }); drive(r, 4); at(r, 0, 50000); pit(r, 0, 50500);
   const was = r.cars[0].points; at(r, 0, 70000); at(r, 0, 80000);
   ok('a stop puts an end to it: the tyre is Wet, the points stop', was === 2 && r.cars[0].tyre === 'W' && r.cars[0].points === 2 && r.cars[0].wxDue === null); }
@@ -171,7 +171,7 @@ const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.inclu
 { const r = race(REC); drive(r, 2); r.block(0, 20500); r.unblock(0, 21500);
   ok('a stop shorter than the time the sensor must be blocked is no pit stop: the tyres stay', r.cars[0].tyre === 'S' && r.cars[0].pit === null && evs(r, 'tyres').length === 0); }
 { const r = race(REC); drive(r, 3); pit(r, 0, 40000); at(r, 1, 40000);
-  ok('a stop in the rain gives Wet to a car on dry tyres, and a stop again keeps them Wet', r.cars[0].tyre === 'W' && (r.unblock(0, 43000), at(r, 0, 50000), pit(r, 0, 50500), r.cars[0].tyre === 'W') && evs(r, 'tyres').filter((e: any) => e.car === 0).length === 1); }
+  ok('a stop in the rain gives Wet to a car on dry tyres, and a stop again keeps them Wet', r.cars[0].tyre === 'W' && (r.unblock(0, 43000), at(r, 0, 50000), pit(r, 0, 50500), r.cars[0].tyre === 'W') && evs(r, 'tyres').filter((e: SF.RaceEvent) => e.car === 0).length === 1); }
 
 // switching back
 { const r = race(REC); drive(r, 3); pit(r, 0, 40000); r.unblock(0, 43000);
@@ -181,13 +181,13 @@ const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.inclu
   const p0 = r.cars[0].points; drive(r, 1);
   ok('...and one lap before the time is up no points yet', r.cars[0].points === p0);
   drive(r, 1);
-  ok('...after the reaction time it costs the 2 points for switching back (its own number)', r.cars[0].points === p0 + 2 && evs(r, 'tyredue').filter((e: any) => e.kind === 'dry').length === 1 && evs(r, 'tyredue').filter((e: any) => e.kind === 'dry')[0].car === 0); }
+  ok('...after the reaction time it costs the 2 points for switching back (its own number)', r.cars[0].points === p0 + 2 && evs(r, 'tyredue').filter((e: SF.RaceEvent) => e.kind === 'dry').length === 1 && evs(r, 'tyredue').filter((e: SF.RaceEvent) => e.kind === 'dry')[0].car === 0); }
 { const r = race({ ...REC, dryPoints: 5, wetPoints: 1 }); drive(r, 8);
-  ok('the two kinds of points are their own numbers (1 for not switching to wet, 5 for not switching back)', evs(r, 'tyredue').every((e: any) => e.kind === 'wet' && e.points === 1) && r.cars[0].points === 1); }
+  ok('the two kinds of points are their own numbers (1 for not switching to wet, 5 for not switching back)', evs(r, 'tyredue').every((e: SF.RaceEvent) => e.kind === 'wet' && e.points === 1) && r.cars[0].points === 1); }
 { const r = race(REC); drive(r, 3); pit(r, 0, 40000); r.unblock(0, 43000); drive(r, 3); // clearing
   ok('in Clearing nothing has to be changed (the track is still damp), wet tyres cost 10%, dry tyres 10%', r.wxState === 'clearing' && r.cars[0].wxDue === null && r.cars[1].wxDue === null && r.cars[0].wx === -10 && r.cars[1].wx === -10);
   pit(r, 0, 70000);
-  ok('a stop in Clearing gives the car its own tyres back, and then it has nothing to change when it is dry (no points)', r.cars[0].tyre === 'S' && r.cars[0].wx === -10 && (drive(r, 6), r.wxState === 'dry' && r.cars[0].wx === 0 && r.cars[0].wxDue === null && evs(r, 'tyredue').filter((e: any) => e.car === 0 && e.kind === 'dry').length === 0)); }
+  ok('a stop in Clearing gives the car its own tyres back, and then it has nothing to change when it is dry (no points)', r.cars[0].tyre === 'S' && r.cars[0].wx === -10 && (drive(r, 6), r.wxState === 'dry' && r.cars[0].wx === 0 && r.cars[0].wxDue === null && evs(r, 'tyredue').filter((e: SF.RaceEvent) => e.car === 0 && e.kind === 'dry').length === 0)); }
 
 // Intermediate for Cloudy and Clearing
 { const r = race({ ...REC, cloudyTyre: 'inter', clearingTyre: 'inter' });
@@ -196,7 +196,7 @@ const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.inclu
   at(r, 0, 30000);
   ok('...in the rain Intermediate is enough: no stop is needed and no points, but it is slower than Wet (10%, the table)', r.wxState === 'wet' && r.cars[1].wxDue === null && r.cars[1].wx === -10 && r.wxOf(1).need === '');
   at(r, 1, 33000); pit(r, 1, 40000); r.unblock(1, 43000);
-  ok('...a stop in the rain makes it Wet', r.cars[1].tyre === 'W' && r.cars[1].wx === 0 && evs(r, 'tyres').map((e: any) => e.tyre).join() === 'INT,W');
+  ok('...a stop in the rain makes it Wet', r.cars[1].tyre === 'W' && r.cars[1].wx === 0 && evs(r, 'tyres').map((e: SF.RaceEvent) => e.tyre).join() === 'INT,W');
   at(r, 0, 40000); at(r, 0, 50000); at(r, 0, 60000); // the leader has 6 laps: clearing
   pit(r, 1, 65000); r.unblock(1, 68000);
   ok('a stop in Clearing gives Intermediate (the table says 0%: it is the right tyre for a drying track)', r.wxState === 'clearing' && r.cars[1].tyre === 'INT' && r.cars[1].wx === 0);
@@ -205,9 +205,9 @@ const evs = (r: any, ...types: any[]) => r.events.filter((e: any) => types.inclu
 
 // no penalty system, no points
 { const r = race(REC, { noPenalty: true }); drive(r, 5);
-  ok('without a penalty system the car has no points, but the reaction time still runs out and it is logged (with 0 points)', r.cars[0].points === 0 && same(evs(r, 'tyredue').filter((e: any) => e.car === 0).map((e: any) => [e.kind, e.points]), [['wet', 0]]) && evs(r, 'penalty').length === 0 && r.tyreNoteOf(0) === ''); }
+  ok('without a penalty system the car has no points, but the reaction time still runs out and it is logged (with 0 points)', r.cars[0].points === 0 && same(evs(r, 'tyredue').filter((e: SF.RaceEvent) => e.car === 0).map((e: SF.RaceEvent) => [e.kind, e.points]), [['wet', 0]]) && evs(r, 'penalty').length === 0 && r.tyreNoteOf(0) === ''); }
 { const r = race({ ...REC, wetPoints: 0 }); drive(r, 5);
-  ok('...and with 0 points the same', r.cars[0].points === 0 && evs(r, 'tyredue').length === 2 && evs(r, 'tyredue').every((e: any) => e.points === 0)); }
+  ok('...and with 0 points the same', r.cars[0].points === 0 && evs(r, 'tyredue').length === 2 && evs(r, 'tyredue').every((e: SF.RaceEvent) => e.points === 0)); }
 { const r = race({ ...REC, react: 0 }); drive(r, 3);
   ok('0 laps to react: the car is called to account at its next line crossing', r.cars[0].wxDue === null && evs(r, 'tyredue').length >= 1 && r.cars[0].points === 2); }
 { const r = race({ ...REC, wetPoints: 99 }, { cfg: { penalty: { ...pen, dq: 5 } } }); drive(r, 5);
@@ -234,11 +234,11 @@ const lit = (r: any, i: number) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1e6;
 { const r = race({ ...RAIN, hUse: 'off' }); at(r, 0, 10000); at(r, 1, 10000); at(r, 0, 20000); at(r, 1, 20000);
   ok('every lever can be off: no more fuel use (the car is still hindered in its refuelling, the weather says so)', r.cars[0].wx === -25 && lit(r, 0) === 96 && lit(r, 1) === 96); }
 { const r = race({ ...RAIN, hinder: 'off' }); at(r, 0, 10000); at(r, 1, 10000); at(r, 1, 20000);
-  ok('with the hindrance off the cars are not hindered, only the points can come (and the tyres change)', r.cars.every((c: any) => c.wx === 0) && lit(r, 0) === 98 && lit(r, 1) === 96 && r.cars[0].wxDue && r.cars[0].wxDue.kind === 'wet' && r.wxOf(0).hinder === 0); }
+  ok('with the hindrance off the cars are not hindered, only the points can come (and the tyres change)', r.cars.every((c: SF.Car) => c.wx === 0) && lit(r, 0) === 98 && lit(r, 1) === 96 && r.cars[0].wxDue && r.cars[0].wxDue.kind === 'wet' && r.wxOf(0).hinder === 0); }
 { const r = race(RAIN, { noFuel: true }); at(r, 0, 10000); at(r, 1, 10000); drive(r, 0);
-  ok('without a Fuel System there is no hindrance (nothing to hinder) but the tyres and the penalty points work as they always do', r.cars.every((c: any) => c.wx === 0) && r.fuelOf(0, 1e9) === null && r.cars[0].wxDue && r.cars[0].wxDue.kind === 'wet' && (pit(r, 1, 20000), r.cars[1].tyre === 'W')); }
+  ok('without a Fuel System there is no hindrance (nothing to hinder) but the tyres and the penalty points work as they always do', r.cars.every((c: SF.Car) => c.wx === 0) && r.fuelOf(0, 1e9) === null && r.cars[0].wxDue && r.cars[0].wxDue.kind === 'wet' && (pit(r, 1, 20000), r.cars[1].tyre === 'W')); }
 { const r = race(RAIN, { cars: 3 }); [0, 1, 2].forEach(i => at(r, i, 10000));
-  ok('the cars on the tyres the weather asks for are not hindered: the Wet car (4th tyre H, W only at index 3), S/M/H are all dry class', r.cars.map((c: any) => c.wx).join() === '-25,-25,-25'); }
+  ok('the cars on the tyres the weather asks for are not hindered: the Wet car (4th tyre H, W only at index 3), S/M/H are all dry class', r.cars.map((c: SF.Car) => c.wx).join() === '-25,-25,-25'); }
 { const r = E.createRace({ type: 'race', laps: 60, endRule: 'all', entries: [{ lane: 0, tyre: 'W' }, { lane: 1, tyre: 'S' }], fuel: fuel(), weather: W.clean(RAIN, 1) }); r.start(0);
   at(r, 0, 10000); at(r, 1, 10000);
   ok('a car whose own tyre is Wet is not hindered in the rain and not asked to change; on the dry track the table says 20% (it is still the tyre of the car: it has nothing to change)', r.cars[0].wx === 0 && r.cars[0].wxDue === null && r.cars[1].wxDue && r.cars[1].wx === -25 && (r.wxSet('dry', 15000, 'director'), r.cars[0].wx === -20 && r.cars[0].wxDue === null && r.cars[1].wx === 0 && r.cars[1].wxDue === null)); }
@@ -271,11 +271,11 @@ ok('a stand-in race (no notes) gives rows with no tyre note', (() => { const peo
 // coming into the pits on the lap the time is up
 { const r = race({ ...REC, react: 1 }); drive(r, 3); // wet from lap 3, due on lap 4
   r.block(0, 40000); r.tick(42500);
-  ok('a car that stops on the sensor on the lap it is due is judged by its stop, not by the crossing that brought it in (no points, Wet tyres)', r.cars[0].wxDue === null && r.cars[0].points === 0 && r.cars[0].tyre === 'W' && evs(r, 'tyredue').filter((e: any) => e.car === 0).length === 0); }
+  ok('a car that stops on the sensor on the lap it is due is judged by its stop, not by the crossing that brought it in (no points, Wet tyres)', r.cars[0].wxDue === null && r.cars[0].points === 0 && r.cars[0].tyre === 'W' && evs(r, 'tyredue').filter((e: SF.RaceEvent) => e.car === 0).length === 0); }
 { const r = race({ ...REC, react: 1 }); drive(r, 3);
   r.block(0, 40000); r.unblock(0, 41000); // (too short to be a stop)
   ok('...a short block is no stop: the car is still due, and is judged at its next crossing', r.cars[0].wxDue && r.cars[0].points === 0 && r.cars[0].tyre === 'S'); at(r, 0, 50000);
-  ok('...and gets the points then', r.cars[0].points === 2 && evs(r, 'tyredue').filter((e: any) => e.car === 0).length === 1); }
+  ok('...and gets the points then', r.cars[0].points === 2 && evs(r, 'tyredue').filter((e: SF.RaceEvent) => e.car === 0).length === 1); }
 
 // what the controls of the Race Director show
 { const r = race(REC), v0 = W.view(r, 'running', 0);
@@ -303,7 +303,7 @@ const A = require('../renderer/announcer.js');
   ok('there are eight calls in a Weather folder (the weather in four, the conditions on the track, a tyre change, the wrong tyres, the penalty for them), each with sentences', ids.every(id => names(id).group === 'Weather' && names(id).lines.length >= 2) && A.CALLS.filter((c: any) => c.group === 'Weather').length === 8);
   ok('...the sentences use only the words the call has (driver, tyre, weather, points, the conditions)', ids.every(id => names(id).lines.every((l: string) => (l.match(/\{(\w+)\}/g) || []).every((w: string) => names(id).vars.includes(w.slice(1, -1))))) && names('tyrechange').vars.join() === 'driver,tyre,weather' && names('tyrepenalty').vars.join() === 'driver,points,tyre,weather' && names('weatherwet').vars.join() === 'weather,tracktemp,airtemp,windspeed,winddir' && names('weatherconditions').vars.join() === 'weather,tracktemp,airtemp,windspeed,winddir');
   ok('...and the words are explained for the editor, with a sample', ids.every(id => names(id).vars.every((v: string) => A.VARS[v] && A.SAMPLE[v] !== undefined)) && A.VARS.tyre.includes('Wet') && A.VARS.weather.includes('clearing') && /temperature/.test(A.VARS.tracktemp) && /temperature/.test(A.VARS.airtemp) && /wind/i.test(A.VARS.windspeed) && /wind/i.test(A.VARS.winddir)); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
   const r = race(REC), calls = () => said.map(x => x.call).filter(c => !['firstlap', 'weatherconditions'].includes(c));
   look(r); at(r, 0, 10000); at(r, 1, 10000); look(r); at(r, 0, 20000); look(r);
   ok('the weather is said when it changes (and not before: the weather the race starts with is not said)', same(calls(), ['weathercloudy']) && said.find(x => x.call === 'weathercloudy').vars.weather === 'cloudy' && said.find(x => x.call === 'weathercloudy').facts.driverId === '');
@@ -318,10 +318,10 @@ const A = require('../renderer/announcer.js');
   ok('...clearing and dry are said too, in order', same(calls().filter(c => c.startsWith('weather')), ['weathercloudy', 'weatherwet', 'weatherclearing', 'weatherdry']));
   r.addPoints(0, 1, 90000); look(r);
   ok('...and a penalty point of the Race Director is still a penalty call', calls().includes('penalty')); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase = 'running') => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
   const r = race(REC, { noPenalty: true }); look(r); drive(r, 5); look(r);
   ok('without a penalty system the car is told it is on the wrong tyres (no points to say)', said.includes('wrongtyres') && !said.includes('tyrepenalty') && !said.includes('penalty')); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
   const r = race(REC); look(r, 'running'); drive(r, 3); look(r, 'review');
   ok('what happens after the race (in the review) is not said', !said.some(c => c.startsWith('weather') || c === 'tyrepenalty')); }
 { const a = A.create({}), said: any[] = [], r = race(null); a.observe(r, { phase: 'running', now: 0 }); drive(r, 3); a.observe(r, { phase: 'running', now: 0 }).forEach((x: any) => said.push(x.call));
@@ -378,7 +378,7 @@ const A = require('../renderer/announcer.js');
   ok('in time: "Rain in 1 minute 30 seconds" (the laps do not count)', ot.next.state === 'wet' && ot.next.text === 'Rain in 1 minute 30 seconds' && ot.next.left === 90000); }
 
 // ---- 1.5.0: the conditions on the track in the audio ----
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
   const r = race(REC); look(r, 'countdown'); look(r, 'running');
   const cs = said.filter(x => x.call === 'weatherconditions');
   ok('the conditions are said at lights out, right after the lights call, with the weather and the words for the numbers (dry: 30 and 24 degrees, 10 kilometres per hour, from the south west)', same(said.slice(0, 2).map(x => x.call), ['lightsout', 'weatherconditions']) && cs.length === 1 && same(cs[0].vars, { ...cs[0].vars, weather: 'dry', tracktemp: '30 degrees', airtemp: '24 degrees', windspeed: '10 kilometres per hour', winddir: 'south west' }) && cs[0].facts.driverId === '');
@@ -391,19 +391,19 @@ const A = require('../renderer/announcer.js');
   at(r, 0, 30000); look(r, 'running'); at(r, 0, 40000); at(r, 0, 50000); look(r, 'running'); at(r, 0, 60000); look(r, 'running'); at(r, 0, 70000); at(r, 0, 80000); look(r, 'running');
   const seq = said.filter(x => x.call.startsWith('weather')).map(x => x.call + ':' + x.vars.weather + ':' + x.vars.tracktemp);
   ok('...every change of the weather does so, with the numbers of that weather (wet 17, clearing 21, dry 30 degrees)', same(seq, ['weatherconditions:dry:30 degrees', 'weathercloudy:cloudy:25 degrees', 'weatherconditions:cloudy:25 degrees', 'weatherwet:wet:17 degrees', 'weatherconditions:wet:17 degrees', 'weatherclearing:clearing:21 degrees', 'weatherconditions:clearing:21 degrees', 'weatherdry:dry:30 degrees', 'weatherconditions:dry:30 degrees'])); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
   const r1 = race(REC), r2 = race(REC); look(r1, 'countdown'); look(r1, 'running'); look(r1, 'countdown'); look(r1, 'running');
   ok('...a restart of the same race does not say them again', said.filter(c => c === 'weatherconditions').length === 1);
   look(r2, 'countdown'); look(r2, 'running');
   ok('...but the next race (or heat) does', said.filter(c => c === 'weatherconditions').length === 2); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
   const r = race({ ...REC, units: 'imperial', trackTempDry: 86, airTempDry: 75, windSpeedDry: 6, windDirDry: 90 }); look(r, 'countdown'); look(r, 'running');
   const c = said.find(x => x.call === 'weatherconditions');
   ok('a weather system in imperial says Fahrenheit-numbers and miles per hour (86 degrees, 6 miles per hour from the east)', c.vars.tracktemp === '86 degrees' && c.vars.windspeed === '6 miles per hour' && c.vars.winddir === 'east'); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
   const r = race(null); look(r, 'countdown'); look(r, 'running'); drive(r, 3); look(r, 'running');
   ok('a race without a weather system does not say the conditions (the lights are still said)', !said.includes('weatherconditions') && said.includes('lightsout')); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x.call));
   const r = race(REC); look(r, 'countdown'); look(r, 'running'); look(r, 'review'); const n = said.filter(c => c === 'weatherconditions').length; drive(r, 9); look(r, 'review');
   ok('the conditions call is on in the standard audio set (it can be switched off there), and what happens to the weather after the race is over (in the review) is not said', A.CALLS.find((c: any) => c.id === 'weatherconditions').defaultOn !== false && n === 1 && said.filter(c => c === 'weatherconditions').length === 1); }
 
@@ -422,11 +422,11 @@ ok('the compass in words and letters goes all the way round (350 degrees and 360
   ok('...each number is named with its weather (Wet: wind speed; Clearing: wind direction (degrees, where the wind comes from))', f('windSpeedWet').label === 'Wet: wind speed' && f('windDirClearing').label === 'Clearing: wind direction (degrees, where the wind comes from)' && f('trackTempDry').label === 'Dry: track temperature' && f('airTempCloudy').label === 'Cloudy: air temperature');
   const g = schema.weathersystems.groups.find((x: any) => x.id === 'conditions');
   ok('...the group has its title and note, and is closed to start with', g.title === 'Track conditions' && /Track and air temperature, wind speed and direction/.test(g.note) && !g.open && schema.weathersystems.groups[schema.weathersystems.groups.length - 1].id === 'conditions'); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
   const r = race(REC), seq = () => said.filter(x => x.call === 'weatherconditions').map(x => x.vars.weather + ':' + x.vars.tracktemp);
   look(r, 'countdown'); look(r, 'running'); drive(r, 3); look(r, 'running');
   ok('when two changes of the weather happen between two looks (a slow screen), each is said with the numbers of its own weather', same(seq(), ['dry:30 degrees', 'cloudy:25 degrees', 'wet:17 degrees']) && same(said.filter(x => x.call === 'weathercloudy' || x.call === 'weatherwet').map(x => x.vars.tracktemp), ['25 degrees', '17 degrees'])); }
-{ const a = A.create({}), said: any[] = [], look = (r: any, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
+{ const a = A.create({}), said: any[] = [], look = (r: SF.Race, phase: string) => a.observe(r, { phase, now: 0 }).forEach((x: any) => said.push(x));
   const r = race({ startMode: 'director' }); r.wxSet('cloudy', 0, 'director'); look(r, 'countdown'); look(r, 'running');
   const c = said.find(x => x.call === 'weatherconditions');
   ok('weather that the Race Director sets before the start is not said as a change, but the conditions at lights out are the ones of that weather (cloudy: 25 degrees)', c && c.vars.weather === 'cloudy' && c.vars.tracktemp === '25 degrees' && c.vars.airtemp === '20 degrees' && !said.some(x => x.call === 'weathercloudy') && said.filter(x => x.call === 'weatherconditions').length === 1); }
@@ -451,18 +451,18 @@ function st2(p: any) { return p.stages.map((s: any) => s.state + '@' + s.at).joi
 ok('the mix of the levers: use and refuelling are on unless a lever says false, the tank only when it says true; each part is kept within 90 before they are added up', near(B.mix([[10, {}]]).use, 0.9) && near(B.mix([[10, {}]]).rate, 1.1) && B.mix([[10, {}]]).tank === 1 && near(B.mix([[10, { tank: true }]]).tank, 1.1)
   && near(B.mix([[95, { use: true }], [-10, { use: true }]]).use, 0.2) && near(B.mix([[-95, { rate: true }], [10, { rate: true }]]).rate, 1 - 0.8));
 { const r = E.createRace({ type: 'race', laps: 60, endRule: 'all', entries: entries(2), fuel: fuel(), weather: W.clean({ startMode: 'director' }, 1) });
-  ok('the Race Director can set the weather before the start: it is logged at time 0 of the race, whatever the clock says', r.status === 'ready' && r.wxSet('cloudy', 5000, 'director') && same(evs(r, 'weather').map((e: any) => [e.state, e.at, e.by]), [['cloudy', 0, 'director']])); }
+  ok('the Race Director can set the weather before the start: it is logged at time 0 of the race, whatever the clock says', r.status === 'ready' && r.wxSet('cloudy', 5000, 'director') && same(evs(r, 'weather').map((e: SF.RaceEvent) => [e.state, e.at, e.by]), [['cloudy', 0, 'director']])); }
 { const r = race({ startMode: 'director', hTank: 'on' }); at(r, 0, 10000); pit(r, 0, 11000); const f0 = r.cars[0].fuel; r.wxSet('wet', 14000, 'director');
   ok('a car that is in the pits when the rain comes keeps the fuel it has (its tank was settled when the stop began); the new tank counts after the stop', r.cars[0].pit && r.cars[0].wx === -25 && r.cars[0].fuel === f0 && f0 > 90); }
 { const r = race(RAIN); at(r, 0, 10000); at(r, 1, 10000); const f = r.factorsOf(0);
   ok('the engine says what the fuel rules do to a car: 25% hindered by the weather is 25% more fuel and 25% slower refuelling; an unhindered car and a car that is not there are as always', near(f.use, 1.25) && near(f.rate, 0.75) && f.tank === 1 && same(race(null).factorsOf(0), { use: 1, rate: 1, tank: 1 }) && same(r.factorsOf(9), { use: 1, rate: 1, tank: 1 })); }
 
 // 1.31.0: the Race Director sets the dry tyre of a car (R.setTyre)
-ok('the tyres include the modern and historical dry compounds, Intermediate and Wet', same(W.TYRES.map((t: any) => t.code + ':' + t.cls), ['H:dry', 'M:dry', 'S:dry', 'SS:dry', 'US:dry', 'HS:dry', 'SH:dry', 'INT:inter', 'W:wet']));
+ok('the tyres include the modern and historical dry compounds, Intermediate and Wet', same(W.TYRES.map((t: SF.TyreDef) => t.code + ':' + t.cls), ['H:dry', 'M:dry', 'S:dry', 'SS:dry', 'US:dry', 'HS:dry', 'SH:dry', 'INT:inter', 'W:wet']));
 { const r = race({ startMode: 'director' }, { cars: 4 }); drive(r, 2);
   ok('he gives a car another dry tyre: it is on it now, it is its own tyre, and it is logged as his (tyre, the one it had, the lap, the weather)', r.setTyre(0, 'H', 25000) === true && r.cars[0].tyre === 'H' && r.cars[0].tyreOwn === 'H' && r.cars[0].wxDue === null
-    && same(evs(r, 'tyreset').map((e: any) => [e.car, e.tyre, e.was, e.lap, e.state, e.onOwn, e.by, e.t]), [[0, 'H', 'S', 2, 'dry', true, 'director', 25000]]));
-  ok('...the other cars keep theirs, and the screens see it (wxOf: tyre and own tyre)', r.cars.map((c: any) => c.tyre).join() === 'H,M,H,W' && r.cars.map((c: any) => c.tyreOwn).join() === 'H,M,H,W' && same(r.wxOf(0), { tyre: 'H', own: 'H', need: '', hinder: 0 }));
+    && same(evs(r, 'tyreset').map((e: SF.RaceEvent) => [e.car, e.tyre, e.was, e.lap, e.state, e.onOwn, e.by, e.t]), [[0, 'H', 'S', 2, 'dry', true, 'director', 25000]]));
+  ok('...the other cars keep theirs, and the screens see it (wxOf: tyre and own tyre)', r.cars.map((c: SF.Car) => c.tyre).join() === 'H,M,H,W' && r.cars.map((c: SF.Car) => c.tyreOwn).join() === 'H,M,H,W' && same(r.wxOf(0), { tyre: 'H', own: 'H', need: '', hinder: 0 }));
   ok('...the same tyre again, a tyre that is not a dry one (Wet, Intermediate, nothing, rubbish) and a car that is not there change nothing and log nothing', r.setTyre(0, 'H', 26000) === false && ['W', 'INT', 'x', '', undefined, null].every(c => r.setTyre(1, c, 26000) === false) && r.setTyre(9, 'S', 26000) === false && r.setTyre(-1, 'S', 26000) === false
     && r.cars[1].tyre === 'M' && evs(r, 'tyreset').length === 1);
   ok('...the code is not case sensitive (it is the same code in a different case)', r.setTyre(1, 's', 27000) === true && r.cars[1].tyre === 'S' && r.cars[1].tyreOwn === 'S');
@@ -502,12 +502,12 @@ ok('the tyres include the modern and historical dry compounds, Intermediate and 
 // 1.32.0: a race without weather: the Race Director can give a car another tyre there too (and every tyre can be chosen)
 { const r = race(null, { cars: 4 }); drive(r, 2);
   ok('in a race without weather he gives a car another tyre: it is on it now, it is its own tyre, and it is logged as his', r.setTyre(0, 'H', 25000) === true && r.cars[0].tyre === 'H' && r.cars[0].tyreOwn === 'H' && r.cars[0].wxDue === null && r.cars[0].wx === 0
-    && same(evs(r, 'tyreset').map((e: any) => [e.car, e.tyre, e.was, e.lap, e.onOwn, e.by, e.t]), [[0, 'H', 'S', 2, true, 'director', 25000]]));
+    && same(evs(r, 'tyreset').map((e: SF.RaceEvent) => [e.car, e.tyre, e.was, e.lap, e.onOwn, e.by, e.t]), [[0, 'H', 'S', 2, true, 'director', 25000]]));
   ok('...the same tyre again, a tyre that does not exist and a car that is not there change nothing and log nothing', r.setTyre(0, 'H', 26000) === false && ['x', '', undefined, null, 5].every(c => r.setTyre(1, c, 26000) === false) && r.setTyre(9, 'S', 26000) === false && r.setTyre(-1, 'S', 26000) === false && r.cars[1].tyre === 'M' && evs(r, 'tyreset').length === 1);
-  ok('...there is no weather to decide: Intermediate and Wet can be given as well (the cars are on them, no penalty, no hindrance)', r.setTyre(1, 'INT', 27000) === true && r.cars[1].tyre === 'INT' && r.setTyre(2, 'W', 27500) === true && r.cars[2].tyre === 'W' && r.setTyre(2, 'w', 28000) === false && r.cars.every((c: any) => c.wxDue === null && c.wx === 0) && r.wxOf(2).need === '');
+  ok('...there is no weather to decide: Intermediate and Wet can be given as well (the cars are on them, no penalty, no hindrance)', r.setTyre(1, 'INT', 27000) === true && r.cars[1].tyre === 'INT' && r.setTyre(2, 'W', 27500) === true && r.cars[2].tyre === 'W' && r.setTyre(2, 'w', 28000) === false && r.cars.every((c: SF.Car) => c.wxDue === null && c.wx === 0) && r.wxOf(2).need === '');
   ok('...the note of the car says what he did, in order', r.tyreNoteOf(0) === 'Hard tyres, set by the Race Director after lap 2' && r.tyreNoteOf(1) === 'Intermediate tyres, set by the Race Director after lap 2' && r.tyreNoteOf(3) === '');
   const snap = r.snapshot(29000), q = race(null, { cars: 4 });
-  ok('a race that is continued after a crash has the tyres the Race Director gave', q.restore(snap) === true && q.cars.map((c: any) => c.tyre).join() === 'H,INT,W,W' && q.cars.map((c: any) => c.tyreOwn).join() === 'H,INT,W,W' && q.tyreNoteOf(0) === 'Hard tyres, set by the Race Director after lap 2');
+  ok('a race that is continued after a crash has the tyres the Race Director gave', q.restore(snap) === true && q.cars.map((c: SF.Car) => c.tyre).join() === 'H,INT,W,W' && q.cars.map((c: SF.Car) => c.tyreOwn).join() === 'H,INT,W,W' && q.tyreNoteOf(0) === 'Hard tyres, set by the Race Director after lap 2');
   r.stop(300000);
   ok('...but not when the race is over', r.setTyre(3, 'S', 310000) === false && r.cars[3].tyre === 'W'); }
 { const r = race(null, { cars: 2, noFuel: true, noPenalty: true }); drive(r, 1);
@@ -525,19 +525,19 @@ const upTo4 = () => { const r = race(REC); at(r, 0, 10000); at(r, 0, 20000); at(
 { const r = upTo4(), due = r.cars[0].wxDue;
   ok('1.51.1: (the set-up) the rain has come and the car on dry tyres has to stop by lap 5', r.wxState === 'wet' && due && due.lap === 5 && r.cars[0].laps.length === 4);
   ok('a crossing on lap 5 that may be the way into the pits is counted at once (a lap), but the penalty for the tyres waits', r.cross(0, 50000, { holdDue: true }) === true && r.cars[0].laps.length === 5 && r.cars[0].points === 0 && evs(r, 'tyredue').length === 0 && r.cars[0].wxHold === 50000 && r.cars[0].wxDue === due);
-  ok('...the car stays: the stop starts at the crossing, it is no second lap, and the stop is judged instead (new tyres, no penalty, nothing left waiting)', r.block(0, 50000, true) === true && r.cars[0].laps.length === 5 && r.cars[0].blockAt === 50000 && r.cars[0].wxHold === undefined && (r.tick(52500), r.cars[0].tyre === 'W') && r.cars[0].points === 0 && evs(r, 'tyredue').length === 0 && r.cars[0].wxDue === null && same(evs(r, 'tyres').map((e: any) => [e.car, e.tyre, e.t]), [[0, 'W', 52000]]));
+  ok('...the car stays: the stop starts at the crossing, it is no second lap, and the stop is judged instead (new tyres, no penalty, nothing left waiting)', r.block(0, 50000, true) === true && r.cars[0].laps.length === 5 && r.cars[0].blockAt === 50000 && r.cars[0].wxHold === undefined && (r.tick(52500), r.cars[0].tyre === 'W') && r.cars[0].points === 0 && evs(r, 'tyredue').length === 0 && r.cars[0].wxDue === null && same(evs(r, 'tyres').map((e: SF.RaceEvent) => [e.car, e.tyre, e.t]), [[0, 'W', 52000]]));
   ok('...it is the stop of the pit hold time: it starts 2 seconds after the car arrived, as for any stop', r.cars[0].pit && r.cars[0].pit.start === 52000);
   ok('...and a second block for the same car does nothing', r.block(0, 53000, true) === false && r.cars[0].blockAt === 50000);
   r.unblock(0, 54000); ok('...it leaves: the stop is over, and the lap that follows counts as a pit lap', r.cars[0].blockAt === null && r.cars[0].pits.length === 1 && r.cars[0].pits[0].duration === 4000); }
 { const r = upTo4(); r.cross(0, 50000, { holdDue: true }); r.tick(52600);
   ok('1.51.1: a car that does not stay: nothing happens before the time to stop (2.7 seconds) has gone by', r.cars[0].points === 0 && evs(r, 'tyredue').length === 0 && r.cars[0].wxHold === 50000);
   r.tick(52700);
-  ok('...then it was only passing: the penalty is given, as of the crossing (the log says the time of the crossing, and lap 5)', r.cars[0].points === 2 && r.cars[0].wxHold === undefined && same(evs(r, 'tyredue').map((e: any) => [e.car, e.kind, e.points, e.lap, e.tyre, e.t]), [[0, 'wet', 2, 5, 'S', 50000]]) && evs(r, 'penalty').length === 1 && evs(r, 'penalty')[0].t === 50000);
+  ok('...then it was only passing: the penalty is given, as of the crossing (the log says the time of the crossing, and lap 5)', r.cars[0].points === 2 && r.cars[0].wxHold === undefined && same(evs(r, 'tyredue').map((e: SF.RaceEvent) => [e.car, e.kind, e.points, e.lap, e.tyre, e.t]), [[0, 'wet', 2, 5, 'S', 50000]]) && evs(r, 'penalty').length === 1 && evs(r, 'penalty')[0].t === 50000);
   r.tick(60000); at(r, 0, 70000); ok('...once, as the penalty system says', r.cars[0].points === 2 && evs(r, 'tyredue').length === 1); }
 { const r = upTo4(); r.cross(0, 50000, { holdDue: true }); r.cross(0, 60000);
-  ok('1.51.1: the next crossing settles it first (no stop came: the penalty of lap 5), and then counts as always', r.cars[0].points === 2 && r.cars[0].laps.length === 6 && same(evs(r, 'tyredue').map((e: any) => [e.lap, e.t]), [[5, 50000]]) && r.cars[0].wxHold === undefined); }
+  ok('1.51.1: the next crossing settles it first (no stop came: the penalty of lap 5), and then counts as always', r.cars[0].points === 2 && r.cars[0].laps.length === 6 && same(evs(r, 'tyredue').map((e: SF.RaceEvent) => [e.lap, e.t]), [[5, 50000]]) && r.cars[0].wxHold === undefined); }
 { const r = upTo4(); r.cross(0, 50000, { holdDue: true }); r.cross(0, 51000);
-  ok('1.51.1: a quick next crossing (before the time to stop has gone by) settles it too, as of the first crossing and lap 5', r.cars[0].points === 2 && r.cars[0].laps.length === 6 && same(evs(r, 'tyredue').map((e: any) => [e.lap, e.t]), [[5, 50000]]) && r.cars[0].wxHold === undefined); }
+  ok('1.51.1: a quick next crossing (before the time to stop has gone by) settles it too, as of the first crossing and lap 5', r.cars[0].points === 2 && r.cars[0].laps.length === 6 && same(evs(r, 'tyredue').map((e: SF.RaceEvent) => [e.lap, e.t]), [[5, 50000]]) && r.cars[0].wxHold === undefined); }
 { const r = upTo4(); r.cross(0, 50000, { holdDue: true }); r.stop(51000);
   ok('1.51.1: when the race ends it is settled too (a car that finished on the wrong tyres is not let off)', r.status === 'finished' && r.cars[0].points === 2 && evs(r, 'tyredue').length === 1 && r.cars[0].wxHold === undefined); }
 { const r = race(REC); at(r, 0, 10000);

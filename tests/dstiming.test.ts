@@ -178,7 +178,7 @@ test('DS-300 routes a buffered eight-lane field without mixing counters or times
  const h=harness({entries:Array.from({length:8},(_,lane)=>({lane}))});h.start();
  h.sendRaw(100,Buffer.concat(Array.from({length:8},(_,i)=>packet({lane:i+1,marker:true}))));
  h.sendRaw(10000,Buffer.concat(Array.from({length:8},(_,i)=>packet({lane:i+1,n:2,ticks:50000+i}))));
- assert.deepEqual(h.r.cars.map((c: any)=>c.laps),Array.from({length:8},(_,i)=>[(50000+i)/10]));assert.equal(h.faults.length,0);
+ assert.deepEqual(h.r.cars.map((c: SF.Car)=>c.laps),Array.from({length:8},(_,i)=>[(50000+i)/10]));assert.equal(h.faults.length,0);
 });
 test('DS laps feed class and heat scoring without changing measured times',()=>{
  const M=require('../renderer/multiclass'),multiclass=M.clean({classes:[{id:'gt',name:'GT3'},{id:'proto',name:'Prototype'}]});

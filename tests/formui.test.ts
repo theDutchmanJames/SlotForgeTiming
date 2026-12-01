@@ -150,7 +150,7 @@ ok('every other kind of item has no such control: only the Race Setup form (1.70
   ok('...the cards of the three forms: a switch says which choice is On, a card has a line or a picture, and every picture is one of the icons', [pk('tyres'), pk('fuel'), sk('rndOn')].every(f => f.options.length === 2 && f.options.some((o: string[]) => o[0] === f.on)) && [sk('rndMode'), fk('empty'), pk('yellowSave')].every(f => F.has(f.ui)) && Object.values(fk('empty').icons).every(n => Icons.has(n)));
 }
 // ---- after a change the buttons show what the form holds ----
-{ const mkb = (extra: any) => { const cls = new Set(), attr = {}; return { dataset: extra, classList: { toggle: (c: string, on: boolean) => (on ? cls.add(c) : cls.delete(c)), has: (c: any) => cls.has(c) }, setAttribute: (k: string, v: string) => { (attr as any)[k] = v; }, attr, cls }; };
+{ const mkb = (extra: any) => { const cls = new Set(), attr = {}; return { dataset: extra, classList: { toggle: (c: string, on: boolean) => (on ? cls.add(c) : cls.delete(c)), has: (c: string) => cls.has(c) }, setAttribute: (k: string, v: string) => { (attr as any)[k] = v; }, attr, cls }; };
   const raceBtns = [mkb({ val: 'laps' }), mkb({ val: 'time' }), mkb({ val: 'distance' })], sw = [mkb({ on: 'yes' })];
   const root = { querySelectorAll: (sel: string) => (sel === '[data-pick="raceBy"]' ? raceBtns : sel === '[data-pick="dropWorst"]' ? sw : []) };
   F.sync(root, one('raceBy'), 'time');

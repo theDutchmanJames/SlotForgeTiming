@@ -48,7 +48,7 @@ const SoloLib = (function (root: any) {
       allTimes: any[] = [];
     let allLaps = 0;
     const rowsOut = (cars || [])
-      .map((c: any) => {
+      .map((c: SF.Car) => {
         const gone = new Set(c.removed || []),
           bad = new Set([...(c.invalid || []), ...(c.pitLaps || [])]);
         const kept = (c.laps || []).map((t: number, n: number) => ({ t, n })).filter((x: any) => !gone.has(x.n));

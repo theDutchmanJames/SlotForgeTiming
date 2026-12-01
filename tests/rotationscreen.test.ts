@@ -64,7 +64,7 @@ const Rot = require(R + 'renderer/rotation.js');
   const msg = () => E('ro-msg').textContent;
   const secIs = (dom: string, open: boolean) => { const m = new RegExp(`<details class="fgroup rssec" data-fg="\\w+" id="${dom}"( open)?>`).exec(html()); return !!m && (!!m[1] === open); }; // (1.77.0: a section of the page is a folding card; open or shut)
   const noteTone = (txt: string) => ((E('ro-remarks').innerHTML.split('<p class="rsnote ').find((x: string) => x.includes(txt)) || '').split('"')[0]); // (the remarks are notes: info or warn)
-  const places = (rec: any, i: number) => rec.heats[i].places.map((e: any) => e.p + '@' + e.lane).join(' ');
+  const places = (rec: any, i: number) => rec.heats[i].places.map((e: SF.HeatPlace) => e.p + '@' + e.lane).join(' ');
   const labels = () => draft().heats.map((h: any) => h.label).join('');
   const cellsHtml = () => (html().match(/data-cell="/g) || []).length;
   const keyOf = (k: string, o: any = {}) => { ctx.__k = { key: k, target: { matches: () => false }, preventDefault() {}, ...o }; run('draftKeyHandler(__k)'); };
@@ -293,9 +293,9 @@ const Rot = require(R + 'renderer/rotation.js');
   await btn('ro-rev'); say('reversing the order turns the heats round, and the locked heat stays where it is (A B C becomes C B A)', labels() === 'CBA' && draft().heats[1].locked === true);
   await btn('ro-rev'); say('...and again', labels() === 'ABC');
   await btn('ro-shufo'); say('shuffling the order keeps the locked heat in place, and all the heats', draft().heats[1].label === 'B' && labels().split('').sort().join('') === 'ABC');
-  const orig = Object.fromEntries(rotRec().heats.map((h: any) => [h.label, h.places.map((e: any) => e.p).sort().join()]));
-  await btn('ro-shufl'); say('shuffling the lanes keeps the participants of every heat (and the locked heat exactly as it is)', draft().heats.every((h: any) => h.places.map((e: any) => e.p).sort().join() === orig[h.label]) && places(draft(), 1) === '4@0 5@1 6@2 7@3');
-  await btn('ro-even'); say('Even out the lanes gives the lanes out again: every heat keeps its participants', draft().heats.every((h: any) => new Set(h.places.map((e: any) => e.lane)).size === h.places.length) && same(draft().heats.map((h: any) => h.places.length), [4, 4, 4]));
+  const orig = Object.fromEntries(rotRec().heats.map((h: any) => [h.label, h.places.map((e: SF.HeatPlace) => e.p).sort().join()]));
+  await btn('ro-shufl'); say('shuffling the lanes keeps the participants of every heat (and the locked heat exactly as it is)', draft().heats.every((h: any) => h.places.map((e: SF.HeatPlace) => e.p).sort().join() === orig[h.label]) && places(draft(), 1) === '4@0 5@1 6@2 7@3');
+  await btn('ro-even'); say('Even out the lanes gives the lanes out again: every heat keeps its participants', draft().heats.every((h: any) => new Set(h.places.map((e: SF.HeatPlace) => e.lane)).size === h.places.length) && same(draft().heats.map((h: any) => h.places.length), [4, 4, 4]));
   await press({ dataset: { lock: '1' } }); say('Unlock unlocks', draft().heats[1].locked === false);
   while (hist().undo > 0) E('ro-undo').onclick();
   await press({ dataset: { up: '2' } }); say('Up moves heat C above heat B', labels() === 'ACB');

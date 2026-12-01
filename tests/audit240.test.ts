@@ -101,7 +101,7 @@ test('an adjustment during the race is logged at the moment it was given', () =>
   r.start(0);
   r.cross(0, 5000);
   assert.equal(r.adjust(0, { ms: 1000 }, 7000), true);
-  assert.equal(r.events.filter((e: any) => e.type === 'adjusted').at(-1).t, 7000);
+  assert.equal(r.events.filter((e: SF.RaceEvent) => e.type === 'adjusted').at(-1).t, 7000);
 });
 
 test('the Arduino gives a reinstated car its lane power back, and tells a rebooted box everything again', () => {

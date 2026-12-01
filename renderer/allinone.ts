@@ -138,7 +138,7 @@ const AllInOneLib = (function (root: any) {
   function applyPreset(opt: any, preset: string) {
     return { ...opt, preset, ...defaults(preset) };
   }
-  const available = (e: any, k: string, fallback: any) => (e.systemEnabled ? e.systemEnabled(k) : !!fallback);
+  const available = (e: SF.Race, k: string, fallback: any) => (e.systemEnabled ? e.systemEnabled(k) : !!fallback);
   const fmt = (n: unknown) => (Number.isFinite(n) ? E.fmtTime(n) : '—');
   function read(type: string, c: any, S: any, helpers: any) {
     const e = S.eng,
