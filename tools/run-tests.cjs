@@ -1,5 +1,5 @@
 'use strict';
-// Runs the test suite (tests/suite.cjs) in parallel child processes and prints one summary.
+// Runs the test suite (tests/suite.cts) in parallel child processes and prints one summary.
 //   node tools/run-tests.cjs                 every test, in parallel
 //   node tools/run-tests.cjs paddock sqlite  only test files whose name contains one of these words
 //   options: -j N (at most N at once; default: processor count - 1, at most 8), --serial (one at a time),
@@ -10,7 +10,7 @@ const { spawn } = require('node:child_process'),
   os = require('node:os'),
   path = require('node:path');
 const root = path.resolve(__dirname, '..'),
-  suite = require(path.join(root, 'tests', 'suite.cjs'));
+  suite = require(path.join(root, 'tests', 'suite.cts')); // (TypeScript since phase 5: Node strips its types itself)
 const SERIAL = new Set([
   'parallelaudit.test.js',
   'parallel.test.js',
@@ -60,10 +60,13 @@ if (!chosen.length) {
   process.exit(1);
 }
 
+// a test file listed by its old name (x.test.js) that became TypeScript (x.test.ts, phase 5 of docs/typescript-plan.md) runs as that file
+const onDisk = file =>
+  !require('node:fs').existsSync(path.join(root, 'tests', file)) && /\.c?js$/.test(file) ? file.replace(/js$/, 'ts') : file;
 function run([file, mode]) {
   return new Promise(resolve => {
     const started = Date.now(),
-      argv = [...(mode === 'node-test' ? ['--test', '--test-reporter=spec'] : []), path.join('tests', file)];
+      argv = [...(mode === 'node-test' ? ['--test', '--test-reporter=spec'] : []), path.join('tests', onDisk(file))];
     // ts-sources: a file that became x.ts is still found as x.js (docs/typescript-plan.md); through NODE_OPTIONS, so the processes a test starts have it too
     const NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${path.join(root, 'tools', 'ts-sources.cjs').split(path.sep).join('/')}"`]
       .filter(Boolean)

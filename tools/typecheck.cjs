@@ -5,7 +5,7 @@ const { spawnSync } = require('node:child_process'),
   path = require('node:path');
 const root = path.join(__dirname, '..'),
   tsc = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
-const PROJECTS = ['tsconfig.main.json', 'tsconfig.renderer.json', 'tsconfig.worker.json', 'tsconfig.types.json']; // (types: the shared types themselves, strictly)
+const PROJECTS = ['tsconfig.main.json', 'tsconfig.renderer.json', 'tsconfig.worker.json', 'tsconfig.types.json', 'tsconfig.tools.json']; // (types: the shared types themselves, strictly)
 let failed = 0;
 for (const p of PROJECTS) {
   const r = spawnSync(process.execPath, [tsc, '-p', p, '--pretty', 'false'], { cwd: root, encoding: 'utf8' });

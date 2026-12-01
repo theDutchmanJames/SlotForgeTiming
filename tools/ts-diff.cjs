@@ -14,7 +14,9 @@ const OPTS = { ecmaVersion: 'latest', sourceType: 'script' };
 // the syntax tree without positions
 const tree = src =>
   JSON.parse(
-    JSON.stringify(espree.parse(src, OPTS), (k, v) => (k === 'start' || k === 'end' || k === 'range' || k === 'loc' ? undefined : v))
+    JSON.stringify(espree.parse(src, OPTS), (k, v) =>
+      k === 'start' || k === 'end' || k === 'range' || k === 'loc' ? undefined : typeof v === 'bigint' ? v + 'n' : v
+    )
   );
 // the phase 2 wrapper taken out: const XLib = (function (root) { ... return api; })(...) (or return api_; any plain name); declare var X (stripped already) -> (function ...)(...);
 function unwrap(ast) {

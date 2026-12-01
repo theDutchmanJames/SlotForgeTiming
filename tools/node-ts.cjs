@@ -5,8 +5,11 @@
 //   node tools/node-ts.cjs --test tests/dashboard-read.test.js
 //   node tools/node-ts.cjs --electron tools/qa/race-results-electron.cjs
 const { spawn } = require('node:child_process'),
+  fs = require('node:fs'),
   path = require('node:path');
-const args = process.argv.slice(2),
+// a script or test file named by its old name (x.js, x.cjs) that became TypeScript (x.ts, x.cts) is run as that file: node itself does not ask the hook
+const twin = a => (/\.c?js$/.test(a) && !fs.existsSync(a) ? [a.replace(/js$/, 'ts')].find(t => fs.existsSync(t)) || a : a);
+const args = process.argv.slice(2).map(twin),
   electron = args[0] === '--electron';
 if (electron) args.shift();
 // (forward slashes: inside NODE_OPTIONS quotes a backslash is an escape)
