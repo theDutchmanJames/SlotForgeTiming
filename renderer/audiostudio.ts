@@ -1,15 +1,29 @@
 // Presentation only. audioedit owns draft, undo, validation and save.
-let audioView: any = { tab: 'mix', category: '', call: 'prerace', search: '', filter: 'all', profile: '', variations: {}, folders: {} };
+let audioView: SF.AudioStudioView = {
+  tab: 'mix',
+  category: '',
+  call: 'prerace',
+  search: '',
+  filter: 'all',
+  profile: '',
+  variations: {},
+  folders: {}
+};
 const audioDefaults = () => Sound.defaultSet();
-const audioSample = (c: any) => Object.fromEntries(AudioCalls.variablesFor(c).map(k => [k, (Announcer.SAMPLE as any)[k] ?? '']));
-const audioAmbientTitle = (c: any) =>
-  (({ ambcrowd: 'Race crowd', ambparaddock: 'Paddock ambience', ambrain: 'Rain ambience', ambdry: 'Dry-weather ambience' }) as any)[c.id] ||
-  c.label.split(' (')[0].split(':')[0];
-function audioPreview(box: any, d: any) {
+const audioSample = (c: SF.AnnouncerCall | undefined) =>
+  Object.fromEntries(AudioCalls.variablesFor(c).map(k => [k, (Announcer.SAMPLE as Record<string, string>)[k] ?? '']));
+const audioAmbientTitle = (c: { id: string; label: string }) =>
+  (
+    ({ ambcrowd: 'Race crowd', ambparaddock: 'Paddock ambience', ambrain: 'Rain ambience', ambdry: 'Dry-weather ambience' }) as Record<
+      string,
+      string
+    >
+  )[c.id] || c.label.split(' (')[0].split(':')[0];
+function audioPreview(box: HTMLElement, d: SF.AudioStudioDraft) {
   if (box.nodeType !== 1) return;
-  box.querySelectorAll('[data-message-preview]').forEach((el: any) => {
-    const [id, n] = el.dataset.messagePreview.split(':'),
-      c: any = Announcer.CALLS.find(x => x.id === id),
+  box.querySelectorAll('[data-message-preview]').forEach((el: HTMLParagraphElement) => {
+    const [id, n] = el.dataset.messagePreview!.split(':'),
+      c = Announcer.CALLS.find(x => x.id === id),
       line = d.calls[id]?.lines[Number(n)];
     if (!line || !c) return;
     const sample = audioSample(c),
@@ -30,7 +44,7 @@ function audioPreview(box: any, d: any) {
     el.classList.toggle('audio-invalid', check.unknown.length > 0 && mode !== 'file');
   });
 }
-function audioFolder(key: any, title: any, note = '', open = true) {
+function audioFolder(key: string, title: string, note = '', open = true) {
   const el = document.createElement('details');
   el.className = 'audio-folder';
   el.dataset.audioFolder = key;
@@ -41,8 +55,8 @@ function audioFolder(key: any, title: any, note = '', open = true) {
   };
   return el;
 }
-const audioFolderBody = (el: any) => el.querySelector('.audio-folder-content');
-function audioBalance(box: any, d: any) {
+const audioFolderBody = (el: HTMLElement) => el.querySelector('.audio-folder-content');
+function audioBalance(box: HTMLElement, d: SF.AudioStudioDraft) {
   const el = box.querySelector('[data-audio-balance]');
   if (!el) return;
   const a = Sound.ambientOf(d),
@@ -53,7 +67,7 @@ function audioBalance(box: any, d: any) {
   el.innerHTML = `<strong>While a call plays</strong><small>Example with an individual sound at 100%</small><div class="audio-meter"><span>Calls</span><span><i style="width:${calls}%"></i></span><b>${calls}%</b></div><div class="audio-meter audio-meter-ambient"><span>Ambient</span><span><i style="width:${effective}%"></i></span><b>${effective}%</b></div><p>${a.duck ? `${normal}% ambient × ${retained}% retained = ${effective}%. Returns to ${normal}% after the call.` : `Ambient stays at ${normal}% while calls play.`}</p>`;
   box.querySelector('#au-call-volume-output').textContent = calls + '%';
 }
-function audioVariations(box: any, id: any) {
+function audioVariations(box: HTMLElement, id: string) {
   const card = box.querySelector(`[data-audio-call="${id}"]`);
   if (!card) return;
   const lines = [...card.querySelectorAll('[data-audio-variation-body]')],
@@ -64,11 +78,11 @@ function audioVariations(box: any, id: any) {
   const select = card.querySelector('[data-audio-variation]');
   if (select) select.value = String(n);
 }
-function audioValueExample(box: any, select: any) {
+function audioValueExample(box: HTMLElement, select: HTMLSelectElement) {
   const el = box.querySelector(`[data-audio-value-example="${select.dataset.audioValue}"]`);
   if (el)
     el.textContent = select.value
-      ? 'Example: ' + ((Announcer.SAMPLE as any)[select.value] ?? 'Depends on race data')
+      ? 'Example: ' + ((Announcer.SAMPLE as Record<string, string>)[select.value] ?? 'Depends on race data')
       : 'No values are available for this call.';
 }
 // (2.4.0) an icon for every subject of the race calls (the names of AudioCalls.category)
@@ -91,7 +105,7 @@ const AUDIO_CAT_ICONS = {
   'Race control': 'director',
   'Resource Systems': 'resources'
 };
-function audioStudio(box: any, d: any) {
+function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {
   if (box.nodeType !== 1) return;
   const C = Announcer.CALLS,
     A = Announcer.AMBIENT;
@@ -107,7 +121,7 @@ function audioStudio(box: any, d: any) {
   // (2.4.0) the Pit Board on top; in the side list the subjects of the race with how many of their calls are on, then the ambient sounds and the voice
   const onCount = C.filter(c => (d.calls[c.id] || {}).on !== false).length,
     cats = [...new Set(C.map(c => AudioCalls.category(c)))],
-    railItem = (attrs: any, icon: any, title: any, n: any) =>
+    railItem = (attrs: string, icon: string, title: string, n: string) =>
       `<button type="button" class="audio-ri" ${attrs}>${Icons.svg(icon, { size: 16, stroke: 1.8 })}<span>${esc(title)}</span>${n ? `<b>${n}</b>` : ''}</button>`;
   shell.innerHTML = `${pitBoard({
     cls: 'audio-pitboard',
@@ -125,16 +139,16 @@ function audioStudio(box: any, d: any) {
       const list = C.filter(c => AudioCalls.category(c) === g);
       return railItem(
         `data-audio-category="${esc(g)}" data-audio-cattab="calls"`,
-        (AUDIO_CAT_ICONS as any)[g] || 'say',
+        (AUDIO_CAT_ICONS as Record<string, string>)[g] || 'say',
         g,
         `${list.filter(c => (d.calls[c.id] || {}).on !== false).length}/${list.length}`
       );
     })
     .join(
       ''
-    )}<p class="audio-rl">Sound</p>${railItem('data-audio-tab="ambient"', 'wind', 'Ambient sounds', String(A.filter(c => ((d.calls[c.id] || {}).lines || []).some((l: any) => l && l.file)).length))}<aside><strong>Use this audio set</strong><p>Choose it in Race Setup → Race UI and Audio. Sound plays on the computer running the race.</p></aside></nav><main class="audio-workspace"><div class="audio-plain"><small>IN PLAIN WORDS</small><p data-audio-explanation></p></div><div class="audio-columns"><div class="audio-finder"></div><div class="audio-main"><div class="audio-call-body"></div></div><div class="audio-tools"></div></div><section class="audio-mixer" hidden></section><section class="audio-names" hidden></section></main></div><footer class="audio-footer"></footer></section>`;
+    )}<p class="audio-rl">Sound</p>${railItem('data-audio-tab="ambient"', 'wind', 'Ambient sounds', String(A.filter(c => ((d.calls[c.id] || {}).lines || []).some((l: SF.AudioLine) => l && l.file)).length))}<aside><strong>Use this audio set</strong><p>Choose it in Race Setup → Race UI and Audio. Sound plays on the computer running the race.</p></aside></nav><main class="audio-workspace"><div class="audio-plain"><small>IN PLAIN WORDS</small><p data-audio-explanation></p></div><div class="audio-columns"><div class="audio-finder"></div><div class="audio-main"><div class="audio-call-body"></div></div><div class="audio-tools"></div></div><section class="audio-mixer" hidden></section><section class="audio-names" hidden></section></main></div><footer class="audio-footer"></footer></section>`;
   box.appendChild(shell);
-  const $ = (s: any) => shell.querySelector(s),
+  const $ = (s: string) => shell.querySelector(s),
     mixer = $('.audio-mixer'),
     body = $('.audio-call-body');
   head.remove();
@@ -208,7 +222,7 @@ function audioStudio(box: any, d: any) {
   voiceFolder.remove();
   const ambControls = body.querySelector('.ambintro'),
     ambFields = ambControls.querySelector('.ambset');
-  const relabel = (id: any, text: any, note = '') => {
+  const relabel = (id: string, text: string, note = '') => {
     const input = ambFields.querySelector('#' + id),
       label = input.closest('label');
     if (input.type === 'checkbox') {
@@ -247,17 +261,17 @@ function audioStudio(box: any, d: any) {
     ['file', 'Play a sound file', 'Your own recording instead of the voice'],
     ['both', 'Sound file, then say it', 'Your recording first, then the voice']
   ];
-  [...C, ...A].forEach((c: any) => {
+  [...C, ...A].forEach((c: SF.AudioStudioCallDef) => {
     const ambient = !!c.section,
       enable = body.querySelector(`[data-on="${c.id}"]`),
       card = enable.closest('fieldset'),
       inner = card.querySelector(':scope > div');
     card.dataset.audioCall = c.id;
-    card.dataset.system = audioSystemTone(ambient ? c.section : AudioCalls.category(c));
+    card.dataset.system = audioSystemTone(ambient ? c.section! : AudioCalls.category(c as SF.AnnouncerCall));
     card.classList.add('cue');
     inner.hidden = false;
     const legend = card.querySelector('legend');
-    legend.textContent = ambient ? audioAmbientTitle(c) : AudioCalls.title(c);
+    legend.textContent = ambient ? audioAmbientTitle(c) : AudioCalls.title(c as SF.AnnouncerCall);
     const toggle = document.createElement('label');
     toggle.className = 'audio-enable';
     toggle.append(enable, document.createTextNode(ambient ? 'Enable this sound' : 'Enable this call'));
@@ -279,8 +293,8 @@ function audioStudio(box: any, d: any) {
     says.className = 'cue-says';
     says.innerHTML = `<span class="cue-k">${ambient ? 'Sound files' : 'What it says'}</span>`;
     const lines = existing.filter(el => el.matches('.audline')),
-      vars = ambient ? [] : AudioCalls.variablesFor(c),
-      own = ambient ? [] : c.vars.filter((k: any) => vars.includes(k));
+      vars = ambient ? [] : AudioCalls.variablesFor(c as SF.AnnouncerCall),
+      own = ambient ? [] : c.vars.filter((k: string) => vars.includes(k));
     lines.forEach((line, n) => {
       const key = c.id + ':' + n,
         record = d.calls[c.id].lines[n],
@@ -335,12 +349,12 @@ function audioStudio(box: any, d: any) {
             'beforeend',
             `<div class="cue-vars" role="group" aria-label="Race values"><span>Insert</span>${own
               .map(
-                (k: any) =>
-                  `<button type="button" class="cue-var" data-audio-insert="${key}:${k}" title="${esc((Announcer.VARS as any)[k] || k)} · e.g. ${esc(String((Announcer.SAMPLE as any)[k] ?? ''))}">{${esc(k)}}</button>`
+                (k: string) =>
+                  `<button type="button" class="cue-var" data-audio-insert="${key}:${k}" title="${esc((Announcer.VARS as Record<string, string>)[k] || k)} · e.g. ${esc(String((Announcer.SAMPLE as Record<string, string>)[k] ?? ''))}">{${esc(k)}}</button>`
               )
               .join(
                 ''
-              )}<label class="cue-more-vars"><select data-audio-value="${key}" aria-label="More race values">${vars.map(k => `<option value="${k}">{${k}} · ${esc((Announcer.VARS as any)[k] || k)}</option>`).join('')}</select></label><button type="button" class="btn sm ghost" data-audio-insert-selected="${key}">Insert</button><small data-audio-value-example="${key}"></small></div>`
+              )}<label class="cue-more-vars"><select data-audio-value="${key}" aria-label="More race values">${vars.map(k => `<option value="${k}">{${k}} · ${esc((Announcer.VARS as Record<string, string>)[k] || k)}</option>`).join('')}</select></label><button type="button" class="btn sm ghost" data-audio-insert-selected="${key}">Insert</button><small data-audio-value-example="${key}"></small></div>`
           );
       }
       const condition = existing.find(el => el.dataset.condKey === key);
@@ -370,7 +384,7 @@ function audioStudio(box: any, d: any) {
     add.className = 'btn sm ghost cue-addbtn';
     add.textContent = ambient ? '+ Add a sound file' : lines.length ? '+ Add another line' : '+ Add a line';
     foot.appendChild(add);
-    const conds = (d.calls[c.id].lines || []).some((l: any) => l && l.only && Object.keys(l.only).length);
+    const conds = (d.calls[c.id].lines || []).some((l: SF.AudioLine) => l && l.only && Object.keys(l.only).length);
     foot.insertAdjacentHTML(
       'beforeend',
       `<small>${lines.length > 1 ? `One ${ambient ? 'file' : 'line'} is picked at random each time, so the race does not sound the same.` : lines.length ? (ambient ? 'Add more files for variety.' : 'Add more lines for variety: one is picked at random each time.') : ambient ? 'Nothing plays until a file is added.' : 'Nothing is said until a line is added.'}${conds ? ' A line with “Only when” is used first when it matches.' : ''}</small>`
@@ -390,32 +404,36 @@ function audioStudio(box: any, d: any) {
     }
     inner.remove();
   });
-  box.querySelectorAll('i[data-lucide]').forEach((el: any) => {
+  box.querySelectorAll('i[data-lucide]').forEach((el: HTMLElement) => {
     el.outerHTML = Icons.svg(
-      ({ 'audio-lines': 'say', megaphone: 'say', waves: 'wind', 'sliders-horizontal': 'sliders' } as any)[el.dataset.lucide]
+      ({ 'audio-lines': 'say', megaphone: 'say', waves: 'wind', 'sliders-horizontal': 'sliders' } as Record<string, string>)[
+        el.dataset.lucide!
+      ]
     );
   });
-  box.querySelectorAll('[data-audio-value]').forEach((el: any) => audioValueExample(box, el));
+  box.querySelectorAll('[data-audio-value]').forEach((el: HTMLSelectElement) => audioValueExample(box, el));
   audioSelect(box, d);
   audioPreview(box, d);
   audioBalance(box, d);
 }
-function audioSelect(box: any, d: any) {
+function audioSelect(box: HTMLElement, d: SF.AudioStudioDraft) {
   if (box.nodeType !== 1) return;
   const v = audioView,
     ambient = v.tab === 'ambient',
     defs = ambient ? Announcer.AMBIENT : Announcer.CALLS,
-    group = (c: any) => (ambient ? c.section : AudioCalls.category(c)),
-    title = (c: any) => (ambient ? audioAmbientTitle(c) : AudioCalls.title(c)),
+    group = (c: SF.AudioStudioCallDef) => (ambient ? c.section! : AudioCalls.category(c as SF.AnnouncerCall)),
+    title = (c: SF.AudioStudioCallDef) => (ambient ? audioAmbientTitle(c) : AudioCalls.title(c as SF.AnnouncerCall)),
     groups = [...new Set(defs.map(group))],
     defaults = audioDefaults();
   if (!ambient && !groups.includes(v.category)) v.category = groups[0];
-  const matches = (c: any) => {
+  const matches = (c: SF.AudioStudioCallDef) => {
     const cc = d.calls[c.id] || {},
       base = defaults.calls[c.id] || {},
-      words = (cc.lines || []).map((l: any) => (l && l.text) || '').join(' '),
+      words = (cc.lines || []).map((l: SF.AudioLine) => (l && l.text) || '').join(' '),
       // (2.4.0) the variables a call may use are searched only when you type a brace ({leader}): nearly every call may use {leader}
-      vars = v.search.includes('{') ? (ambient ? c.vars : AudioCalls.variablesFor(c)).map((k: any) => '{' + k + '}').join(' ') : '';
+      vars = v.search.includes('{')
+        ? (ambient ? c.vars : AudioCalls.variablesFor(c as SF.AnnouncerCall)).map((k: string) => '{' + k + '}').join(' ')
+        : '';
     return (
       (!v.search || (title(c) + ' ' + c.label + ' ' + words + ' ' + vars).toLowerCase().includes(v.search.toLowerCase())) &&
       (v.filter === 'all' ||
@@ -431,12 +449,12 @@ function audioSelect(box: any, d: any) {
   const body = box.querySelector('.audio-call-body'),
     listEl = box.querySelector('.audio-calllist');
   // the open call goes back to its place before the list is drawn again
-  box.querySelectorAll('.audio-calllist .audcall').forEach((card: any) => body && body.appendChild(card));
-  const row = (c: any) => {
+  box.querySelectorAll('.audio-calllist .audcall').forEach((card: HTMLFieldSetElement) => body && body.appendChild(card));
+  const row = (c: SF.AudioStudioCallDef) => {
     const cc = d.calls[c.id] || {},
       lines = (cc.lines || []).filter(Boolean),
-      first = lines.find((l: any) => l.text && (l.mode || (l.file ? 'file' : 'text')) !== 'file'),
-      files = lines.filter((l: any) => l.file).length,
+      first = lines.find((l: SF.AudioLine) => l.text && (l.mode || (l.file ? 'file' : 'text')) !== 'file'),
+      files = lines.filter((l: SF.AudioLine) => l.file).length,
       on = cc.on !== false,
       open = v.call === c.id;
     const say = first ? `“${esc(first.text)}”` : files ? 'A recording' : esc(ambient ? 'No sound file yet' : c.label);
@@ -446,7 +464,7 @@ function audioSelect(box: any, d: any) {
     return `<div class="audio-row${open ? ' open' : ''}${on ? '' : ' off'}" role="listitem" data-row="${c.id}"><label class="audio-sw" title="${on ? 'On: click to switch it off' : 'Off: click to switch it on'}"><input type="checkbox" data-audio-rowon="${c.id}"${on ? ' checked' : ''} aria-label="${esc(title(c))} on"><i></i></label><button type="button" class="audio-rowmain" data-audio-call="${c.id}" aria-expanded="${open}"><b>${esc(title(c))}</b><span>${say}</span></button><span class="audio-rowmeta">${meta}</span><button type="button" class="btn ghost icon sm" data-audio-rowtest="${c.id}" title="Hear it" aria-label="Hear ${esc(title(c))}"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg></button></div>`;
   };
   let html = '',
-    lastGroup: any = null;
+    lastGroup: string | null = null;
   list.forEach(c => {
     if ((v.search || ambient) && group(c) !== lastGroup) {
       lastGroup = group(c);
@@ -460,7 +478,7 @@ function audioSelect(box: any, d: any) {
   const card = v.call && box.querySelector(`.audcall[data-audio-call="${v.call}"]`),
     at = v.call && listEl && listEl.querySelector(`[data-row="${v.call}"]`);
   if (card && at) at.after(card);
-  box.querySelectorAll('.audcall').forEach((el: any) => (el.hidden = el.dataset.audioCall !== v.call));
+  box.querySelectorAll('.audcall').forEach((el: HTMLFieldSetElement) => (el.hidden = el.dataset.audioCall !== v.call));
   const count = box.querySelector('[data-audio-count]');
   if (count)
     count.textContent = `${list.length} ${ambient ? 'sound event' : 'call'}${list.length === 1 ? '' : 's'}${v.search ? ' in every subject' : ambient ? '' : ' in ' + v.category}${v.call ? '' : ' · click one to open it'}.`;
@@ -472,22 +490,24 @@ function audioSelect(box: any, d: any) {
         : ambient
           ? 'Add your own crowd, engine and pit sounds. They play alongside calls on a separate audio channel. Events without an attached file stay silent.'
           : 'Switch the calls of this subject on or off, and click a call to change what it says and when.';
-  box.querySelectorAll('.audgroup').forEach((el: any) => {
+  box.querySelectorAll('.audgroup').forEach((el: HTMLDetailsElement) => {
     el.open = true;
     el.hidden = ambient ? el.dataset.group !== Announcer.AMBIENT_GROUP : el.dataset.group === Announcer.AMBIENT_GROUP;
     el.querySelector(':scope > summary').hidden = true;
   });
-  box.querySelectorAll('.ambsection').forEach((el: any) => {
+  box.querySelectorAll('.ambsection').forEach((el: HTMLDetailsElement) => {
     el.open = true;
     el.querySelector('summary').hidden = true;
   });
-  box.querySelectorAll('[data-audio-tab]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.audioTab === v.tab)));
+  box
+    .querySelectorAll('[data-audio-tab]')
+    .forEach((b: HTMLButtonElement) => b.setAttribute('aria-pressed', String(b.dataset.audioTab === v.tab)));
   box
     .querySelectorAll('[data-audio-category]')
-    .forEach((b: any) => b.setAttribute('aria-pressed', String(v.tab === 'calls' && b.dataset.audioCategory === v.category)));
+    .forEach((b: HTMLButtonElement) => b.setAttribute('aria-pressed', String(v.tab === 'calls' && b.dataset.audioCategory === v.category)));
   box
     .querySelectorAll('[data-audio-filterbtn]')
-    .forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.audioFilterbtn === v.filter)));
+    .forEach((b: HTMLButtonElement) => b.setAttribute('aria-pressed', String(b.dataset.audioFilterbtn === v.filter)));
   box.querySelector('.audio-columns').hidden = v.tab === 'mix' || v.tab === 'names';
   box.querySelector('.audio-mixer').hidden = v.tab !== 'mix';
   // (2.4.0, "Commentary Booth") the presets as cards, and the names of the drivers
@@ -508,7 +528,7 @@ function audioSelect(box: any, d: any) {
         typeof audDrivers !== 'undefined' ? audDrivers : [],
         d.names || {},
         {
-          helmet: (dr: any) =>
+          helmet: (dr: SF.Driver) =>
             typeof Garage !== 'undefined' ? `<img src="avatars/Lane${Garage.helmetOf(dr)}.png" alt="">` : '<span></span>'
         }
       )}`;
@@ -517,9 +537,9 @@ function audioSelect(box: any, d: any) {
   if (presets) presets.hidden = ambient;
 }
 
-function audioTrigger(c: any, d: any) {
-  const field = (key: any, label: any, note = '') => {
-    const [v, lo, hi] = (AudioCalls.SETTINGS as any)[key];
+function audioTrigger(c: { id: string }, d: SF.AudioStudioDraft) {
+  const field = (key: string, label: string, note = '') => {
+    const [v, lo, hi] = (AudioCalls.SETTINGS as Record<string, number[]>)[key];
     return `<label>${label}<input type="number" data-audio-setting="${key}" min="${lo}" max="${hi}" step="${['fuelRange', 'paceHysteresis'].includes(key) ? 0.1 : 1}" value="${esc(d[key] ?? v)}">${note ? '<small>' + note + '</small>' : ''}</label>`;
   };
   let html = '';

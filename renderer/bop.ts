@@ -6,9 +6,9 @@
 //   hindered by p %: fuel per lap x (1 + p), refuelling speed x (1 - p), tank x (1 - p)
 //   helped by p %:   fuel per lap x (1 - p), refuelling speed x (1 + p), tank x (1 + p)
 // (each of the three can be switched off in the settings; a car never gets more than 90 %).
-// (TypeScript, phase 2) the race engine and its cars are typed when engine.js is converted: until then they are any here
-type BopEngine = any;
-type BopCar = any;
+// (TypeScript) the race engine and its cars, as BoP reads them
+type BopEngine = SF.Race | null | undefined;
+type BopCar = SF.Car | null | undefined;
 /** the Balance of Power settings, cleaned (the short form the engine has) */
 type BopConfig = {
   mode: string;
@@ -28,7 +28,7 @@ type BopConfig = {
   tank: boolean;
   laneFactors?: number[];
 };
-const BopLib = (function (root: any) {
+const BopLib = (function (root: typeof globalThis) {
   const MAXP = 90;
   const MODES = [
     ['manual', 'Manual: the Race Director decides'],
@@ -80,7 +80,7 @@ const BopLib = (function (root: any) {
   const blank = (v: unknown): boolean => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 
   // A set of settings in the short form ({ mode, who, ... }, as the engine has them), cleaned: anything wrong becomes the standard, numbers are kept inside their limits.
-  function clean(o: any): BopConfig {
+  function clean(o: Record<string, unknown> | null | undefined): BopConfig {
     o = o || {};
     const apply = num(o.apply, DEFAULTS.apply, 0.01, 600),
       window = Math.round(num(o.window, DEFAULTS.window, 3, 50));
@@ -147,7 +147,7 @@ const BopLib = (function (root: any) {
   const standardSettings = () => {
     const o: Record<string, unknown> = {};
     Object.keys(KEYS).forEach(k => {
-      o[(KEYS as any)[k]] = (DEFAULTS as any)[k];
+      o[(KEYS as Record<string, string>)[k]] = (DEFAULTS as Record<string, unknown>)[k];
     });
     return o;
   };
@@ -164,7 +164,7 @@ const BopLib = (function (root: any) {
   }
 
   // how much of the fuel rules a car gets: multipliers for the fuel used per lap, the refuelling speed and the size of the tank
-  function factors(pct: number, cfg: any) {
+  function factors(pct: number, cfg: Partial<SF.BopSettings> | null | undefined) {
     const n = Number(pct) || 0,
       p = Math.min(MAXP, Math.abs(n)) / 100,
       c = cfg || {};
@@ -228,7 +228,7 @@ const BopLib = (function (root: any) {
   // Gives { active, spread (s), percent (the strength now), pct: one signed percentage per car }.
   function plan(paces: (number | null)[], cfg: BopConfig, wasActive: boolean) {
     const pct = paces.map(() => 0),
-      idx: any[] = [];
+      idx: number[] = [];
     paces.forEach((p, i) => {
       if (typeof p === 'number' && Number.isFinite(p)) idx.push(i);
     });
@@ -266,7 +266,7 @@ const BopLib = (function (root: any) {
 
   // in words, what a percentage does to a car, given which effects are switched on: "uses 20% more fuel per lap, refuels 20% slower and has a 20% smaller tank" (nothing: '')
   const list = (a: string[]): string => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
-  function effectText(pct: number, cfg: any): string {
+  function effectText(pct: number, cfg: Partial<SF.BopSettings> | null | undefined): string {
     const n = Number(pct) || 0;
     if (!n) return '';
     const f = factors(n, cfg),
@@ -323,9 +323,9 @@ const BopLib = (function (root: any) {
 
   // The periods in which a car had BoP, from the race log: events { type: bopon|bopoff|bopchange, car, pct, lap (laps it had finished at that moment) }.
   // Gives [{ pct, from (the first lap it applied to), to (the last lap it applied to, or null while it still applies) }].
-  function periodsOf(events: any[] | null | undefined, car: number) {
-    const out: any[] = [];
-    let cur: any = null;
+  function periodsOf(events: SF.RaceEvent[] | null | undefined, car: number) {
+    const out: SF.BopPeriod[] = [];
+    let cur: SF.BopPeriod | null = null;
     (events || []).forEach(e => {
       if (!e || e.car !== car || !['bopon', 'bopoff', 'bopchange'].includes(e.type)) return;
       const lap = Number(e.lap) || 0;
@@ -340,7 +340,7 @@ const BopLib = (function (root: any) {
     return out.filter(p => p.to === null || p.to >= p.from);
   }
   // "hindered 20% (from the start to lap 12), helped 10% (from lap 14)", "hindered 20% (laps 5 to 12)", "helped 10% (lap 7)"
-  const when = (p: any) =>
+  const when = (p: SF.BopPeriod) =>
     p.to === null
       ? p.from === 1
         ? 'from the start'
@@ -350,7 +350,7 @@ const BopLib = (function (root: any) {
         : p.from === 1
           ? 'from the start to lap ' + p.to
           : 'laps ' + p.from + ' to ' + p.to;
-  function noteOf(periods: any[]): string {
+  function noteOf(periods: SF.BopPeriod[]): string {
     return (periods || []).map(p => `${kindOf(p.pct)} ${Math.abs(p.pct)}% (${when(p)})`).join(', ');
   }
 

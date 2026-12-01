@@ -2,7 +2,7 @@
 // a first-crossing marker for each lane, then one frame per lap with the lap counter and the lap time the box measured. Imaginary cars lap with a little
 // noise; it never stops on its own (as a real DS cannot switch off the track). Nothing it is sent changes it: Timing sends the DS no commands.
 // Pure apart from asPort(): tick(now) moves the cars, onData(cb) gets the bytes; asPort() makes it look like a Web Serial port for the DS page.
-const DsSimLib = (function (root: any) {
+const DsSimLib = (function (root: typeof globalThis) {
   const SIZE = 21,
     RESERVED = [0xe0, 0xeb];
   const LANE_CODES = { ds200: [1, 2], ds300: [128, 64, 32, 16, 8, 4, 2, 1] };
@@ -13,9 +13,9 @@ const DsSimLib = (function (root: any) {
     return sum & 255;
   };
   // one frame: { model, seq, lane (1..), counter, ms (the lap time) | marker: true }
-  function frame(o: any) {
+  function frame(o: SF.DsSimFrame) {
     const f = new Uint8Array(SIZE),
-      codes = (LANE_CODES as any)[o.model] || LANE_CODES.ds300;
+      codes = (LANE_CODES as Record<string, number[]>)[o.model] || LANE_CODES.ds300;
     f[0] = 0xe0;
     f[1] = o.seq & 255;
     f[2] = SIZE;
@@ -27,7 +27,7 @@ const DsSimLib = (function (root: any) {
     f[12] = bcd(n % 100);
     if (o.marker) [0, 0xaa, 0xab, 0xaa, 0xaa].forEach((v, i) => (f[13 + i] = v));
     else {
-      const t = Math.max(1, Math.round(o.ms * 10)); // (ten-thousandths of a second)
+      const t = Math.max(1, Math.round(o.ms! * 10)); // (ten-thousandths of a second)
       const h = Math.floor(t / 36e6),
         m = Math.floor(t / 6e5) % 60,
         s = Math.floor(t / 1e4) % 60,
@@ -44,14 +44,14 @@ const DsSimLib = (function (root: any) {
     return f;
   }
   const BASE = [5200, 5450, 5050, 5700, 5350, 5900, 5600, 5150];
-  function createSim(o: any = {}) {
+  function createSim(o: SF.DsSimOptions = {}) {
     const model = o.model === 'ds200' ? 'ds200' : 'ds300',
       max = LANE_CODES[model].length,
       lanes = Math.max(1, Math.min(max, Math.floor(Number(o.lanes)) || (model === 'ds200' ? 2 : 4))),
       clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
       rnd = o.random || Math.random,
-      listeners = new Set<any>();
-    const S: any = {
+      listeners = new Set<(bytes: Uint8Array) => void>();
+    const S = {
       model,
       lanes,
       cars: Array.from({ length: lanes }, (_, i) => ({
@@ -65,27 +65,27 @@ const DsSimLib = (function (root: any) {
       seq: 0,
       running: false,
       sent: 0
-    };
+    } as SF.DsSimState;
     const send = (bytes: Uint8Array) => {
       S.sent++;
       listeners.forEach(f => f(bytes));
     };
-    S.onData = (f: any) => {
+    S.onData = (f: (bytes: Uint8Array) => void) => {
       listeners.add(f);
       return () => listeners.delete(f);
     };
     S.write = () => {}; // (a DS takes no commands from Timing)
-    const lapMs = (c: any) => Math.max(1500, Math.round(c.lapMs + (rnd() * 2 - 1) * c.noise));
+    const lapMs = (c: SF.DsSimCar) => Math.max(1500, Math.round(c.lapMs + (rnd() * 2 - 1) * c.noise));
     S.start = (t = clock()) => {
       S.running = true;
-      S.cars.forEach((c: any, i: number) => (c.next = t + 1200 + i * 180)); // (the cars set off one after another, so the first crossings do not all come at once)
+      S.cars.forEach((c: SF.DsSimCar, i: number) => (c.next = t + 1200 + i * 180)); // (the cars set off one after another, so the first crossings do not all come at once)
     };
     S.stop = () => {
       S.running = false;
     };
     S.tick = (t = clock()) => {
       if (!S.running) return;
-      S.cars.forEach((c: any) => {
+      S.cars.forEach((c: SF.DsSimCar) => {
         while (c.next !== null && t >= c.next) {
           S.seq = (S.seq + 1) & 255;
           if (RESERVED.includes(S.seq)) S.seq = (S.seq + 1) & 255;
@@ -103,19 +103,19 @@ const DsSimLib = (function (root: any) {
       });
     };
     S.asPort = (tickMs = 20) => {
-      let ctrl: any = null,
-        timer: any = null,
-        off: any = null;
-      const port: any = {
+      let ctrl: ReadableStreamDefaultController<Uint8Array> | null = null,
+        timer: any = null, // any: set to null when closed, which clearInterval's typing does not take
+        off: (() => boolean) | null = null;
+      const port: SF.DsSimPort = {
         virtual: true,
         getInfo: () => ({ virtual: true }),
         async open() {
           port.readable = new ReadableStream({
             start(c) {
               ctrl = c;
-              off = S.onData((b: any) => {
+              off = S.onData((b: Uint8Array) => {
                 try {
-                  ctrl.enqueue(b);
+                  ctrl!.enqueue(b);
                 } catch (x) {
                   /* closed */
                 }

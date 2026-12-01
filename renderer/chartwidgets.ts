@@ -1,5 +1,6 @@
 // Read-only charts over completed laps. No chart option changes race rules.
 const ChartWidgetsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: chartextras.ts and widgetpreview.ts are read from it by name
   const X = typeof module !== 'undefined' ? require!('./chartextras.js') : root.ChartExtras;
   const STYLES = [
     ['trend', 'Lap Trend'],
@@ -19,11 +20,15 @@ const ChartWidgetsLib = (function (root: any) {
   ];
   const COLORS = ['#35a8cf', '#80b354', '#e7bb31', '#ae8ce6', '#e47766', '#5fcac3', '#e885b9', '#a9b8cb'];
   const esc = (s: string | null | undefined) =>
-    String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as any)[c]);
-  const num = (v: any, d: any, lo: any, hi: any) => (v !== '' && v != null && Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
-  const choice = (v: any, choices: string[], fallback: string) => (choices.includes(v) ? v : fallback);
-  function clean(raw: any = {}) {
-    const d: any = raw || {},
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
+  const num = (v: unknown, d: number, lo: number, hi: number) =>
+    v !== '' && v != null && Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d;
+  const choice = (v: unknown, choices: string[], fallback: string) => (choices.includes(v as string) ? (v as string) : fallback);
+  function clean(raw: Record<string, unknown> | null | undefined = {}) {
+    const d: Record<string, unknown> = raw || {},
       style = choice(
         d.style,
         STYLES.map(x => x[0]),
@@ -78,9 +83,9 @@ const ChartWidgetsLib = (function (root: any) {
     return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
   };
   function runningMedian() {
-    const low: any[] = [],
-      high: any[] = [];
-    const push = (a: any, v: number, sign: number) => {
+    const low: number[] = [],
+      high: number[] = [];
+    const push = (a: number[], v: number, sign: number) => {
       a.push(v);
       let i = a.length - 1;
       while (i) {
@@ -90,11 +95,11 @@ const ChartWidgetsLib = (function (root: any) {
         i = p;
       }
     };
-    const pop = (a: any, sign: any) => {
+    const pop = (a: number[], sign: number) => {
       const v = a[0],
         last = a.pop();
       if (a.length) {
-        a[0] = last;
+        a[0] = last!;
         let i = 0;
         while (i * 2 + 1 < a.length) {
           let c = i * 2 + 1;
@@ -114,7 +119,7 @@ const ChartWidgetsLib = (function (root: any) {
       return low.length === high.length ? (low[0] + high[0]) / 2 : low[0];
     };
   }
-  function model(raw: any, S: any) {
+  function model(raw: Record<string, unknown> | null | undefined, S: SF.ChartWidgetState) {
     const d = clean(raw),
       cars = [...((S.eng || {}).cars || []), ...(d.virtual ? S.eng?.rivals || [] : [])].filter(
         c => d.drivers === 'all' || (d.drivers === 'one' ? c.lane === d.lane : d.lanes.includes(c.lane))
@@ -132,7 +137,7 @@ const ChartWidgetsLib = (function (root: any) {
               : d.reference === 'record'
                 ? S.trackRecord?.()?.time
                 : null;
-      const reference = Number.isFinite(referenceMs) && referenceMs > 0 ? referenceMs / 1000 : null;
+      const reference = Number.isFinite(referenceMs) && referenceMs! > 0 ? referenceMs! / 1000 : null;
       const excluded = new Set([...(c.invalid || []), ...(c.removed || []), ...(c.redLaps || [])]),
         pits = new Set(c.pitLaps || []);
       let sum = 0,
@@ -199,29 +204,29 @@ const ChartWidgetsLib = (function (root: any) {
       series,
       from: from + 1,
       last,
-      excluded: series.reduce((n, s) => n + s.points.filter((p: any) => p.reason && p.reason !== 'No reference').length, 0)
+      excluded: series.reduce((n, s) => n + s.points.filter((p: SF.ChartPoint) => p.reason && p.reason !== 'No reference').length, 0)
     };
   }
   // Keep endpoints and local extrema in each screen bucket, including gaps.
   // The raw observations remain available for statistics; only drawing is reduced.
-  function thin(points: any, pixels: number) {
+  function thin(points: SF.ChartPoint[], pixels: number) {
     const limit = Math.max(20, Math.floor(pixels));
     if (points.length <= limit * 3) return points;
     const step = Math.ceil(points.length / limit),
-      out: any[] = [];
+      out: SF.ChartPoint[] = [];
     for (let i = 0; i < points.length; i += step) {
       const part = points.slice(i, i + step),
         indices = new Set([0, part.length - 1]);
       let low = -1,
         high = -1;
-      part.forEach((p: any, j: number) => {
+      part.forEach((p: SF.ChartPoint, j: number) => {
         if (p.value === null) {
           indices.add(j);
           if (j) indices.add(j - 1);
           if (j + 1 < part.length) indices.add(j + 1);
         } else {
-          if (low < 0 || p.value < part[low].value) low = j;
-          if (high < 0 || p.value > part[high].value) high = j;
+          if (low < 0 || p.value < part[low].value!) low = j;
+          if (high < 0 || p.value > part[high].value!) high = j;
         }
       });
       if (low >= 0) indices.add(low);
@@ -231,8 +236,8 @@ const ChartWidgetsLib = (function (root: any) {
     return out;
   }
   const fmt = (n: number) => n.toFixed(3),
-    delta = (n: any) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
-  function html(m: any, width = 480, height = 290) {
+    delta = (n: number) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
+  function html(m: SF.ChartWidgetModel<ReturnType<typeof clean>>, width = 480, height = 290) {
     const { d, series } = m,
       w = Math.max(0, Math.round(width)),
       h = Math.max(0, Math.round(height));
@@ -252,10 +257,14 @@ const ChartWidgetsLib = (function (root: any) {
       plotW = w - left - right;
     if (plotH < 60) return empty('Enlarge chart to give the labels room');
     const values = bars
-      ? series.map((s: any) => s.latest).filter((v: number | null | undefined) => v !== null)
-      : series.flatMap((s: any) => s.points.map((p: any) => p.value).filter((v: number | null | undefined) => v !== null));
+      ? series.map((s: SF.ChartWidgetSeries) => s.latest).filter((v: number | null): v is number => v !== null)
+      : series.flatMap((s: SF.ChartWidgetSeries) =>
+          s.points.map((p: SF.ChartPoint) => p.value).filter((v: number | null): v is number => v !== null)
+        );
     const references =
-      d.reference === 'none' ? [] : series.map((s: any) => s.reference).filter((v: number | null | undefined) => v !== null);
+      d.reference === 'none'
+        ? []
+        : series.map((s: SF.ChartWidgetSeries) => s.reference).filter((v: number | null): v is number => v !== null);
     if (!values.length)
       return empty(isDelta && references.length === 0 ? 'No reference lap time available' : 'Waiting for eligible completed laps');
     let lo = Infinity,
@@ -295,10 +304,12 @@ const ChartWidgetsLib = (function (root: any) {
         const px = left + plotW * k;
         parts.push(line(px, top, px, top + plotH), text(px, top + plotH + 18, (hi * k).toFixed(1)));
       });
-      const sorted = series.slice().sort((a: any, b: any) => (a.latest ?? Infinity) - (b.latest ?? Infinity)),
+      const sorted = series
+          .slice()
+          .sort((a: SF.ChartWidgetSeries, b: SF.ChartWidgetSeries) => (a.latest ?? Infinity) - (b.latest ?? Infinity)),
         rowH = plotH / sorted.length;
       if (rowH < 23) return empty('Enlarge chart for all selected drivers');
-      sorted.forEach((s: any, i: number) => {
+      sorted.forEach((s: SF.ChartWidgetSeries, i: number) => {
         const py = top + rowH * (i + 0.5),
           maxLetters = Math.max(6, Math.floor((left - 12) / 7)),
           name = s.name.length > maxLetters ? s.name.slice(0, maxLetters - 1) + '…' : s.name;
@@ -334,7 +345,7 @@ const ChartWidgetsLib = (function (root: any) {
       parts.push(text(left + plotW / 2, svgH - 3, 'Completed lap', 'middle', 'chart-axis'));
       if (isDelta && lo <= 0 && hi >= 0) parts.push(line(left, y(0), w - right, y(0), 'chart-reference'));
       else if (d.reference !== 'none')
-        series.forEach((s: any, i: number) => {
+        series.forEach((s: SF.ChartWidgetSeries, i: number) => {
           if (s.reference !== null && s.reference >= lo && s.reference <= hi && (i === 0 || d.reference === 'personal'))
             parts.push(
               line(
@@ -347,13 +358,13 @@ const ChartWidgetsLib = (function (root: any) {
               )
             );
         });
-      series.forEach((s: any, i: number) => {
+      series.forEach((s: SF.ChartWidgetSeries, i: number) => {
         let path = '',
           open = false;
-        const lone = s.points.filter((p: any) => p.value !== null).length === 1;
+        const lone = s.points.filter((p: SF.ChartPoint) => p.value !== null).length === 1;
         // Count all clipped values before thinning, so the note remains accurate.
-        clipped += s.points.filter((p: any) => p.value !== null && (p.value < lo || p.value > hi)).length;
-        thin(s.points, plotW).forEach((p: any) => {
+        clipped += s.points.filter((p: SF.ChartPoint) => p.value !== null && (p.value < lo || p.value > hi)).length;
+        thin(s.points, plotW).forEach((p: SF.ChartPoint) => {
           if (p.value === null || p.value < lo || p.value > hi) {
             open = false;
             if (p.value === null && d.excluded && p.reason !== 'No reference')
@@ -374,20 +385,27 @@ const ChartWidgetsLib = (function (root: any) {
         );
       });
     }
-    const missing = d.reference !== 'none' && series.some((s: any) => s.reference === null),
+    const missing = d.reference !== 'none' && series.some((s: SF.ChartWidgetSeries) => s.reference === null),
       refName = (
-        { none: 'No reference', track: 'Track target', record: 'Track record', personal: 'Personal best', manual: 'Manual target' } as any
+        {
+          none: 'No reference',
+          track: 'Track target',
+          record: 'Track record',
+          personal: 'Personal best',
+          manual: 'Manual target'
+        } as Record<string, string>
       )[d.reference];
     const refText =
       d.reference !== 'none' && d.reference !== 'personal' && references.length ? `${refName} ${fmt(references[0])} s` : refName;
     const note = `${refText}${missing ? ' · reference unavailable for some lanes' : ''}${bars ? ' · axis starts at zero' : `${m.excluded ? ' · ' + m.excluded + ' excluded laps' : ''}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
-    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : 'LAP TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: any) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>L${s.lane + 1} · ${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
+    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : 'LAP TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: SF.ChartWidgetSeries) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>L${s.lane + 1} · ${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
   }
   function sampleState() {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return P.state({ type: 'racechart' });
   }
-  const sample = (d: any, width: any, height: any, layout: any = {}) => html(model(d, { ...sampleState(), layout }), width, height);
+  const sample = (d: Record<string, unknown> | null | undefined, width: number, height: number, layout: Partial<SF.WidgetLayout> = {}) =>
+    html(model(d, { ...sampleState(), layout }), width, height);
   const cache = new WeakMap();
   // (audit 2026-11, speed) the lane routes of a track design, written out once per object and not four times a second (a changed design is a new object)
   const routeKeys = new WeakMap(),
@@ -397,11 +415,14 @@ const ChartWidgetsLib = (function (root: any) {
       if (k === undefined) routeKeys.set(r, (k = JSON.stringify(r)));
       return k;
     };
-  function content(w: any, S: any) {
-    const raw = (S.chartDesigns || []).find((d: any) => d.id === w.opt?.chartDesign);
+  function content(w: SF.TimingWidget, S: SF.ChartWidgetState) {
+    const raw = (S.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign);
     if (!raw) return { html: '<div class="race-chart-empty">Choose a saved design from Customization → Chart Editor</div>' };
     // A widget can override appearance without changing shared geometry or its saved chart.
-    const appearance = raw.style === 'track' && ['oval', 'design'].includes(w.opt?.trackDrawing) ? w.opt.trackDrawing : 'inherit';
+    const appearance =
+      raw.style === 'track' && (['oval', 'design'] as (string | undefined)[]).includes(w.opt?.trackDrawing)
+        ? w.opt!.trackDrawing
+        : 'inherit';
     const effective = appearance === 'inherit' ? raw : { ...raw, trackDrawing: appearance };
     // Editor changes must be visible immediately; the live cache throttles only race updates.
     if (S.preview) return { html: html(model(effective, S), w.chartSize?.width, w.chartSize?.height) };
@@ -445,11 +466,11 @@ const ChartWidgetsLib = (function (root: any) {
         old.meta === meta &&
         old.snapshot.length === cars.length &&
         old.snapshot.every(
-          (p: any, i: number) =>
+          (p: { laps: number[]; bad: boolean[] }, i: number) =>
             p.laps.length === cars[i].laps.length &&
             p.laps.every((v: number, n: number) => v === cars[i].laps[n]) &&
             p.bad.length === (cars[i].bad || []).length &&
-            p.bad.every((v: any, n: any) => v === (cars[i].bad || [])[n])
+            p.bad.every((v: boolean, n: number) => v === (cars[i].bad || [])[n])
         );
       if (same) {
         current.at = t;
@@ -475,7 +496,8 @@ const ChartWidgetsLib = (function (root: any) {
     if (items.size > 32) items.delete(items.keys().next().value);
     return { html: current.renders.get(sizeKey), ...(raw.style === 'track' ? { chartTrack: current.model } : {}) };
   }
-  const updateTrack = (node: any, out: any, S: any) => out.chartTrack && X.update(node, out.chartTrack, S);
+  const updateTrack = (node: unknown, out: { chartTrack?: unknown }, S: SF.ChartWidgetState) =>
+    out.chartTrack && X.update(node, out.chartTrack, S);
   const api = { updateTrack, STYLES, METRICS, clean, model, html, sample, sampleState, thin, content };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ChartWidgets = api;

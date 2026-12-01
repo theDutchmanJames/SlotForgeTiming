@@ -1,10 +1,10 @@
 // List previews only. Full car views, race artwork and exports keep original media.
-(function (root: any, factory: any) {
+(function <T extends { create(): object }>(root: typeof globalThis, factory: () => T) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CatalogueThumbnails = { ...api.create(), create: api.create };
 })(globalThis, () => {
-  async function resize(source: any) {
+  async function resize(source: string) {
     if (
       typeof createImageBitmap !== 'function' ||
       typeof OffscreenCanvas !== 'function' ||
@@ -19,9 +19,9 @@
       const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * ratio)), Math.max(1, Math.round(bitmap.height * ratio)));
       canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const blob = await canvas.convertToBlob({ type: 'image/png' });
-      const result: any = await new Promise((resolve, reject) => {
+      const result: string = await new Promise<string>((resolve, reject) => {
         const r = new FileReader();
-        r.onload = () => resolve(r.result);
+        r.onload = () => resolve(r.result as string);
         r.onerror = () => reject(r.error);
         r.readAsDataURL(blob);
       });
@@ -36,7 +36,7 @@
     const cache = new Map(),
       pending = new Map();
     let bytes = 0;
-    async function get(key: string, load: any) {
+    async function get(key: string, load: () => Promise<string | null | undefined> | string | null | undefined) {
       if (cache.has(key)) {
         const v = cache.get(key);
         cache.delete(key);

@@ -1,6 +1,7 @@
 // Works out what each widget shows on the live timing page. Pure: it only reads the state it is given,
 // so it can be tested without a screen. The widgets made in the Widget Builder are drawn here too.
 const TimingLib = (function (root: any) {
+  // any: the page's window or Node's globalThis: its modules are read by name
   const Cw = typeof module !== 'undefined' ? require!('./chartwidgets.js') : root.ChartWidgets;
   const Aio = typeof module !== 'undefined' ? require!('./allinone.js') : root.AllInOne;
   const Stw = typeof module !== 'undefined' ? require!('./strategywidgets.js') : root.StrategyWidgets;
@@ -23,7 +24,7 @@ const TimingLib = (function (root: any) {
   const Ds = typeof module !== 'undefined' ? require!('./distance.js') : root.Distance; // Distance Racing: the distance driven and to go (distance.js)
   const Bo = typeof module !== 'undefined' ? require!('./boardorder.js') : root.BoardOrder; // the order of a leaderboard (boardorder.js)
   const esc = (s?: string) =>
-    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as any)[c]);
+    String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
   const mean = (a: number[]) => a.reduce((x: number, y: number) => x + y, 0) / a.length;
   const median = (a: number[]) => {
     const s = [...a].sort((x, y) => x - y),
@@ -34,9 +35,9 @@ const TimingLib = (function (root: any) {
   // The next paint sees lap edits, invalidations, removal, pit changes and restores.
   const FRAME = Symbol('widget-frame');
   const gapBenchmarks = new WeakMap();
-  const beginFrame = (S: any) => ({ ...S, [FRAME]: new WeakMap() });
+  const beginFrame = (S: SF.TimingFrame) => ({ ...S, [FRAME]: new WeakMap() });
   // (2.4.0) the gaps of every car, worked out once for a paint: every gap widget of the frame shares them
-  const gapsOf = (S: any) => {
+  const gapsOf = (S: SF.TimingFrame) => {
     const m = S && S[FRAME];
     if (!m) return S.eng.gapInfo() || [];
     let g = m.get(S.eng);
@@ -47,14 +48,14 @@ const TimingLib = (function (root: any) {
     return g.gaps;
   };
   // (2.4.0) what the laps of a car are now, cheaply: their number and sum and the marks on them. The median of a long race is sorted again only when it changes.
-  const lapKey = (c: any) => {
+  const lapKey = (c: SF.Car) => {
     let sum = 0;
     for (const t of c.laps) sum += t;
-    const marks = (a: any) => (Array.isArray(a) ? a.join(',') : a ? JSON.stringify(a) : '');
+    const marks = (a: unknown) => (Array.isArray(a) ? a.join(',') : a ? JSON.stringify(a) : '');
     return c.laps.length + '|' + sum + '|' + marks(c.bad) + '|' + marks(c.invalid) + '|' + marks(c.pitLaps) + '|' + marks(c.removed);
   };
   const medianCache = new WeakMap();
-  const medianOf = (c: any, kind: string, laps: number[]) => {
+  const medianOf = (c: SF.Car, kind: string, laps: number[]) => {
     const key = kind + '#' + lapKey(c);
     const hit = medianCache.get(c);
     if (hit && hit.key === key) return hit.value;
@@ -62,7 +63,7 @@ const TimingLib = (function (root: any) {
     medianCache.set(c, { key, value });
     return value;
   };
-  function lapStats(S: any, c: any, kind = 'average') {
+  function lapStats(S: SF.TimingFrame | null | undefined, c: SF.Car, kind = 'average'): SF.TimingLapStats {
     let byKind = S?.[FRAME]?.get(c);
     if (!byKind) {
       byKind = {};
@@ -70,7 +71,7 @@ const TimingLib = (function (root: any) {
     }
     if (!byKind[kind]) {
       const laps = Object.freeze((kind === 'good' ? E.goodLaps(c) : E.averageLaps(c)).slice());
-      let avg: any, med: any;
+      let avg: number | undefined, med: number | undefined;
       byKind[kind] = Object.freeze({
         laps,
         get mean() {
@@ -83,12 +84,14 @@ const TimingLib = (function (root: any) {
     }
     return byKind[kind];
   }
-  function contentKey(w: any, S: any) {
+  function contentKey(w: SF.TimingWidget, S: SF.TimingFrame) {
     if (Wd.def(w.type)?.updates !== 'identity' || Object.keys(w.opt || {}).length) return null;
     const c = S.carByLane(w.lane);
     if (c?.virtual || c?.virtualRival) return null;
-    const field = ({ name: 'driverName', nickname: 'nickname', callsign: 'callsign', carname: 'carName' } as any)[w.type];
-    const token = S.tokens && c ? S.tokens.stateOf(w.lane, S.eng.elapsed(S.now)) : null;
+    const field = ({ name: 'driverName', nickname: 'nickname', callsign: 'callsign', carname: 'carName' } as Record<string, string>)[
+      w.type
+    ];
+    const token = S.tokens && c ? S.tokens.stateOf(w.lane!, S.eng.elapsed(S.now)) : null;
     return JSON.stringify([w.type, w.lane, !!c, c?.[field], c?.driverName, token, S.tokens?.outColor]);
   }
   const clockText = (ms: number) => {
@@ -111,12 +114,12 @@ const TimingLib = (function (root: any) {
   }
 
   // the name of the race for the widgets: "Heat 2 of 3", or "Final A" (a heat race with finals; S.heat.final is also set after the last final)
-  const heatLabel = (h: any) => (h.final ? `Final ${h.final}` : `Heat ${Math.min(h.idx + 1, h.count)} of ${h.count}`);
-  const lapLimitOf = (setup: any) =>
+  const heatLabel = (h: SF.TimingHeat) => (h.final ? `Final ${h.final}` : `Heat ${Math.min(h.idx + 1, h.count)} of ${h.count}`);
+  const lapLimitOf = (setup: SF.TimingSetup) =>
     (setup.sessionType === 'race' && setup.raceBy !== 'time') || (setup.sessionType === 'heats' && setup.heatBy !== 'time')
       ? Number(setup.laps) || 0
       : 0; // (1.62.0: a Race limited by a time has no laps to drive)
-  const timeLimitOf = (setup: any) =>
+  const timeLimitOf = (setup: SF.TimingSetup) =>
     setup.sessionType === 'timed' ||
     (setup.sessionType === 'race' && setup.raceBy === 'time') ||
     setup.sessionType === 'qualifying' ||
@@ -124,9 +127,9 @@ const TimingLib = (function (root: any) {
       ? (Number(setup.duration) || 0) * 60000
       : 0;
   // The laps a car has to drive: in a Distance Race the laps of its own lane, else the laps of the race. 0: no limit.
-  const limitFor = (S: any, c: SF.Car) => (S.eng.distance && S.eng.limitOf ? S.eng.limitOf(c) : lapLimitOf(S.setup));
+  const limitFor = (S: SF.TimingFrame, c: SF.Car) => (S.eng.distance && S.eng.limitOf ? S.eng.limitOf(c) : lapLimitOf(S.setup));
   // The laps of the race as a whole: the lap the leader is on, and the laps the leader has to drive (in a Distance Race the leader's lane may have more or fewer laps than another)
-  function raceLaps(S: any) {
+  function raceLaps(S: SF.TimingFrame) {
     if (S.eng.distance && S.eng.limitOf) {
       const lead = (S.standings()[0] || {}).car;
       if (lead) return { total: S.eng.limitOf(lead), most: lead.laps.length, cur: lead.done ? lead.laps.length : lead.laps.length + 1 };
@@ -136,7 +139,7 @@ const TimingLib = (function (root: any) {
     return { total, most, cur: S.eng.cars.some((x: SF.Car) => x.done && x.laps.length === most) ? most : most + 1 };
   }
   // The look at the distance of a car (distance.js look): its lane in metres from the race (a Distance Race) or from the track, the laps that count, the laps it has to drive, and for a smooth distance the part of the lap it is in
-  function distLook(S: any, c: SF.Car, smooth: boolean) {
+  function distLook(S: SF.TimingFrame, c: SF.Car, smooth: boolean) {
     const d = S.eng.distance,
       ln = d && d.lanes[Math.min(d.lanes.length - 1, c.lane | 0)],
       len = ln && ln.length > 0 ? ln.length : Sp.laneLength(S.track || {}, c.lane) || 0;
@@ -145,8 +148,8 @@ const TimingLib = (function (root: any) {
       lap = smooth && !c.done ? Ds.expectedLap(c.laps, c.bad) : null;
     return Ds.look(len, laps, limitFor(S, c), lap ? { lapMs: lap, sinceMs: i >= 0 ? S.eng.lapElapsed(i, S.now) : 0 } : null);
   }
-  const distUnit = (S: any, opt: any) => Ds.unitOf(opt, S.distUnit);
-  const distLaneVars = (S: any, c: SF.Car) => {
+  const distUnit = (S: SF.TimingFrame, opt: SF.WidgetOptions) => Ds.unitOf(opt, S.distUnit);
+  const distLaneVars = (S: SF.TimingFrame, c: SF.Car) => {
     const l = distLook(S, c, true),
       u = distUnit(S, {});
     return {
@@ -155,7 +158,7 @@ const TimingLib = (function (root: any) {
       lapstogo: l.lapsLeft === null ? '\u2013' : l.lapsLeft
     };
   };
-  const sessionLabel: any = {
+  const sessionLabel: Record<string, string> = {
     practice: 'Free practice',
     qualifying: 'Qualifying',
     race: 'Race',
@@ -168,7 +171,7 @@ const TimingLib = (function (root: any) {
   const flagText = { ready: 'Ready', running: 'Racing', paused: 'Paused', between: 'Heat finished', finished: 'Finished' };
 
   // Endurance Race: the look at the swaps of a car (nothing for a car that does not swap), and the name of a driver of its team as the widget wants it
-  const swapLook = (S: any, c: SF.Car, t: number) => {
+  const swapLook = (S: SF.TimingFrame, c: SF.Car, t: number) => {
     const i = S.eng.cars.indexOf(c);
     return c && c.en && S.eng.endurance && S.eng.enLook && i >= 0 ? S.eng.enLook(i, t) : null;
   };
@@ -176,30 +179,30 @@ const TimingLib = (function (root: any) {
     const r = (c.roster || []).find(x => x.id === id);
     return r ? (how === 'nickname' ? r.nickname || r.name : how === 'callsign' ? r.callsign || r.name : r.name) || '' : '';
   };
-  function swapVars(S: any, c: SF.Car, t: number) {
+  function swapVars(S: SF.TimingFrame, c: SF.Car, t: number) {
     const l = swapLook(S, c, t);
     if (!l) return { nextdriver: '–', swap: '–', stint: '–' };
     return { nextdriver: esc(rosterName(c, l.next) || '–'), swap: esc(En.chipOf(S.eng.endurance, l).text), stint: En.clock(l.stintMs) };
   }
 
   // Damage System: the look at the damage of a car (null: the race has no damage rules), and what the custom texts can say of it
-  const damageLook = (S: any, c: SF.Car, t: number) => {
+  const damageLook = (S: SF.TimingFrame, c: SF.Car, t: number) => {
     const i = S.eng.cars.indexOf(c);
     return c && S.eng.damage && S.eng.damageOf && i >= 0 ? S.eng.damageOf(i, t) : null;
   };
-  const damageName = (d: any) =>
+  const damageName = (d: SF.DamageView) =>
     d.out ? (d.out === 'dq' ? 'Disqualified' : 'Retired') : d.level >= 0 ? d.name : d.points > 0 ? 'Minor damage' : 'No damage';
-  function damageVars(S: any, c: SF.Car, t: number) {
+  function damageVars(S: SF.TimingFrame, c: SF.Car, t: number) {
     const d = damageLook(S, c, t);
     if (!d) return { damage: '–', damagelevel: '–', repairs: '–' };
     return { damage: d.points, damagelevel: esc(damageName(d)), repairs: d.repairs };
   }
   // Car Failures: the look at the failure of a car (null: the race has none), and what the custom texts can say of it
-  const failureLook = (S: any, c: SF.Car, t: number) => {
+  const failureLook = (S: SF.TimingFrame, c: SF.Car, t: number) => {
     const i = S.eng.cars.indexOf(c);
     return c && S.eng.failures && S.eng.failureOf && i >= 0 ? S.eng.failureOf(i, t) : null;
   };
-  function failureVars(S: any, c: SF.Car, t: number) {
+  function failureVars(S: SF.TimingFrame, c: SF.Car, t: number) {
     const f = failureLook(S, c, t);
     if (!f) return { failure: '\u2013', failures: '\u2013' };
     return { failure: esc(f.out ? (f.out === 'dq' ? 'Disqualified' : 'Retired') : f.active ? f.name : 'No failure'), failures: f.count };
@@ -211,7 +214,7 @@ const TimingLib = (function (root: any) {
   // converted at the leader's median valid pace, so penalties and review changes
   // remain part of the estimate. Practice and qualifying compare best laps, not
   // race position, and stay in time.
-  function gapLaps(S: any, c: any) {
+  function gapLaps(S: SF.TimingFrame | null | undefined, c: SF.TimingCar | null | undefined) {
     if (!S || !c || ['practice', 'qualifying'].includes(S.setup && S.setup.sessionType) || !S.eng || typeof S.eng.gapInfo !== 'function')
       return '';
     const rows = S.standings() || [],
@@ -242,24 +245,24 @@ const TimingLib = (function (root: any) {
     if (!(value > 0)) return '';
     return `+${value.toFixed(1)} ${value === 1 ? 'lap' : 'laps'}`;
   }
-  function gapText(S: any, c: any, opt: any) {
+  function gapText(S: SF.TimingFrame, c: SF.TimingCar, opt: SF.WidgetOptions | null | undefined) {
     const time = (S.rowOf(c) || {}).gap || '',
-      display = opt && ['time', 'laps', 'both'].includes(opt.display) ? opt.display : 'time';
+      display = opt && (['time', 'laps', 'both'] as (string | undefined)[]).includes(opt.display) ? opt.display : 'time';
     if (display === 'time' || !time || !time.startsWith('+')) return time;
     const laps = gapLaps(S, c);
     return display === 'laps' ? laps || time : laps ? `${time} · ${laps}` : time;
   }
 
   // The {variables} of the custom text widgets. Values are already safe to put in HTML.
-  function laneVars(S: any, c: SF.Car, t: number) {
+  function laneVars(S: SF.TimingFrame, c: SF.Car, t: number) {
     const E_ = S.eng,
       i = E_.cars.indexOf(c),
-      row = S.rowOf(c),
+      row = S.rowOf(c)!,
       laps = c.laps.length,
       g = lapStats(S, c, 'good').laps,
       F = E_.fuel,
       P = E_.penalty,
-      track = S.track || {},
+      track: Partial<SF.Track> = S.track || {},
       ch = S.champ;
     const speedOf = (scaled: boolean) => {
       const ms = laps ? c.laps[laps - 1] : null,
@@ -270,7 +273,7 @@ const TimingLib = (function (root: any) {
     const pit = E_.pitTime(i, t),
       sec = P && P.on ? E_.penMs(c) / 1000 : 0,
       best = S.personalBest(c.driverId);
-    let champ = '–';
+    let champ: string | number = '–';
     if (ch && ch.on) {
       champ = ch.done.get(c.asTeam ? c.teamId : c.driverId) || 0;
       if (['running', 'paused', 'review'].includes(S.phase) && E_.cars.some((x: SF.Car) => x.laps.length))
@@ -310,8 +313,8 @@ const TimingLib = (function (root: any) {
       ...Ww.laneVars(c, E_)
     };
   }
-  function raceVars(S: any, t: number) {
-    const rl: any = raceLaps(S),
+  function raceVars(S: SF.TimingFrame, t: number) {
+    const rl = raceLaps(S),
       laps = rl.total,
       time = timeLimitOf(S.setup),
       lead = S.standings()[0],
@@ -319,8 +322,8 @@ const TimingLib = (function (root: any) {
       sr = S.sessionRecord ? S.sessionRecord() : null,
       tr = S.trackRecord ? S.trackRecord() : null;
     const st = flagStateOf(S);
-    const rec = (r: any) => (r && Number.isFinite(r.time) ? E.fmtTime(r.time) : '–'),
-      by = (r: any) => (r && Number.isFinite(r.time) && r.name ? esc(r.name) : '');
+    const rec = (r: SF.TimingRecordLap | null) => (r && Number.isFinite(r.time) ? E.fmtTime(r.time) : '–'),
+      by = (r: SF.TimingRecordLap | null) => (r && Number.isFinite(r.time) && r.name ? esc(r.name) : '');
     return {
       clock: clockText(S.eng.elapsed(t)),
       timeleft: time ? mmss(Math.max(0, time - S.eng.elapsed(t))) : '–',
@@ -328,7 +331,14 @@ const TimingLib = (function (root: any) {
       lapstotal: laps || '–',
       racedistance: S.eng.distance ? Ds.text(S.eng.distance.distance, distUnit(S, {})) : '–',
       leader: lead && lead.car ? esc(lead.car.driverName) : '–',
-      flag: st === 'red' ? 'Red flag' : st === 'yellow' ? (S.eng.safetyCar ? 'Safety Car' : 'Yellow flag') : (flagText as any)[st] || '',
+      flag:
+        st === 'red'
+          ? 'Red flag'
+          : st === 'yellow'
+            ? S.eng.safetyCar
+              ? 'Safety Car'
+              : 'Yellow flag'
+            : (flagText as Record<string, string>)[st] || '',
       heat: S.heat ? esc(heatLabel(S.heat)) : '',
       track: esc((S.track && S.track.name) || ''),
       session: esc(S.setup.name || ''),
@@ -351,7 +361,7 @@ const TimingLib = (function (root: any) {
   // Total Time (1.63.0): how long the car has been racing, in milliseconds: { heat: in this race or heat, all: in all heats so far }, with the time penalties and the corrections of the review (penalties)
   // or without. t: the moment to read it at. The heats that are done come with the heat info (before: [[participant, ms with penalties, ms without]], see the engine's spentBy). Once the last heat is
   // recorded, or the event was stopped after a heat, the engine on the screen is that heat and it is in those figures already, so it is not added a second time. A race that is not a heat race has no heats before it.
-  function totalTimes(c: SF.Car, S: any, t: number, penalties: boolean) {
+  function totalTimes(c: SF.Car, S: SF.TimingFrame, t: number, penalties: boolean) {
     const E_ = S.eng,
       h = S.heat,
       now = E_.spentOf ? E_.spentOf(c, t, penalties) : NaN;
@@ -392,13 +402,13 @@ const TimingLib = (function (root: any) {
     'lastlap',
     'recordlap'
   ]); // (from the fields of the overall car)
-  const finiteMin = (a: any, b: any) => {
-    const x = Number.isFinite(a) ? a : Infinity,
-      y = Number.isFinite(b) ? b : Infinity,
+  const finiteMin = (a: number | null | undefined, b: number | null | undefined) => {
+    const x = Number.isFinite(a) ? a! : Infinity,
+      y = Number.isFinite(b) ? b! : Infinity,
       m = Math.min(x, y);
     return m === Infinity ? null : m;
   };
-  function overallState(S: any) {
+  function overallState(S: SF.TimingFrame): SF.TimingFrame | null {
     if (S.__over !== undefined) return S.__over;
     const se = S.season && Array.isArray(S.season.order) && S.season.order.length ? S.season : null,
       h = se || S.heat,
@@ -413,10 +423,10 @@ const TimingLib = (function (root: any) {
         cars = new Map();
       // once the last heat is recorded (or the event was stopped after a heat) the engine on the screen is that heat and its laps are in what the heats left behind already: they are not counted a second time (1.68.0; 1.67.0 counted them twice)
       const recorded = !!S.heat && S.phase === 'finished';
-      const gapOf = (score: any) => {
+      const gapOf = (score: number) => {
         // how far behind the leader of the overall result, in what the result counts
         if (!Number.isFinite(score) || !Number.isFinite(lead)) return '';
-        const d = kind === 'time' ? score - lead : lead - score;
+        const d = kind === 'time' ? score - lead! : lead! - score;
         if (!(d > 1e-9)) return '';
         return kind === 'time'
           ? '+' + E.fmtTime(d)
@@ -426,15 +436,15 @@ const TimingLib = (function (root: any) {
               ? '+' + Ds.text(d, S.distUnit === 'ft' ? 'ft' : 'm')
               : '+' + d + (d === 1 ? ' lap' : ' laps');
       };
-      const rows = h.order.map(([p, score]: any, i: number) => {
+      const rows = h.order.map(([p, score]: [number, number], i: number) => {
         const id = ro[p] || {},
-          rc: any = real.get(p) || null,
+          rc = real.get(p) || null,
           rl = rc && !recorded ? rc : null,
-          pri = pr.find((x: any) => x && x.p === p) || null,
-          pst = pa.find((x: any) => x && x.p === p) || null,
+          pri = pr.find((x: SF.TimingPriorEntry) => x && x.p === p) || null,
+          pst = pa.find((x: SF.TimingPriorEntry) => x && x.p === p) || null,
           pv = (pst && Array.isArray(pst.valid) ? pst.valid : []).concat(pri && Array.isArray(pri.valid) ? pri.valid : []),
           k = pv.length,
-          shift = (a: any) => (Array.isArray(a) ? a.map(n => n + k) : []); // (the lap times of the earlier rounds, then those of the earlier heats)
+          shift = (a: number[] | undefined) => (Array.isArray(a) ? a.map(n => n + k) : []); // (the lap times of the earlier rounds, then those of the earlier heats)
         const vc = {
           raceClass: id.raceClass || '',
           virtual: true,
@@ -476,16 +486,16 @@ const TimingLib = (function (root: any) {
         };
         cars.set(vc.lane, vc);
         return {
-          ...(S.season?.classRows || S.heat?.classRows || []).find((x: any) => x.participant === p),
+          ...(S.season?.classRows || S.heat?.classRows || []).find((x: SF.TimingClassRow) => x.participant === p),
           pos: i + 1,
           index: i,
           car: vc,
           gap: i === 0 ? '' : gapOf(score)
         };
       });
-      rows.forEach((r: any) => {
+      rows.forEach(r => {
         if (!r.raceClass) return;
-        const best = rows.filter((x: any) => x.raceClass === r.raceClass && Number.isFinite(x.car.best)).map((x: any) => x.car.best);
+        const best = rows.filter(x => x.raceClass === r.raceClass && Number.isFinite(x.car.best)).map(x => x.car.best!);
         r.classBest = best.length ? Math.min(...best) : null;
       });
       res = Object.assign(Object.create(S), {
@@ -493,7 +503,7 @@ const TimingLib = (function (root: any) {
         over: true,
         standings: () => rows,
         carByLane: (lane: number) => cars.get(lane) || null,
-        rowOf: (c: any) => (c && c.virtual ? rows.find((x: any) => x.car === c) : S.rowOf(c))
+        rowOf: (c: SF.TimingCar | null | undefined) => (c && c.virtual ? rows.find(x => x.car === c) : S.rowOf(c))
       });
     }
     try {
@@ -504,7 +514,7 @@ const TimingLib = (function (root: any) {
     return res;
   }
   // the time a participant has raced in all heats so far (and in this one): { heat, all }, the same as totalTimes; a driver who is not racing now has only the heats that are done
-  function overallTotals(c: any, S0: any, t: number, penalties: boolean) {
+  function overallTotals(c: SF.TimingCar, S0: SF.TimingFrame, t: number, penalties: boolean) {
     const add = c.past ? Number(penalties ? c.past.t0 : c.past.t1) || 0 : 0; // (1.68.0: the time of the earlier rounds of the championship)
     if (c.real) {
       const v = totalTimes(c.real, S0, t, penalties);
@@ -516,7 +526,7 @@ const TimingLib = (function (root: any) {
     return { heat: NaN, all: Number.isFinite(v) ? v + add : add > 0 ? add : NaN };
   }
   // the championship points of a participant as the widget shows them: the heats that are done, and what the place of the car in the race that is racing now is worth
-  function overallPoints(c: any, S0: any, live?: boolean) {
+  function overallPoints(c: SF.TimingCar, S0: SF.TimingFrame, live?: boolean) {
     if (S0.season && Array.isArray(S0.season.pts)) {
       // (1.68.0: a race of a championship: the points of the championship, with this race counted as if it ended now; without the live part: before this race)
       const x = S0.season.pts.find((q: number[]) => q && q[0] === c.participant),
@@ -530,13 +540,20 @@ const TimingLib = (function (root: any) {
       live !== false &&
       (c.real || !c.virtual) &&
       ['running', 'paused', 'review'].includes(S0.phase) &&
-      S0.eng.cars.some((x: any) => x.laps.length)
+      S0.eng.cars.some((x: SF.Car) => x.laps.length)
     )
-      pts += ch.list[(S0.rowOf(c.real || c).physicalPos || S0.rowOf(c.real || c).pos) - 1] || 0; // (2.4.0 review: the place without a virtual rival, as the Champ Points widget)
+      pts += ch.list[(S0.rowOf(c.real || c)!.physicalPos || S0.rowOf(c.real || c)!.pos) - 1] || 0; // (2.4.0 review: the place without a virtual rival, as the Champ Points widget)
     return pts;
   }
   // what a widget of an overall car shows; null: it is made from the fields of the car, as for any car
-  function overallContent(w: any, type: string, opt: any, c: any, S: any, t: number): any {
+  function overallContent(
+    w: SF.TimingWidget,
+    type: string,
+    opt: SF.WidgetOptions,
+    c: SF.TimingCar,
+    S: SF.TimingFrame,
+    t: number
+  ): SF.TimingContent | null {
     const S0 = S.base || S;
     if (OVER_FIELDS.has(type)) return null;
     switch (type) {
@@ -556,7 +573,7 @@ const TimingLib = (function (root: any) {
           cur = c.real && !c.recorded ? distLook(S0, c.real, Ds.smoothOn(opt)).driven : 0;
         if ((pri && !Number.isFinite(pri.dist)) || (pst && !Number.isFinite(pst.dist)) || cur === null || (!pri && !pst && !c.real))
           return { html: '–' }; // (a heat or a round without metres: the total cannot be added up)
-        return { html: esc(Ds.text((pri ? pri.dist : 0) + (pst ? pst.dist : 0) + cur, distUnit(S0, opt), opt.decimals)) };
+        return { html: esc(Ds.text((pri ? pri.dist! : 0) + (pst ? pst.dist! : 0) + cur, distUnit(S0, opt), opt.decimals)) };
       }
       default:
         return c.real ? widgetContent({ ...w, lane: c.real.lane }, S0) : { html: '–' }; // (the car that is racing now; a driver who is not on track has nothing)
@@ -565,7 +582,7 @@ const TimingLib = (function (root: any) {
 
   // The value a leaderboard is ordered by (see boardorder.js), as a number (or the name as text); null when the car has none yet: no lap, or the race has no such rule.
   // Times are in milliseconds. t: the moment the values are read at.
-  function orderValue(key: string, c: any, S: any, t: number): any {
+  function orderValue(key: string, c: SF.TimingCar, S: SF.TimingFrame, t: number): number | string | null | undefined {
     if (c.virtualRival && !['best', 'last', 'avg', 'median', 'laps', 'totaltime', 'totaltimeall', 'name'].includes(key)) return null;
     if (c.virtual) {
       // (1.67.0, a leaderboard that counts over all heats: the values of the overall car; what cannot be added up is the real car's)
@@ -625,7 +642,7 @@ const TimingLib = (function (root: any) {
       }
       case 'speed': {
         // the speed of the last lap, as the Speed widget shows it by default (scaled)
-        const track = S.track || {},
+        const track: Partial<SF.Track> = S.track || {},
           base = n ? Sp.kmh(Sp.laneLength(track, c.lane), c.laps[n - 1]) : null,
           f = Sp.scaleFactor(c.carScale) || Sp.scaleFactor(track.scale);
         return base === null || !f ? null : base * f;
@@ -635,7 +652,7 @@ const TimingLib = (function (root: any) {
         if (!(ch && ch.on)) return null;
         let v = ch.done.get(c.asTeam ? c.teamId : c.driverId) || 0;
         if (['running', 'paused', 'review'].includes(S.phase) && E_.cars.some((x: SF.Car) => x.laps.length))
-          v += ch.list[(S.rowOf(c).physicalPos || S.rowOf(c).pos) - 1] || 0;
+          v += ch.list[(S.rowOf(c)!.physicalPos || S.rowOf(c)!.pos) - 1] || 0;
         return v;
       }
       case 'penpoints':
@@ -659,14 +676,14 @@ const TimingLib = (function (root: any) {
     }
   }
   // the standings of a leaderboard in the order it asks for (opt.orderBy, opt.orderDir); the standings themselves when it follows the race
-  function ordered(list: any, opt: any, S: any) {
+  function ordered(list: SF.TimingRow[], opt: SF.WidgetOptions, S: SF.TimingFrame) {
     if (!Bo.isOrdered(opt)) return list;
     const t = S.eng.endAt && S.eng.status === 'finished' ? S.eng.endAt : S.now,
       key = Bo.keyOf(opt);
-    return Bo.order(list, opt, (x: any) => (x && x.car ? orderValue(key, x.car, S, t) : null));
+    return Bo.order(list, opt, (x: SF.TimingRow | null | undefined) => (x && x.car ? orderValue(key, x.car, S, t) : null));
   }
 
-  const stateOf = (S: any) =>
+  const stateOf = (S: SF.TimingFrame) =>
     S.phase === 'countdown'
       ? 'countdown'
       : S.eng.flag === 'red'
@@ -678,7 +695,7 @@ const TimingLib = (function (root: any) {
             : S.phase; // the state of the race for the flag and lights widgets; a start (or restart) countdown comes first
 
   // the flag to show: always a flag, never the countdown. Before the start (and during its countdown) Ready; during a restart after a red flag the red flag stays up until lights out.
-  const flagStateOf = (S: any) =>
+  const flagStateOf = (S: SF.TimingFrame) =>
     S.eng.flag === 'red'
       ? 'red'
       : S.eng.flag === 'yellow'
@@ -692,8 +709,8 @@ const TimingLib = (function (root: any) {
   // S: { eng, now, phase, lights, setup, heat: {idx, count} | null, carByLane(lane), rowOf(car), flashOf(car), personalBest(driverId) }
   // The Token Clock turns amber in its warning; and when a lane's time is up, everything on that lane turns the "time is up" colour (it wins over the widget's own
   // background and the lane colours), with text that can be read on it. S.tokens: the token clocks (see tokens.js), only in a Time Token Session.
-  function allInOneContent(w: any, S: any, c: SF.Car | null, opt: any, t: number): any {
-    const part = (type: string, options: any = {}) => widgetContent({ ...w, type, opt: options }, S).html;
+  function allInOneContent(w: SF.TimingWidget, S: SF.TimingFrame, c: SF.Car | null, opt: SF.WidgetOptions, t: number): SF.TimingContent {
+    const part = (type: string, options: SF.WidgetOptions = {}) => widgetContent({ ...w, type, opt: options }, S).html;
     const vars = raceVars(S, t),
       o = Aio.clean(opt),
       row = c ? S.rowOf(c) : null;
@@ -707,7 +724,7 @@ const TimingLib = (function (root: any) {
     const max = timeLimitOf(S.setup),
       laps = raceLaps(S),
       finished = S.phase === 'finished';
-    const model: any = Aio.read(w.type, c, S, {
+    const model = Aio.read(w.type, c, S, {
       position: row?.pos,
       limit: c ? limitFor(S, c) : 0,
       avatarHtml: c && o.avatar && ['aiolane', 'aiodriver', 'aioresults'].includes(w.type) ? part('avatar') : '',
@@ -730,7 +747,7 @@ const TimingLib = (function (root: any) {
     return { html: Aio.html(w.type, model, opt) };
   }
   const designValueFrames = new WeakMap();
-  function content(w: any, S: any) {
+  function content(w: SF.TimingWidget, S: SF.TimingFrame) {
     let out = widgetContent(w, S);
     const d = Wd.def(w.type);
     if (w.designRules?.length) {
@@ -753,25 +770,32 @@ const TimingLib = (function (root: any) {
 
       out = { ...out, designRule: design.evaluate(w.designRules, values) };
     }
-    if (S.tokens && d && d.perLane && S.carByLane(w.lane) && S.tokens.stateOf(w.lane, S.eng.elapsed(S.now)) === 'out')
+    if (S.tokens && d && d.perLane && S.carByLane(w.lane) && S.tokens.stateOf(w.lane!, S.eng.elapsed(S.now)) === 'out')
       return { ...out, designRule: null, bg: S.tokens.outColor, color: contrast(S.tokens.outColor) };
     return out;
   }
-  function composedContent(C: any, composition: any, w: any, S: any, values: any, scope: string) {
-    const components: any[] = [];
+  function composedContent(
+    C: any, // any: widgetcompose.ts, read from the page by name
+    composition: unknown,
+    w: SF.TimingWidget,
+    S: SF.TimingFrame,
+    values: Record<string, unknown>,
+    scope: string
+  ) {
+    const components: SF.WidgetComponentDescriptor[] = [];
     const html = C.render(composition, values, {
       scope,
       components,
-      component: (n: any) => {
+      component: (n: { component: string; options?: SF.WidgetOptions }) => {
         const child = { ...w, type: n.component, opt: n.options };
         return n.component === 'racechart'
-          ? { html: '', state: S, render: (size: any) => widgetContent({ ...child, chartSize: size }, S) }
+          ? { html: '', state: S, render: (size: { width: number; height: number }) => widgetContent({ ...child, chartSize: size }, S) }
           : widgetContent(child, S);
       }
     });
     return { html, components };
   }
-  function widgetContent(w: any, S: any): any {
+  function widgetContent(w: SF.TimingWidget, S: SF.TimingFrame): SF.TimingContent {
     if (w.type === 'pluginlane' || w.type === 'pluginrace')
       return (
         (typeof module !== 'undefined' ? require!('./plugindisplay') : root.PluginDisplay)?.content(w, S) || { html: 'Plugin unavailable' }
@@ -779,6 +803,7 @@ const TimingLib = (function (root: any) {
     const type = w.type,
       opt = Wd.resolveOpt(w, S.imageSets, S.clubLogo); // the widget's own settings, with a chosen picture set (or the club logo) filled in
     const perLane = !!(Wd.def(type) && Wd.def(type).perLane); // a widget that shows one lane's car
+    // (c! below: the widgets of one lane that read their car always have one, the return after this line)
     const c = perLane ? S.carByLane(w.lane) : null;
     if (perLane && !c && !((type === 'teamname' || type === 'teampicture') && opt.team)) return { html: '' }; // (a widget that shows one chosen team needs no car)
     const t = S.eng.endAt && S.eng.status === 'finished' ? S.eng.endAt : S.now;
@@ -791,10 +816,10 @@ const TimingLib = (function (root: any) {
           classgap: M?.gapText(x?.classGap),
           classpoints: S.over
             ? x?.classPoints
-            : (S.season?.classRows?.find((r: any) => r.participant === c.participant)?.classPoints ?? x?.classPoints),
-          classbest: Number.isFinite(x?.classBest) ? E.fmtTime(x.classBest) : '—'
+            : (S.season?.classRows?.find((r: SF.TimingClassRow) => r.participant === c!.participant)?.classPoints ?? x?.classPoints),
+          classbest: Number.isFinite(x?.classBest) ? E.fmtTime(x!.classBest) : '—'
         };
-      return { html: type === 'classname' && x?.className ? M.badge(x) : esc((values as any)[type] ?? '—') };
+      return { html: type === 'classname' && x?.className ? M.badge(x) : esc((values as Record<string, string | undefined>)[type] ?? '—') };
     }
     if (c?.virtualRival) {
       const row = S.rowOf(c),
@@ -828,7 +853,7 @@ const TimingLib = (function (root: any) {
         const model = Aio.read(type, c, S, {
           position: row?.pos,
           limit: S.eng.type === 'race' && !S.eng.cfg.distance ? Number(S.eng.cfg.laps) || 0 : 0,
-          avatarHtml: c.avatar ? Wd.avatarHtml(c.avatar, opt) : esc(c.driverName.slice(0, 1)),
+          avatarHtml: c.avatar ? Wd.avatarHtml(c.avatar, opt) : esc(c.driverName!.slice(0, 1)),
           current: values.laptime,
           gap: row?.pos === 1 ? 'Leader' : values.gap || '–',
           ahead: '–',
@@ -840,7 +865,7 @@ const TimingLib = (function (root: any) {
         model.virtualRival = true;
         return { html: Aio.html(type, model, opt) };
       }
-      if (type === 'avatar') return { html: c.avatar ? Wd.avatarHtml(c.avatar, opt) : esc(c.driverName.slice(0, 1)) };
+      if (type === 'avatar') return { html: c.avatar ? Wd.avatarHtml(c.avatar, opt) : esc(c.driverName!.slice(0, 1)) };
       if (type === 'gap') return { html: esc(gapText(S, c, opt)) };
       // Replays restart each heat; no cumulative rival heat total is recorded.
       if (type === 'totaltime') {
@@ -867,7 +892,7 @@ const TimingLib = (function (root: any) {
         return {
           // (2.4.0 review) the same text and words as a car on track: {lap} is the lap it is on, a word a rival has no value for is a dash
           html: Wd.fillText(opt.text ?? Wd.TEXT_LANE_DEFAULT, {
-            ...Object.fromEntries(Wd.TEXT_LANE_VARS.map(([k]: any) => [k, '–'])),
+            ...Object.fromEntries(Wd.TEXT_LANE_VARS.map(([k]: string[]) => [k, '–'])),
             name: values.name,
             car: values.carname,
             lane: c.lane >= 0 ? String(c.lane + 1) : 'Virtual',
@@ -884,14 +909,14 @@ const TimingLib = (function (root: any) {
             callsign: values.callsign
           })
         };
-      return { html: (values as any)[type] ?? '–' };
+      return { html: (values as Record<string, string>)[type] ?? '–' };
     }
     if (opt.composition && ['textlane', 'textrace'].includes(type)) {
       const C = typeof module !== 'undefined' ? require!('./widgetcompose.js') : root.WidgetCompose;
       if (C) return composedContent(C, opt.composition, w, S, composeValues(S, c, t), c ? 'lane' : 'race');
     }
     if (c && c.virtual) {
-      const v: any = overallContent(w, type, opt, c, S, t);
+      const v = overallContent(w, type, opt, c, S, t);
       if (v) return v;
     } // (a leaderboard that counts over all heats, 1.67.0)
     if (Aio.TYPES.has(type)) return allInOneContent(w, S, c, opt, t);
@@ -903,8 +928,8 @@ const TimingLib = (function (root: any) {
         const K = S.tokens;
         if (!K) return { html: '–' };
         const T = S.eng.elapsed(t),
-          st = K.stateOf(c.lane, T),
-          html = Tk.clockText(K.left(c.lane, T));
+          st = K.stateOf(c!.lane, T),
+          html = Tk.clockText(K.left(c!.lane, T));
         if (st === 'warning' && opt.warnColour !== false) return { html, bg: K.warnColor, color: contrast(K.warnColor) };
         if (st === 'idle') return { html, color: 'var(--muted)' }; // nothing bought on this lane: dimmed
         return { html };
@@ -923,7 +948,7 @@ const TimingLib = (function (root: any) {
           left = Dl.leftOf(type, opt, c, res);
         if (left) {
           // the left side shows the value it is compared with (another lane's, a record...): only the value, never the colours of that lane's flash
-          const v: any = left.blank
+          const v = left.blank
             ? { html: '–' }
             : widgetContent(
                 {
@@ -938,42 +963,42 @@ const TimingLib = (function (root: any) {
         }
         if (Dl.KINDS[type].steady) {
           // Lap to Lap Delta: the last lap that was set stays on the left for the whole lap (the Laptime widget runs a clock instead), in the colour of a personal best or a record for a moment
-          const last = c.laps.length ? c.laps[c.laps.length - 1] : null;
+          const last = c!.laps.length ? c!.laps[c!.laps.length - 1] : null;
           return { html: Dl.wrap(Number.isFinite(last) ? E.fmtTime(last) : '–', res, opt) };
         }
-        const base: any = widgetContent({ ...w, type: Dl.baseOf(type) }, S);
+        const base = widgetContent({ ...w, type: Dl.baseOf(type) }, S);
         return { ...base, html: Dl.wrap(base.html, res, opt) };
       }
       case 'lanecolor': {
-        const lc = S.laneColorsOf ? S.laneColorsOf(c.lane) : {};
+        const lc = S.laneColorsOf ? S.laneColorsOf(c!.lane) : {};
         return { html: '', ...(lc.bg && !w.bgColor && (!F || F.laneStyle(w, S.layout) === 'full') ? { bg: lc.bg } : {}) };
       } // stripes use the shared frame; explicit widget backgrounds still win
       case 'nickname':
-        return { html: esc(c.nickname || c.driverName) };
+        return { html: esc(c!.nickname || c!.driverName) };
       case 'speed': {
-        const track = S.track || {},
-          ms = !c.laps.length
+        const track: Partial<SF.Track> = S.track || {},
+          ms = !c!.laps.length
             ? null
             : opt.source === 'best'
-              ? c.best
+              ? c!.best
               : opt.source === 'average'
-                ? lapStats(S, c).laps.length
-                  ? lapStats(S, c).mean
+                ? lapStats(S, c!).laps.length
+                  ? lapStats(S, c!).mean
                   : null
-                : c.laps[c.laps.length - 1];
-        const base = Sp.kmh(Sp.laneLength(track, c.lane), ms),
+                : c!.laps[c!.laps.length - 1];
+        const base = Sp.kmh(Sp.laneLength(track, c!.lane), ms),
           scaled = opt.mode !== 'real',
-          f = scaled ? Sp.scaleFactor(c.carScale) || Sp.scaleFactor(track.scale) : 1;
+          f = scaled ? Sp.scaleFactor(c!.carScale) || Sp.scaleFactor(track.scale) : 1;
         if (base === null || !f) return { html: '–' };
         const v = Sp.toUnit(base * f, opt.unit);
         return { html: v.toFixed(scaled ? 0 : 1) + (opt.showUnit === false ? '' : opt.unit === 'mph' ? ' mph' : ' km/h') };
       }
       case 'carpicture':
-        return { html: c.carPicture ? Wd.avatarHtml(c.carPicture, { frame: opt.frame, avatarMirror: !!opt.carMirror }) : '' }; // (the picture in its frame; 1.30.1: mirror flips it left to right inside the frame, as for the Avatar)
+        return { html: c!.carPicture ? Wd.avatarHtml(c!.carPicture, { frame: opt.frame, avatarMirror: !!opt.carMirror }) : '' }; // (the picture in its frame; 1.30.1: mirror flips it left to right inside the frame, as for the Avatar)
       case 'textlane':
-        return { html: Wd.fillText(opt.text ?? Wd.TEXT_LANE_DEFAULT, laneVars(S, c, t)) };
+        return { html: Wd.fillText(opt.text ?? Wd.TEXT_LANE_DEFAULT, laneVars(S, c!, t)) };
       case 'imagelane':
-        return { html: Wd.imageHtml(Wd.pickImage(opt, laneVars(S, c, t)), opt.fit) };
+        return { html: Wd.imageHtml(Wd.pickImage(opt, laneVars(S, c!, t)), opt.fit) };
       case 'logo':
         return { html: Wd.imageHtml(opt.image, opt.fit) };
       case 'imagerace':
@@ -984,7 +1009,7 @@ const TimingLib = (function (root: any) {
       case 'teampicture': {
         // the team of the lane, or the team that was chosen in the widget (Database > Teams)
         const t = opt.team
-          ? (S.teams || []).find((x: any) => x.id === opt.team)
+          ? (S.teams || []).find((x: { id: string }) => x.id === opt.team)
           : c && c.teamName
             ? { name: c.teamName, picture: c.teamPicture }
             : null;
@@ -994,24 +1019,24 @@ const TimingLib = (function (root: any) {
           : { html: t.picture ? Wd.avatarHtml(t.picture, { frame: opt.frame }) : '' }; // (the picture's text is built once: 1.60.2)
       }
       case 'carname':
-        return { html: esc(c.carName || '') };
+        return { html: esc(c!.carName || '') };
       case 'callsign':
-        return { html: esc(c.callsign || '') };
+        return { html: esc(c!.callsign || '') };
       case 'name':
-        return { html: esc(c.driverName) };
+        return { html: esc(c!.driverName) };
       case 'avatar': {
         // the driver's own picture; without one the avatar of the lane; with "no avatars" the first letter of the name
-        const pic = c.avatar || Av.forLane(opt, c.lane);
-        return { html: pic ? Wd.avatarHtml(pic, opt) : `<span class="av">${esc((c.driverName || '?')[0])}</span>` };
+        const pic = c!.avatar || Av.forLane(opt, c!.lane);
+        return { html: pic ? Wd.avatarHtml(pic, opt) : `<span class="av">${esc((c!.driverName || '?')[0])}</span>` };
       }
       case 'driverflag':
-        return { html: c.flag ? `<span class="fi fi-${esc(String(c.flag).toLowerCase())}"></span>` : '' };
+        return { html: c!.flag ? `<span class="fi fi-${esc(String(c!.flag).toLowerCase())}"></span>` : '' };
       case 'position':
-        return { html: String(S.rowOf(c).pos) };
+        return { html: String(S.rowOf(c)!.pos) };
       case 'lap': {
-        const total = limitFor(S, c),
-          n = c.laps.length,
-          cur = c.done ? n : n + 1;
+        const total = limitFor(S, c!),
+          n = c!.laps.length,
+          cur = c!.done ? n : n + 1;
         return { html: total ? `${Math.min(cur, total)}/${total}` : String(cur) };
       }
       case 'racelaps': {
@@ -1022,7 +1047,7 @@ const TimingLib = (function (root: any) {
       }
       case 'distance': {
         // Distance Racing: the distance the car has driven (smoothly between two crossings of the line, or exactly), with the distance of the race or as a percentage
-        const l = distLook(S, c, Ds.smoothOn(opt)),
+        const l = distLook(S, c!, Ds.smoothOn(opt)),
           u = distUnit(S, opt);
         if (l.driven === null) return { html: '\u2013' };
         if (opt.show === 'percent') return { html: l.pct === null ? '\u2013' : Math.round(l.pct) + '%' };
@@ -1034,50 +1059,50 @@ const TimingLib = (function (root: any) {
       }
       case 'distleft': {
         // Distance Racing: the distance still to drive until the finish line (a race with laps or a distance)
-        const l = distLook(S, c, Ds.smoothOn(opt)),
+        const l = distLook(S, c!, Ds.smoothOn(opt)),
           u = distUnit(S, opt);
         return { html: l.left === null ? '\u2013' : esc(Ds.text(l.left, u, opt.decimals) + (opt.words === true ? ' to go' : '')) };
       }
       case 'lapstogo': {
         // the laps the car still has to drive; "Last lap" when it is on its last one
-        const n = limitFor(S, c) > 0 ? Math.max(0, limitFor(S, c) - (S.eng.lapsOf ? S.eng.lapsOf(c) : c.laps.length)) : null;
+        const n = limitFor(S, c!) > 0 ? Math.max(0, limitFor(S, c!) - (S.eng.lapsOf ? S.eng.lapsOf(c!) : c!.laps.length)) : null;
         if (n === null) return { html: '\u2013' };
         if (opt.show === 'number') return { html: String(n) };
         return { html: n === 0 ? 'Finished' : n === 1 && opt.lastLap !== false ? 'Last lap' : `${n} ${n === 1 ? 'lap' : 'laps'} to go` };
       }
       case 'totaltime':
-        return { html: Wd.totalTimeHtml(totalTimes(c, S, t, Wd.ttPenalties(opt)), opt) }; // (1.63.0)
+        return { html: Wd.totalTimeHtml(totalTimes(c!, S, t, Wd.ttPenalties(opt)), opt) }; // (1.63.0)
       case 'laptime': {
-        const f = S.flashOf(c);
+        const f = S.flashOf(c!);
         if (f && S.now - f.at < (opt.holdSeconds ?? 3) * 1000) {
           return { html: E.fmtTime(f.time) };
         }
-        return { html: c.done ? '–' : E.fmtTime(S.eng.lapElapsed(S.eng.cars.indexOf(c), S.now)) };
+        return { html: c!.done ? '–' : E.fmtTime(S.eng.lapElapsed(S.eng.cars.indexOf(c!), S.now)) };
       }
       case 'lastlap': {
         const count = Wd.clampInt(opt.lapsPerColumn, 1, 30, 1) * Wd.clampInt(opt.columns, 1, 3, 1);
-        const start = Math.max(0, c.laps.length - count);
-        const shown = c.laps
+        const start = Math.max(0, c!.laps.length - count);
+        const shown = c!.laps
           .slice(start)
           .map((t: number, i: number) => ({ n: start + i + 1, t: E.fmtTime(t) }))
           .reverse();
         return { html: Wd.lapListHtml(shown, opt.lapsPerColumn, opt.columns, opt.lapNumbers !== false, opt) };
       }
       case 'avglap':
-        return { html: lapStats(S, c).laps.length ? E.fmtTime(lapStats(S, c).mean) : '–' };
+        return { html: lapStats(S, c!).laps.length ? E.fmtTime(lapStats(S, c!).mean) : '–' };
       case 'medlap':
-        return { html: lapStats(S, c).laps.length ? E.fmtTime(lapStats(S, c).median) : '–' };
+        return { html: lapStats(S, c!).laps.length ? E.fmtTime(lapStats(S, c!).median) : '–' };
       case 'bestlap':
-        return { html: c.best === null ? '–' : E.fmtTime(c.best) };
+        return { html: c!.best === null ? '–' : E.fmtTime(c!.best) };
       case 'gap':
-        return { html: esc(gapText(S, c, opt)) };
+        return { html: esc(gapText(S, c!, opt)) };
       case 'recordlap': {
-        const b = S.personalBest(c.driverId);
+        const b = S.personalBest(c!.driverId);
         return { html: Number.isFinite(b) ? E.fmtTime(b) : '–' };
       }
       case 'sessionrecord':
       case 'trackrecord': {
-        const r = type === 'sessionrecord' ? S.sessionRecord() : S.trackRecord();
+        const r = type === 'sessionrecord' ? S.sessionRecord!() : S.trackRecord!();
         if (!r || !Number.isFinite(r.time)) return { html: '–' };
         return {
           html:
@@ -1091,12 +1116,12 @@ const TimingLib = (function (root: any) {
       case 'nextheat':
         return { html: S.heat ? Wd.nextHeatHtml(S.heat, S.phase, opt) : '\u2013' }; // 1.62.0: the drivers of the next heat, by lane
       case 'leaderboard': {
-        const design = opt.design && (S.rowDesigns || []).find((x: any) => x.id === opt.design); // a row design you made, instead of the classic table
+        const design = opt.design && (S.rowDesigns || []).find((x: SF.RowDesign) => x.id === opt.design); // a row design you made, instead of the classic table
         const RowsM = typeof module !== 'undefined' ? require!('./rows.js') : root.Rows;
         const laneMode = F ? F.laneStyle(w, S.layout) : 'full',
           laneTransparency = F ? F.transparency(w, S.layout) : 0;
         if (design) {
-          const components: any[] = [];
+          const components: SF.WidgetComponentDescriptor[] = [];
           return {
             html: RowsM.html(design, S, undefined, {
               components,
@@ -1116,7 +1141,7 @@ const TimingLib = (function (root: any) {
         }
         const SS = opt.countOver === 'all' ? overallState(S) || S : S,
           ES = SS.eng; // (1.67.0: a board that counts over all heats lists every participant; what only the car on track has is read from that car)
-        const rows = RowsM.range(ordered(SS.standings(), opt, SS), opt).map((x: any) => {
+        const rows = RowsM.range(ordered(SS.standings(), opt, SS), opt).map((x: SF.TimingRow) => {
           // (orderBy: the board in the order of a value; from and to: only some of the places, for a board that shows part of the field)
           const car = x.car,
             rc = car.virtualRival ? null : car.virtual ? car.real : car,
@@ -1159,7 +1184,7 @@ const TimingLib = (function (root: any) {
       }
       case 'fuel': {
         const F = S.eng.fuel,
-          i = S.eng.cars.indexOf(c);
+          i = S.eng.cars.indexOf(c!);
         return { html: F && F.on ? Wd.fuelHtml(S.eng.fuelOf(i, t), S.eng.tankOf ? S.eng.tankOf(i) : F.tank, opt) : '–' };
       }
       case 'tyre':
@@ -1177,20 +1202,20 @@ const TimingLib = (function (root: any) {
       case 'currentdriver': {
         // Endurance Race: the driver at the wheel (any race: the driver of the car), and how long he has been there
         const name =
-            opt.show === 'nickname' ? c.nickname || c.driverName : opt.show === 'callsign' ? c.callsign || c.driverName : c.driverName,
-          l = opt.stint === true ? swapLook(S, c, t) : null;
+            opt.show === 'nickname' ? c!.nickname || c!.driverName : opt.show === 'callsign' ? c!.callsign || c!.driverName : c!.driverName,
+          l = opt.stint === true ? swapLook(S, c!, t) : null;
         return { html: esc(name || '') + (l ? ` \u00b7 ${En.clock(l.stintMs)}` : '') };
       }
       case 'nextdriver': {
         // Endurance Race: the driver who steps in at the next swap
-        const l = swapLook(S, c, t);
+        const l = swapLook(S, c!, t);
         if (!l) return { html: '' };
-        const n = rosterName(c, l.next, opt.show);
+        const n = rosterName(c!, l.next, opt.show);
         return { html: n ? (opt.prefix === true ? 'Next: ' : '') + esc(n) : '\u2013' };
       }
       case 'swaptimer': {
         // Endurance Race: the time to the swap, amber in the warning and red when the swap is due
-        const l = swapLook(S, c, t);
+        const l = swapLook(S, c!, t);
         if (!l) return { html: '' };
         const cfg = S.eng.endurance,
           chip = En.chipOf(cfg, l),
@@ -1209,7 +1234,7 @@ const TimingLib = (function (root: any) {
       }
       case 'swapsignal': {
         // Endurance Race (1.35.1): the signal that a driver swap is needed: the word, flashing, with who comes out and who steps in; it stays until the swap is made (or only the warning before it: amber)
-        const l = swapLook(S, c, t);
+        const l = swapLook(S, c!, t);
         if (!l) return { html: '' };
         const late = l.state === 'due' || l.state === 'overdue',
           soon = l.state === 'soon' && opt.when === 'soon';
@@ -1219,7 +1244,7 @@ const TimingLib = (function (root: any) {
         const names =
           opt.names === false
             ? ''
-            : `<small>${esc(rosterName(c, l.driver, opt.show) || c.driverName || '?')} \u2192 ${esc(rosterName(c, l.next, opt.show) || '?')}</small>`;
+            : `<small>${esc(rosterName(c!, l.driver, opt.show) || c!.driverName || '?')} \u2192 ${esc(rosterName(c!, l.next, opt.show) || '?')}</small>`;
         const sub = l.state === 'overdue' ? `<small>${Math.round(l.over)} s late</small>` : '';
         const on = opt.flash === false || Math.floor((S.now || 0) / 500) % 2 === 0,
           bg = late ? (on ? opt.dueColor || '#e03131' : opt.offColor || '#6b1414') : opt.soonColor || '#ffb000';
@@ -1227,7 +1252,7 @@ const TimingLib = (function (root: any) {
       }
       case 'damage': {
         // Damage System: the level and the points of the car, amber for a level to pit for whenever you can, red for as fast as you can (or a car that is late)
-        const d = damageLook(S, c, t);
+        const d = damageLook(S, c!, t);
         if (!d) return { html: '\u2013' };
         if (d.out) {
           const bg = d.out === 'dq' ? '#d62828' : opt.outColor || '#555b66';
@@ -1247,7 +1272,7 @@ const TimingLib = (function (root: any) {
       }
       case 'repairtimer': {
         // Damage System: when the car should pit and for how long, and while it stands on the sensor how long the repair still takes
-        const d = damageLook(S, c, t);
+        const d = damageLook(S, c!, t);
         if (!d) return { html: '\u2013' };
         if (d.out) return { html: opt.show === 'clock' ? '' : d.out === 'dq' ? 'DQ' : 'OUT' };
         if (d.standLeft !== null) {
@@ -1274,7 +1299,7 @@ const TimingLib = (function (root: any) {
       }
       case 'carfailure': {
         // Car Failures: the failure the car has now and what it asks: amber to pit for whenever you can, red as fast as you can (or late or a failure that ends the car), green while it is repaired
-        const f = failureLook(S, c, t);
+        const f = failureLook(S, c!, t);
         if (!f) return { html: '\u2013' };
         if (f.out) {
           const bg = f.out === 'dq' ? '#d62828' : opt.outColor || '#555b66';
@@ -1295,7 +1320,7 @@ const TimingLib = (function (root: any) {
       }
       case 'bop': {
         // Balance of Power: off, hindered (an arrow down) or helped (an arrow up), with the percentage
-        const pct = c.bop || 0;
+        const pct = c!.bop || 0;
         if (!pct) return { html: opt.showOff === false ? '' : 'BoP off' };
         const bg = pct < 0 ? opt.hinderColor || '#ff8c00' : opt.helpColor || '#3ddc84',
           text = opt.showPercent === false ? `BoP ${pct < 0 ? '\u25BC' : '\u25B2'}` : Bp.shortText(pct);
@@ -1305,24 +1330,27 @@ const TimingLib = (function (root: any) {
         // points from the heats finished so far, plus (optionally) what the current heat's positions are worth right now
         const ch = S.champ;
         if (!ch || !ch.on) return { html: '–' };
-        let pts = ch.done.get(c.asTeam ? c.teamId : c.driverId) || 0;
+        let pts = ch.done.get(c!.asTeam ? c!.teamId : c!.driverId) || 0;
         const going = ['running', 'paused', 'review'].includes(S.phase) && S.eng.cars.some((x: SF.Car) => x.laps.length);
-        if (opt.live !== false && going) pts += ch.list[(S.rowOf(c).physicalPos || S.rowOf(c).pos) - 1] || 0;
+        if (opt.live !== false && going) pts += ch.list[(S.rowOf(c)!.physicalPos || S.rowOf(c)!.pos) - 1] || 0;
         return { html: String(pts) };
       }
       case 'penalty': {
         if (!S.eng.penalty || !S.eng.penalty.on) return { html: '–' };
-        if (c.dq) return { html: 'DQ', bg: '#d62828', color: '#fff' };
-        const sec = S.eng.penMs(c) / 1000,
+        if (c!.dq) return { html: 'DQ', bg: '#d62828', color: '#fff' };
+        const sec = S.eng.penMs(c!) / 1000,
           secText = `+${Number.isInteger(sec) ? sec : sec.toFixed(1)} s`;
-        const main = opt.show === 'time' ? secText : opt.show === 'both' ? `${c.points} (${secText})` : String(c.points);
+        const main = opt.show === 'time' ? secText : opt.show === 'both' ? `${c!.points} (${secText})` : String(c!.points);
         return {
           html:
-            main + (c.pending && c.pending.length ? `<small class="rn">${esc(c.pending.map((p: any) => p.name).join(', '))}</small>` : '')
+            main +
+            (c!.pending && c!.pending.length
+              ? `<small class="rn">${esc(c!.pending.map((p: SF.PendingPenalty) => p.name).join(', '))}</small>`
+              : '')
         }; // a penalty still to be served is shown under the points
       }
       case 'pitstop': {
-        const p = S.eng.pitTime(S.eng.cars.indexOf(c), t);
+        const p = S.eng.pitTime(S.eng.cars.indexOf(c!), t);
         return { html: p ? E.fmtTime(p.ms) : '–' };
       }
       case 'clock': {
@@ -1369,8 +1397,9 @@ const TimingLib = (function (root: any) {
           parts.push(`${left} ${left === 1 ? 'lap' : 'laps'} left`);
         } else if (time) parts.push(`${mmss(Math.max(0, time - S.eng.elapsed(t)))} left`);
         else if (!S.heat) parts.push(S.setup.sessionType === 'tokens' ? 'Time tokens' : 'Free practice');
-        if (S.heat && S.phase === 'between' && S.heat.breakLeft > 0)
-          parts.push(`next ${S.heat.final ? 'final ' + S.heat.final : 'heat'} in ${mmss(S.heat.breakLeft * 1000)}`);
+        if (S.heat && S.phase === 'between' && (S.heat.breakLeft as number) > 0)
+          // (breakLeft is missing when there is no break left: undefined > 0 is false)
+          parts.push(`next ${S.heat.final ? 'final ' + S.heat.final : 'heat'} in ${mmss(S.heat.breakLeft! * 1000)}`);
         return { html: esc(parts.join(' · ')) };
       }
       case 'flag': {
@@ -1399,10 +1428,10 @@ const TimingLib = (function (root: any) {
         if (style === 'flags') return { html: Wd.flagHtml(st, { mirror: !!opt.flagMirror }) };
         if (style === 'leds') return { html: Wd.ledHtml(st) };
         const img = style === 'images' ? opt['img_' + st] : '';
-        if (img) return { html: Wd.flagImgHtml(img, (flagText as any)[st] || st, !!opt.imageMirror) };
+        if (img) return { html: Wd.flagImgHtml(img, (flagText as Record<string, string>)[st] || st, !!opt.imageMirror) };
         if (st === 'red') return { html: 'RED FLAG', bg: '#d62828', color: '#fff' }; // text, also for a state a picture set has no picture for
         if (st === 'yellow') return { html: S.eng.safetyCar ? 'SAFETY CAR' : 'YELLOW FLAG', bg: '#ffd400', color: '#000' }; // (a race with a safety car system: the yellow flag is the Safety Car, 1.53.0)
-        return { html: (flagText as any)[st] || '' };
+        return { html: (flagText as Record<string, string>)[st] || '' };
       }
       case 'start':
         return {
@@ -1438,20 +1467,21 @@ const TimingLib = (function (root: any) {
   }
 
   // Typed data for compositions: calculations remain owned by the race engine.
-  function composeValues(S: any, c: any, t: number): any {
+  function composeValues(S: SF.TimingFrame, c: SF.TimingCar | null, t: number): Record<string, any> {
+    // any: the readings (numbers, text, yes and no); widgetstudio.ts hands them to widgetcompose.ts format, whose type has no yes and no
     const C = typeof module !== 'undefined' ? require!('./widgetcompose.js') : root.WidgetCompose,
       e = S.eng;
     if (c?.virtualRival) {
-      const values: any = { ...Object.fromEntries(C.catalog('lane').map((v: any) => [v.key, null])), ...composeValues(S, null, t) },
+      const values = { ...Object.fromEntries(C.catalog('lane').map((v: { key: string }) => [v.key, null])), ...composeValues(S, null, t) },
         good = lapStats(S, c).laps,
-        secs = (v: number) => (Number.isFinite(v) ? v / 1000 : null);
+        secs = (v: number | null | undefined) => (Number.isFinite(v) ? v! / 1000 : null);
       return {
         ...values,
         name: c.driverName,
         nickname: c.nickname,
         callsign: c.callsign,
         car: c.carName,
-        position: Number.isFinite(S.rowOf(c)?.pos) ? S.rowOf(c).pos : null,
+        position: Number.isFinite(S.rowOf(c)?.pos) ? S.rowOf(c)!.pos : null,
         laps: c.laps.length,
         lap: c.laps.length,
         lane: c.lane >= 0 ? c.lane + 1 : null,
@@ -1467,9 +1497,11 @@ const TimingLib = (function (root: any) {
     }
     if (c?.virtual) {
       const base = S.base || S,
-        values: any = c.real ? composeValues(base, c.real, t) : Object.fromEntries(C.catalog('lane').map((v: any) => [v.key, null]));
+        values: Record<string, unknown> = c.real
+          ? composeValues(base, c.real, t)
+          : Object.fromEntries(C.catalog('lane').map((v: { key: string }) => [v.key, null]));
       const good = lapStats(S, c).laps,
-        seconds = (v: number) => (Number.isFinite(v) ? v / 1000 : null);
+        seconds = (v: number | null | undefined) => (Number.isFinite(v) ? v! / 1000 : null);
       Object.assign(values, {
         ...Object.fromEntries(Object.entries(raceVars(base, t)).map(([k, v]) => [k, typeof v === 'string' ? C.decode(v) : v])),
         name: c.driverName,
@@ -1502,7 +1534,7 @@ const TimingLib = (function (root: any) {
         values[key] = null;
     for (const key of ['champ', 'speed', 'speedreal', 'damage', 'repairs', 'failures', 'lapstogo'])
       if (values[key] != null) values[key] = Number.isFinite(Number(values[key])) ? Number(values[key]) : null;
-    const seconds = (v: any) => (Number.isFinite(v) ? v / 1000 : null);
+    const seconds = (v: number | undefined) => (Number.isFinite(v) ? v! / 1000 : null);
     Object.assign(values, {
       sessionrecord: seconds(S.sessionRecord?.()?.time),
       trackrecord: seconds(S.trackRecord?.()?.time),
@@ -1520,14 +1552,14 @@ const TimingLib = (function (root: any) {
     const i = e.cars.indexOf(c),
       physical = i >= 0 && !c.virtual,
       good = lapStats(S, c).laps,
-      enabled = (key: string, fallback: any) => physical && (e.systemEnabled ? e.systemEnabled(key) : !!fallback),
+      enabled = (key: string, fallback: unknown) => physical && (e.systemEnabled ? e.systemEnabled(key) : !!fallback),
       fuel = enabled('fuel', e.fuel?.on),
       tyres = enabled('tyrewear', e.tyrewear),
       pace = enabled('pushsave', e.pushSave),
       p = pace ? e.psInfo(c) : null,
       tw = tyres ? Tw.view(e, [c.lane], t).rows[0] : null,
       pit = physical ? e.pitTime(i, t) : null;
-    const secs = (v: number) => (Number.isFinite(v) ? v / 1000 : null),
+    const secs = (v: number | null | undefined) => (Number.isFinite(v) ? v! / 1000 : null),
       service = physical ? Stw.read('servicestop', c, { ...S, now: t }) : null;
     Object.assign(values, {
       lane: c.lane + 1,
@@ -1549,7 +1581,7 @@ const TimingLib = (function (root: any) {
       tyrelife: tw?.shown ?? null,
       tyrelaps: tw?.lapsLeft ?? null,
       pace: p ? PsKind(p.kind) : null,
-      pacedelta: Number.isFinite(p?.p) ? p.p : null,
+      pacedelta: Number.isFinite(p?.p) ? p!.p : null,
       fuelmult: p?.fuel ?? null,
       tyremult: p?.tyres ?? null,
       service:
@@ -1579,7 +1611,7 @@ const TimingLib = (function (root: any) {
     values.champ = overallPoints(c, S);
     return values;
   }
-  const PsKind = (k: string) => (({ push: 'Push', normal: 'Normal', save: 'Save' }) as any)[k] || 'Normal';
+  const PsKind = (k: string) => (({ push: 'Push', normal: 'Normal', save: 'Save' }) as Record<string, string>)[k] || 'Normal';
   const api = {
     beginFrame,
     gapsOf,

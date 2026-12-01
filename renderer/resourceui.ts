@@ -1,5 +1,5 @@
-let resourceEditor: any = null;
-const resourceLabel = (k: any) =>
+let resourceEditor: SF.ResourceEditorState | null = null;
+const resourceLabel = (k: string) =>
   k === 'damage'
     ? 'damage repair'
     : k === 'failure'
@@ -11,7 +11,7 @@ const resourceLabel = (k: any) =>
           : k.startsWith('tyre:')
             ? k.slice(5) + ' tyre sets'
             : k;
-async function renderResources(box: any) {
+async function renderResources(box: HTMLElement) {
   manager = null;
   const [profiles, setups, tyreSystems, ledger] = await Promise.all([
     api.list('resourcesystems'),
@@ -45,8 +45,8 @@ async function renderResources(box: any) {
         : '<p class="muted">No resource systems yet. Use the button above to add one.</p>'
     }`;
     box.oninput = box.onchange = null;
-    box.onclick = async (e: any) => {
-      const b = e.target.closest('button');
+    box.onclick = async (e: MouseEvent) => {
+      const b = (e.target as Element).closest('button');
       if (!b) return;
       try {
         if (b.id === 'resource-new') resourceEditor = { draft: Resources.clean(), dirty: false };
@@ -63,27 +63,27 @@ async function renderResources(box: any) {
         )
           await api.remove('resourcesystems', p.id);
         renderResources(box);
-      } catch (x: any) {
-        Dialog.alert('Could not save: ' + x.message);
+      } catch (x: unknown) {
+        Dialog.alert('Could not save: ' + (x as Error).message);
       }
     };
     return;
   }
   const ed = resourceEditor,
     d = ed.draft,
-    q = (s: any) => box.querySelector(s),
-    icon = (n: any) => Icons.svg(n, { size: 18 });
-  catalog.forEach((t: any) => {
+    q = (s: string) => box.querySelector(s),
+    icon = (n: string) => Icons.svg(n, { size: 18 });
+  catalog.forEach((t: SF.TyreDef) => {
     if (!(t.code in d.tyres)) d.tyres[t.code] = 0;
   });
-  const choice = (k: any, label: any, values: any) =>
-    `<label class="field">${label}<select data-resource="${k}">${values.map(([v, n]: any) => `<option value="${v}"${d[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
-  const toggle = (k: any, label: any) =>
+  const choice = (k: string, label: string, values: string[][]) =>
+    `<label class="field">${label}<select data-resource="${k}">${values.map(([v, n]) => `<option value="${v}"${d[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  const toggle = (k: string, label: string) =>
     `<label class="inline"><input type="checkbox" data-resource="${k}"${d[k] ? ' checked' : ''}>${label}</label>`;
-  const amount = (k: any, label: any) =>
+  const amount = (k: string, label: string) =>
     `<label class="field">${label}<input type="number" min="0" max="100000" step="1" data-resource="${k}" value="${d[k]}"></label>`;
-  const accounts = Object.values<any>(ledger.accounts).filter(a => a.profileId === ed.id),
-    history = ledger.history.filter((e: any) => e.profileId === ed.id);
+  const accounts = Object.values<SF.ResourceAccount>(ledger.accounts).filter(a => a.profileId === ed.id),
+    history = ledger.history.filter((e: SF.ResourceLedgerEntry) => e.profileId === ed.id);
   const sections = [
     {
       id: 'allocation',
@@ -112,7 +112,7 @@ async function renderResources(box: any) {
       open: true,
       body:
         toggle('tyresOn', 'Limit tyre sets') +
-        `<div class="resource-grid" data-resource-limit="tyresOn">${catalog.map((t: any) => `<label class="resource-tile" style="--resource-tint:${t.color}"><span>${esc(t.name)}</span><small>${esc(t.code)} · fresh sets</small><input type="number" aria-label="${esc(t.name)} sets" min="0" max="100000" step="1" data-resource-tyre="${esc(t.code)}" value="${d.tyres[t.code] || 0}"></label>`).join('')}</div><p class="muted">The starting set counts. A completed tyre change takes one new set. These limits replace Tyre Wear’s set limits; wear, weather, change time and mandatory stops still apply. Zero means unavailable. With this limit off, existing tyre-set rules apply.</p>`
+        `<div class="resource-grid" data-resource-limit="tyresOn">${catalog.map((t: SF.TyreDef) => `<label class="resource-tile" style="--resource-tint:${t.color}"><span>${esc(t.name)}</span><small>${esc(t.code)} · fresh sets</small><input type="number" aria-label="${esc(t.name)} sets" min="0" max="100000" step="1" data-resource-tyre="${esc(t.code)}" value="${d.tyres[t.code] || 0}"></label>`).join('')}</div><p class="muted">The starting set counts. A completed tyre change takes one new set. These limits replace Tyre Wear’s set limits; wear, weather, change time and mandatory stops still apply. Zero means unavailable. With this limit off, existing tyre-set rules apply.</p>`
     },
     {
       id: 'repairs',
@@ -143,8 +143,8 @@ async function renderResources(box: any) {
         .slice(-100)
         .reverse()
         .map(
-          (e: any) =>
-            `<tr><td>${esc(new Date(e.date).toLocaleString())}</td><td>${esc(e.ownerName)}</td><td>${Object.entries<any>(e.delta)
+          (e: SF.ResourceLedgerEntry) =>
+            `<tr><td>${esc(new Date(e.date).toLocaleString())}</td><td>${esc(e.ownerName)}</td><td>${Object.entries(e.delta)
               .map(([k, n]) => `${n > 0 ? '+' : ''}${n} ${esc(resourceLabel(k))}`)
               .join(', ')}</td><td>${esc(e.reason)}</td></tr>`
         )
@@ -169,7 +169,7 @@ async function renderResources(box: any) {
     foot: '<p role="alert" class="error" id="resource-error"></p><button class="btn" type="button" id="resource-back">Back to systems</button><button class="btn primary" type="submit" id="resource-save">Save system</button>'
   });
   function refresh() {
-    const bad = Array.from<any>(box.querySelectorAll('input[type=number]')).some(
+    const bad = Array.from<HTMLInputElement>(box.querySelectorAll('input[type=number]')).some(
       x => !x.disabled && (!x.checkValidity() || x.value === '')
     );
     q('#resource-save').disabled = bad || !d.name.trim() || !!ed.saving;
@@ -179,12 +179,12 @@ async function renderResources(box: any) {
     q('#rspills').innerHTML = `<span class="rspill">Per ${esc(d.owner)}</span><span class="rspill">${esc(d.scope)}</span>`;
     q('#resource-plain').textContent =
       `Each ${d.owner === 'car' ? 'slotcar' : d.owner} shares its supplies for ${d.scope === 'race' ? 'one race or heat' : d.scope === 'event' ? 'the whole event' : 'the whole championship'}. ${d.tyresOn ? 'Fresh tyre sets are limited.' : 'Existing tyre-set rules apply.'} ${d.repairsOn ? d.repairs + ' repair credits.' : ''} ${d.componentsOn ? d.components + ' replacement components.' : ''} Supplies are spent when work is completed.`;
-    box.querySelectorAll('[data-resource-limit]').forEach((el: any) => {
-      el.classList.toggle('resource-disabled', !d[el.dataset.resourceLimit]);
-      el.querySelectorAll('input').forEach((x: any) => (x.disabled = !d[el.dataset.resourceLimit]));
+    box.querySelectorAll('[data-resource-limit]').forEach((el: HTMLElement) => {
+      el.classList.toggle('resource-disabled', !d[el.dataset.resourceLimit!]);
+      el.querySelectorAll('input').forEach((x: HTMLInputElement) => (x.disabled = !d[el.dataset.resourceLimit!]));
     });
     RailForm.sync(
-      (id: any) => box.querySelector('#' + id),
+      (id: string) => box.querySelector('#' + id),
       {
         allocation: { rail: 'Per ' + d.owner, state: 'ok' },
         tyres: { rail: d.tyresOn ? 'Limited sets' : 'Existing rules', state: 'ok' },
@@ -195,10 +195,10 @@ async function renderResources(box: any) {
       ed.rail || 'allocation'
     );
   }
-  box.oninput = (e: any) => {
-    const t = e.target;
+  box.oninput = (e: Event) => {
+    const t = e.target as HTMLInputElement | HTMLSelectElement;
     if (t.dataset.resource) {
-      d[t.dataset.resource] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) : t.value;
+      d[t.dataset.resource] = t.type === 'checkbox' ? (t as HTMLInputElement).checked : t.type === 'number' ? Number(t.value) : t.value;
       ed.dirty = true;
       refresh();
     }
@@ -209,8 +209,8 @@ async function renderResources(box: any) {
     }
   };
   box.onchange = null;
-  box.onclick = async (e: any) => {
-    const b = e.target.closest('button');
+  box.onclick = async (e: MouseEvent) => {
+    const b = (e.target as Element).closest('button');
     if (!b) return;
     if (b.dataset.rail) {
       ed.rail = b.dataset.rail;
@@ -225,7 +225,7 @@ async function renderResources(box: any) {
       renderResources(box);
     }
   };
-  q('#resource-form').onsubmit = async (e: any) => {
+  q('#resource-form').onsubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (q('#resource-save').disabled) return;
     ed.saving = true;
@@ -239,23 +239,38 @@ async function renderResources(box: any) {
       ed.dirty = false;
       ed.saving = false;
       renderResources(box);
-    } catch (x: any) {
+    } catch (x: unknown) {
       ed.saving = false;
       q('#resource-form').inert = false;
       refresh();
-      q('#resource-error').textContent = 'Could not save: ' + x.message;
+      q('#resource-error').textContent = 'Could not save: ' + (x as Error).message;
     }
   };
   refresh();
 }
 
 // Kept separate from the lane controls so every race layout has the same stock controls.
-function resourceRacePanel(box: any, eng: any, phase: any, onChange: any, onRetry: any, fault = false) {
+function resourceRacePanel(
+  box: HTMLElement | null,
+  eng: SF.RaceScreenEngine,
+  phase: string,
+  onChange: () => Promise<void>,
+  onRetry: () => Promise<void>,
+  fault = false
+) {
   if (!box || !eng.resources) return;
-  const s = eng.resources,
+  // (resources.ts attach gives the race its resources, its heat, resourceBalance and resourceAdjust together)
+  const s = eng.resources as SF.ResourceState,
     kinds = Object.keys(Resources.limits(s.profile));
-  const balances = eng.cars.map((c: any) => eng.resourceBalance(c)),
-    sig = JSON.stringify([s.revision, eng.resourceHeat, phase, fault, eng.cars.map((c: any) => [c.driverId, c.resourceBlocked]), balances]);
+  const balances = eng.cars.map((c: SF.Car) => eng.resourceBalance!(c)),
+    sig = JSON.stringify([
+      s.revision,
+      eng.resourceHeat,
+      phase,
+      fault,
+      eng.cars.map((c: SF.Car) => [c.driverId, c.resourceBlocked]),
+      balances
+    ]);
   if (box.dataset.signature === sig) return;
   box.dataset.signature = sig;
   const focused = box.contains(document.activeElement);
@@ -263,27 +278,27 @@ function resourceRacePanel(box: any, eng: any, phase: any, onChange: any, onRetr
     box.dataset.signature = '';
     return;
   }
-  box.innerHTML = `<p class="muted">${esc(s.profile.name)} · per ${esc(s.profile.owner)} · ${esc(s.profile.scope)}. Balances follow the owner, not the lane.</p><div class="resource-grid">${eng.cars.map((c: any, i: any) => `<div class="resource-tile"><b>${esc(Resources.owner(s.profile, c) ? Resources.account(s, c, eng.resourceHeat).name : 'Missing ' + s.profile.owner)}</b><small>Lane ${c.lane + 1}${c.resourceBlocked ? ' · Waiting for ' + esc(resourceLabel(c.resourceBlocked)) : ''}</small><div class="resource-balances">${kinds.map(k => `<span>${esc(resourceLabel(k))}<strong>${balances[i][k] || 0}</strong></span>`).join('') || '<span>No resource limits enabled</span>'}</div><details><summary>Director adjustment</summary><label class="field">Resource<select data-stock-kind="${i}">${kinds.map(k => `<option value="${esc(k)}">${esc(resourceLabel(k))}</option>`).join('')}</select></label><label class="field">Change (+ grant / − remove)<input data-stock-amount="${i}" type="number" min="-100000" max="100000" step="1" value="1"></label><label class="field">Reason<input data-stock-reason="${i}" maxlength="180" placeholder="e.g. replacement supplied"></label><button class="btn" data-stock-apply="${i}"${phase === 'finished' ? ' disabled' : ''}>Apply adjustment</button></details></div>`).join('')}</div><p role="alert" class="error" data-stock-error>${fault ? 'Resources could not be saved. Retry before resuming.' : ''}</p><button type="button" class="btn" data-stock-retry${fault ? '' : ' hidden'}>Retry saving resources</button><details><summary>This event’s transactions (${s.events.length})</summary>${
+  box.innerHTML = `<p class="muted">${esc(s.profile.name)} · per ${esc(s.profile.owner)} · ${esc(s.profile.scope)}. Balances follow the owner, not the lane.</p><div class="resource-grid">${eng.cars.map((c: SF.Car, i: number) => `<div class="resource-tile"><b>${esc(Resources.owner(s.profile, c) ? Resources.account(s, c, eng.resourceHeat as number).name : 'Missing ' + s.profile.owner)}</b><small>Lane ${c.lane + 1}${c.resourceBlocked ? ' · Waiting for ' + esc(resourceLabel(c.resourceBlocked)) : ''}</small><div class="resource-balances">${kinds.map(k => `<span>${esc(resourceLabel(k))}<strong>${balances[i][k] || 0}</strong></span>`).join('') || '<span>No resource limits enabled</span>'}</div><details><summary>Director adjustment</summary><label class="field">Resource<select data-stock-kind="${i}">${kinds.map(k => `<option value="${esc(k)}">${esc(resourceLabel(k))}</option>`).join('')}</select></label><label class="field">Change (+ grant / − remove)<input data-stock-amount="${i}" type="number" min="-100000" max="100000" step="1" value="1"></label><label class="field">Reason<input data-stock-reason="${i}" maxlength="180" placeholder="e.g. replacement supplied"></label><button class="btn" data-stock-apply="${i}"${phase === 'finished' ? ' disabled' : ''}>Apply adjustment</button></details></div>`).join('')}</div><p role="alert" class="error" data-stock-error>${fault ? 'Resources could not be saved. Retry before resuming.' : ''}</p><button type="button" class="btn" data-stock-retry${fault ? '' : ' hidden'}>Retry saving resources</button><details><summary>This event’s transactions (${s.events.length})</summary>${
     s.events
       .slice(-30)
       .reverse()
       .map(
-        (e: any) =>
-          `<p>${esc(s.accounts[e.account]?.name)} · ${Object.entries<any>(e.delta)
+        e =>
+          `<p>${esc(s.accounts[e.account]?.name)} · ${Object.entries(e.delta)
             .map(([k, n]) => `${n > 0 ? '+' : ''}${n} ${esc(resourceLabel(k))}`)
             .join(', ')} · ${esc(e.reason)}</p>`
       )
       .join('') || '<p>Nothing spent yet.</p>'
   }</details>`;
-  box.onclick = async (e: any) => {
-    const b = e.target.closest('button');
+  box.onclick = async (e: MouseEvent) => {
+    const b = (e.target as Element).closest('button');
     if (!b) return;
     if (b.hasAttribute('data-stock-retry')) return onRetry();
     if (b.dataset.stockApply !== undefined) {
       const i = Number(b.dataset.stockApply),
-        val = (sel: any) => box.querySelector(`[${sel}="${i}"]`).value;
+        val = (sel: string) => box.querySelector(`[${sel}="${i}"]`).value;
       if (
-        !eng.resourceAdjust(
+        !eng.resourceAdjust!(
           i,
           val('data-stock-kind'),
           Number(val('data-stock-amount')),
@@ -302,13 +317,13 @@ function resourceRacePanel(box: any, eng: any, phase: any, onChange: any, onRetr
   };
 }
 
-function resourceHistoryHtml(session: any) {
-  const s = session?.resources;
+function resourceHistoryHtml(session: SF.Session | null | undefined) {
+  const s = session?.resources as SF.ResourceState | undefined;
   if (!s) return '';
   return `<details class="card"><summary>Resource usage · ${esc(s.profile.name)}</summary><p>Per ${esc(s.profile.owner)} · ${esc(s.profile.scope)}. Supplies remain spent independently of result approval.</p><div class="wrap"><table class="fields"><tr><th>Owner</th><th>Change</th><th>Reason</th></tr>${s.events
     .map(
-      (e: any) =>
-        `<tr><td>${esc(s.accounts[e.account]?.name || 'Owner')}</td><td>${Object.entries<any>(e.delta)
+      e =>
+        `<tr><td>${esc(s.accounts[e.account]?.name || 'Owner')}</td><td>${Object.entries(e.delta)
           .map(([k, n]) => `${n > 0 ? '+' : ''}${n} ${esc(resourceLabel(k))}`)
           .join(', ')}</td><td>${esc(e.reason)}</td></tr>`
     )

@@ -1,6 +1,6 @@
 // Works out WHAT to announce during a race. Pure: observe() is given the race now and returns the calls that just happened
 // (new leader, fastest lap, flags...), each with the values its sentences can use ({driver}, {time}...). Nothing here plays sound.
-const AnnouncerLib = (function (root: any) {
+const AnnouncerLib = (function (root: typeof globalThis) {
   const AC = typeof module !== 'undefined' ? require!('./audiocalls.js') : root.AudioCalls;
   const WxT = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx; // the names of the tyres
   const EnT = typeof module !== 'undefined' ? require!('./endurance.js') : root.Endurance; // the Endurance Race (words for the swaps)
@@ -983,7 +983,12 @@ const AnnouncerLib = (function (root: any) {
   AC.extend(CALLS, VARS, SAMPLE);
   const condVars = (eng: SF.Race, state: string) =>
     eng.weather ? WxT.condSpeech(WxT.conditionsFor(eng.weather, state || 'dry', null, '')) : {}; // the conditions of a weather state of this race, as spoken
-  const WEATHER_CALL = { cloudy: 'weathercloudy', wet: 'weatherwet', clearing: 'weatherclearing', dry: 'weatherdry' }; // the call for each state the weather becomes
+  const WEATHER_CALL: Record<string, string> = {
+    cloudy: 'weathercloudy',
+    wet: 'weatherwet',
+    clearing: 'weatherclearing',
+    dry: 'weatherdry'
+  }; // the call for each state the weather becomes
   const ORD = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
   const ordinal = (n: number) => ORD[n] || `${n}th`;
   // a lap time as it is spoken: 5.12 (two decimals), or 1 minute 5.12
@@ -1011,7 +1016,7 @@ const AnnouncerLib = (function (root: any) {
     return t === 1 ? '1 second' : Number.isInteger(t) ? `${t} seconds` : `${t.toFixed(1)} seconds`;
   }
   // which conditions the sentences of a call can have: the driver the call is about, his position, the lap time (calls that say a time), the gap to the car in front
-  const conditionsOf = (call: any) => {
+  const conditionsOf = (call: { vars?: string[]; group?: string; tokens?: boolean } | null | undefined) => {
     const v = (call && call.vars) || [],
       driver = v.includes('driver'),
       tokens = !!call && (call.group === 'Time tokens' || call.tokens === true); // (a Time Token Session has no positions or gaps)
@@ -1046,7 +1051,7 @@ const AnnouncerLib = (function (root: any) {
     return [m ? `${m} minute${m === 1 ? '' : 's'}` : '', sec ? `${sec} second${sec === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ');
   }
   // a target lap time as it is spoken, without useless zeros: 15 seconds, 7.5 seconds, 1 minute 30 seconds
-  function speakTarget(ms: any) {
+  function speakTarget(ms: number) {
     if (!(Number(ms) > 0)) return '';
     const s = ms / 1000;
     if (s >= 60 && Number.isInteger(s)) return speakSpan(ms);
@@ -1057,7 +1062,7 @@ const AnnouncerLib = (function (root: any) {
   const EVERY_DRIVER = ['driver', 'name', 'nickname', 'callsign', 'team', 'car', 'best', 'lane', 'points', 'fuel', 'gapahead'],
     EVERY_CALL = ['track', 'record'];
   // a line with its placeholders filled in; an unknown placeholder is left out
-  const fill = (text: string, vars: any) =>
+  const fill = (text: string, vars: Record<string, unknown> | null | undefined) =>
     String(text ?? '')
       .replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''))
       .replace(/\s+/g, ' ')
@@ -1067,8 +1072,8 @@ const AnnouncerLib = (function (root: any) {
   // o: { driverBy: 'name' | 'nickname' | 'callsign', lapLimit: laps of a race by laps (0 = none), base: { personal: Map(driverId -> ms), track: ms },
   //      distances: [percent], lapsToGo: [laps left] (2 or more), minutesToGo: [minutes left], closeGap: seconds, battleLaps: laps, nearRecord: seconds (0 = no calls),
   //      noLapSeconds: seconds (0 = no calls), trackName }
-  function create(o: any = {}) {
-    const whole = (v: any, lo: number) =>
+  function create(o: SF.AnnouncerOptions = {}) {
+    const whole = (v: unknown, lo: number) =>
       (Array.isArray(v) ? v : [])
         .map(Number)
         .filter(n => Number.isInteger(n) && n >= lo)
@@ -1085,17 +1090,17 @@ const AnnouncerLib = (function (root: any) {
         .map(Number)
         .filter((n: number) => n > 0 && n < 100)
         .sort((a: number, b: number) => a - b),
-      by = ['name', 'nickname', 'callsign'].includes(o.driverBy) ? o.driverBy : 'name',
+      by = (['name', 'nickname', 'callsign'] as (string | undefined)[]).includes(o.driverBy) ? o.driverBy : 'name',
       lapLimit = Number(o.lapLimit) || 0;
     const limitFor = (eng: SF.Race, c: SF.Car) => (eng && eng.distance && eng.limitOf ? eng.limitOf(c) : lapLimit); // the laps this car has to drive: in a Distance Race the laps of its lane, else the laps of the race (0: none)
     const base = o.base || {},
       best = {
         all: Infinity,
-        by: new Map<any, any>(),
-        personal: new Map<any, any>(base.personal || []),
-        track: Number.isFinite(base.track) ? base.track : Infinity
+        by: new Map<string, number>(),
+        personal: new Map<string, number>(base.personal || []),
+        track: Number.isFinite(base.track) ? base.track! : Infinity
       };
-    const S: any = {
+    const S: SF.AnnouncerState = {
       phase: null,
       flag: '',
       leader: null,
@@ -1120,39 +1125,39 @@ const AnnouncerLib = (function (root: any) {
     // the race that is looked at now (for the words every driver call has: the fuel and the gap to the car in front)
     const extraObserve = AC.monitor(o),
       audioCfg = AC.cleanSettings(o);
-    const cur: any = { eng: null, info: null, st: null };
-    const gapMs = (c: any) => {
+    const cur: SF.AnnouncerLook = { eng: null, info: null, st: null };
+    const gapMs = (c: SF.Car) => {
       // the gap to the car in front right now, in ms (null: nobody in front, or not known)
       const e = cur.eng,
         i = e ? e.cars.indexOf(c) : -1;
-      if (i < 0 || typeof e.gapInfo !== 'function') return null;
-      if (!cur.info) cur.info = e.gapInfo() || [];
+      if (i < 0 || typeof e!.gapInfo !== 'function') return null;
+      if (!cur.info) cur.info = e!.gapInfo() || [];
       const g = cur.info[i];
       return g && g.ahead !== null && g.ahead !== undefined ? g.ahead : null;
     };
-    const gapAhead = (c: any) => {
+    const gapAhead = (c: SF.Car) => {
       const m = gapMs(c);
       return m === null ? '' : speakGap(m);
     };
-    const placeOf = (c: any) => {
+    const placeOf = (c: SF.Car) => {
       // the position of a car in the race right now (1 = leader), null when not known
       const e = cur.eng;
       if (!e || typeof e.standings !== 'function') return null;
       if (!cur.st) cur.st = e.standings() || [];
-      const i = cur.st.findIndex((x: any) => x.car === c);
+      const i = cur.st.findIndex((x: SF.RaceStanding) => x.car === c);
       return i < 0 ? null : i + 1;
     };
     // what a sentence's conditions are checked against: the driver, his position, the lap time and the gap to the car in front (the words of the sentence do not carry them)
-    const behindMs = (c: any) => {
+    const behindMs = (c: SF.Car) => {
       // the gap of the car right behind this one, in ms (null: nobody behind, or not known)
       const p = placeOf(c);
-      if (p === null || !cur.st[p]) return null;
-      return gapMs(cur.st[p].car);
+      if (p === null || !cur.st![p]) return null;
+      return gapMs(cur.st![p].car);
     };
-    const factsOf = (c: any, time?: number) => ({
+    const factsOf = (c: SF.Car | undefined, time?: number): SF.AnnouncerFacts => ({
       driverId: c && c.driverId !== undefined && c.driverId !== null ? c.driverId : '',
       place: c ? placeOf(c) : null,
-      time: Number.isFinite(time) ? time : null,
+      time: Number.isFinite(time) ? time! : null,
       gap: c ? gapMs(c) : null,
       behind: c ? behindMs(c) : null
     });
@@ -1162,7 +1167,7 @@ const AnnouncerLib = (function (root: any) {
       if (n && n.file) return '⟦' + id + '⟧';
       return (n && String(n.say || '').trim()) || name;
     };
-    const who = (c: any) => {
+    const who = (c: SF.Car) => {
       const name = saidName(c.driverId, c.driverName || ''),
         nick = c.nickname || name,
         call = c.callsign || name;
@@ -1173,7 +1178,7 @@ const AnnouncerLib = (function (root: any) {
         callsign: call,
         team: c.teamName || '',
         car: c.carName || '',
-        best: Number.isFinite(c.best) ? speakTime(c.best, o.spokenDecimals) : '',
+        best: Number.isFinite(c.best) ? speakTime(c.best!, o.spokenDecimals) : '',
         ...AC.driverValues(cur.eng, c, o, { ...cur.ctx, audioRows: cur.st, audioGaps: cur.info }),
         lane: Number.isInteger(c.lane) ? c.lane + 1 : '',
         points: c.points || 0,
@@ -1194,7 +1199,10 @@ const AnnouncerLib = (function (root: any) {
     };
 
     // eng: the race engine; ctx: { phase: 'ready' | 'countdown' | 'running' | 'paused' | 'review' | 'finished'..., lights }
-    function observe(eng: any, ctx: any = {}) {
+    function observe(
+      eng: any, // any: the race (SF.Race), read through what the race type lacks or gives as unknown (systemOn, displayStandings, rivals, tankOf)
+      ctx: SF.AnnouncerContext = {} as SF.AnnouncerContext
+    ) {
       const AC = typeof module !== 'undefined' ? require!('./audiocalls.js') : root.AudioCalls;
       const WxT = (typeof module !== 'undefined' ? require!('./weather.js') : root.Wx).withTyres(eng.cfg?.tyrewear?.tyres);
       // every call can say the track, and in a heat-based race the heat (the number of the heat that is racing, or is next while the race waits between two heats)
@@ -1208,9 +1216,9 @@ const AnnouncerLib = (function (root: any) {
       cur.ctx = ctx;
       cur.info = null;
       cur.st = null;
-      const out: any[] = [],
+      const out: SF.AnnouncerOut[] = [],
         cars = eng.cars,
-        ev = (call: string, vars: any) => {
+        ev = (call: string, vars: Record<string, unknown>) => {
           const { _c, _time, ...words } = vars || {};
           out.push({
             call,
@@ -1221,7 +1229,7 @@ const AnnouncerLib = (function (root: any) {
               ...hv,
               ...words
             },
-            facts: factsOf(_c, _time)
+            facts: factsOf(_c as SF.Car | undefined, _time as number | undefined)
           });
         };
       const phase = ctx.phase;
@@ -1239,8 +1247,8 @@ const AnnouncerLib = (function (root: any) {
           if (grid.length) {
             // the drivers of the heat that is next, each with the lane (named as the audio set says: name, nickname or callsign)
             const parts = grid.map(
-              (g: any) =>
-                `${by === 'nickname' ? g.nickname || g.name : by === 'callsign' ? g.callsign || g.name : g.name}${Number.isInteger(g.lane) && g.lane >= 0 ? ' in lane ' + (g.lane + 1) : ''}`
+              (g: SF.AnnouncerLineupEntry) =>
+                `${by === 'nickname' ? g.nickname || g.name : by === 'callsign' ? g.callsign || g.name : g.name}${Number.isInteger(g.lane) && g.lane! >= 0 ? ' in lane ' + (g.lane! + 1) : ''}`
             );
             ev('lineup', { lineup: parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] });
           }
@@ -1251,7 +1259,7 @@ const AnnouncerLib = (function (root: any) {
       if (phase === 'countdown') {
         // each new light says its number: 5, 4, 3, 2, 1
         const n = Number(ctx.lights) || 0;
-        if (n > S.lights && n >= 1 && n <= 5) ev('countdown' + (6 - n), {});
+        if (n > S.lights! && n >= 1 && n <= 5) ev('countdown' + (6 - n), {});
         S.lights = n;
       }
       if (!S.laps.length) {
@@ -1288,8 +1296,8 @@ const AnnouncerLib = (function (root: any) {
         const e = eng.events[S.ev],
           c = cars[e.car];
         if (e.type === 'weather') {
-          if (live && e.was && (WEATHER_CALL as any)[e.state]) {
-            ev((WEATHER_CALL as any)[e.state], { weather: e.state, ...condVars(eng, e.state) });
+          if (live && e.was && WEATHER_CALL[e.state]) {
+            ev(WEATHER_CALL[e.state], { weather: e.state, ...condVars(eng, e.state) });
             ev('weatherconditions', { weather: e.state, ...condVars(eng, e.state) });
           }
           continue;
@@ -1432,13 +1440,13 @@ const AnnouncerLib = (function (root: any) {
             (typeof ctx.idle === 'function' && ctx.idle(c, i))
           )
             return;
-          if (S.stuck[i] !== c.last && ctx.now - c.last >= noLap * 1000) {
+          if (S.stuck[i] !== c.last && ctx.now! - c.last >= noLap * 1000) {
             S.stuck[i] = c.last;
             ev('nolap', { ...who(c), seconds: noLap });
           }
         });
       // laps completed since the last look
-      const done: any[] = [];
+      const done: [number, number][] = [];
       cars.forEach((c: SF.Car, i: number) => {
         for (let n = S.laps[i]; n < c.laps.length; n++) done.push([i, n]);
         S.laps[i] = c.laps.length;
@@ -1475,7 +1483,7 @@ const AnnouncerLib = (function (root: any) {
       // the order after those laps: a new leader, or a driver who moved up
       if (done.length && !S.finished) {
         const st = eng.standings(),
-          order = st.map((x: any) => cars.indexOf(x.car)),
+          order = st.map((x: SF.RaceStanding) => cars.indexOf(x.car)),
           lead = order[0];
         if (st[0] && st[0].car.laps.length > 0) {
           if (S.leader !== null && lead !== S.leader)
@@ -1488,7 +1496,7 @@ const AnnouncerLib = (function (root: any) {
           if (p >= 1 && was > p && cars[ci].laps.length > 0 && moves < 2) {
             // moved up (not into the lead: that is a new leader)
             // the driver passed = the one who was directly in front before and is now behind. A car that went into the pits, retired or was disqualified is not "passed".
-            const o: any = S.pos[was - 1],
+            const o: number = S.pos[was - 1],
               oc = cars[o];
             if (o !== undefined && order.indexOf(o) > p && oc.laps.length > 0 && oc.blockAt === null && !oc.dq && !oc.retired && !oc.done) {
               /* (a car that has not crossed the line yet cannot be passed) */ moves++;
@@ -1622,14 +1630,14 @@ const AnnouncerLib = (function (root: any) {
       if (
         eng.status === 'finished' &&
         !S.finished &&
-        (cars.some((c: any) => c.laps.length) || eng.rivals?.some((c: any) => c.laps.length))
+        (cars.some((c: SF.Car) => c.laps.length) || eng.rivals?.some((c: SF.Car) => c.laps.length))
       ) {
         S.finished = true;
         ev(ctx.heat && ctx.heat.idx + 1 < (ctx.heat.total || ctx.heat.count) ? (ctx.heat.final ? 'finalend' : 'heatend') : 'finished', {});
-        const st = (eng.displayStandings ? eng.displayStandings() : eng.standings()).filter((x: any) => !x.car.comparisonOnly),
+        const st = (eng.displayStandings ? eng.displayStandings() : eng.standings()).filter((x: SF.RaceStanding) => !x.car.comparisonOnly),
           w = st[0];
         if (w && !w.car.retired && !w.car.dq) ev('winner', { ...who(w.car), laps: w.car.laps.length }); // (a car that was disqualified or retired is no winner)
-        st.slice(1, 3).forEach((x: any, k: number) => {
+        st.slice(1, 3).forEach((x: SF.RaceStanding, k: number) => {
           if (x.car.laps.length && !x.car.retired && !(k === 0 && !w))
             ev('podium', { ...who(x.car), position: ordinal(k + 2), laps: x.car.laps.length });
         });
@@ -1639,7 +1647,11 @@ const AnnouncerLib = (function (root: any) {
     }
     return {
       observe,
-      request(eng: any, ctx: any, index: any) {
+      request(
+        eng: any, // any: the race (SF.Race), as observe reads it
+        ctx: SF.AnnouncerContext,
+        index?: number
+      ) {
         cur.eng = eng;
         cur.ctx = ctx;
         cur.st = null;
@@ -1648,10 +1660,10 @@ const AnnouncerLib = (function (root: any) {
           ...AC.raceValues(eng, o, ctx),
           record: Number.isFinite(best.track) ? speakTime(best.track, o.spokenDecimals) : ''
         };
-        const cars = Number.isInteger(index) ? [eng.cars[index]].filter(Boolean) : eng.cars;
-        const result = cars
-          .filter((c: any) => !c.dq && !c.retired)
-          .map((c: any) => {
+        const cars = Number.isInteger(index) ? [eng.cars[index!]].filter(Boolean) : eng.cars;
+        const result: SF.AnnouncerOut[] = cars
+          .filter((c: SF.Car) => !c.dq && !c.retired)
+          .map((c: SF.Car) => {
             const { _c, ...v } = who(c);
             return { call: 'racesummary', vars: { ...common, ...v }, facts: factsOf(c) };
           });
