@@ -1,6 +1,18 @@
 // 1.30.0: the statistics of a slotcar (carstats.js): the service interval, the laps since the last service, which laps count for it, the words, and the mileage of one car.
 const C = require('../renderer/carstats.js');
 let fails = 0;
+/** a row of the laps per track of the car's details (carstats.js details().tracks) */
+interface CarTrackRow {
+  name: string;
+  laps: number;
+}
+/** a car on the Service Due card (carstats.js dueList) */
+interface CarDueRow {
+  carId: string;
+  name: string;
+  since: number;
+  over: number;
+}
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 // ---- Laps Driven and Laps Since Last Interval
@@ -41,14 +53,14 @@ ok('a lap without a date is not known to be older, so it counts, unless the sess
 
 // ---- the mileage, as the Car Mileage card of Home works it out
 const tracks = [{ id: 't1', length: 20, lanes: 2 }, { id: 't2', lanes: 2 }, { id: 't3', length: 5, lanes: 1 }];
-const L = (carId: string, trackId: string, extra?: any) => ({ carId, trackId, time: 10, date: '2026-01-01T10:00:00Z', ...extra });
+const L = (carId: string, trackId: string, extra?: Partial<SF.Lap>) => ({ carId, trackId, time: 10, date: '2026-01-01T10:00:00Z', ...extra });
 const laps = [L('c1', 't1'), L('c1', 't1'), L('c2', 't1'), L('c1', 't2'), L('c1', 't3'), L('c1', 't1', { invalid: true }), L('c1', 't1', { tooSlow: true }), L('c1', 't1', { late: true }), L('c1', 't1', { token: true }), L('c1', 't1', { time: 0 }), L('', 't1'), null];
 { const m = C.mileage(laps, tracks, 'c1');
   ok('the mileage of a car: its laps that count times the track length (2 laps of 20 m and 1 of 5 m: 45 m), the laps of other cars, a track without a length and the laps that do not count left out', m.distance === 45 && m.laps === 4); }
 ok('...a car with no lap that counts has driven 0', C.mileage(laps, tracks, 'c9').distance === 0 && C.mileage(laps, tracks, 'c9').laps === 0 && C.mileage([], tracks, 'c1').distance === 0 && C.mileage(undefined, undefined, 'c1').distance === 0 && C.mileage(laps, tracks, '').distance === 0 && C.mileage(laps, tracks, undefined).distance === 0);
 ok('...laps on tracks without any length: the distance is not known (null)', C.mileage([L('c1', 't2')], tracks, 'c1').distance === null && C.mileage([L('c1', 't2')], tracks, 'c1').laps === 1 && C.mileage([L('c1', 't1')], [], 'c1').distance === null);
 ok('...it works from the lane of a lap too (the outside lane is longer when the track says so)', (() => { const t = [{ id: 'x', length: 20, lanes: 2, laneModifier: 'measured', laneLengths: '19, 21' }]; return C.mileage([L('c1', 'x', { lane: 1 }), L('c1', 'x', { lane: 2 })], t, 'c1').distance === 40; })());
-ok('...the same as the Car Mileage card gives for that car', (() => { const H = require('../renderer/homestats.js'); const card = H.mileage({ laps, tracks, carName: () => 'x' }); const row = card.find((r: any) => r.carId === 'c1'); const mine = C.mileage(laps, tracks, 'c1'); return row.distance === mine.distance && row.laps === mine.laps; })());
+ok('...the same as the Car Mileage card gives for that car', (() => { const H = require('../renderer/homestats.js'); const card = H.mileage({ laps, tracks, carName: () => 'x' }); const row = card.find((r: { carId: string }) => r.carId === 'c1'); const mine = C.mileage(laps, tracks, 'c1'); return row.distance === mine.distance && row.laps === mine.laps; })());
 
 // ---- 1.33.0: Services Done
 ok('Services Done is the count that is kept (a whole number, never below 0)', C.servicesOf({ servicesDone: 3 }) === 3 && C.servicesOf({ servicesDone: '4' }) === 4 && C.servicesOf({ servicesDone: 2.9 }) === 2 && C.servicesOf({ servicesDone: -2 }) === 0 && C.servicesOf({ servicesDone: 0, serviceDate: '2026-03-01T12:00:00.000Z' }) === 0);
@@ -63,7 +75,7 @@ ok('...a car that was serviced before the count existed has had one service (its
     { id: 's4', sessionType: 'race', date: '2026-01-04T10:00:00Z', standings: [{ carId: 'c1', pos: 2, laps: 4 }] },
     { id: 's5', sessionType: 'race', date: '2026-04-01T10:00:00Z', standings: [{ carId: 'c1', pos: 1, laps: 2 }] },
     { id: 's6', sessionType: 'tokens', date: '2026-04-02T10:00:00Z', standings: [{ carId: 'c1', pos: 1, laps: 2 }] }];
-  const D = (carId: string | undefined, trackId: string, time: number, sessionId?: string, extra?: any) => ({ carId, trackId, time, sessionId, date: (S.find(x => x.id === sessionId) || {}).date, ...extra });
+  const D = (carId: string | undefined, trackId: string, time: number, sessionId?: string, extra?: Partial<SF.Lap>) => ({ carId, trackId, time, sessionId, date: (S.find(x => x.id === sessionId) || {}).date, ...extra });
   const LL = [D('c1', 't1', 3000, 's1'), D('c1', 't1', 3500, 's1'), D('c1', 't1', 1000, 's1', { invalid: true }), D('c1', 't1', 9000, 's1', { pit: true }), D('c1', 't1', 4000, 's1'), D('c1', 't3', 2000, 's5'), D('c1', 't3', 1400, 's5'), D('c1', 't2', 6000, 's2'), D('c1', 't1', 0, 's1'), D('c1', 't1', 100, 's6', { token: true }), D('c2', 't1', 2500, 's1')];
   const serviced = { id: 'c1', serviceDate: '2026-03-01T12:00:00.000Z' }, d = C.details(serviced, LL, S, T);
   ok('the mileage of the car in the details is its mileage (4 laps of 20 m, 2 of 5 m and 1 on a track without a length: 7 laps, 90 m; the invalid, the zero-time and the token lap and the laps of another car left out)', d.mileage.laps === 7 && d.mileage.distance === 90 && d.mileage.distance === C.mileage(LL, T, 'c1').distance);
@@ -81,9 +93,9 @@ ok('...a car that was serviced before the count existed has had one service (its
   ok('Fastest Lap Ever is the best valid lap on any track, with the track (1.400 s on Short; the 1.000 s lap is invalid and the 0.100 s lap is a token lap)', d.fastest.time === 1400 && d.fastest.trackId === 't3' && d.fastest.trackName === 'Short');
   ok('...a car with no valid lap has none', C.details({ id: 'c1' }, [D('c1', 't1', 1000, 's1', { invalid: true }), D('c1', 't1', 900, 's1', { pit: true })], S, T).fastest === null && C.details({ id: 'c9' }, LL, S, T).fastest === null);
   ok('...a lap that is too slow or late does not count for it', (() => { const r = C.details({ id: 'c1' }, [D('c1', 't1', 1000, 's1', { tooSlow: true }), D('c1', 't1', 1100, 's1', { late: true }), D('c1', 't1', 5000, 's1')], S, T); return r.fastest.time === 5000 && r.tracks[0].laps === 1; })());
-  ok('The laps per track list the tracks with a valid lap, the track with the most laps first (Oval 3, Short 2, Bare 1)', d.tracks.map((t: any) => t.name + ':' + t.laps).join() === 'Oval:3,Short:2,Bare:1');
+  ok('The laps per track list the tracks with a valid lap, the track with the most laps first (Oval 3, Short 2, Bare 1)', d.tracks.map((t: CarTrackRow) => t.name + ':' + t.laps).join() === 'Oval:3,Short:2,Bare:1');
   ok('...with the best lap and the average of the valid laps of each (Oval 3.000 and 3.500: the pit stop lap and the invalid lap are left out)', d.tracks[0].best === 3000 && d.tracks[0].avg === 3500 && d.tracks[1].best === 1400 && d.tracks[1].avg === 1700 && d.tracks[2].best === 6000 && d.tracks[2].avg === 6000 && d.tracks[0].trackId === 't1');
-  ok('...tracks with as many laps are in the order of their names', C.details({ id: 'c1' }, [D('c1', 't3', 1000, 's5'), D('c1', 't1', 1000, 's5'), D('c1', 't2', 1000, 's5')], S, T).tracks.map((t: any) => t.name).join() === 'Bare,Oval,Short');
+  ok('...tracks with as many laps are in the order of their names', C.details({ id: 'c1' }, [D('c1', 't3', 1000, 's5'), D('c1', 't1', 1000, 's5'), D('c1', 't2', 1000, 's5')], S, T).tracks.map((t: CarTrackRow) => t.name).join() === 'Bare,Oval,Short');
   ok('...a track that is not in the database any more has no name but is still listed', (() => { const r = C.details({ id: 'c1' }, [D('c1', 'gone', 7000, 's1')], S, T); return r.tracks.length === 1 && r.tracks[0].name === '' && r.fastest.trackName === '' && r.fastest.time === 7000; })());
   ok('A lap that was saved without a session is not a session of its own (no session, so 0 sessions)', C.details({ id: 'c1' }, [D('c1', 't1', 3000, undefined), D('c1', 't1', 3100, '')], S, T).sessions === 0 && C.details({ id: 'c1' }, [D('c1', 't1', 3000, undefined), D('c1', 't1', 3100, 's1')], S, T).sessions === 1);
   ok('A new car, a car that is not known and lists that are missing have nothing: zeros, no day and no fastest lap', [C.details({}, [], [], []), C.details(undefined, undefined, undefined, undefined), C.details({ id: 'c9' }, LL, S, T)].every(r => r.mileage.laps === 0 && r.mileage.distance === 0 && r.mileageSince.laps === 0 && r.lastDriven === '' && r.sessions === 0 && r.wins === 0 && r.deslots === 0 && r.fastest === null && r.tracks.length === 0));
@@ -93,19 +105,19 @@ ok('...a car that was serviced before the count existed has had one service (its
 // ---- 1.34.0: the cars for the Service Due card of Home
 { const cars = [{ id: 'a', brand: 'Audi', serviceInterval: 200, lapsSinceService: 200 }, { id: 'p', brand: 'Porsche', serviceInterval: 300, lapsSinceService: 342, picture: 'data:image/png;base64,P' }, { id: 'l', brand: 'Lola', serviceInterval: 300, lapsSinceService: 278 },
     { id: 'n', brand: 'Ninco', serviceInterval: 300, lapsSinceService: 270 }, { id: 'f', brand: 'Fresh', serviceInterval: 300, lapsSinceService: 100 }, { id: 'x', brand: 'NoInterval', lapsSinceService: 900 }, { id: 'z', serviceInterval: 100, lapsSinceService: 500 }, { id: 'b', brand: 'Bmw', serviceInterval: 300, lapsSinceService: 342 }, null];
-  const name = (c: any) => c.brand || '', pic = (c: any) => c.picture || '', list = (soon?: string | number) => C.dueList({ cars, name, picture: pic, soon });
-  ok('the cars that are due first, the one with the most laps over first (Bmw and Porsche with 42 over, by name; then Audi, due now), then the cars coming up, the fewest laps to go first (Lola 22, Ninco 30)', list(10).map((r: any) => r.name).join() === 'Bmw,Porsche,Audi,Lola,Ninco');
-  ok('...with 10% of the interval: 22 laps to go of 300 is coming up, 30 to go is exactly 10% and is too, 100 to go is not', list(10).map((r: any) => r.name).join() === 'Bmw,Porsche,Audi,Lola,Ninco' && !list(10).some((r: any) => r.name === 'Fresh'));
-  ok('...with 5% only the cars that are due (15 laps is the most to go): Lola with 22 to go is not coming up', list(5).map((r: any) => r.name).join() === 'Bmw,Porsche,Audi');
-  ok('...with 0 (Due only) the cars that are due, and nothing else; text, nothing or a negative percent is 0', list(0).map((r: any) => r.name).join() === 'Bmw,Porsche,Audi' && list(undefined).length === 3 && list('abc').length === 3 && list(-20).length === 3 && C.dueList({ cars, name, picture: pic }).length === 3);
-  ok('...a bigger percent lets more cars in (25%: 75 laps to go of 300; Fresh has 200 to go, so not yet; 70% lets it in)', list(25).length === 5 && list(70).map((r: any) => r.name).join() === 'Bmw,Porsche,Audi,Lola,Ninco,Fresh');
-  const r = Object.fromEntries(list(10).map((x: any) => [x.name, x]));
+  const name = (c: SF.Slotcar) => c.brand || '', pic = (c: SF.Slotcar) => c.picture || '', list = (soon?: string | number) => C.dueList({ cars, name, picture: pic, soon });
+  ok('the cars that are due first, the one with the most laps over first (Bmw and Porsche with 42 over, by name; then Audi, due now), then the cars coming up, the fewest laps to go first (Lola 22, Ninco 30)', list(10).map((r: CarDueRow) => r.name).join() === 'Bmw,Porsche,Audi,Lola,Ninco');
+  ok('...with 10% of the interval: 22 laps to go of 300 is coming up, 30 to go is exactly 10% and is too, 100 to go is not', list(10).map((r: CarDueRow) => r.name).join() === 'Bmw,Porsche,Audi,Lola,Ninco' && !list(10).some((r: CarDueRow) => r.name === 'Fresh'));
+  ok('...with 5% only the cars that are due (15 laps is the most to go): Lola with 22 to go is not coming up', list(5).map((r: CarDueRow) => r.name).join() === 'Bmw,Porsche,Audi');
+  ok('...with 0 (Due only) the cars that are due, and nothing else; text, nothing or a negative percent is 0', list(0).map((r: CarDueRow) => r.name).join() === 'Bmw,Porsche,Audi' && list(undefined).length === 3 && list('abc').length === 3 && list(-20).length === 3 && C.dueList({ cars, name, picture: pic }).length === 3);
+  ok('...a bigger percent lets more cars in (25%: 75 laps to go of 300; Fresh has 200 to go, so not yet; 70% lets it in)', list(25).length === 5 && list(70).map((r: CarDueRow) => r.name).join() === 'Bmw,Porsche,Audi,Lola,Ninco,Fresh');
+  const r = Object.fromEntries(list(10).map((x: CarDueRow) => [x.name, x]));
   ok('...each car has its id, name, picture, interval, laps since, laps to go, laps over and whether it is due (a car coming up has 0 over)', r.Porsche.carId === 'p' && r.Porsche.picture === 'data:image/png;base64,P' && r.Porsche.interval === 300 && r.Porsche.since === 342 && r.Porsche.left === -42 && r.Porsche.over === 42 && r.Porsche.due === true
     && r.Audi.over === 0 && r.Audi.left === 0 && r.Audi.due === true && r.Lola.carId === 'l' && r.Lola.left === 22 && r.Lola.over === 0 && r.Lola.due === false && r.Lola.since === 278 && r.Lola.picture === '');
-  ok('...a car without a service interval is never in it (900 laps and no interval), nor a car without a name, nor an empty place in the list', !list(100).some((x: any) => x.carId === 'x' || x.carId === 'z') && list(100).length === 6);
+  ok('...a car without a service interval is never in it (900 laps and no interval), nor a car without a name, nor an empty place in the list', !list(100).some((x: CarDueRow) => x.carId === 'x' || x.carId === 'z') && list(100).length === 6);
   ok('...nothing at all, no cars or no way to name them: an empty list, not a crash', C.dueList().length === 0 && C.dueList({}).length === 0 && C.dueList({ cars: [] }).length === 0 && C.dueList({ cars, soon: 10 }).length === 0 && C.dueList({ cars: [{ id: 'a', serviceInterval: 5, lapsSinceService: 9 }], name: () => '' }).length === 0);
-  ok('...a car that was never counted since a service has all its laps driven since it', C.dueList({ cars: [{ id: 'o', brand: 'Old', serviceInterval: 50, lapsDriven: 80 }], name }).map((x: any) => x.since + ':' + x.over).join() === '80:30');
-  ok('...a tie goes by name, a car that is due always before one that is coming up', C.dueList({ cars: [{ id: '1', brand: 'Zed', serviceInterval: 10, lapsSinceService: 10 }, { id: '2', brand: 'Abe', serviceInterval: 10, lapsSinceService: 10 }, { id: '3', brand: 'Mid', serviceInterval: 100, lapsSinceService: 99 }], name, soon: 10 }).map((x: any) => x.name).join() === 'Abe,Zed,Mid');
+  ok('...a car that was never counted since a service has all its laps driven since it', C.dueList({ cars: [{ id: 'o', brand: 'Old', serviceInterval: 50, lapsDriven: 80 }], name }).map((x: CarDueRow) => x.since + ':' + x.over).join() === '80:30');
+  ok('...a tie goes by name, a car that is due always before one that is coming up', C.dueList({ cars: [{ id: '1', brand: 'Zed', serviceInterval: 10, lapsSinceService: 10 }, { id: '2', brand: 'Abe', serviceInterval: 10, lapsSinceService: 10 }, { id: '3', brand: 'Mid', serviceInterval: 100, lapsSinceService: 99 }], name, soon: 10 }).map((x: CarDueRow) => x.name).join() === 'Abe,Zed,Mid');
 }
 
 console.log(fails ? fails + ' CAR STATISTICS TESTS FAILED' : 'ALL CAR STATISTICS TESTS PASSED'); process.exit(fails ? 1 : 0);

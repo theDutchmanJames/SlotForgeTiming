@@ -11,7 +11,7 @@ test('desktop release names cover all configured targets and reject wrong versio
 });
 test('publisher verifies artifacts, preserves existing downloads and is repeatable',async()=>{
   const cwd=process.cwd(),oldTag=process.env.RELEASE_TAG,temp=fs.mkdtempSync(path.join(os.tmpdir(),'desktop-publish-'));
-  const remote: any[]=[],uploads: any[]=[];let remoteCommit=commit;
+  const remote: { name: string; size: number; state: string; digest: string }[]=[],uploads: string[]=[];let remoteCommit=commit;
   try{
     for(const [folder,platform] of [['windows','win32'],['linux','linux'],['mac','darwin']]){
       const dir=path.join(temp,'native-downloads','desktop-'+folder);fs.mkdirSync(dir,{recursive:true});
@@ -19,16 +19,16 @@ test('publisher verifies artifacts, preserves existing downloads and is repeatab
       fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify({version,platform,commit,assets}));
     }
     // The publisher checks out and resolves the exact release tag; simulate that Git checkout.
-    const original=cp.execFileSync;cp.execFileSync=(command: string,args: string[],options: any)=>command==='git'&&args.join(' ')==='rev-parse HEAD'?commit+'\n':original(command,args,options);
+    const original=cp.execFileSync;cp.execFileSync=(command: string,args: string[],options: unknown)=>command==='git'&&args.join(' ')==='rev-parse HEAD'?commit+'\n':original(command,args,options);
     process.chdir(temp);process.env.RELEASE_TAG='v'+version;
     try{
       const github={rest:{repos:{
         getCommit:async()=>({data:{sha:remoteCommit}}),
         getReleaseByTag:async()=>({data:{id:123,draft:false,immutable:false,html_url:'test'}}),
         listReleaseAssets:()=>{},
-        uploadReleaseAsset:async({name,data}: any)=>{uploads.push(name);const a={name,size:data.length,state:'uploaded',digest:'sha256:'+digest(data)};remote.push(a);return {data:a};}
+        uploadReleaseAsset:async({name,data}: { name: string; data: Buffer })=>{uploads.push(name);const a={name,size:data.length,state:'uploaded',digest:'sha256:'+digest(data)};remote.push(a);return {data:a};}
       }},paginate:async()=>remote.slice()};
-      const warnings: any[]=[],invoke=()=>publish({github,context:{repo:{owner:'test',repo:'test'}},core:{info:()=>{},warning:(m: string)=>warnings.push(m)}});
+      const warnings: string[]=[],invoke=()=>publish({github,context:{repo:{owner:'test',repo:'test'}},core:{info:()=>{},warning:(m: string)=>warnings.push(m)}});
       remoteCommit='moved';await assert.rejects(invoke(),/tag moved/);assert.equal(uploads.length,0);remoteCommit=commit;
       const file=path.join('native-downloads','desktop-linux',names(version,'linux')[0]),bytes=fs.readFileSync(file);
       fs.writeFileSync(file,'bad');await assert.rejects(invoke());assert.equal(uploads.length,0);fs.writeFileSync(file,bytes);

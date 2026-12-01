@@ -2,7 +2,7 @@ const assert=require('assert/strict');
 const W=require('../renderer/widgets'),T=require('../renderer/timing'),P=require('../renderer/widgetpreview');
 const Tw=require('../renderer/tyrewidgets'),Pw=require('../renderer/pacewidgets'),Ps=require('../renderer/pushsave');
 let checks=0;const check=(v: boolean,m: string)=>{assert.ok(v,m);checks++;};
-const row=Tw.sampleRow(1),html=(opt: any)=>Tw.rowHtml(row,opt).html;
+const row=Tw.sampleRow(1),html=(opt: unknown)=>Tw.rowHtml(row,opt).html;
 check(!html({look:'number',showPct:false,showLeft:false,showGrip:false}).includes('62%'),'Hidden percentage must stay hidden');
 check(html({look:'number',showPct:false,showLeft:false,showName:true}).includes('Medium'),'Name can be the only selected fact');
 for(const dir of ['vertical','horizontal']){
@@ -49,7 +49,7 @@ check(W.layoutOfWidget({type:'fuel'})==='gauge'&&W.layoutOfWidget({type:'swapsig
  check(T.content({type:'gap',lane:0,opt:{display:'laps'}},leading).html==='+0.3 laps','Physical car uses actual virtual leader pace, not physical-only gap');
  check(T.content({type:'totaltime',lane:rival.lane,opt:{scope:'both'}},S).html.includes('in all'),'Rival total time honours display scope');
  check(T.content({type:'totaltime',lane:rival.lane,opt:{scope:'all'}},{...S,heat:{idx:1}}).html==='–','Unrecorded rival cumulative heat time is unavailable');
- const filter=E.averageLaps;let reads=0;E.averageLaps=(c: any)=>{reads++;return filter(c);};try{T.content({type:'name',lane:rival.lane,opt:{}},S);check(reads===0,'Rival identity does not calculate lap statistics');}finally{E.averageLaps=filter;}
+ const filter=E.averageLaps;let reads=0;E.averageLaps=(c: SF.Car)=>{reads++;return filter(c);};try{T.content({type:'name',lane:rival.lane,opt:{}},S);check(reads===0,'Rival identity does not calculate lap statistics');}finally{E.averageLaps=filter;}
  const fn=E.fmtTime;let calls=0;E.fmtTime=(v: number)=>{calls++;return fn(v);};
  try{rival.laps=Array.from({length:1000},()=>8000);const out=T.content({type:'lastlap',lane:rival.lane,opt:{columns:2,lapsPerColumn:3}},S).html;check(calls<20&&out.includes('1000')&&!out.includes('>994<'),'Rival Last Laps formats only the selected tail');}finally{E.fmtTime=fn;}
 }

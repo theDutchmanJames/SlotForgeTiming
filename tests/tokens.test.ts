@@ -5,7 +5,7 @@ const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAI
 const MIN = 60000, SEC = 1000;
 const guest = { driverId: '', driverName: 'Guest', carId: 'c1', carName: 'Ford' };
 const alex = { driverId: 'd1', driverName: 'Alex', carId: 'c1', carName: 'Ford' };
-const mk = (over: any = {}) => Tokens.create({ lanes: 4, warnSeconds: 60, ...over });
+const mk = (over: Record<string, unknown> = {}) => Tokens.create({ lanes: 4, warnSeconds: 60, ...over });
 
 // ---- settings ----
 ok('increments: a list of minutes', JSON.stringify(Tokens.parseIncrements('5, 10, 15, 30, 60')) === '[5,10,15,30,60]');
@@ -128,7 +128,7 @@ ok('clock text: minutes and seconds, hours only when needed, rounded up', Tokens
   const t = mk(); t.add(0, 5 * MIN, 0); t.add(2, 5 * MIN, 0); t.lap(0, 5000, 10 * SEC);
   t.closeAll(MIN);
   const c = t.takeClosed();
-  ok('closing the session finishes every open stint', c.length === 2 && c.every((x: any) => x.closedBy === 'session') && c.map((x: any) => x.lane).join() === '0,2' && t.stateOf(0, MIN) === 'idle' && t.stateOf(2, MIN) === 'idle');
+  ok('closing the session finishes every open stint', c.length === 2 && c.every((x: { closedBy: string }) => x.closedBy === 'session') && c.map((x: { lane: number }) => x.lane).join() === '0,2' && t.stateOf(0, MIN) === 'idle' && t.stateOf(2, MIN) === 'idle');
   ok('...time that was left is on the record', c[0].left === 4 * MIN);
   const u = mk(); u.add(0, MIN, 0); u.clear(0, 0); const list = u.takeClosed(); u.putBack(list);
   ok('stints that could not be saved are offered again', u.hasPending() && u.takeClosed().length === 1);
@@ -216,7 +216,7 @@ ok('clock text: minutes and seconds, hours only when needed, rounded up', Tokens
   ok('a snapshot says what Undo would take back on every lane (nothing: null)', JSON.stringify(t.snapshot().lastOp) === '[null,null,null]');
   t.add(0, 5 * MIN, 0); t.add(1, 5 * MIN, 0); t.endNow(1, MIN);
   ok('...an add, or an End time now', JSON.stringify(t.snapshot().lastOp) === '["add","end",null]');
-  const v = (_T?: any) => Tokens.view(JSON.parse(JSON.stringify(t.snapshot())));
+  const v = (_T?: unknown) => Tokens.view(JSON.parse(JSON.stringify(t.snapshot())));
   ok('a view answers canUndo like the clocks themselves do: on a lane with time, after End time now, not on an idle lane', [0, 1, 2].every(n => v().canUndo(n, MIN) === t.canUndo(n, MIN)) && v().canUndo(0, MIN) === true && v().canUndo(1, MIN) === true && v().canUndo(2, MIN) === false);
   ok('...and not for an add once the time is up', v().canUndo(0, 6 * MIN) === false && t.canUndo(0, 6 * MIN) === false);
   t.undo(1, MIN);
@@ -252,7 +252,7 @@ ok('clock text: minutes and seconds, hours only when needed, rounded up', Tokens
   ok('a lap of the stint that is running can be marked invalid, and valid again; nothing else changes', t.fixLap(0, 1, { invalid: true }) && t.stintOf(0).laps[1].invalid === true && t.fixLap(0, 1, { invalid: true }) === false && t.fixLap(0, 1, { invalid: false }) && !t.stintOf(0).laps[1].invalid && t.stintOf(0).laps.length === 3);
   ok('...nothing is corrected on a lane without a stint, on a lap that is not there, or with an operation that does not exist', t.fixLap(2, 0, { invalid: true }) === false && t.fixLap(0, 3, { invalid: true }) === false && t.fixLap(0, -1, { invalid: true }) === false && t.fixLap(0, 0, {}) === false && t.fixLap(0, 0, null) === false && t.fixLap(0, 0, { remove: 'everything' }) === false);
   t.clear(0, 4 * MIN);
-  const rec = () => t.closedList().find((x: any) => x.lane === 0);
+  const rec = () => t.closedList().find((x: { lane: number }) => x.lane === 0);
   ok('a finished stint waits to be saved: it can be looked at, and it is a copy', t.hasPending() && rec().laps.length === 3 && rec().best === 6000 && rec().bought === 10 * MIN && (() => { const l = t.closedList(); l[0].laps.length = 0; return t.closedList()[0].laps.length === 3; })());
   const id = rec().id;
   ok('a lap of a finished stint: invalid leaves the best lap of the stint, valid brings it back', t.fixClosed(id, 1, { invalid: true }) && rec().best === 7000 && rec().laps[1].invalid === true && t.fixClosed(id, 1, { invalid: true }) === false && t.fixClosed(id, 1, { invalid: false }) && rec().best === 6000);
@@ -277,4 +277,4 @@ ok('clock text: minutes and seconds, hours only when needed, rounded up', Tokens
 
 require('./tokensettings.test.js')().then(() => {
   console.log(fails ? fails + ' TOKEN TESTS FAILED' : 'ALL TOKEN TESTS PASSED'); process.exit(fails ? 1 : 0);
-}).catch((error: any) => { console.error(error); process.exit(1); });
+}).catch((error: unknown) => { console.error(error); process.exit(1); });

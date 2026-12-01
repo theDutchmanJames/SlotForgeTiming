@@ -7,9 +7,17 @@ function setup(t: import('node:test').TestContext){
   client.storage.state().connection={databaseId:'host',timing:true};client.code='password';
   return {db,client};
 }
-function watch(db: any,row: any){let calls=0;Object.defineProperty(row,'toJSON',{configurable:true,value(){calls++;return {...this};}});db.touch(row);db.fileChunks();calls=0;return ()=>calls;}
-function queued(db: any){const payload={databaseId:'host',source:{id:'timing'},sessionId:'race',revision:1,state:'active',participants:[]};const d={status:'pending',payload};db.data.sessions.push({id:'race',paddockDelivery:d});db.commit();return d;}
-const receipt=(p: any)=>({ok:true,databaseId:p.databaseId,sourceId:p.source.id,sessionId:p.sessionId,revision:p.revision,state:p.state,contentHash:hash(p)});
+/** what Paddock sends for a result (queued below): enough for the stand-in host's receipt */
+interface PerfPayload {
+  databaseId: string;
+  source: { id: string };
+  sessionId: string;
+  revision: number;
+  state: string;
+}
+function watch(db: SF.PaddockJsonDb & { fileChunks(): unknown },row: object){let calls=0;Object.defineProperty(row,'toJSON',{configurable:true,value(){calls++;return {...this};}});db.touch(row);db.fileChunks();calls=0;return ()=>calls;}
+function queued(db: SF.PaddockJsonDb){const payload={databaseId:'host',source:{id:'timing'},sessionId:'race',revision:1,state:'active',participants:[]};const d={status:'pending',payload};db.data.sessions.push({id:'race',paddockDelivery:d});db.commit();return d;}
+const receipt=(p: PerfPayload)=>({ok:true,databaseId:p.databaseId,sourceId:p.source.id,sessionId:p.sessionId,revision:p.revision,state:p.state,contentHash:hash(p)});
 
 test('Paddock metadata saves reuse unchanged photo and lap serialization',async (t: import('node:test').TestContext)=>{
   const {db,client}=setup(t),car={id:'photo',picture:'A'.repeat(1024*1024)},lap={id:'lap',time:10000};
@@ -20,15 +28,15 @@ test('Paddock metadata saves reuse unchanged photo and lap serialization',async 
 });
 test('result receipts invalidate their owning session and persist without touching other rows',async (t: import('node:test').TestContext)=>{
   const {db,client}=setup(t),d=queued(db),unrelated={id:'old',standings:[]};db.data.sessions.push(unrelated);
-  const writes=watch(db,unrelated);client.call=async(_route: string,p: any)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
+  const writes=watch(db,unrelated);client.call=async(_route: string,p?: PerfPayload)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
   await client.flush();assert.equal(d.status,'sent');assert.equal(writes(),0);
-  const saved=JSON.parse(fs.readFileSync(db.file)).sessions.find((s: any)=>s.id==='race');assert.equal(saved.paddockDelivery.status,'sent');assert.equal(saved.paddockDelivery.receipt.contentHash,hash(d.payload));
+  const saved=JSON.parse(fs.readFileSync(db.file)).sessions.find((s: SF.Session)=>s.id==='race');assert.equal(saved.paddockDelivery.status,'sent');assert.equal(saved.paddockDelivery.receipt.contentHash,hash(d.payload));
   await assert.rejects(client.checkReceipt('race'),/receipt does not match/); // a bad GET response must not lose the accepted receipt
-  assert.equal(JSON.parse(fs.readFileSync(db.file)).sessions.find((s: any)=>s.id==='race').paddockDelivery.status,'sent');
+  assert.equal(JSON.parse(fs.readFileSync(db.file)).sessions.find((s: SF.Session)=>s.id==='race').paddockDelivery.status,'sent');
 });
 test('withdrawal acknowledgements persist in top-level state',async (t: import('node:test').TestContext)=>{
   const {db,client}=setup(t),d=queued(db);db.data.sessions=[];d.payload={...d.payload,state:'withdrawn'};client.storage.state().withdrawals.push(d);
-  client.call=async(_route: string,p: any)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
+  client.call=async(_route: string,p?: PerfPayload)=>p?receipt(p):{id:'host',permissions:{timingResults:true}};
   await client.flush();assert.equal(JSON.parse(fs.readFileSync(db.file)).paddock.withdrawals[0].status,'sent');
 });
 test('catalogue metadata omits photo payloads and picture keys reject stale images and hosts',async (t: import('node:test').TestContext)=>{

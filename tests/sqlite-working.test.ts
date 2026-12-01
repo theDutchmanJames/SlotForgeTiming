@@ -9,7 +9,27 @@ const Client = require('../sqlite-client');
 const Database = require('../db');
 const PaddockRecords = require('../paddockrecords');
 const image = 'data:image/png;base64,YWJjZA==';
-function data(): any {
+/** the JSON database the tests migrate (data() below); some tests add a field of their own */
+interface WorkingSource {
+  version: number;
+  drivers: SF.Driver[];
+  tracks: SF.Track[];
+  slotcars: SF.Slotcar[];
+  sessions: SF.Session[];
+  laps: SF.Lap[];
+  customFields: Record<string, { id: string; type: string; options?: string[] }[]>;
+  paddock: WorkingPaddock;
+  resourceLedger?: Record<string, unknown>;
+  [extra: string]: unknown;
+}
+/** the Paddock part of that database (PaddockRecords keeps its withdrawals there) */
+interface WorkingPaddock {
+  sourceId: string;
+  connection: { databaseId: string };
+  withdrawals: { payload: { revision: number } }[];
+  [extra: string]: unknown;
+}
+function data(): WorkingSource {
   return { version: 1, drivers: [{ id: 'd', name: 'Driver', picture: image, custom: { club: 'A', team: 'X' } }],
     tracks: [{ id: 't', name: 'Track' }],
     slotcars: [{ id: 'c', model: 'Car', picture: image, gallery: [{ src: image }], lapsDriven: 5, lapsSinceService: 2, serviceDate: '2026-10-30' }],
@@ -19,7 +39,7 @@ function data(): any {
 }
 function fixture(t: import('node:test').TestContext, sourceData = data()) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-sqlite-working-'));
-  const clients: any[] = [], stores: any[] = [];
+  const clients: { close(): Promise<unknown> }[] = [], stores: { close(): void }[] = [];
   t.after(async () => {
     for (const c of clients) await c.close().catch(() => {});
     for (const s of stores) s.close();
@@ -28,15 +48,32 @@ function fixture(t: import('node:test').TestContext, sourceData = data()) {
   const source = path.join(dir, 'source.json'), copy = path.join(dir, 'copy'), work = path.join(dir, 'work');
   fs.writeFileSync(source, JSON.stringify(sourceData)); migrateCopy({ source, destination: copy }); forkCopy(copy, work);
   return { dir, source, copy, work, sourceData,
-    store(options?: any) { const s = new WorkingStore(work, options); stores.push(s); return s; },
+    store(options?: unknown) { const s = new WorkingStore(work, options); stores.push(s); return s; },
     client() { const c = new Client(); clients.push(c); return c; } };
 }
-function finalize(id = 'save', extra: any = {}) {
+/** a finalizeSession command of the working store (finalize below); the tests add the resource fields */
+interface WorkingFinalize {
+  id: string;
+  type: string;
+  session: {
+    date: string;
+    setupName: string;
+    sessionType: string;
+    standings: unknown[];
+    resourceRunId?: string;
+    paddockDelivery?: { status: string; payload: { revision: number } };
+    [field: string]: unknown;
+  };
+  laps: (Partial<SF.Lap> | null)[]; // (null: a test of a malformed command)
+  resourceCheckpoint?: unknown;
+  expectedResourceRevision?: number;
+}
+function finalize(id = 'save', extra: Partial<WorkingFinalize> = {}): WorkingFinalize {
   return { id, type: 'finalizeSession', session: { date: '2026-11-03', setupName: 'Race', sessionType: 'race', standings: [] },
     laps: [{ carId: 'c', driverId: 'd', trackId: 't', time: 10000, valid: true, lane: 1, lapNumber: 1 },
       { carId: 'c', time: 11000, pit: true, date: '2026-10-29' }, { carId: 'guest', time: 12000, invalid: true }], ...extra };
 }
-function custom(id: string, fieldId: string, value: any, expectedVersion = 0) { return { id, type: 'setCustomValue', entity: 'drivers', recordId: 'd', fieldId, value, expectedVersion }; }
+function custom(id: string, fieldId: string, value: unknown, expectedVersion = 0) { return { id, type: 'setCustomValue', entity: 'drivers', recordId: 'd', fieldId, value, expectedVersion }; }
 function paddockSession() {
   const profile = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/paddock/fixtures/profile-car-a.json')));
   return { date: '2026-11-03', setupName: 'Linked race', sessionType: 'race', trackId: 't', trackName: 'Club',
@@ -64,8 +101,8 @@ test('finalization and removal preserve JSON session, lap and service-counter be
   const command = finalize(), result = sql.command(command), legacyId = await legacy.saveSessionAsync(command.session, command.laps);
   const actual = sql.get('sessions', result.sessionId, true).value;
   assert.deepEqual({ ...actual, id: legacyId }, legacy.getRecord('sessions', legacyId));
-  const laps = sql.sessionLaps(result.sessionId).map((r: any) => sql.get('laps', r.id, true).value);
-  assert.deepEqual(laps.map(({ id, sessionId, ...rest }: any) => rest), legacy.list('laps').map(({ id, sessionId, ...rest }: any) => rest));
+  const laps = sql.sessionLaps(result.sessionId).map((r: { id: string }) => sql.get('laps', r.id, true).value);
+  assert.deepEqual(laps.map(({ id, sessionId, ...rest }: SF.Lap) => rest), legacy.list('laps').map(({ id, sessionId, ...rest }: SF.Lap) => rest));
   for (const key of ['lapsDriven', 'lapsSinceService']) assert.equal(sql.field('slotcars', 'c', [key]).value, legacy.getRecord('slotcars', 'c')[key]);
   assert.equal(sql.asset('slotcars', 'c', ['picture']).digest, hash(Buffer.from('abcd')));
   sql.command({ id: 'delete', type: 'deleteSession', sessionId: result.sessionId, expectedRevision: 1 });
@@ -110,7 +147,7 @@ test('independent custom fields succeed, stale and changed-away-and-back writes 
 });
 
 test('custom edits retain local ownership on linked cars and reject missing definitions and object paths', (t: import('node:test').TestContext) => {
-  const source: any = data(); source.slotcars[0].paddock = { carId: 'remote' };
+  const source = data(); source.slotcars[0].paddock = { carId: 'remote' };
   const s = fixture(t, source).store();
   s.command({ ...custom('a', 'club', 'B'), entity: 'slotcars', recordId: 'c' });
   assert.equal(s.field('slotcars','c',['custom','club']).value,'B');
@@ -123,7 +160,7 @@ test('custom edits retain local ownership on linked cars and reject missing defi
 test('Paddock correction and withdrawal match existing builder, preserving frozen signatures', (t: import('node:test').TestContext) => {
   const f = fixture(t), s = f.store(), cmd = finalize('linked', { session: paddockSession(), laps: [finalize().laps[0]] });
   const { sessionId } = s.command(cmd), saved = s.get('sessions', sessionId, true).value;
-  const expected = { ...cmd.session, id: sessionId }, state: any = { paddock: structuredClone(f.sourceData.paddock) };
+  const expected = { ...cmd.session, id: sessionId }, state: { paddock: WorkingPaddock; laps?: unknown[] } = { paddock: structuredClone(f.sourceData.paddock) };
   PaddockRecords.prepare(state, expected, cmd.laps);
   assert.deepEqual(saved, expected); assert.equal(saved.paddockDelivery.status, 'pending');
   const lapId = s.sessionLaps(sessionId)[0].id;
@@ -131,7 +168,7 @@ test('Paddock correction and withdrawal match existing builder, preserving froze
   s.command(correction);
   state.laps = [{ ...cmd.laps[0], id: lapId, sessionId, noTrackRecord: true }]; PaddockRecords.revise(state, expected);
   assert.deepEqual(s.get('sessions', sessionId, true).value, expected);
-  assert.equal(expected.paddockDelivery.payload.revision, 2);
+  assert.equal(expected.paddockDelivery!.payload.revision, 2);
   assert.equal(s.get('laps', lapId).value.time, 10000);
   assert.throws(() => s.command({ ...correction, id: 'stale' }), /version conflict/);
   assert.throws(() => s.command({ ...correction, id: 'duration', expectedRevision: 2, edits: [{ lapId, flags: { time: 1 } }] }), /eligibility flags/);
@@ -202,7 +239,7 @@ test('resource checkpoint agrees with JSON backend, rejects tampering and closes
   legacy.replaceAll(f.sourceData); const resources = new ResourceStore(legacy);
   await resources.save(snapshot);
   s.command({ id: 'checkpoint', type: 'resourceCheckpoint', snapshot, expectedRevision: 0 });
-  const withoutDates = (ledger: any) => ({ ...ledger, history: ledger.history.map(({ date, ...e }: any) => e) });
+  const withoutDates = (ledger: { history: { date: string }[] }) => ({ ...ledger, history: ledger.history.map(({ date, ...e }) => e) });
   assert.deepEqual(withoutDates(s.ledger()), withoutDates(await resources.read()));
   const altered = structuredClone(snapshot); altered.race.resources.events[0].reason = 'Changed';
   assert.throws(() => s.command({ id: 'tamper', type: 'resourceCheckpoint', snapshot: altered, expectedRevision: 1 }), /cannot be changed/);
@@ -247,7 +284,7 @@ test('database full rolls back data, receipts and change journal', (t: import('n
 });
 
 test('Paddock result writes do not load or rewrite catalogue cache and photo data', (t: import('node:test').TestContext) => {
-  const source: any = data(); source.paddock.catalogue = { cars: [{ id: 'remote', picture: image }] };
+  const source = data(); source.paddock.catalogue = { cars: [{ id: 'remote', picture: image }] };
   const s = fixture(t, source).store();
   const get = s.get.bind(s); s.get = (entity: string, id: string, media?: boolean) => {
     assert.ok(!(entity === '@meta' && id === 'paddock'), 'No full Paddock state reads');
@@ -271,7 +308,7 @@ test('working forks refuse duplicate imported resource-run identities', (t: impo
 });
 
 test('unknown metadata, original media and signatures survive correction and failure', (t: import('node:test').TestContext) => {
-  const source: any = data(); source.unknown = { nested: { __data: ['unchanged'] } };
+  const source = data(); source.unknown = { nested: { __data: ['unchanged'] } };
   const s = fixture(t, source).store(), command = finalize('paddock', { session: paddockSession() });
   const { sessionId } = s.command(command), before = s.get('sessions', sessionId, true).value;
   s.checkpoint = (stage: string) => { if (stage === 'before-commit') throw Error('fail'); };
@@ -358,10 +395,10 @@ test('large finalizations have bounded journal entries with explicit refresh sem
 });
 
 test('malformed imported resource state cannot close inherited keys or future ledger formats', (t: import('node:test').TestContext) => {
-  const source: any = data(); source.resourceLedger = { v: 1, accounts: {}, runs: {}, history: [], checkpoint: { race: { resources: { runId: 'constructor' } } } };
+  const source = data(); source.resourceLedger = { v: 1, accounts: {}, runs: {}, history: [], checkpoint: { race: { resources: { runId: 'constructor' } } } };
   const s = fixture(t, source).store();
   assert.throws(() => s.command({ id: 'clear', type: 'resourceClear', runId: 'constructor', expectedRevision: 0 }), /resource run state/);
-  assert.equal((Object as any).closed, undefined); assert.equal(s.receipt('clear'), null);
+  assert.equal((Object as { closed?: unknown }).closed, undefined); assert.equal(s.receipt('clear'), null);
   const { applyCheckpoint } = require('../resource-checkpoint');
   assert.throws(() => applyCheckpoint({ ...source.resourceLedger, v: 2 }, resourceSnapshot()), /unsupported resource ledger/);
 });

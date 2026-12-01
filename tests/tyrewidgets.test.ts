@@ -7,18 +7,18 @@ let fails = 0;
 const ok = (name: string, cond: boolean | null) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: ['S', 'M', 'H', 'W'][i] }));
-const race = (rec: any, o: any = {}) => { const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2), tyrewear: rec === null ? undefined : T.clean(rec, o.ctx) }); r.start(0); return r; };
+const race = (rec: Partial<SF.TyreWearSystem> | null, o: { type?: string; ctx?: unknown } = {}) => { const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2), tyrewear: rec === null ? undefined : T.clean(rec, o.ctx) }); r.start(0); return r; };
 const S = (eng: SF.Race, at = 20000) => ({ eng, now: at, phase: 'running', setup: { sessionType: 'race', laps: 60 }, heat: null, rowDesigns: [], carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => eng.standings().find((x) => x.car === c), standings: () => eng.standings(), laneColorsOf: () => ({}), flashOf: () => null, personalBest: () => Infinity });
-const row = (life: number, o: any = {}) => ({ lane: 0, code: 'S', tyre: 'Soft', color: '#e8002d', life, shown: T.shownLife(life), level: T.levelOf({ warn: 25, crit: 10 }, life), effect: 2, effectText: '+2%', leftText: '14 laps', lapsLeft: 14, fitting: null, fitLeft: null, stops: 0, ...o });
-const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
+const row = (life: number, o: Record<string, unknown> = {}) => ({ lane: 0, code: 'S', tyre: 'Soft', color: '#e8002d', life, shown: T.shownLife(life), level: T.levelOf({ warn: 25, crit: 10 }, life), effect: 2, effectText: '+2%', leftText: '14 laps', lapsLeft: 14, fitting: null, fitLeft: null, stops: 0, ...o });
+const html = (r: unknown, opt: unknown) => Tyw.rowHtml(r, opt).html;
 
 // ---- the options ----
-{ const o: any = Tyw.OPTIONS, keys = o.map((x: SF.WidgetOptionSpec) => x.key);
-  ok('the widget has every option that was approved: the picture size, look, bar direction and thickness, percentage, laps left, grip effect, tyre name, BOX NOW, and the three colours', ['pictureScale', 'look', 'dir', 'thick', 'showPct', 'showLeft', 'showGrip', 'showName', 'showBox', 'okColor', 'warnColor', 'critColor'].every(k => keys.includes(k)) && keys.includes('imageSet') && Tyw.DEFAULTS.pictureScale === 55 && Tyw.pictureScale({}) === 55 && Tyw.pictureScale({ pictureScale: 2 }) === 20 && Tyw.pictureScale({ pictureScale: 99 }) === 80 && o.find((x: SF.WidgetOptionSpec) => x.key === 'pictureScale').show({ look: 'wear' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'pictureScale').show({ look: 'bar' }));
+{ const o: SF.WidgetOptionSpec[] = Tyw.OPTIONS, keys = o.map((x: SF.WidgetOptionSpec) => x.key);
+  ok('the widget has every option that was approved: the picture size, look, bar direction and thickness, percentage, laps left, grip effect, tyre name, BOX NOW, and the three colours', ['pictureScale', 'look', 'dir', 'thick', 'showPct', 'showLeft', 'showGrip', 'showName', 'showBox', 'okColor', 'warnColor', 'critColor'].every(k => keys.includes(k)) && keys.includes('imageSet') && Tyw.DEFAULTS.pictureScale === 55 && Tyw.pictureScale({}) === 55 && Tyw.pictureScale({ pictureScale: 2 }) === 20 && Tyw.pictureScale({ pictureScale: 99 }) === 80 && o.find((x: SF.WidgetOptionSpec) => x.key === 'pictureScale')!.show!({ look: 'wear' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'pictureScale')!.show!({ look: 'bar' }));
   ok('...four looks: the tyre that wears away, the tyre with a ring, a bar, a number only', Tyw.LOOKS.map((x: string[]) => x[0]).join() === 'wear,ring,bar,number');
-  ok('...the bar options show only for the bar look', o.find((x: SF.WidgetOptionSpec) => x.key === 'dir').show({ look: 'bar' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'dir').show({ look: 'wear' }) && o.find((x: SF.WidgetOptionSpec) => x.key === 'thick').show({ look: 'bar' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'thick').show({}));
+  ok('...the bar options show only for the bar look', o.find((x: SF.WidgetOptionSpec) => x.key === 'dir')!.show!({ look: 'bar' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'dir')!.show!({ look: 'wear' }) && o.find((x: SF.WidgetOptionSpec) => x.key === 'thick')!.show!({ look: 'bar' }) && !o.find((x: SF.WidgetOptionSpec) => x.key === 'thick')!.show!({}));
   ok('...the defaults: wears away, percentage, laps left and grip on, the name off, BOX NOW on', Tyw.DEFAULTS.look === 'wear' && Tyw.DEFAULTS.showPct === true && Tyw.DEFAULTS.showLeft === true && Tyw.DEFAULTS.showGrip === true && Tyw.DEFAULTS.showName === false && Tyw.DEFAULTS.showBox === true);
-  ok('...the picture set choice is the one of the Tyres widget (kind tyres)', o.find((x: SF.WidgetOptionSpec) => x.key === 'imageSet').kind === 'tyres'); }
+  ok('...the picture set choice is the one of the Tyres widget (kind tyres)', o.find((x: SF.WidgetOptionSpec) => x.key === 'imageSet')!.kind === 'tyres'); }
 
 // ---- the tyre that wears away ----
 { const a = Tyw.wearSvg('S', 100), b = Tyw.wearSvg('S', 50), c = Tyw.wearSvg('S', 0), d = Tyw.wearSvg('S', 12);
@@ -44,7 +44,7 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
   ok('...number only with just the laps ticked is "14 laps"; with all facts off it does not restore the percentage', html(row(62), { look: 'number', showPct: false }).includes('>14 laps<') && !html(row(62), { look: 'number', showPct: false, showLeft: false, showGrip: false }).includes('62%')); }
 
 // ---- the switches ----
-{ const w = (o: any, r = row(62)) => html(r, o);
+{ const w = (o: Record<string, unknown>, r = row(62)) => html(r, o);
   ok('the percentage switch', !w({ showPct: false }).includes('twpct') && w({}).includes('twpct'));
   ok('the laps left switch', !w({ showLeft: false }).includes('laps left') && w({}).includes('laps left'));
   ok('the grip effect switch (and a car that is not helped or hindered through the fuel rules shows none)', !w({ showGrip: false }).includes('grip') && !w({}, row(62, { effect: null })).includes('grip'));
@@ -57,7 +57,7 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
   ok('...above 0% the widget keeps its own background', Tyw.rowHtml(row(62), {}).bg === undefined && Tyw.rowHtml(row(8, { level: 'crit' }), {}).bg === undefined); }
 
 // ---- the colours follow the warning levels ----
-{ const col = (life: number, o?: any) => { const m = /class="twpct" style="color:([^"]+)"/.exec(html(row(life), o)); return m && m[1]; };
+{ const col = (life: number, o?: Record<string, unknown>) => { const m = /class="twpct" style="color:([^"]+)"/.exec(html(row(life), o)); return m && m[1]; };
   ok('green above the warning level, amber at it and below, red at the critical level and below, red at 0%', col(80) === '#3ecf8e' && col(25) === '#ffb84d' && col(11) === '#ffb84d' && col(10) === '#e5484d' && col(3) === '#e5484d');
   ok('...the colours are the ones of the widget, and a colour that is not a colour is the standard', col(80, { okColor: '#00ff00' }) === '#00ff00' && col(80, { okColor: 'red;background:url(x)' }) === '#3ecf8e'); }
 
@@ -106,15 +106,15 @@ const html = (r: any, opt: any) => Tyw.rowHtml(r, opt).html;
   ok('...in a race without Tyre Wear the column shows dashes', lbNo.html.includes('lb-tyres') && !lbNo.html.includes('twcell')); }
 
 // ---- the Driver stats grid ----
-{ const cells = Dg.CELLS || [], a = cells.find((x: any) => x.key === 'tyrelife'), b = cells.find((x: any) => x.key === 'tyreleft');
+{ const cells = Dg.CELLS || [], a = cells.find((x: { key: string }) => x.key === 'tyrelife'), b = cells.find((x: { key: string }) => x.key === 'tyreleft');
   ok('the Driver stats grid has two new cells: Tyre life (chip, life, bar) and Tyre laps left (a number)', !!a && !!b && a.type === 'tyrelife' && a.opt.look === 'cell' && b.type === 'tyrelife' && b.opt.look === 'number' && b.opt.showPct === false);
   ok('...they show only in a race with Tyre Wear (not with just a weather system)', Dg.applies('tyrelife', { tyrewear: true }) && !Dg.applies('tyrelife', { tyres: true }) && Dg.applies('tyreleft', { tyrewear: true }) && !Dg.applies('tyreleft', {}) && Dg.NEEDS.tyrewear.includes('Tyre Wear System'));
   ok('...a saved grid with them keeps them', Dg.clean({ cols: 4, rows: 8, boards: [{ c: 1, r: 1, w: 2, h: 1, opt: { cell: 'tyrelife', label: true } }] }).boards.length === 1); }
 
 // ---- 1.41.0: the Available Tyres widget (the sets that are left) ----
-{ const raceSets = (rec: any, o = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2).map((e, _i) => ({ ...e, ...((o as any).team ? { teamId: 'tm', teamName: 'Team Red' } : {}) })), tyrewear: T.clean(rec) }); r.start(0); return r; };
+{ const raceSets = (rec: Partial<SF.TyreWearSystem>, o = {}) => { const r = E.createRace({ type: 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(2).map((e, _i) => ({ ...e, ...((o as { team?: boolean }).team ? { teamId: 'tm', teamName: 'Team Red' } : {}) })), tyrewear: T.clean(rec) }); r.start(0); return r; };
   const strip = (h: string) => h.replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>');
-  const sRow = (o: any = {}) => ({ lane: 0, code: 'S', own: 'S', sets: { H: 2, M: 1, S: 1, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 0 }, setsStart: { H: 2, M: 2, S: 2, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 2 }, setsTotal: 7, setsMode: 'car', teamName: '', teamDrivers: [], next: { code: 'S', kind: 'same' }, queued: '', fitting: null, ...o });
+  const sRow = (o: Record<string, unknown> = {}) => ({ lane: 0, code: 'S', own: 'S', sets: { H: 2, M: 1, S: 1, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 0 }, setsStart: { H: 2, M: 2, S: 2, SS: 1, US: 0, HS: 0, SH: 0, INT: 2, W: 2 }, setsTotal: 7, setsMode: 'car', teamName: '', teamDrivers: [], next: { code: 'S', kind: 'same' }, queued: '', fitting: null, ...o });
   const o = Tyw.SETS_OPTIONS, keys = o.map((x: SF.WidgetOptionSpec) => x.key);
   ok('the widget has every option that was approved: the look, the ring, NEXT, dim, hide the tyres that are not allowed, the team name, and the picture set', ['imageSet', 'look', 'showRing', 'showNext', 'dim', 'hideNo', 'showTeam'].every(k => keys.includes(k)) && keys.length === 7);
   ok('...four looks: tyres with a number, tyres with dots, a list, a number only', Tyw.SET_LOOKS.map((x: string[]) => x[0]).join() === 'tyres,dots,list,number');

@@ -3,11 +3,13 @@
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 const Database = require('../db.js');
 let fails = 0;
+/** what main.js hands app.on('before-quit') (the stand-in app below) */
+type ResumeQuitHandler = (e: { preventDefault(): void }) => void;
 const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const fresh = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-ra-')), 'db.json'));
 const snap = (name: string) => ({ v: 1, savedAt: '2026-10-20T10:00:00.000Z', name, race: { setup: { name }, track: { id: 't1' }, rows: [] }, eng: { status: 'running', cars: [] } });
-const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 'utf8')); } catch { return null; } };
+const onDisk = (db: { resumeFile(): string }) => { try { return JSON.parse(fs.readFileSync(db.resumeFile(), 'utf8')); } catch { return null; } };
 
 (async () => {
   { const db = fresh();
@@ -22,7 +24,7 @@ const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeF
 
   { const db = fresh();
     ok('something that is not a snapshot is not written, and the answer is false', (await db.saveResumeAsync(null)) === false && (await db.saveResumeAsync({ v: 2 })) === false && (await db.saveResumeAsync('x')) === false && !fs.existsSync(db.resumeFile()));
-    const circular: any = { v: 1 }; circular.me = circular; ok('...also not one that can not be turned into text', (await db.saveResumeAsync(circular)) === false && !fs.existsSync(db.resumeFile())); }
+    const circular: { v: number; me?: unknown } = { v: 1 }; circular.me = circular; ok('...also not one that can not be turned into text', (await db.saveResumeAsync(circular)) === false && !fs.existsSync(db.resumeFile())); }
 
   { const db = fresh();
     const a = db.saveResumeAsync(snap('one')), b = db.clearResumeAsync();
@@ -63,7 +65,7 @@ const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeF
 
   { // a disk that takes a third of a second to flush: the program (this timer) goes on while it waits
     const db = fresh(), realOpen = fs.promises.open;
-    fs.promises.open = async (...a: any[]) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
+    fs.promises.open = async (...a: unknown[]) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
     let last = Date.now(), gap = 0, ticks = 0; const timer = setInterval(() => { const n = Date.now(); gap = Math.max(gap, n - last); last = n; ticks++; }, 10);
     const t0 = Date.now(); await db.saveResumeAsync(snap('slow')); const took = Date.now() - t0; clearInterval(timer); fs.promises.open = realOpen;
     ok('a slow disk: the save takes its time (a third of a second here)', took >= 280 && onDisk(db).name === 'slow');
@@ -72,7 +74,7 @@ const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeF
   { // while the new file is being flushed, the old one is still whole: it is written next to it and put in its place afterwards
     const db = fresh(), realOpen = fs.promises.open;
     await db.saveResumeAsync(snap('before'));
-    fs.promises.open = async (...a: any[]) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
+    fs.promises.open = async (...a: unknown[]) => { const fh = await realOpen(...a); const sync = fh.sync.bind(fh); fh.sync = async () => { await wait(300); return sync(); }; return fh; };
     const p = db.saveResumeAsync(snap('after')); await wait(150);
     const mid = onDisk(db), tmpThere = fs.existsSync(db.resumeFile() + '.tmp');
     await p; fs.promises.open = realOpen;
@@ -89,11 +91,16 @@ const onDisk = (db: any) => { try { return JSON.parse(fs.readFileSync(db.resumeF
 
   { // closing the program (the real lines of main.js, with a stand-in for the app and the database)
     const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), code = main.slice(main.search(/const shutdown\s*=\s*new Shutdown\(/));
-    const setup = (pending: any, idle: any, pluginHost: any = null, paddock: any = null) => {
-      const handlers = {}, calls = { quit: 0, prevented: 0, closed: 0, errors:0 }, timers: any[] = [];
+    const setup = (
+      pending: () => boolean,
+      idle: () => Promise<unknown>,
+      pluginHost: { shutdown(): Promise<unknown> } | null = null,
+      paddock: { busy: boolean; idle(): Promise<unknown> } | null = null
+    ) => {
+      const handlers = {}, calls = { quit: 0, prevented: 0, closed: 0, errors:0 }, timers: { f: () => void; ms: number }[] = [];
       const {Shutdown,WorkGate}=require('../work-gate');
-      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,sharedLibrary:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,paddock:paddock?{quiesce(){},stop(){},...paddock}:null,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: string, f: any) => { (handlers as any)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: any, ms: any) => { timers.push({ f, ms }); return timers.length; } });
-      return { calls, timers, fire() { (handlers as any)['before-quit']({ preventDefault: () => { calls.prevented++; } }); } };
+      vm.runInNewContext(code, {Shutdown,appWork:new WorkGate(),startupTask:Promise.resolve(),startupClosing:false,startupFeedback:null,sharedLibrary:null,netChain:Promise.resolve(),gotLock:true,resourceStore:null,sqliteRuntime:null,mainWin:null,dialog:{showErrorBox:()=>calls.errors++},pluginHost,paddock:paddock?{quiesce(){},stop(){},...paddock}:null,parallel:{shutdown(){}},updateCheck:null,updateTimer:null,app: { on: (ev: string, f: ResumeQuitHandler) => { (handlers as Record<string, ResumeQuitHandler>)[ev] = f; }, quit: () => { calls.quit++; } }, net: { server: {quiesce(){}, close: () => { calls.closed++; } } }, db: {}, lifecycle: {pending, shutdown:idle}, Promise, setTimeout: (f: () => void, ms: number) => { timers.push({ f, ms }); return timers.length; } });
+      return { calls, timers, fire() { (handlers as Record<string, ResumeQuitHandler>)['before-quit']({ preventDefault: () => { calls.prevented++; } }); } };
     };
     const a = setup(() => false, () => Promise.resolve()); a.fire(); await wait(5);
     ok('closing with nothing being saved drains immediately and closes the network', a.calls.prevented === 1 && a.calls.quit === 1 && a.calls.closed === 1);

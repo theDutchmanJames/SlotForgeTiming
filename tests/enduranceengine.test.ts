@@ -3,11 +3,14 @@
 const RE = require('../renderer/engine.js'), En = require('../renderer/endurance.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
-const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const MIN = 60000;
 const roster = [{ id: 'a', name: 'Alex', nickname: 'Speedy', callsign: 'Alpha', flag: 'NL', avatar: 'av-a' }, { id: 'b', name: 'Bea' }, { id: 'c', name: 'Cy', flag: 'DE' }];
-const entry = (lane: number, over?: any) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T1', teamName: 'Red Bulls', roster, ...over });
-const mk = (setup: any, o: any = {}) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 600 : o.duration, laps: o.laps || 0, endurance: setup === null ? undefined : En.clean({ sessionType: 'endurance', ...setup }),
+const entry = (lane: number, over?: Record<string, unknown>) => ({ lane, driverId: 'a', driverName: 'Alex', carId: 'car' + lane, teamId: 'T1', teamName: 'Red Bulls', roster, ...over });
+const mk = (
+  setup: Record<string, unknown> | null,
+  o: { type?: string; duration?: number; laps?: number; penalty?: boolean; entries?: ReturnType<typeof entry>[]; rnd?: () => number } = {}
+) => RE.createRace({ type: o.type || 'timed', duration: o.duration === undefined ? 600 : o.duration, laps: o.laps || 0, endurance: setup === null ? undefined : En.clean({ sessionType: 'endurance', ...setup }),
   penalty: o.penalty === false ? undefined : RE.penaltyConfig({ everyPoints: 5, everySeconds: 5 }), entries: o.entries || [entry(0)], rnd: o.rnd, minLap: 800 });
 // the car drives laps of 'lapMs' from 'from' until 'to' (a crossing at every multiple of the lap time that lies in between)
 const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30000) => { for (let t = from + lapMs; t <= to; t += lapMs) R.cross(i, t); };
@@ -178,7 +181,7 @@ const types = (R: SF.Race, ty: string) => R.events.filter((e: SF.RaceEvent) => e
 { const R = mk({ swapEvery: 30, swapUnit: 'minutes', totalMax: 200 }, { entries: [entry(0), entry(1, { roster: [roster[0]] })] }); R.start(0);
   const l = R.enLook(0, 10 * MIN);
   ok('the look at a car: the state, the time left, who is at the wheel and who is next, the totals and the stints', l.state === 'ok' && Math.abs(l.left - 20) < 1e-6 && l.driver === 'a' && l.swaps === 0 && l.totals.length === 3 && l.stints.length === 1 && l.stints[0].now === true && l.lost === false && l.lostLaps === 0 && l.standLeft === null);
-  ok('...who can step in, with the reasons', same(l.choices.map((c: any) => c.ok), [false, true, true]) && l.choices[0].why === 'is at the wheel');
+  ok('...who can step in, with the reasons', same(l.choices.map((c: { ok: boolean }) => c.ok), [false, true, true]) && l.choices[0].why === 'is at the wheel');
   ok('...a car that does not swap (one driver) has no look; neither has a car that does not exist', R.enLook(1, 0) === null && R.enLook(5, 0) === null && mk(null).enLook(0, 0) === null);
   R.pause(10 * MIN);
   ok('...a paused race shows the time of the pause', Math.abs(R.enLook(0, 99 * MIN).left - 20) < 1e-6);

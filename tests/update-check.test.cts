@@ -9,7 +9,21 @@ const U = require('../update-check.cjs');
 const HOME = 'https://github.com/theDutchmanJames/SlotForgeCircuit';
 const REPO = 'theDutchmanJames/SlotForgeCircuit';
 
-function answer(body: any, status = 200) {
+/** what UpdateCheck hands its fetch (update-check.cjs) */
+interface UpdateInit {
+  headers: Record<string, string>;
+  signal: AbortSignal;
+}
+/** the stand-in GitHub of fixture() below: an answer, or a promise of one */
+type UpdateReply = (url: string, init: UpdateInit) => unknown;
+/** the copy of Circuit a check is for */
+interface UpdateEdition {
+  platform: string;
+  arch: string;
+  portable?: boolean;
+  appImage?: boolean;
+}
+function answer(body: unknown, status = 200) {
   return {
     ok: status >= 200 && status < 300,
     status,
@@ -22,7 +36,7 @@ const files = (tag: string) => {
     (end, i) => ({ name: `SlotForgeCircuit-${v}-${end}`, size: 1000 + i, digest: `sha256:${'a'.repeat(64)}` })
   );
 };
-const latest = (tag: string, extra: any = {}) => ({
+const latest = (tag: string, extra: Record<string, unknown> = {}) => ({
   assets: files(tag),
   tag_name: tag,
   html_url: `${HOME}/releases/tag/${tag}`,
@@ -40,12 +54,12 @@ function fixture(
     reply = () => answer(latest('v1.7.0')),
     automatic = true,
     edition = { platform: 'win32', arch: 'x64' },
-  }: any = {}
+  }: { current?: string; reply?: UpdateReply; automatic?: boolean; edition?: UpdateEdition } = {}
 ) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const clock = { now: Date.UTC(2026, 10, 17, 12) };
-  const calls: any[] = [];
+  const calls: { url: string; init: UpdateInit }[] = [];
   const make = () =>
     new U.UpdateCheck({
       profile,
@@ -55,9 +69,9 @@ function fixture(
       edition,
       downloads: path.join(profile, 'Downloads'),
       now: () => clock.now,
-      fetch: async (url: string, init: any) => {
+      fetch: async (url: string, init: UpdateInit) => {
         calls.push({ url, init });
-        return (reply as any)(url, init);
+        return reply(url, init);
       },
     });
   return { profile, clock, calls, make, u: make() };
@@ -142,7 +156,7 @@ test('checks once at start when it is on, never when off or in development; Chec
   assert.equal(await f.make().startupCheck(), null);
   assert.equal(f.calls.length, 2);
   assert.equal(f.u.status().notify, false, 'no pop-up when turned off');
-  const offline = fixture(t, { reply: () => (Promise as any).reject(Error('offline')) });
+  const offline = fixture(t, { reply: () => Promise.reject(Error('offline')) });
   assert.equal(await offline.u.startupCheck(), null, 'a failure at start is not thrown');
   assert.match(offline.u.status().lastError, /could not reach GitHub/);
   const dev = fixture(t, { automatic: false });
@@ -245,7 +259,7 @@ test('a missing or odd homepage never stops Circuit from opening', async (t: imp
 
 test('a timeout or a quit abandons the check with a clear message', async (t: import('node:test').TestContext) => {
   const f = fixture(t, {
-    reply: (_url: string, init: any) =>
+    reply: (_url: string, init: UpdateInit) =>
       new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Error('aborted')))),
   });
   const pending = f.u.check();
@@ -295,7 +309,7 @@ test("What's new: only that section of the release notes, as a few plain lines",
 
 test('the download is the file for this copy of Circuit', () => {
   const r = U.release(latest('v1.7.0'));
-  const pick = (edition: any) => U.fileFor(r, edition)?.name.replace('SlotForgeCircuit-1.7.0-', '');
+  const pick = (edition: UpdateEdition) => U.fileFor(r, edition)?.name.replace('SlotForgeCircuit-1.7.0-', '');
   assert.equal(pick({ platform: 'win32', arch: 'x64' }), 'Setup-x64.exe');
   assert.equal(pick({ platform: 'win32', arch: 'x64', portable: true }), 'Portable-x64.exe');
   assert.equal(pick({ platform: 'darwin', arch: 'arm64' }), 'mac-universal.dmg');
@@ -368,7 +382,7 @@ test('a download that does not match the release is removed', async (t: import('
 test('a download can be cancelled, and there is none without a file for this copy', async (t: import('node:test').TestContext) => {
   const release = latest('v1.7.0');
   const f = fixture(t, {
-    reply: (url: string, init: any) =>
+    reply: (url: string, init: UpdateInit) =>
       url.includes('/releases/download/')
         ? Promise.resolve({
             ok: true,
@@ -413,7 +427,7 @@ test("What's new and the files are remembered, and checked again when read back"
 test('another SlotForge app uses the same code with its own names', async (t: import('node:test').TestContext) => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
-  const calls: any[] = [];
+  const calls: { url: string; init: UpdateInit }[] = [];
   const u = new U.UpdateCheck({
     profile,
     current: '2.3.0',
@@ -422,7 +436,7 @@ test('another SlotForge app uses the same code with its own names', async (t: im
     artifactPrefix: 'SlotForgeTiming',
     userAgent: 'SlotForge-Timing',
     edition: { platform: 'win32', arch: 'x64', portable: true },
-    fetch: async (url: string, init: any) => {
+    fetch: async (url: string, init: UpdateInit) => {
       calls.push({ url, init });
       return answer({
         tag_name: 'v2.4.0',
