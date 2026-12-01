@@ -12,12 +12,22 @@ function isolateBootstrap(code: any){
  return code;
 }
 function strictVerification(code: any){
- // Both published versions are supported. Timing qualification never permits
- // the exploratory candidate exception, even if --candidate was supplied.
- const candidate=/^\s*else if\((?:allowCandidate&&)?role==='timing'&&file==='sqlite-paddock\.js'\).*;\r?\n/m;
- assert(candidate.test(code),'Published package comparison changed; review it before running');
- code=code.replace(candidate,'\n');
- assert(!code.includes("file==='sqlite-paddock.js'"),'Candidate source exception remained');
+ // Every published version is supported: the two compact .cjs ones and the formatted .cts (Paddock 2026-12, one statement over several
+ // lines). Timing qualification never permits the exploratory candidate exception, even if --candidate was supplied: the branch is cut
+ // from its `else if` up to the `else throw` that follows, which then takes its place.
+ const candidate=/else if\s*\((?:allowCandidate\s*&&\s*)?role\s*===\s*'timing'\s*&&\s*file\s*===\s*'sqlite-paddock\.js'\)(?:(?!else\b)[\s\S])*?(?=else throw Error\()/g;
+ assert((code.match(candidate)||[]).length===1,'Published package comparison changed; review it before running');
+ code=code.replace(candidate,'');
+ assert(!code.includes('sqlite-paddock.js'),'Candidate source exception remained');
  return code;
 }
-module.exports={isolateBootstrap,strictVerification};
+// A published Paddock script as the JavaScript it runs as: the .cjs, or (since Paddock's TypeScript conversion, 2026-12) the .cts of the
+// same name with its types stripped.
+function publishedScript(file: string){
+ const fs=require('node:fs');
+ // (statSync, not existsSync: under tools/ts-sources.cts a missing x.cjs "exists" when x.cts does)
+ const there=(p: string)=>!!fs.statSync(p,{throwIfNoEntry:false}),cts=file.replace(/\.cjs$/,'.cts');
+ if(there(file)||!there(cts))return fs.readFileSync(file,'utf8');
+ return require('../quiet-strip.cts')(fs.readFileSync(cts,'utf8'),{mode:'strip'});
+}
+module.exports={isolateBootstrap,strictVerification,publishedScript};

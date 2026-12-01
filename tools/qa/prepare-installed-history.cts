@@ -8,6 +8,8 @@ const parent=fs.mkdtempSync(path.join(out,'installed-activation-')),root=path.jo
 fs.mkdirSync(root,{recursive:true});fs.mkdirSync(scripts);
 fs.writeFileSync(path.join(out,'installed-activation-latest.json'),JSON.stringify({parent,root,scripts}));
 const {build,Platform}=require('electron-builder');
+// (a driver Paddock now publishes as .cts is written here under its .cjs name, which is the name the others call it by)
+const driver=(name: string)=>require('./installed-history-adapter.cts').publishedScript(path.join(paddock,'scripts',name));
 function replace(text: any,before: any,after: any){assert(text.includes(before),'Published qualification driver changed: '+before);return text.replace(before,after);}
 async function main(){
  for(const [role,projectDir]of [['paddock',paddock],['timing',timing]]){
@@ -34,13 +36,15 @@ const timer=setInterval`);
  boot=replace(boot,"else if(cmd.action==='status')value={errors,packaged:app.isPackaged,profile:app.getPath('userData')};","else if(cmd.action==='arm-upload-interruption'){if(role!=='timing')throw Error('Timing only');interruptUpload=true;value=true;}else if(cmd.action==='status')value={errors,packaged:app.isPackaged,profile:app.getPath('userData'),uploadInterrupted,uploadRequests};");
  fs.writeFileSync(bootstrap,boot);
  for(const name of ['prepare-installed-history.cjs','qualify-installed-history.cjs','qualify-installed-recovery.cjs','qualify-installed-rich.cjs','verify-installed-history.cjs']){
-  let code=fs.readFileSync(path.join(paddock,'scripts',name),'utf8');
-  if(code.includes("path.resolve(__dirname,'../.qa/installed-history')"))code=replace(code,"path.resolve(__dirname,'../.qa/installed-history')",JSON.stringify(root));
+  let code=driver(name);
+  const qaRoot=/path\.resolve\(__dirname,\s*'\.\.\/\.qa\/installed-history'\)/;
+  if(qaRoot.test(code))code=code.replace(qaRoot,()=>JSON.stringify(root));
   else assert(code.includes("require('./qualify-installed-history.cjs')"),'Expected imported qualification root');
   code=code.replace("require('@electron/asar')",`require(${JSON.stringify(require.resolve('@electron/asar'))})`);
+  code=code.replace("require('../tests/support/history-gates.cjs')",`require(${JSON.stringify(path.join(paddock,'tests/support/history-gates.cjs'))})`);
   code=code.replace("require('../tests/support/timing-fixtures.cjs')",`require(${JSON.stringify(path.join(paddock,'tests/support/timing-fixtures.cjs'))})`);
   code=code.replace("require('../tests/fixtures/timing-production-mapper/race.json')",`require(${JSON.stringify(path.join(paddock,'tests/fixtures/timing-production-mapper/race.json'))})`);
-  code=code.replaceAll("path.join(__dirname,'../tests/support/installed-history-bootstrap.cjs')",JSON.stringify(bootstrap));
+  code=code.replace(/path\.join\(__dirname,\s*'\.\.\/tests\/support\/installed-history-bootstrap\.cjs'\)/g,()=>JSON.stringify(bootstrap));
   if(name==='verify-installed-history.cjs'){
    // The final production file must be identical; no candidate exception.
    code=require('./installed-history-adapter.cts').strictVerification(code);
