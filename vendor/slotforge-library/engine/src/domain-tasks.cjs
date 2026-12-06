@@ -1,8 +1,7 @@
 'use strict';
-const path = require('node:path'),
-  { Worker } = require('node:worker_threads');
-const writer = new (require('./sqlite-writer.cjs').Writer)(() => new Worker(path.join(__dirname, 'domain-worker.cjs')));
-function adopt(store, value) {
+const { Worker } = require('node:worker_threads');
+const writer = new (require('./sqlite-writer.cjs').Writer)(() => new Worker(require('./worker-file.cjs').workerFile(__dirname, 'domain-worker.cjs')));
+function adopt(store     , value     ) {
   if (value.token.id !== store.data.id) throw Error('The background operation returned a different database.');
   const seed = Object.fromEntries(
     [
@@ -19,17 +18,17 @@ function adopt(store, value) {
   store.persistedFile = store.file;
   store.expectedIdentity = JSON.stringify([value.token.id, value.token.revision]);
   store.persistedManifest = value.manifest;
-  store.persistedReferences = new Map();
-  store.persistedAssets = new Set();
+  store.persistedReferences = new Map          ();
+  store.persistedAssets = new Set     ();
   store.assetHashes.clear();
   store.lastWrite = value.stats;
   store.photoPreviewWrites = value.photoPreviewWrites || null;
   store.writeUncertain = false;
 }
-async function execute(store, task, guard) {
+async function execute(store     , task     , guard     ) {
   while (store.pendingWrite) await store.whenIdle();
   let release;
-  store.pendingWrite = new Promise(resolve => {
+  store.pendingWrite = new Promise     (resolve => {
     release = resolve;
   });
   try {
@@ -48,7 +47,7 @@ async function execute(store, task, guard) {
         value = await writer.write(store.file, packed, store.expectedIdentity);
         break;
       } catch (e) {
-        if (e.code !== 'QUERY_CHANGED' || attempt >= 5) throw e;
+        if ((e       ).code !== 'QUERY_CHANGED' || attempt >= 5) throw e;
         const fresh = await writer.write(
           store.file,
           require('./domain-transfer.cjs').pack({ kind: 'refresh', databaseId: store.data.id }),
@@ -67,7 +66,7 @@ async function execute(store, task, guard) {
     }
     return value.result;
   } catch (error) {
-    if (error.code === 'WRITE_UNCERTAIN') {
+    if ((error       ).code === 'WRITE_UNCERTAIN') {
       // A commit can be durable even when its acknowledgement is lost. Reload the
       // committed generation, then let the caller retry the SAME command identity.
       try {
@@ -86,10 +85,10 @@ async function execute(store, task, guard) {
     throw error;
   } finally {
     store.pendingWrite = null;
-    release();
+    release ();
   }
 }
-async function run(store, task, guard = () => {}) {
+async function run(store     , task     , guard = () => {}) {
   const bytes = task.bytes?.byteLength || 0;
   if ((store.domainPending || 0) >= 16 || (store.domainPendingBytes || 0) + bytes > 32 * 1024 * 1024)
     throw Object.assign(Error('Background database queue is full. Retry shortly.'), {
@@ -105,4 +104,6 @@ async function run(store, task, guard = () => {}) {
     store.domainPendingBytes -= bytes;
   }
 }
-module.exports = { run, adopt };
+const api = { run, adopt };
+module.exports = api;
+                                        

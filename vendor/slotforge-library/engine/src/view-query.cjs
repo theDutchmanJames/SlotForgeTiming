@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 const queries = require('./sqlite-query.cjs'),
   { cloneJSON } = require('./json-data.cjs');
@@ -18,8 +19,20 @@ const arrays = [
   'views',
   'customFields'
 ];
-function shell(db) {
-  return {
+// The Cars page sort: a custom field sorts by its type; a removed field falls back to Name.
+function carSort(db     , request     ) {
+  const CarSort = require('../renderer/car-sort.js'),
+    sort = request.sort || 'name';
+  if (!CarSort.valid(sort) || (sort.startsWith('custom_') && !db.customFields.some((f     ) => 'custom_' + f.id === sort)))
+    return { sort: 'name' };
+  return { sort, direction: request.sortDirection, sortKind: CarSort.kind(sort, db.customFields) };
+}
+/**
+ * The collection's settings with every record list empty; each page fills in what it shows.
+ * @returns {import('../types/domain.js').Collection & { _view?: import('../types/view.js').View }}
+ */
+function shell(db     )      {
+  return /** @type {any} */ {
     schema: db.schema,
     id: db.id,
     revision: db.revision,
@@ -39,7 +52,11 @@ function shell(db) {
 }
 // Pages and editor contexts are projected independently. A visible page is
 // never treated as the complete collection for selectors or stock checks.
-function view(store, request = {}) {
+/**
+ * @param {any} store
+ * @param {Partial<import('../types/view.js').ViewRequest>} [request]
+ */
+function view(store     , request                      = {}) {
   if (!request || typeof request !== 'object' || typeof request.page !== 'string')
     throw queries.fault('INVALID_QUERY', 'Choose a page.');
   const pages = [
@@ -81,11 +98,11 @@ function view(store, request = {}) {
         throw queries.fault('INVALID_QUERY', 'Invalid editor selection.');
   if (!store.file || store.expectedIdentity === null)
     return { ...store.snapshot(), _view: { request, compatibility: true } };
-  return queries.read(store, request.token, r => {
+  return queries.read(store, request.token, (r     ) => {
     const { token, ...viewRequest } = request;
     const db = store.data,
       data = shell(db),
-      info = { request: viewRequest, token: r.token };
+      info                      = { request: viewRequest, token: r.token };
     data._view = info;
     if (request.page === 'Settings' && !request.editor) info.storage = store.storageUsage(r.db);
     const summary = r.summary();
@@ -104,12 +121,16 @@ function view(store, request = {}) {
       r,
       request.page === 'Review' && request.reviewTab === 'Historical imports' ? request.offset || 0 : null
     );
-    info.timingCollection = require('./timing-collection-review.cjs').inbox(
-      r,
-      request.page === 'Review' && request.reviewTab === 'Timing collection'
-    );
-    if (require('./car-merge-storage.cjs').enabled() && !db.club?.replica) {
-      const pending = bucket =>
+    info.timingCollection =
+      require('./timing-collection-review.cjs').inbox(
+        r,
+        request.page === 'Review' && request.reviewTab === 'Timing collection'
+      );
+    if (
+      require('./car-merge-storage.cjs').enabled() &&
+      !db.club?.replica
+    ) {
+      const pending = (bucket     ) =>
         r.db
           .prepare(
             `SELECT count(*) n FROM records r JOIN record_fields f ON f.record=r.key AND f.path='["status"]' AND f.json='"pending"' WHERE r.bucket=?`
@@ -119,30 +140,38 @@ function view(store, request = {}) {
         history = pending('mergeInclusions');
       info.carMerges = { proposals, history, total: proposals + history };
     }
-    const addCar = id => {
-      if (id && !data.cars.some(c => c.id === id)) {
+    const addCar = (id     ) => {
+      if (id && !data.cars.some((c     ) => c.id === id)) {
         const c = r.one('cars', id);
         if (c) data.cars.push(c);
       }
     };
-    if (request.editor && require('./editor-query.cjs').focused(request.editor.action)) {
+    if (
+      request.editor &&
+      require('./editor-query.cjs').focused(
+        request.editor.action
+      )
+    ) {
       // The modal replaces the page until it closes; fetch its own context only.
     } else if (require('./view-context.cjs').extraView(db, data, r, request)) {
       // Page-specific context supplied above.
     } else if (request.page === 'Overview') {
-      data.cars = r.list('cars', { collectionStatus: 'collection', archived: false, sort: 'updated', limit: 3 }).rows;
+      data.cars = r.list('cars', { collectionStatus: 'collection', archived: false, sort: 'updated', limit: 4 }).rows;
       data.events = r.list('events', { limit: 4 }).rows;
       data.jobs = r.list('jobs', { status: 'active', limit: 3 }).rows;
-      data.jobs.forEach(j => addCar(j.carId));
+      data.jobs.forEach((j     ) => addCar(j.carId));
       info.stats = summary;
-      info.value = require('./collection-value.cjs').summary(r);
+      info.value =
+        require('./collection-value.cjs').summary(r);
     } else if (request.page === 'Parts') {
       // These describe the whole catalogue and scan every part. They are the same on every
       // visit until something is saved, so each is remembered for the revision.
-      const { remember } = require('./revision-memory.cjs');
+      const {
+        remember
+      } = require('./revision-memory.cjs');
       const owned = request.stockScope === 'owned';
       const used = remember(r, 'parts:used', () => {
-        const used = new Map();
+        const used = new Map          ();
         for (const row of r.db
           .prepare(
             "SELECT json_extract(aux,'$.partId') id,sum(json_extract(aux,'$.quantity')) n FROM query_records WHERE bucket='[\"installations\"]' AND json_extract(aux,'$.removed')=0 GROUP BY id"
@@ -165,20 +194,20 @@ function view(store, request = {}) {
               'GROUP BY category'
           )
           .all('["parts"]');
-        const categories = new Map(
+        const categories = new Map          (
           r.db
             .prepare(
               "SELECT identity,json_extract(aux,'$.category') category FROM records r JOIN query_records q ON q.key=r.key WHERE r.bucket='[\"parts\"]'"
             )
             .all()
-            .map(p => [p.identity.slice(3), p.category])
+            .map((p     ) => [p.identity.slice(3), p.category])
         );
         return {
-          groups: groups.map(g => ({
+          groups: groups.map((g     ) => ({
             ...g,
             available:
               g.quantity -
-              [...used].filter(([id]) => categories.get(id) === g.category).reduce((n, [id, q]) => n + q, 0)
+              [...used].filter(([id]) => categories.get(id) === g.category).reduce((n, [, q]) => n + q, 0)
           })),
           assemblies: r.db
             .prepare(
@@ -192,11 +221,11 @@ function view(store, request = {}) {
                 'GROUP BY q.maker ORDER BY q.maker'
             )
             .all()
-            .map(x => x.maker)
+            .map((x     ) => x.maker)
         };
       });
       // Copies: the page data is handed on and must not share the remembered objects.
-      info.groups = overview.groups.map(g => ({ ...g }));
+      info.groups = overview.groups.map((g     ) => ({ ...g }));
       info.assemblies = overview.assemblies;
       info.partMakers = [...overview.makers];
       info.partTypes = [
@@ -206,7 +235,7 @@ function view(store, request = {}) {
               "SELECT DISTINCT json_extract(aux,'$.partType') type FROM query_records WHERE bucket='[\"parts\"]' AND (?='' OR json_extract(aux,'$.category')=?) ORDER BY type"
             )
             .all(request.partCategory || '', request.partCategory || '')
-            .map(x => x.type)
+            .map((x     ) => x.type)
             .filter(Boolean)
         )
       ];
@@ -221,8 +250,8 @@ function view(store, request = {}) {
           limit: 50
         });
         data.parts = result.rows;
-        info.partIds = result.rows.map(p => p.id);
-        info.available = Object.fromEntries(data.parts.map(p => [p.id, p.quantity - (used.get(p.id) || 0)]));
+        info.partIds = result.rows.map((p     ) => p.id);
+        info.available = Object.fromEntries(data.parts.map((p     ) => [p.id, p.quantity - (used.get(p.id) || 0)]));
         info.list = { total: result.total, nextOffset: result.nextOffset, offset: request.offset || 0, limit: 50 };
       }
     } else if (request.page === 'Review') {
@@ -240,8 +269,8 @@ function view(store, request = {}) {
         for (const row of info.resultInbox?.rows || []) row.cars.slice(0, 5).forEach(addCar);
       } else if (tab === 'Club changes') {
         const all = db.club?.proposals || [],
-          pending = all.filter(p => (request.reviewHistory ? p.status !== 'pending' : p.status === 'pending'));
-        info.reviewedCount = all.filter(p => p.status !== 'pending').length;
+          pending = all.filter((p     ) => (request.reviewHistory ? p.status !== 'pending' : p.status === 'pending'));
+        info.reviewedCount = all.filter((p     ) => p.status !== 'pending').length;
         total = pending.length;
         data.club.proposals = cloneJSON(pending.slice(offset, offset + limit));
         info.proposalContexts = {};
@@ -252,11 +281,11 @@ function view(store, request = {}) {
         }
       } else if (tab === 'Incoming cars') {
         const pending = db.submissions
-          .filter(s => s.status === 'pending')
-          .flatMap(s => s.package.cars.filter(c => !s.outcomes[c.id]).map(c => ({ s, c })));
+          .filter((s     ) => s.status === 'pending')
+          .flatMap((s     ) => s.package.cars.filter((c     ) => !s.outcomes[c.id]).map((c     ) => ({ s, c })));
         total = pending.length;
         for (const { s, c } of pending.slice(offset, offset + limit)) {
-          let sub = data.submissions.find(x => x.id === s.id);
+          let sub = data.submissions.find((x     ) => x.id === s.id);
           if (!sub) {
             sub = {
               ...Object.fromEntries(
@@ -275,10 +304,10 @@ function view(store, request = {}) {
         for (const c of data.cars) {
           const installed = r
             .list('installations', { carId: c.id, removed: false, hasField: true, limit: 200 })
-            .rows.filter(i => !i.removed);
+            .rows.filter((i     ) => !i.removed);
           data.installations.push(...installed);
           for (const i of installed)
-            if (!data.parts.some(p => p.id === i.partId)) {
+            if (!data.parts.some((p     ) => p.id === i.partId)) {
               const p = r.one('parts', i.partId);
               if (p) data.parts.push(p);
             }
@@ -287,16 +316,21 @@ function view(store, request = {}) {
         const result = r.list('jobs', { status: 'active', offset, limit });
         total = result.total;
         data.jobs = result.rows;
-        data.jobs.forEach(j => addCar(j.carId));
-        data.planning.jobs = cloneJSON(db.planning.jobs.filter(p => data.jobs.some(j => j.id === p.jobId)));
+        data.jobs.forEach((j     ) => addCar(j.carId));
+        data.planning.jobs = cloneJSON(db.planning.jobs.filter((p     ) => data.jobs.some((j     ) => j.id === p.jobId)));
       } else if (tab === 'Maintenance') {
         const reminders = r.reminders();
         total = reminders.length;
         data.events = reminders
           .slice(offset, offset + limit)
-          .map(x => require('./lap-reminders.cjs').decorate(r.record(x.key), x));
-        data.events.forEach(e => addCar(e.carId));
-        data.jobs = db.jobs.filter(j => j.status === 'active' && data.cars.some(c => c.id === j.carId)).map(cloneJSON);
+          .map((x     ) =>
+            require('./lap-reminders.cjs').decorate(
+              r.record(x.key),
+              x
+            )
+          );
+        data.events.forEach((e     ) => addCar(e.carId));
+        data.jobs = db.jobs.filter((j     ) => j.status === 'active' && data.cars.some((c     ) => c.id === j.carId)).map(cloneJSON);
       } else throw queries.fault('INVALID_QUERY', 'Unknown review section.');
       info.list = { offset, limit, total, nextOffset: offset + limit < total ? offset + limit : null };
     } else if (request.page === 'Cars' && !request.carId) {
@@ -306,8 +340,7 @@ function view(store, request = {}) {
         usage: request.usage || [],
         matchAll: !!request.matchAll,
         archived: !!request.archived,
-        sort: request.sort || 'name',
-        direction: request.sortDirection,
+        ...carSort(db, request),
         offset: request.offset || 0,
         limit: 48
       });
@@ -323,16 +356,21 @@ function view(store, request = {}) {
           `SELECT DISTINCT u.value FROM query_records q,json_each(q.usage) u WHERE q.bucket=? AND (EXISTS (SELECT 1 FROM record_fields f WHERE f.record=q.key AND f.path='["collectionStatus"]' AND f.json='"wishlist"'))=? ORDER BY u.value`
         )
         .all('["cars"]', request.collectionStatus === 'wishlist' ? 1 : 0)
-        .map(x => x.value);
+        .map((x     ) => x.value);
     } else if (request.page === 'Cars') {
       addCar(request.carId);
       if (!data.cars.length) throw queries.fault('CAR_NOT_FOUND', 'This car no longer exists.');
       info.wishlistPurchasePending = !!db.club?.proposals.some(
-        p => p.action === 'car.purchase' && p.status === 'pending' && p.payload.id === request.carId
+        (p     ) => p.action === 'car.purchase' && p.status === 'pending' && p.payload.id === request.carId
       );
       const section = request.section || 'Overview';
+      // Counts for the side menu on every section; Timing and service figures for the overview cards.
+      info.carFigures = require('./car-figures.cjs').figures(
+        r,
+        request.carId
+      );
       if (section === 'Overview') {
-        const c = data.cars.find(c => c.id === request.carId);
+        const c = data.cars.find((c     ) => c.id === request.carId);
         info.rebuildLinks = {};
         for (const kind of ['from', 'to']) {
           const edge = c?.rebuild?.[kind];
@@ -350,15 +388,23 @@ function view(store, request = {}) {
         info.maintenance = r.list('events', { carId: request.carId, types: ['maintenance'], limit: 2 }).rows;
       }
       if (section === 'Performance') {
-        info.originalHistoryCount = require('./shared-library-originals.cjs').count(r, request.carId);
+        info.originalHistoryCount =
+          require('./shared-library-originals.cjs').count(
+            r,
+            request.carId
+          );
         const timing = request.historyView
           ? { records: [], lanes: [], background: true }
-          : require('./query-timing.cjs').page(r, request.carId, request.sessionOffset || 0);
+          : require('./query-timing.cjs').page(
+              r,
+              request.carId,
+              request.sessionOffset || 0
+            );
         info.timing = timing;
         data.timing.sessions = timing.records;
         const tests = r.list('tests', { carId: request.carId, offset: request.offset || 0, limit: 20 });
         data.tests = tests.rows;
-        data.setups = [...new Set(data.tests.map(t => t.setupId).filter(Boolean))]
+        data.setups = [...new Set     (data.tests.map((t     ) => t.setupId).filter(Boolean))]
           .map(id => r.one('setups', id))
           .filter(Boolean);
         info.history = { offset: request.offset || 0, limit: 20, total: tests.total, nextOffset: tests.nextOffset };
@@ -368,7 +414,7 @@ function view(store, request = {}) {
             timing: { sessions: [] },
             tests: require('./page-query.cjs')
               .relatedIds(r, 'tests', request.carId)
-              .map(id => r.one('tests', id))
+              .map((id     ) => r.one('tests', id))
           },
           request.carId
         );
@@ -399,7 +445,7 @@ function view(store, request = {}) {
       }
       if (section === 'Photos & documents') {
         const result = r.list('documents', { carId: request.carId, limit: 50, offset: request.offset || 0 });
-        data.documents = result.rows.map(d =>
+        data.documents = result.rows.map((d     ) =>
           Object.fromEntries(
             Object.keys(d)
               .filter(k => k !== 'data')
@@ -410,7 +456,12 @@ function view(store, request = {}) {
       }
     }
     if (
-      !(request.editor && require('./editor-query.cjs').focused(request.editor.action)) &&
+      !(
+        request.editor &&
+        require('./editor-query.cjs').focused(
+          request.editor.action
+        )
+      ) &&
       request.page === 'Parts' &&
       request.partsTab === 'Stock' &&
       request.stockScope !== 'shopping' &&
@@ -431,11 +482,11 @@ function view(store, request = {}) {
         total: result.total,
         nextOffset: result.nextOffset
       };
-      data.installations.forEach(i => addCar(i.carId));
+      data.installations.forEach((i     ) => addCar(i.carId));
       data.assemblies = db.assemblies
-        .filter(a => !a.dismantled && a.components.some(c => c.partId === request.partId))
-        .map(a => r.one('assemblies', a.id));
-      data.planning.shopping = cloneJSON(db.planning.shopping.filter(s => s.partId === request.partId));
+        .filter((a     ) => !a.dismantled && a.components.some((c     ) => c.partId === request.partId))
+        .map((a     ) => r.one('assemblies', a.id));
+      data.planning.shopping = cloneJSON(db.planning.shopping.filter((s     ) => s.partId === request.partId));
     }
     require('./view-context.cjs').editor(db, data, r, request);
     const eq = require('./editor-query.cjs');
@@ -443,15 +494,17 @@ function view(store, request = {}) {
       r,
       'jobs',
       'jobId',
-      data.jobs.map(j => j.id)
+      data.jobs.map((j     ) => j.id)
     );
     data.planning.focus = eq.relatedPlanning(
       r,
       'focus',
       'carId',
-      data.cars.map(c => c.id)
+      data.cars.map((c     ) => c.id)
     );
     return data;
   }).value;
 }
-module.exports = { view, shell };
+const api = { view, shell };
+module.exports = api;
+                                      

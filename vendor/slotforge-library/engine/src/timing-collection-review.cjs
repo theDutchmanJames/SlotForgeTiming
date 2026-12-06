@@ -3,7 +3,7 @@
 // Lists contain metadata only; photos and lap evidence are read on inspection.
 const Q = require('./sqlite-query.cjs'),
   H = require('./history-imports.cjs');
-const fault = (code, message) => {
+const fault = (code     , message     ) => {
   throw Q.fault(code, message);
 };
 const pending = `
@@ -35,7 +35,7 @@ const pending = `
  JOIN record_fields received ON received.record=r.key AND received.path='["receivedAt"]'
  JOIN record_fields status ON status.record=r.key AND status.path='["status"]' AND status.json='"pending"'
  WHERE r.bucket='["timing","imports"]'`;
-function inbox(r, expanded = false) {
+function inbox(r     , expanded = false) {
   const total = r.db.prepare('SELECT count(*) n FROM (' + pending + ')').get().n;
   return {
     total,
@@ -47,19 +47,19 @@ function inbox(r, expanded = false) {
           rows: r.db
             .prepare('SELECT * FROM (' + pending + ') ORDER BY sourceId,kind,receivedAt,id LIMIT 1000')
             .all()
-            .map(({ record, ...row }) => ({ ...row, recoveryChanged: !!row.recoveryId && row.recoveryId !== r.epoch }))
+            .map(({ record, ...row }     ) => ({ ...row, recoveryChanged: !!row.recoveryId && row.recoveryId !== r.epoch }))
         }
       : {})
   };
 }
-function guard(r, input) {
+function guard(r     , input     ) {
   if (input.databaseId !== r.id) fault('DATABASE_MISMATCH', 'Open the original library to review this collection.');
   if (input.recoveryId !== r.epoch)
     fault('RECOVERY_CHANGED', 'The library was restored. Reconcile this import with Timing before continuing.');
 }
-function decide(store, input) {
+function decide(store     , input     ) {
   if (input?.action === 'inspect')
-    return Q.read(store, null, r => {
+    return Q.read(store, null, (r     ) => {
       guard(r, input);
       const row = r.one('submissions', input.id);
       if (
@@ -68,8 +68,8 @@ function decide(store, input) {
         row.localTransfer.hash !== input.requestHash
       )
         fault('REVISION_CONFLICT', 'The selected transfer changed.');
-      const car = row.package.cars.find(c => c.id === input.carId),
-        item = row.localTransfer.items.find(i => i.itemId === input.itemId && i.paddockCarId === input.carId);
+      const car = row.package.cars.find((c     ) => c.id === input.carId),
+        item = row.localTransfer.items.find((i     ) => i.itemId === input.itemId && i.paddockCarId === input.carId);
       if (!car || !item) fault('OPERATION_NOT_FOUND', 'Unknown transfer item.');
       return {
         action: item.action,
@@ -89,7 +89,7 @@ function decide(store, input) {
     input.note.length > 2000
   )
     fault('INVALID_QUERY', 'Choose 1–25 displayed items and a review decision.');
-  const keys = new Set();
+  const keys = new Set     ();
   for (const item of input.items) {
     if (
       !item ||
@@ -104,11 +104,11 @@ function decide(store, input) {
     if (keys.has(key)) fault('INVALID_QUERY', 'Duplicate collection review item.');
     keys.add(key);
   }
-  Q.read(store, null, r => guard(r, input));
+  Q.read(store, null, (r     ) => guard(r, input));
   const results = [];
   for (const item of input.items) {
     try {
-      const row = Q.read(store, null, r => {
+      const row = Q.read(store, null, (r     ) => {
         guard(r, input);
         const row = item.kind === 'car' ? r.one('submissions', item.id) : r.record(H.recordKey(item.id));
         if (!row) fault('OPERATION_NOT_FOUND', 'The import no longer exists.');
@@ -129,7 +129,7 @@ function decide(store, input) {
           note: input.note
         });
       else {
-        const transfer = row.localTransfer.items.find(v => v.itemId === item.itemId && v.paddockCarId === item.carId);
+        const transfer = row.localTransfer.items.find((v     ) => v.itemId === item.itemId && v.paddockCarId === item.carId);
         if (!transfer) fault('REVISION_CONFLICT', 'The selected car does not belong to this transfer.');
         const decision = input.action === 'approve' ? 'accept' : 'reject',
           outcome = row.outcomes[item.carId];
@@ -152,14 +152,16 @@ function decide(store, input) {
       results.push({ id: item.id, carId: item.carId, status: input.action === 'approve' ? 'approved' : 'rejected' });
     } catch (e) {
       // Unknown commit outcomes must refresh the worker owner before any retry.
-      if (e.code === 'WRITE_UNCERTAIN' || (!e.code && !e.apiCode)) {
-        e.code = 'WRITE_UNCERTAIN';
+      if ((e       ).code === 'WRITE_UNCERTAIN' || (!(e       ).code && !(e       ).apiCode)) {
+        (e       ).code = 'WRITE_UNCERTAIN';
         throw e;
       }
-      results.push({ id: item.id, carId: item.carId, status: 'error', code: e.apiCode || e.code, message: e.message });
+      results.push({ id: item.id, carId: item.carId, status: 'error', code: (e       ).apiCode || (e       ).code, message: (e       ).message });
       break;
     }
   }
   return { results };
 }
-module.exports = { inbox, decide };
+const api = { inbox, decide };
+module.exports = api;
+                                                   

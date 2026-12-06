@@ -1,7 +1,21 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 class ThumbnailCache {
-  constructor(send, load, { limit = 16 * 1024 * 1024, timeout = 15000 } = {}) {
+                                      
+                                              
+                        
+                          
+                                  
+                                    
+                                   
+                       
+                        
+                             
+  constructor(
+    send                       ,
+    load                               ,
+    { limit = 16 * 1024 * 1024, timeout = 15000 } = {}
+  ) {
     this.send = send;
     this.load = load;
     this.limit = limit;
@@ -13,7 +27,7 @@ class ThumbnailCache {
     this.bytes = 0;
     this.generation = 0;
   }
-  get(key, url) {
+  get(key        , url        ) {
     if (this.cache.has(key)) {
       const v = this.cache.get(key);
       this.cache.delete(key);
@@ -44,7 +58,7 @@ class ThumbnailCache {
         .catch(() => this.finish(job, null));
     }
   }
-  receive(id, result) {
+  receive(id        , result     ) {
     const job = this.active.get(id);
     if (!job) return;
     const valid =
@@ -55,15 +69,15 @@ class ThumbnailCache {
       result.bytes.length <= 4 * 1024 * 1024;
     this.finish(job, valid ? { mime: result.mime, bytes: Buffer.from(result.bytes) } : null);
   }
-  finish(job, value) {
+  finish(job     , value     ) {
     if (!this.active.delete(job.id)) return;
     clearTimeout(job.timer);
     this.pending.delete(job.key);
     if (value && job.generation === this.generation && value.bytes.length <= this.limit) {
       while (this.bytes + value.bytes.length > this.limit && this.cache.size) {
         const key = this.cache.keys().next().value;
-        this.bytes -= this.cache.get(key).bytes.length;
-        this.cache.delete(key);
+        this.bytes -= this.cache.get(key ).bytes.length;
+        this.cache.delete(key );
       }
       this.cache.set(job.key, value);
       this.bytes += value.bytes.length;
@@ -84,4 +98,6 @@ class ThumbnailCache {
     this.bytes = 0;
   }
 }
-module.exports = { ThumbnailCache };
+const api = { ThumbnailCache };
+module.exports = api;
+                                           

@@ -14,10 +14,10 @@ const TYPES = {
   '.webp': 'image/webp'
 };
 const MAX = 20 * 1024 * 1024;
-function check(ok, message) {
+function check(ok     , message     ) {
   if (!ok) throw Error(message);
 }
-function validateDocument(doc, metadataOnly = false) {
+function validateDocument(doc     , metadataOnly = false) {
   check(
     doc &&
       typeof doc.name === 'string' &&
@@ -27,7 +27,7 @@ function validateDocument(doc, metadataOnly = false) {
     'Invalid document filename.'
   );
   const ext = path.extname(doc.name).toLowerCase();
-  check(TYPES[ext] && doc.mime === TYPES[ext], 'Choose PDF, text, CSV, DOCX, XLSX, ODT, ODS or an image.');
+  check((TYPES       )[ext] && doc.mime === (TYPES       )[ext], 'Choose PDF, text, CSV, DOCX, XLSX, ODT, ODS or an image.');
   check(
     Number.isSafeInteger(doc.size) && doc.size > 0 && doc.size <= MAX,
     'Documents must be between 1 byte and 20 MB.'
@@ -76,13 +76,15 @@ function validateDocument(doc, metadataOnly = false) {
     );
   return bytes;
 }
-function readDocument(file) {
+function readDocument(file     ) {
   const size = fs.statSync(file).size;
   check(size > 0 && size <= MAX, 'Choose a document smaller than 20 MB.');
   const name = path.basename(file),
-    mime = TYPES[path.extname(name).toLowerCase()],
+    mime = (TYPES       )[path.extname(name).toLowerCase()],
     doc = { name, mime, size, data: fs.readFileSync(file).toString('base64') };
   validateDocument(doc);
   return doc;
 }
-module.exports = { TYPES, MAX, validateDocument, readDocument };
+const api = { TYPES, MAX, validateDocument, readDocument };
+module.exports = api;
+                                      

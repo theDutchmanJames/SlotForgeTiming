@@ -1,9 +1,9 @@
 'use strict';
 const T = require('./timing-integration.cjs'),
-  fail = (code, message, status = 400) => {
+  fail = (code     , message     , status = 400) => {
     throw T.fault(code, message, status);
   };
-async function handle(network, req, url, guard) {
+async function handle(network     , req     , url     , guard     ) {
   const match = url.pathname.match(
     /^\/v1\/shared-history\/imports(?:\/([a-zA-Z0-9_-]{1,100})\/([a-zA-Z0-9_-]{1,100})(\/cancel)?)?$/
   );
@@ -18,7 +18,7 @@ async function handle(network, req, url, guard) {
           ? 'cancel'
           : null;
   if (!action) fail('METHOD_NOT_ALLOWED', 'Unsupported historical import method.', 405);
-  const task = { kind: 'history-import', action, installationId, operationId };
+  const task                      = { kind: 'history-import', action, installationId, operationId };
   if (action === 'lookup') {
     if (
       [...url.searchParams.keys()].join() !== 'recoveryId' ||
@@ -53,4 +53,6 @@ async function handle(network, req, url, guard) {
     } catch {}
   return value;
 }
-module.exports = { handle };
+const api = { handle };
+module.exports = api;
+                                              

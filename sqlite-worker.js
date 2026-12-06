@@ -1,12 +1,12 @@
 'use strict';
 const { parentPort } = require('node:worker_threads');
-const { migrateCopy, openCopy } = require('./sqlite-migration');
-const { WorkingStore, forkCopy } = require('./sqlite-working');
-let store = null,
+const { migrateCopy, openCopy } = /** @type {any} */ (require('./sqlite-migration'));
+const { WorkingStore, forkCopy } = /** @type {any} */ (require('./sqlite-working'));
+let store = /** @type {any} */ (null),
   closed = false;
 const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
-parentPort.on('message', ({ id, operation, args }) => {
-  parentPort.postMessage({ id, started: true }); // (2.4.0 review) the client times a request from here, not while it waits its turn
+/** @type {any} */ (parentPort).on('message', (/** @type {any} */ { id, operation, args }) => {
+  /** @type {any} */ (parentPort).postMessage({ id, started: true }); // (2.4.0 review) the client times a request from here, not while it waits its turn
   try {
     if (closed) throw Error('SQLite worker is closed.');
     let value;
@@ -17,10 +17,12 @@ parentPort.on('message', ({ id, operation, args }) => {
       value = true;
     } else if (operation === 'migrate') {
       if (store) throw Error('Close the open database before migrating.');
-      value = migrateCopy(args[0], progress => parentPort.postMessage({ id, progress }));
+      value = migrateCopy(args[0], (/** @type {any} */ progress) => /** @type {any} */ (parentPort).postMessage({ id, progress }));
     } else if (['inspectImport', 'restoreSnapshot', 'restoreLegacy'].includes(operation)) {
       const bulk = require('./sqlite-bulk');
-      value = bulk[{ inspectImport: 'inspect', restoreSnapshot: 'restore', restoreLegacy: 'restoreLegacy' }[operation]](...args);
+      value = /** @type {any} */ (bulk)[
+        /** @type {any} */ ({ inspectImport: 'inspect', restoreSnapshot: 'restore', restoreLegacy: 'restoreLegacy' })[operation]
+      ](...args);
     } else if (operation === 'open') {
       if (store) throw Error('A database is already open.');
       store = openCopy(args[0]);
@@ -84,11 +86,12 @@ parentPort.on('message', ({ id, operation, args }) => {
     // (2.4.0, speed) a request that finishes later (a backup being checked in a helper thread): the worker answers others meanwhile
     if (value && typeof value.then === 'function')
       return value.then(
-        v => parentPort.postMessage({ id, value: v }),
-        error => parentPort.postMessage({ id, error: { message: error.message, code: error.code } })
+        (/** @type {any} */ v) => /** @type {any} */ (parentPort).postMessage({ id, value: v }),
+        (/** @type {any} */ error) =>
+          /** @type {any} */ (parentPort).postMessage({ id, error: { message: error.message, code: error.code } })
       );
-    parentPort.postMessage({ id, value });
-  } catch (error) {
-    parentPort.postMessage({ id, error: { message: error.message, code: error.code } });
+    /** @type {any} */ (parentPort).postMessage({ id, value });
+  } catch (/** @type {any} */ error) {
+    /** @type {any} */ (parentPort).postMessage({ id, error: { message: error.message, code: error.code } });
   }
 });

@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: node tools/ci/desktop-artifacts.cjs validate
+      - run: node tools/ci/desktop-artifacts.cts validate
       - run: npm ci
       - run: npm test
       - name: Configure Intel-only packaging of the exact release source
@@ -49,7 +49,7 @@ jobs:
           fs.writeFileSync('.tmp-test/mac-intel.json',JSON.stringify({...build,mac}));
           NODE
       - name: Build Intel DMG and ZIP
-        run: node_modules/.bin/electron-builder --mac --x64 --config .tmp-test/mac-intel.json --publish never
+        run: node tools/build.cts && node_modules/.bin/electron-builder --mac --x64 --config .tmp-test/mac-intel.json --publish never
       - name: Check architecture and signature
         run: |
           test "$(lipo -archs 'dist/mac/SlotForge Timing.app/Contents/MacOS/SlotForge Timing')" = x86_64
@@ -57,10 +57,10 @@ jobs:
       - name: Smoke test packaged Intel application
         run: |
           node <<'NODE'
-          const fs=require('fs'),file='tools/qa/desktop-package.cjs';
+          const fs=require('fs'),file='tools/qa/desktop-package.cts';
           fs.writeFileSync(file,fs.readFileSync(file,'utf8').replace('mac-universal/SlotForge Timing.app','mac/SlotForge Timing.app'));
           NODE
-          node_modules/.bin/electron tools/qa/desktop-package.cjs
+          node_modules/.bin/electron tools/qa/desktop-package.cts
       - name: Collect exact-tag packages and checksums
         run: |
           node <<'NODE'

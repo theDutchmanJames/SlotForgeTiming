@@ -2,7 +2,7 @@
 const S = require('./car-merge-storage.cjs');
 // Compiled availability plus collection-authority checks. Preferences, IPC
 // arguments and environment flags cannot bypass a disabled build or replica.
-function dispatch(input, store, selectionGuard = () => {}) {
+function dispatch(input     , store     , selectionGuard = () => {}) {
   if (input?.action === 'status') return { enabled: S.enabled() && !store?.data.club?.replica };
   if (!S.enabled()) return S.execute();
   if (!store?.file) throw Error('Open a saved collection before reviewing merges.');
@@ -15,13 +15,15 @@ function dispatch(input, store, selectionGuard = () => {}) {
   guard();
   return require('./domain-tasks.cjs').run(store, { kind: 'car-merge', input }, guard);
 }
-function qualification(directory) {
+function qualification(directory     ) {
   S.openQualification(directory);
   const { Worker } = require('node:worker_threads'),
     { Writer } = require('./sqlite-writer.cjs');
-  const writer = new Writer(() => new Worker(require('node:path').join(__dirname, 'car-merge-review-worker.cjs')));
+  const writer = new Writer(
+    () => new Worker(require('./worker-file.cjs').workerFile(__dirname, 'car-merge-review-worker.cjs'))
+  );
   return {
-    request: q => writer.write(directory, q, null),
+    request: (q     ) => writer.write(directory, q, null),
     close: async () => {
       if (writer.active || writer.queue.length) throw Error('Wait for merge operations before closing.');
       if (writer.worker) {
@@ -32,4 +34,6 @@ function qualification(directory) {
     }
   };
 }
-module.exports = { dispatch, qualification };
+const api = { dispatch, qualification };
+module.exports = api;
+                                                  

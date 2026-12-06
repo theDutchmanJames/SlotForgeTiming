@@ -5,21 +5,20 @@ const GROUP = '239.255.47.77',
   PORT = 47778;
 const interfaces = () => [
   ...new Set(
-    Object.values(os.networkInterfaces())
-      .flat()
+    (Object.values(os.networkInterfaces()).flat()                                            )
       .filter(i => i.family === 'IPv4')
       .map(i => i.address)
   )
 ];
-function privateIP(ip) {
+function privateIP(ip     ) {
   const a = ip.split('.').map(Number);
   return (
     a.length === 4 &&
-    a.every(n => Number.isInteger(n) && n >= 0 && n <= 255) &&
+    a.every((n     ) => Number.isInteger(n) && n >= 0 && n <= 255) &&
     (a[0] === 10 || a[0] === 127 || (a[0] === 192 && a[1] === 168) || (a[0] === 172 && a[1] >= 16 && a[1] <= 31))
   );
 }
-function decode(bytes) {
+function decode(bytes     ) {
   if (bytes.length > 2048) return null;
   try {
     return JSON.parse(bytes.toString());
@@ -27,7 +26,7 @@ function decode(bytes) {
     return null;
   }
 }
-function advertisement(bytes, peer, nonce) {
+function advertisement(bytes     , peer     , nonce     ) {
   const p = decode(bytes);
   if (
     !p ||
@@ -47,7 +46,7 @@ function advertisement(bytes, peer, nonce) {
     return null;
   return { id: p.id, name: p.name, address: peer.address + ':' + p.port };
 }
-async function advertise(info) {
+async function advertise(info     ) {
   const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   try {
     await new Promise((resolve, reject) => {
@@ -66,7 +65,7 @@ async function advertise(info) {
     socket.setMulticastTTL(1);
     socket.on('error', () => {});
     const limits = new Map();
-    socket.on('message', (bytes, peer) => {
+    socket.on('message', (bytes     , peer     ) => {
       const p = decode(bytes);
       if (
         !p ||
@@ -107,11 +106,11 @@ async function advertise(info) {
     throw e;
   }
 }
-async function scan({ duration = 1800, signal } = {}) {
+async function scan({ duration = 1800, signal }                                              = {}) {
   const socket = dgram.createSocket('udp4'),
     nonce = crypto.randomBytes(16).toString('hex'),
     found = new Map();
-  let timer, abort;
+  let timer     , abort     ;
   try {
     return await new Promise((resolve, reject) => {
       const finish = () => resolve([...found.values()].sort((a, b) => a.name.localeCompare(b.name)));
@@ -119,7 +118,7 @@ async function scan({ duration = 1800, signal } = {}) {
       if (signal?.aborted) return finish();
       signal?.addEventListener('abort', abort, { once: true });
       socket.on('error', reject);
-      socket.on('message', (bytes, peer) => {
+      socket.on('message', (bytes     , peer     ) => {
         const item = advertisement(bytes, peer, nonce);
         if (item && found.size < 100) found.set(item.id + '@' + item.address, item);
       });
@@ -131,7 +130,7 @@ async function scan({ duration = 1800, signal } = {}) {
             if (signal?.aborted) break;
             try {
               socket.setMulticastInterface(ip);
-              await new Promise(resolve => socket.send(bytes, PORT, GROUP, () => resolve()));
+              await new Promise      (resolve => socket.send(bytes, PORT, GROUP, () => resolve()));
             } catch {}
           }
           timer = setTimeout(finish, duration);
@@ -148,4 +147,6 @@ async function scan({ duration = 1800, signal } = {}) {
     } catch {}
   }
 }
-module.exports = { advertise, scan, advertisement, privateIP };
+const api = { advertise, scan, advertisement, privateIP };
+module.exports = api;
+                                   

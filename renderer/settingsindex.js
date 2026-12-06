@@ -279,7 +279,7 @@
     { t: 'Open Pages & Tools', k: 'a', s: 'plugins' },
     { t: 'Open Race Setups', k: 'a', s: 'plugins' }
   ];
-  const PAGE = {
+  const PAGE = /** @type {Record<string, string>} */ ({
     overview: 'Overview',
     display: 'Display and units',
     theme: 'App Theme',
@@ -294,8 +294,8 @@
     plugins: 'Plugins',
     performance: 'Performance',
     updates: 'Updates and help'
-  };
-  const SUB = {
+  });
+  const SUB = /** @type {Record<string, string>} */ ({
     race: 'Race Sharing',
     paddock: 'Paddock',
     dealership: 'Paddock',
@@ -305,8 +305,8 @@
     parallel: 'Parallel Port',
     ds: 'DS Electronics',
     plugin: 'Plugin interface'
-  };
-  const norm = t =>
+  });
+  const norm = (/** @type {any} */ t) =>
     String(t || '')
       .toLowerCase()
       .normalize('NFD')
@@ -314,17 +314,17 @@
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
   // where an entry is, in words: "Timing Hardware › DS Electronics"
-  const where = e =>
+  const where = (/** @type {any} */ e) =>
     [PAGE[e.s], SUB[e.hw] || SUB[e.ct]]
       .filter(Boolean)
       .filter((v, i, a) => a.indexOf(v) === i)
       .join(' › ');
   const WORDS = ENTRIES.map(e => norm(e.t + ' ' + where(e)).split(' ')); // (the page counts too: "ds pause")
   // every typed word must start a word of the entry; pages first, then sections and settings, then buttons; shorter first
-  function search(q, max = 12) {
+  function search(/** @type {string} */ q, max = 12) {
     const words = norm(q).split(' ').filter(Boolean);
     if (!words.length) return [];
-    const rank = { page: 0, s: 1, a: 2 };
+    const rank = /** @type {Record<string, number>} */ ({ page: 0, s: 1, a: 2 });
     return ENTRIES.map((e, i) => ({ e, i }))
       .filter(({ i }) => words.every(w => WORDS[i].some(x => x.startsWith(w))))
       .sort((a, b) => rank[a.e.k] - rank[b.e.k] || a.e.t.length - b.e.t.length || a.i - b.i)

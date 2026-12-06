@@ -19,8 +19,8 @@ const groups = {
   documents: ['guide-edit', 'guide-remove', 'remove-document'],
   assemblies: ['assembly-photo', 'install-assembly', 'remove-assembly', 'replace-assembly', 'dismantle-assembly']
 };
-const bucket = action => Object.keys(groups).find(k => groups[k].includes(action));
-const focused = action =>
+const bucket = (action     ) => Object.keys(groups).find(k => (groups       )[k].includes(action));
+const focused = (action     ) =>
   [
     'factory-specs',
     'add-part',
@@ -49,7 +49,11 @@ const focused = action =>
     'guide-edit',
     'guide-remove'
   ].includes(action);
-function suggestions(r, section) {
+// Remembered per revision (see revision-memory.cjs): opening Add part again does not rescan the catalogue.
+function suggestions(r     , section     ) {
+  return require('./revision-memory.cjs').remember(r, 'suggestions:' + section, () => scanSuggestions(r, section));
+}
+function scanSuggestions(r     , section     ) {
   const fields =
     section === 'parts'
       ? ['name', 'maker', 'location', 'material', 'partType', 'category']
@@ -59,7 +63,7 @@ function suggestions(r, section) {
       `SELECT f.path,f.json FROM record_fields f JOIN records r ON r.key=f.record WHERE r.bucket=? AND f.path IN (SELECT value FROM json_each(?)) GROUP BY f.path,f.json ORDER BY f.path,f.json`
     )
     .all(JSON.stringify([section]), JSON.stringify(fields.map(k => JSON.stringify([k]))));
-  const result = Object.fromEntries(fields.map(k => [k, []]));
+  const result = Object.fromEntries(fields.map(k => [k, []            ]));
   for (const row of rows) {
     const value = JSON.parse(row.json);
     if (typeof value === 'string' && value) result[JSON.parse(row.path)[0]].push(value);
@@ -73,24 +77,24 @@ function suggestions(r, section) {
       .all();
   return result;
 }
-function relatedPlanning(r, section, field, ids) {
+function relatedPlanning(r     , section     , field     , ids     ) {
   if (!ids.length) return [];
   return r.db
     .prepare(
       `SELECT r.key FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? AND f.path=? AND json_extract(f.json,'$') IN (SELECT value FROM json_each(?)) ORDER BY CAST(substr(r.identity,7) AS INTEGER)`
     )
     .all(JSON.stringify(['planning', section]), JSON.stringify([field]), JSON.stringify(ids))
-    .map(row => r.record(row.key, { assetHandle: true }));
+    .map((row     ) => r.record(row.key, { assetHandle: true }));
 }
-function customChoices(r, definitions) {
-  const ids = definitions.filter(f => f.type === 'choice').map(f => f.id);
+function customChoices(r     , definitions     ) {
+  const ids = definitions.filter((f     ) => f.type === 'choice').map((f     ) => f.id);
   if (!ids.length) return {};
   const rows = r.db
     .prepare(
       `SELECT f.path,f.json FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket='["cars"]' AND f.path IN (SELECT value FROM json_each(?)) GROUP BY f.path,f.json ORDER BY f.path,f.json`
     )
-    .all(JSON.stringify(ids.map(id => JSON.stringify(['custom', id]))));
-  const result = {};
+    .all(JSON.stringify(ids.map((id     ) => JSON.stringify(['custom', id]))));
+  const result                      = {};
   for (const row of rows) {
     const id = JSON.parse(row.path)[1],
       value = JSON.parse(row.json);
@@ -98,4 +102,6 @@ function customChoices(r, definitions) {
   }
   return result;
 }
-module.exports = { bucket, focused, suggestions, relatedPlanning, customChoices };
+const api = { bucket, focused, suggestions, relatedPlanning, customChoices };
+module.exports = api;
+                                        

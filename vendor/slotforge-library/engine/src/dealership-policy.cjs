@@ -12,9 +12,11 @@ const reviewed = new Set([
   'catalogue.picture',
   'part.deleteMany'
 ]);
-function requiresReview(action, payload = {}) {
+function requiresReview(action        , payload                      = {})          {
   return action === 'car.save'
     ? !payload.id && !require('./car-membership.cjs').isWishlist(payload.data)
     : reviewed.has(action);
 }
-module.exports = { requiresReview };
+const api = { requiresReview };
+module.exports = api;
+                                          

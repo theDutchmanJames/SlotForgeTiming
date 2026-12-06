@@ -14,14 +14,14 @@ const APPLICATION = 0x53464250,
   CHUNK = 1024 * 1024,
   MAX_RECORD = 32 * CHUNK,
   MAX_ASSET = 28 * CHUNK;
-const check = (v, m) => {
+const check = (v     , m     ) => {
     if (!v) throw Error(m);
   },
-  hash = v => crypto.createHash('sha256').update(v).digest('hex');
-function guard(options) {
+  hash = (v     ) => crypto.createHash('sha256').update(v).digest('hex');
+function guard(options     ) {
   if (options.cancel?.()) throw Object.assign(Error('Backup operation cancelled.'), { code: 'CANCELLED' });
 }
-function space(folder, required, options = {}) {
+function space(folder     , required     , options                      = {}) {
   const stat = fs.statfsSync(folder),
     available = options.freeBytes ?? stat.bavail * stat.bsize;
   check(
@@ -29,7 +29,7 @@ function space(folder, required, options = {}) {
     'Not enough free disk space for the backup, staging files and recovery copy.'
   );
 }
-function open(file, readOnly = false) {
+function open(file     , readOnly = false) {
   const db = new DatabaseSync(file, { readOnly, timeout: 5000 });
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;');
@@ -39,10 +39,10 @@ function open(file, readOnly = false) {
     throw error;
   }
 }
-function keysOf(manifest) {
-  const keys = new Set();
+function keysOf(manifest     ) {
+  const keys = new Set     ();
   let count = 0;
-  function visit(n, depth = 0) {
+  function visit(n     , depth = 0) {
     check(
       depth < 64 && ++count < 2000000 && n && typeof n === 'object' && !Array.isArray(n),
       'Invalid backup manifest.'
@@ -52,9 +52,9 @@ function keysOf(manifest) {
     if (Object.hasOwn(n, 'record')) {
       check(typeof n.record === 'string' && !keys.has(n.record), 'Duplicate backup record reference.');
       keys.add(n.record);
-    } else if (Array.isArray(n.array)) n.array.forEach(x => visit(x, depth + 1));
+    } else if (Array.isArray(n.array)) n.array.forEach((x     ) => visit(x, depth + 1));
     else if (Array.isArray(n.object)) {
-      const names = new Set();
+      const names = new Set     ();
       for (const pair of n.object) {
         check(
           Array.isArray(pair) &&
@@ -72,11 +72,11 @@ function keysOf(manifest) {
   visit(JSON.parse(manifest));
   return keys;
 }
-function envelope(json) {
+function envelope(json     ) {
   check(Buffer.byteLength(json) <= MAX_RECORD, 'Backup record exceeds 32 MiB.');
   const e = JSON.parse(json);
   check(e && Object.keys(e).sort().join() === 'refs,value' && Array.isArray(e.refs), 'Invalid backup record.');
-  const paths = new Set();
+  const paths = new Set     ();
   for (const ref of e.refs) {
     check(
       ref && /^[a-f0-9]{64}$/.test(ref.hash) && Array.isArray(ref.path) && ref.path.length < 64,
@@ -100,7 +100,7 @@ function envelope(json) {
   }
   return e;
 }
-function assetHash(db, schema, id, size, options) {
+function assetHash(db     , schema     , id     , size     , options     ) {
   check(Number.isSafeInteger(size) && size > 0 && size <= MAX_ASSET, 'Backup attachment exceeds 28 MiB.');
   const digest = crypto.createHash('sha256'),
     get = db.prepare('SELECT substr(value,?,?) bytes FROM ' + schema + 'assets WHERE hash=?');
@@ -112,7 +112,7 @@ function assetHash(db, schema, id, size, options) {
   }
   check(digest.digest('hex') === id, 'Backup attachment checksum mismatch.');
 }
-function header(db, prefix = '') {
+function header(db     , prefix = '') {
   const schema = prefix ? prefix.slice(0, -1) : 'main';
   check(
     db.prepare('PRAGMA ' + schema + '.application_id').get().application_id === APPLICATION &&
@@ -122,7 +122,7 @@ function header(db, prefix = '') {
   const objects = db.prepare('SELECT type,name FROM ' + prefix + "sqlite_master WHERE name NOT LIKE 'sqlite_%'").all();
   check(
     objects.length === 3 &&
-      objects.every(x => x.type === 'table' && ['metadata', 'records', 'assets'].includes(x.name)),
+      objects.every((x     ) => x.type === 'table' && ['metadata', 'records', 'assets'].includes(x.name)),
     'Unexpected backup database schema.'
   );
   for (const [table, columns] of [
@@ -132,9 +132,9 @@ function header(db, prefix = '') {
   ]) {
     const info = db.prepare('PRAGMA ' + schema + '.table_info(' + table + ')').all();
     check(
-      info.map(x => x.name).join() === columns &&
+      info.map((x     ) => x.name).join() === columns &&
         info.every(
-          (x, i) =>
+          (x     , i     ) =>
             x.type === (table === 'assets' && i === 1 ? 'BLOB' : 'TEXT') &&
             x.notnull === 1 &&
             x.pk === (i === 0 ? 1 : 0)
@@ -142,7 +142,7 @@ function header(db, prefix = '') {
         db
           .prepare('PRAGMA ' + schema + '.table_list')
           .all()
-          .some(x => x.name === table && x.strict === 1 && x.ncol === info.length),
+          .some((x     ) => x.name === table && x.strict === 1 && x.ncol === info.length),
       'Invalid backup table.'
     );
   }
@@ -160,7 +160,7 @@ function header(db, prefix = '') {
     db
       .prepare('SELECT name,value FROM ' + prefix + 'metadata')
       .all()
-      .map(x => [x.name, x.value])
+      .map((x     ) => [x.name, x.value])
   );
   check(
     Object.keys(meta).sort().join() === 'assetCount,created,digest,identity,manifest,recordCount',
@@ -187,14 +187,14 @@ function header(db, prefix = '') {
   );
   return meta;
 }
-function verify(file, options = {}) {
+function verify(file     , options                      = {}) {
   guard(options);
   const db = open(file, true);
   try {
     db.exec('BEGIN');
     const meta = header(db),
       keys = keysOf(meta.manifest),
-      assets = new Set(),
+      assets = new Set     (),
       digest = crypto.createHash('sha256');
     digest.update(JSON.stringify([VERSION, meta.created, meta.identity, meta.manifest]));
     let records = 0;
@@ -229,16 +229,44 @@ function verify(file, options = {}) {
     db.close();
   }
 }
-function exportBackup(source, destination, options = {}) {
+// A backup cut off by a crash or power cut leaves its temporary copy (as large as the collection) and
+// journal behind. Each export clears such leftovers in its own folder once they are a day old; younger
+// ones may belong to another computer writing to a shared folder right now.
+const LEFTOVER = /^\.slotforge-backup-[0-9a-f-]{36}\.tmp(-journal)?$/;
+function sweepLeftovers(folder     , now = Date.now()) {
+  let names;
+  try {
+    names = fs.readdirSync(folder);
+  } catch {
+    return 0;
+  }
+  let removed = 0;
+  for (const name of names) {
+    if (!LEFTOVER.test(name)) continue;
+    const file = path.join(folder, name);
+    try {
+      const stat = fs.lstatSync(file);
+      if (stat.isFile() && now - stat.mtimeMs > 24 * 60 * 60 * 1000) {
+        fs.unlinkSync(file);
+        removed++;
+      }
+    } catch {
+      /* Still in use or already gone. */
+    }
+  }
+  return removed;
+}
+function exportBackup(source     , destination     , options                      = {}) {
   check(fs.existsSync(source), 'Save the database before backing it up.');
   check(
     ![source, ...(options.protectedFiles || [])].some(f => sameFile(f, destination)),
     'Choose an export location outside the live database files.'
   );
+  sweepLeftovers(path.dirname(destination));
   space(path.dirname(destination), fs.statSync(source).size * 1.2 + 16 * CHUNK, options);
   guard(options);
   const temp = path.join(path.dirname(destination), '.slotforge-backup-' + crypto.randomUUID() + '.tmp');
-  let db;
+  let db     ;
   try {
     fs.closeSync(fs.openSync(temp, 'wx'));
     db = open(temp);
@@ -246,7 +274,7 @@ function exportBackup(source, destination, options = {}) {
     db.exec(
       `PRAGMA application_id=${APPLICATION};PRAGMA user_version=${VERSION};CREATE TABLE metadata(name TEXT PRIMARY KEY,value TEXT NOT NULL) STRICT;CREATE TABLE records(key TEXT PRIMARY KEY,json TEXT NOT NULL,digest TEXT NOT NULL) STRICT;CREATE TABLE assets(hash TEXT PRIMARY KEY,value BLOB NOT NULL) STRICT;BEGIN;`
     );
-    const state = name => db.prepare('SELECT value FROM original.state WHERE key=?').get(name)?.value;
+    const state = (name     ) => db.prepare('SELECT value FROM original.state WHERE key=?').get(name)?.value;
     check(
       !options.expectedIdentity || state('identity') === options.expectedIdentity,
       'Database changed before backup; try again.'
@@ -259,7 +287,7 @@ function exportBackup(source, destination, options = {}) {
     check(manifest, 'There is no preceding saved revision yet.');
     check(Buffer.byteLength(manifest) <= MAX_RECORD, 'Backup manifest exceeds 32 MiB.');
     const keys = keysOf(manifest),
-      assets = new Set(),
+      assets = new Set     (),
       put = db.prepare('INSERT INTO records VALUES(?,?,?)'),
       // (Timing 2.4.0, speed) prepared once, not for every record: 27 s for the records of a large history
       undoOf = db.prepare('SELECT json FROM original.undo_records WHERE key=?'),
@@ -278,7 +306,7 @@ function exportBackup(source, destination, options = {}) {
         check(row, 'Backup has a missing record.');
         json = F.merge(
           row.json,
-          fieldsOf.all(key).map(f => [f.path, f.json])
+          fieldsOf.all(key).map((f     ) => [f.path, f.json])
         );
       }
       const e = envelope(json);
@@ -295,7 +323,7 @@ function exportBackup(source, destination, options = {}) {
       db.prepare('INSERT INTO assets SELECT hash,value FROM original.assets WHERE hash=?').run(id);
       options.progress?.({ phase: 'Saving photos and documents', done: ++done, total: assets.size });
     }
-    const value = key =>
+    const value = (key     ) =>
         JSON.parse(db.prepare('SELECT json FROM records WHERE key=?').get(JSON.stringify([key])).json).value,
       identity = JSON.stringify([value('id'), value('revision')]),
       created = new Date().toISOString(),
@@ -331,10 +359,10 @@ function exportBackup(source, destination, options = {}) {
     for (const file of [temp, temp + '-journal']) if (fs.existsSync(file)) fs.unlinkSync(file);
   }
 }
-function stageBackup(source, destination, options = {}) {
+function stageBackup(source     , destination     , options                      = {}) {
   check(!fs.existsSync(destination), 'Backup staging file already exists.');
   space(path.dirname(destination), fs.statSync(source).size * 3 + 64 * CHUNK, options);
-  const meta = verify(source, options);
+  const meta                      = verify(source, options);
   guard(options);
   let db;
   try {
@@ -395,7 +423,7 @@ function stageBackup(source, destination, options = {}) {
         split.header
       );
       for (const [p, j] of split.fields) db.prepare('INSERT INTO record_fields VALUES(?,?,?)').run(row.key, p, j);
-      for (const id of new Set(e.refs.map(r => r.hash)))
+      for (const id of new Set     (e.refs.map((r     ) => r.hash)))
         db.prepare('INSERT INTO asset_refs VALUES(?,?)').run(row.key, id);
       options.progress?.({ phase: 'Staging records', done: ++done, total: Number(meta.recordCount) });
     }
@@ -419,7 +447,7 @@ function stageBackup(source, destination, options = {}) {
     guard(options);
     // Validation includes domain references, stock invariants, received result
     // signatures and the existing collection cap, with original bodies lazy.
-    let info = { databaseId: meta.identity[0], revision: meta.identity[1] },
+    let info                      = { databaseId: meta.identity[0], revision: meta.identity[1] },
       kept = null;
     if (options.validate !== false) {
       options.progress?.({ phase: 'Validating collection', done: 0, total: 1 });
@@ -444,4 +472,6 @@ function stageBackup(source, destination, options = {}) {
     throw e;
   }
 }
-module.exports = { exportBackup, stageBackup, verify, space, VERSION, APPLICATION };
+const api = { exportBackup, stageBackup, verify, space, sweepLeftovers, VERSION, APPLICATION };
+module.exports = api;
+                                           

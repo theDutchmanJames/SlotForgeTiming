@@ -6,7 +6,11 @@ const path = require('node:path'),
 // derived from those durable results, so a crash between delivery and notice
 // cannot lose a notice. No lap arrays or complete collection are loaded here.
 class ResultInbox {
-  constructor(profile) {
+                       
+                                                 
+                             
+                                                       
+  constructor(profile        ) {
     this.file = path.join(profile, 'result-review.sqlite');
     this.db = new DatabaseSync(this.file, { timeout: 5000 });
     try {
@@ -19,13 +23,13 @@ class ResultInbox {
     }
     this.generation = 0;
   }
-  attach(reader) {
+  attach(reader     ) {
     if (!reader.resultInboxAttached) {
       reader.db.prepare('ATTACH DATABASE ? AS result_review').run(this.file);
       reader.resultInboxAttached = true;
     }
   }
-  read(reader, offset = null) {
+  read(reader     , offset          = null) {
     try {
       return this.readPage(reader, offset);
     } catch {
@@ -36,7 +40,7 @@ class ResultInbox {
       };
     }
   }
-  readPage(reader, offset = null) {
+  readPage(reader     , offset          = null) {
     const cacheKey = JSON.stringify([reader.token, this.generation]);
     if (offset === null && this.cache?.key === cacheKey) return { total: this.cache.total };
     this.attach(reader);
@@ -52,9 +56,9 @@ class ResultInbox {
    json_array_length(s.json,'$.history') corrections ${from} ORDER BY s.received DESC,s.key LIMIT 20 OFFSET ?`
       )
       .all(reader.id, offset);
-    return { total, rows: rows.map(row => ({ ...row, cars: JSON.parse(row.cars || '[]') })) };
+    return { total, rows: rows.map((row     ) => ({ ...row, cars: JSON.parse(row.cars || '[]') })) };
   }
-  seen(databaseId, p) {
+  seen(databaseId        , p     ) {
     for (const key of ['source', 'session', 'hash'])
       if (typeof p?.[key] !== 'string' || !p[key] || p[key].length > 256)
         throw Error('Invalid result acknowledgement.');
@@ -73,4 +77,6 @@ class ResultInbox {
     this.db.close();
   }
 }
-module.exports = { ResultInbox };
+const api = { ResultInbox };
+module.exports = api;
+                                        

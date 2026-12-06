@@ -1,13 +1,21 @@
 'use strict';
-const path = require('node:path');
 const { Worker } = require('node:worker_threads');
 // A single persistent writer avoids starting a Node runtime for every keystroke.
 // SQLite connections still open/close per commit so shutdown and backups never
 // depend on an idle connection. Pending work keeps the worker alive; idle does not.
 class Writer {
+                         
+                        
+                            
+                      
+                     
+                      
+                        
+                     
+                        
   constructor(
-    createWorker = () => new Worker(path.join(__dirname, 'sqlite-worker.cjs')),
-    { timeoutMs = 120000, maxQueue = 32 } = {}
+    createWorker = () => new Worker(require('./worker-file.cjs').workerFile(__dirname, 'sqlite-worker.cjs')),
+    { timeoutMs = 120000, maxQueue = 32 }                      = {}
   ) {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || !Number.isSafeInteger(maxQueue) || maxQueue < 1)
       throw Error('Invalid writer limits.');
@@ -19,12 +27,12 @@ class Writer {
     this.active = null;
     this.sequence = 0;
   }
-  write(file, packed, expected) {
+  write(file     , packed     , expected     ) {
     if (this.queue.length + (this.active ? 1 : 0) >= this.maxQueue)
       return Promise.reject(
         Object.assign(Error('Database worker queue is full. Retry shortly.'), { code: 'WORKER_BUSY' })
       );
-    return new Promise((resolve, reject) => {
+    return new Promise     ((resolve, reject) => {
       this.queue.push({ id: ++this.sequence, file, packed, expected, resolve, reject });
       this.pump();
     });
@@ -40,7 +48,7 @@ class Writer {
         return;
       }
       this.worker = worker;
-      worker.on('message', message => {
+      worker.on('message', (message     ) => {
         if (this.worker !== worker) return;
         const job = this.active;
         if (!job || message.id !== job.id) {
@@ -62,8 +70,8 @@ class Writer {
         if (this.queue.length) this.pump();
         else worker.unref();
       });
-      worker.on('error', error => this.failed(worker, error));
-      worker.on('exit', code => {
+      worker.on('error', (error     ) => this.failed(worker, error));
+      worker.on('exit', (code     ) => {
         if (this.worker === worker)
           this.failed(worker, Error('SQLite writer stopped before acknowledging the save (' + code + ').'));
       });
@@ -81,7 +89,7 @@ class Writer {
       this.failed(this.worker, error);
     }
   }
-  failed(worker, error) {
+  failed(worker     , error     ) {
     if (this.worker !== worker) return;
     clearTimeout(this.timer);
     error.code = 'WRITE_UNCERTAIN';
@@ -99,4 +107,6 @@ class Writer {
   }
 }
 const writer = new Writer();
-module.exports = { Writer, write: (...args) => writer.write(...args) };
+const api = { Writer, write: (...args                  ) => writer.write(...args) };
+module.exports = api;
+                                         

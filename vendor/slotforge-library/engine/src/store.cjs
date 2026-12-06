@@ -1,3 +1,5 @@
+                                                                                      
+// @ts-check
 const fs = require('node:fs');
 const clubModel = require('./club-model.cjs');
 const { randomUUID } = require('node:crypto');
@@ -23,13 +25,13 @@ const reviewModel = require('../renderer/review-model.js');
 const sqlite = require('./sqlite-storage.cjs');
 const transactions = require('./transaction.cjs');
 const lazyAssets = require('./lazy-assets.cjs');
-const validatedSizes = new WeakMap(),
-  validatedMetadataSizes = new WeakMap(),
-  valueSizes = new WeakMap(),
-  metadataValueSizes = new WeakMap();
+const validatedSizes = new WeakMap          (),
+  validatedMetadataSizes = new WeakMap          (),
+  valueSizes = new WeakMap          (),
+  metadataValueSizes = new WeakMap          ();
 
 const ID = /^[a-zA-Z0-9_-]{1,100}$/;
-const UNSAFE_IDS = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype']);
+const UNSAFE_IDS = new Set     ([...Object.getOwnPropertyNames(Object.prototype), 'prototype']);
 const TEXT_FIELDS = [
   'name',
   'number',
@@ -172,22 +174,22 @@ const COMPONENT_FIELDS = [
   'suspension',
   'fasteners'
 ];
-const TECH = new Set(COMPONENT_FIELDS);
+const TECH = new Set     (COMPONENT_FIELDS);
 const collectionContext = { textFields: TEXT_FIELDS, techFields: TECH_FIELDS };
 const { cloneJSON: clone, shallowJSON } = require('./json-data.cjs');
 const now = () => new Date().toISOString();
-function assert(condition, message) {
+function assert(condition     , message     ) {
   if (!condition) throw new Error(message);
 }
-function text(value, max = 20000) {
+function text(value     , max = 20000) {
   assert(typeof value === 'string' && value.length <= max, 'Invalid text or text too long.');
   return value;
 }
-function ident(value) {
+function ident(value     ) {
   assert(typeof value === 'string' && ID.test(value) && !UNSAFE_IDS.has(value), 'Invalid record identity.');
   return value;
 }
-function calendarDate(value, optional = true) {
+function calendarDate(value     , optional = true) {
   text(value, 30);
   if (optional && !value) return value;
   assert(
@@ -198,8 +200,8 @@ function calendarDate(value, optional = true) {
   );
   return value;
 }
-function unique(records, kind) {
-  const seen = new Set();
+function unique(records     , kind     ) {
+  const seen = new Set     ();
   for (const record of records) {
     object(record);
     ident(record.id);
@@ -208,35 +210,35 @@ function unique(records, kind) {
   }
   return seen;
 }
-function guardInstalled(db, car, changes) {
-  for (const i of db.installations.filter(i => i.carId === car.id && !i.removed && i.field)) {
+function guardInstalled(db     , car     , changes     ) {
+  for (const i of db.installations.filter((i     ) => i.carId === car.id && !i.removed && i.field)) {
     if (Object.hasOwn(changes, i.field))
       assert(
-        changes[i.field] === car.technical[i.field] || changes[i.field] === db.parts.find(p => p.id === i.partId).name,
+        changes[i.field] === car.technical[i.field] || changes[i.field] === db.parts.find((p     ) => p.id === i.partId).name,
         'The ' + i.field + ' field has an installed component. Use the workshop to replace or remove it first.'
       );
   }
 }
-function strings(value) {
+function strings(value     ) {
   assert(Array.isArray(value) && value.length <= 100, 'Too many labels.');
-  return [...new Set(value.map(v => text(v, 160).trim()).filter(Boolean))];
+  return [...new Set     (value.map((v     ) => text(v, 160).trim()).filter(Boolean))];
 }
-function object(value) {
+function object   (value   )                          {
   assert(value && typeof value === 'object' && !Array.isArray(value), 'Invalid record.');
-  return value;
+  return value                           ;
 }
-function cleanMap(value, fields) {
-  const result = {};
+function cleanMap(value     , fields     )                      {
+  const result                      = {};
   object(value);
   for (const k of fields) if (Object.hasOwn(value, k)) result[k] = text(value[k]);
   return result;
 }
-function photo(value) {
+function photo(value     ) {
   text(value, 12 * 1024 * 1024);
   assert(encoding.isPhoto(value), 'Use a PNG, JPEG or WebP image.');
   return value;
 }
-function carData(input) {
+function carData(input     ) {
   object(input);
   const out = cleanMap(input, TEXT_FIELDS);
   if (Object.hasOwn(input, 'collectionStatus')) out.collectionStatus = membership.validate(input.collectionStatus);
@@ -247,7 +249,7 @@ function carData(input) {
   if (Object.hasOwn(input, 'picture')) lazyAssets.copyPhoto(out, 'picture', input, photo);
   if (Object.hasOwn(input, 'photos')) {
     assert(Array.isArray(input.photos) && input.photos.length <= 40, 'Maximum 40 photos per car.');
-    out.photos = input.photos.map(p =>
+    out.photos = input.photos.map((p     ) =>
       lazyAssets.copyPhoto({ id: ident(p.id), name: text(p.name, 200) }, 'data', p, photo)
     );
   }
@@ -296,7 +298,7 @@ function initial() {
     customFields: []
   };
 }
-function migrate(input, { owned = false, previous = null } = {}) {
+function migrate(input     , { owned = false, previous = null }                      = {}) {
   const reuse = owned && input?.schema === 11 ? previous : null,
     db = owned ? object(input) : clone(object(input));
   if (db.schema === 1) {
@@ -343,15 +345,15 @@ function migrate(input, { owned = false, previous = null } = {}) {
   }
   if (db.schema === 11 && !Object.hasOwn(db, 'catalogueRevision')) db.catalogueRevision = 0;
   if (Array.isArray(db.submissions))
-    db.submissions = db.submissions.map(sub => {
+    db.submissions = db.submissions.map((sub     ) => {
       object(sub);
       const pack = validatePackage(sub.package);
       return clubModel.sameOrderedData(pack, sub.package) ? sub : { ...sub, package: pack };
     });
   return validateDatabase(db, reuse);
 }
-function publicCar(car) {
-  const result = {
+function publicCar(car     )                      {
+  const result                      = {
     id: car.id,
     ...cleanMap(car, PUBLIC_FIELDS),
     technical: cleanMap(car.technical || {}, TECH_FIELDS),
@@ -365,26 +367,26 @@ function publicCar(car) {
 // Compare exactly the visible catalogue (including its name and ordering), not
 // car revision stamps or a hand-maintained list of mutation types. Some workshop
 // actions change public specifications; others only add private history.
-function publicCatalogue(db) {
+function publicCatalogue(db     ) {
   return { id: db.id, name: db.settings.name, cars: db.cars.filter(membership.active).map(publicCar) };
 }
-function advanceCatalogue(before, after) {
+function advanceCatalogue(before     , after     ) {
   const left = before.cars.filter(membership.active),
     right = after.cars.filter(membership.active);
   const changed =
     before.id !== after.id ||
     before.settings.name !== after.settings.name ||
     left.length !== right.length ||
-    left.some((car, i) => car !== right[i] && !clubModel.sameOrderedData(publicCar(car), publicCar(right[i])));
+    left.some((car     , i     ) => car !== right[i] && !clubModel.sameOrderedData(publicCar(car), publicCar(right[i])));
   const revision = before.catalogueRevision + (changed ? 1 : 0);
   assert(Number.isSafeInteger(revision) && revision >= 0, 'Public catalogue revision limit reached.');
   after.catalogueRevision = revision;
 }
-function makePackage(db, ids, options = {}) {
+function makePackage(db     , ids     , options                      = {}) {
   assert(Array.isArray(ids) && ids.length > 0 && ids.length <= 1000, 'Select 1–1,000 cars.');
-  assert(new Set(ids).size === ids.length, 'Duplicate car selection.');
-  const cars = ids.map(id => {
-    const c = db.cars.find(c => c.id === id);
+  assert(new Set     (ids).size === ids.length, 'Duplicate car selection.');
+  const cars = ids.map((id     ) => {
+    const c = db.cars.find((c     ) => c.id === id);
     assert(c, 'Car no longer exists.');
     if (options.allowWishlist !== true) membership.physical(c);
     const result = publicCar(c);
@@ -395,15 +397,19 @@ function makePackage(db, ids, options = {}) {
     if (options.photos) result.photos = clone(c.photos || []);
     if (options.setups)
       result.sharedSetups = db.setups
-        .filter(s => s.carId === id)
-        .map(s => ({
+        .filter((s     ) => s.carId === id)
+        .map((s     ) => ({
           id: s.id,
           name: s.name,
           date: s.date,
           technical: clone(s.technical),
           notes: s.notes,
           track: s.track,
-          ...(s.plan ? { plan: require('./setup-suggestions.cjs').planInfo(s.plan) } : {})
+          ...(s.plan
+            ? {
+                plan: require('./setup-suggestions.cjs').planInfo(s.plan)
+              }
+            : {})
         }));
     return result;
   });
@@ -417,15 +423,15 @@ function makePackage(db, ids, options = {}) {
     cars
   });
 }
-function validatePackage(input) {
+function validatePackage(input     ) {
   object(input);
   assert(
     input.format === 'slotforge-car-package' && input.version === 1,
     'This is not a supported SlotForge car package.'
   );
   assert(Array.isArray(input.cars) && input.cars.length > 0 && input.cars.length <= 1000, 'Invalid car count.');
-  const seen = new Set();
-  const cars = input.cars.map(c => {
+  const seen = new Set     ();
+  const cars = input.cars.map((c     ) => {
     object(c);
     const id = ident(c.id);
     assert(!seen.has(id), 'Duplicate car identity in package.');
@@ -434,7 +440,7 @@ function validatePackage(input) {
       c.collectionStatus === undefined || c.collectionStatus === 'collection',
       'Wishlist cars cannot be imported as owned car packages.'
     );
-    const data = { id, ...cleanMap(c, PUBLIC_FIELDS) };
+    const data                      = { id, ...cleanMap(c, PUBLIC_FIELDS) };
     assert(data.name?.trim(), 'A submitted car needs a name.');
     text(data.name, 200);
     if (Object.hasOwn(c, 'realHistory')) data.realHistory = realHistory.clean(c.realHistory, photo, ident);
@@ -447,7 +453,7 @@ function validatePackage(input) {
     }
     if (Object.hasOwn(c, 'sharedSetups')) {
       assert(Array.isArray(c.sharedSetups) && c.sharedSetups.length <= 200, 'Too many setups.');
-      data.sharedSetups = c.sharedSetups.map(s => {
+      data.sharedSetups = c.sharedSetups.map((s     ) => {
         assert(typeof s.name === 'string' && s.name.trim(), 'A shared setup needs a name.');
         return {
           id: ident(s.id),
@@ -456,7 +462,11 @@ function validatePackage(input) {
           technical: cleanMap(s.technical, TECH_FIELDS),
           notes: text(s.notes || ''),
           track: text(s.track || '', 200),
-          ...(s.plan !== undefined ? { plan: require('./setup-suggestions.cjs').planInfo(s.plan) } : {})
+          ...(s.plan !== undefined
+            ? {
+                plan: require('./setup-suggestions.cjs').planInfo(s.plan)
+              }
+            : {})
         };
       });
       unique(data.sharedSetups, 'shared setup');
@@ -473,7 +483,7 @@ function validatePackage(input) {
     cars
   };
 }
-function validatePart(p) {
+function validatePart(p     ) {
   text(p.name, 200);
   assert(p.name.trim(), 'Missing part name.');
   assert(['quantity', 'individual'].includes(p.tracking), 'Invalid part tracking.');
@@ -486,11 +496,11 @@ function validatePart(p) {
     require('./catalogue-pictures-contract.cjs').validateProvenance(p.pictureProvenance);
   iconAppearance.validate(p);
 }
-function validateStock(db) {
+function validateStock(db     ) {
   for (const p of db.parts) validatePart(p);
   require('./toolbox.cjs').validate(db, photo);
 }
-function validateDatabase(db, previous = null) {
+function validateDatabase(db     , previous      = null) {
   if (!validatedSizes.has(previous)) previous = null;
   object(db);
   assert(db.schema === 11, 'Unsupported database version.');
@@ -521,14 +531,15 @@ function validateDatabase(db, previous = null) {
   assert(db.settings.name.trim(), 'Missing database name.');
   preferences.validate(db.settings, collection.metadata(db, collectionContext).columns);
   object(db.choices);
-  for (const values of Object.values(db.choices)) {
+  for (const values of Object.values(db.choices)         ) {
     assert(Array.isArray(values) && values.length <= 20000, 'Invalid saved choices.');
-    values.forEach(v => text(v));
+    values.forEach((v     ) => text(v));
   }
   for (const f of db.customFields) {
     text(f.label, 160);
     assert(f.label.trim(), 'Missing custom field label.');
     assert(['text', 'choice', 'number', 'date', 'yesno', 'notes'].includes(f.type), 'Invalid custom field type.');
+    if (f.group !== undefined) text(f.group, 160);
   }
   for (const v of db.views) {
     if (v.collectionStatus !== undefined) membership.validate(v.collectionStatus);
@@ -544,11 +555,11 @@ function validateDatabase(db, previous = null) {
       'Invalid saved view.'
     );
   }
-  const ids = new Set(db.cars.map(c => c.id)),
-    pids = new Set(db.parts.map(p => p.id)),
-    wishlistIds = new Set(db.cars.filter(membership.isWishlist).map(c => c.id));
-  const unchangedCars = new Set(previous?.cars || []),
-    unchangedParts = new Set(previous?.parts || []);
+  const ids = new Set     (db.cars.map((c     ) => c.id)),
+    pids = new Set     (db.parts.map((p     ) => p.id)),
+    wishlistIds = new Set     (db.cars.filter(membership.isWishlist).map((c     ) => c.id));
+  const unchangedCars = new Set     (previous?.cars || []),
+    unchangedParts = new Set     (previous?.parts || []);
   for (const c of db.cars) {
     if (unchangedCars.has(c)) continue;
     carData(c);
@@ -565,7 +576,7 @@ function validateDatabase(db, previous = null) {
     unique(c.photos, 'photo');
   }
   for (const p of db.parts) if (!unchangedParts.has(p)) validatePart(p);
-  const used = new Map();
+  const used = new Map          ();
   for (const i of db.installations) {
     if (!i.removed) assert(!wishlistIds.has(i.carId), 'Wishlist cars cannot have installed parts.');
     assert(ids.has(i.carId) && pids.has(i.partId), 'Orphan installation.');
@@ -597,7 +608,7 @@ function validateDatabase(db, previous = null) {
     text(s.notes || '');
     cleanMap(s.technical, TECH_FIELDS);
     assert(Array.isArray(s.installations), 'Invalid setup inventory.');
-    const slots = new Set();
+    const slots = new Set     ();
     for (const i of s.installations) {
       assert(pids.has(i.partId), 'Missing setup component.');
       text(i.name, 200);
@@ -613,7 +624,7 @@ function validateDatabase(db, previous = null) {
         ident(i.assemblyId);
         text(i.assemblyName, 200);
         assert(
-          db.assemblies.some(a => a.id === i.assemblyId),
+          db.assemblies.some((a     ) => a.id === i.assemblyId),
           'Missing saved assembly.'
         );
       }
@@ -642,7 +653,7 @@ function validateDatabase(db, previous = null) {
     for (const k of ['track', 'lane', 'driver', 'voltage', 'laps', 'best', 'average']) text(t[k]);
     if (t.setupId)
       assert(
-        db.setups.some(s => s.id === t.setupId && s.carId === t.carId),
+        db.setups.some((s     ) => s.id === t.setupId && s.carId === t.carId),
         'Invalid test setup.'
       );
     for (const k of ['voltage', 'laps', 'best', 'average'])
@@ -656,7 +667,7 @@ function validateDatabase(db, previous = null) {
     if (t.installations !== undefined) jobs.validateSnapshot(db, t, TECH_FIELDS);
     if (t.jobId)
       assert(
-        db.jobs.some(j => j.id === t.jobId && j.carId === t.carId),
+        db.jobs.some((j     ) => j.id === t.jobId && j.carId === t.carId),
         'Invalid test job.'
       );
   }
@@ -666,8 +677,8 @@ function validateDatabase(db, previous = null) {
   catalogueImport.validateStored(db);
   assert(Array.isArray(db.documents), 'Invalid document collection.');
   unique(db.documents, 'document');
-  assert(db.documents.filter(d => d.guide).length <= 5000, 'Maximum 5,000 guides per collection.');
-  const docCounts = new Map();
+  assert(db.documents.filter((d     ) => d.guide).length <= 5000, 'Maximum 5,000 guides per collection.');
+  const docCounts = new Map          ();
   for (const d of db.documents) {
     assert(ids.has(d.carId) || (d.guide === true && d.carId === null), 'Orphan document.');
     require('./guides.cjs').validate(d, photo);
@@ -682,7 +693,7 @@ function validateDatabase(db, previous = null) {
       d.carId === null ? 'Maximum 5,000 general guides.' : 'Maximum 100 documents per car.'
     );
   }
-  const packages = new Set();
+  const packages = new Set     ();
   for (const s of db.submissions) {
     const pack = validatePackage(s.package);
     require('./local-library-model.cjs').validate(s);
@@ -692,9 +703,9 @@ function validateDatabase(db, previous = null) {
     assert(['pending', 'reviewed'].includes(s.status), 'Invalid submission status.');
     object(s.outcomes);
     text(s.received, 100);
-    for (const [id, outcome] of Object.entries(s.outcomes)) {
+    for (const [id, outcome] of Object.entries(s.outcomes)                   ) {
       assert(
-        pack.cars.some(c => c.id === id),
+        pack.cars.some((c     ) => c.id === id),
         'Unknown review outcome.'
       );
       object(outcome);
@@ -703,7 +714,7 @@ function validateDatabase(db, previous = null) {
       text(outcome.note || '');
     }
     assert(
-      (s.status === 'reviewed') === pack.cars.every(c => Object.hasOwn(s.outcomes, c.id)),
+      (s.status === 'reviewed') === pack.cars.every((c     ) => Object.hasOwn(s.outcomes, c.id)),
       'Review status and decisions disagree.'
     );
   }
@@ -715,7 +726,23 @@ function validateDatabase(db, previous = null) {
   return db;
 }
 class Store {
-  static async open(file) {
+                         
+                    
+                    
+                           
+                                
+                             
+                             
+                                 
+                                   
+                               
+                             
+                                   
+                            
+                         
+                                  
+                           
+  static async open(file     ) {
     const target = sqlite.sqlitePath(file);
     if (!target) return new Store(file, { deferred: true });
     const prepared = await require('./collection-open.cjs').prepare(target);
@@ -723,8 +750,8 @@ class Store {
     if (prepared.recoveryFile) store.storageRecoveryFile = prepared.recoveryFile;
     return store;
   }
-  constructor(file, { deferred = false, prepared = null } = {}) {
-    this.listeners = new Set();
+  constructor(file      , { deferred = false, prepared = null }                      = {}) {
+    this.listeners = new Set     ();
     this.file = sqlite.sqlitePath(file);
     this.data = initial();
     this.assetHashes = new (require('./string-cache.cjs').StringCache)();
@@ -747,15 +774,15 @@ class Store {
           'views',
           'choiceAliases'
         ])
-          header[key] = state.data[key];
+          (header       )[key] = state.data[key];
         validateDatabase(header);
         this.deferredState = state;
         this.data = state.data;
         this.expectedIdentity = JSON.stringify([state.token.id, state.token.revision]);
         this.persistedFile = this.file;
         this.persistedManifest = state.manifest;
-        this.persistedReferences = new Map();
-        this.persistedAssets = new Set();
+        this.persistedReferences = new Map          ();
+        this.persistedAssets = new Set     ();
         this.persistedData = this.data;
         return;
       }
@@ -764,7 +791,7 @@ class Store {
       throw Object.assign(Error('The prepared collection is no longer available. Reopen Paddock.'), {
         code: 'QUERY_CHANGED'
       });
-    let baseline = null;
+    let baseline      = null;
     if (this.file && fs.existsSync(this.file)) {
       baseline = {};
       let data = sqlite.read(this.file, false, true, baseline),
@@ -795,9 +822,9 @@ class Store {
           try {
             fs.linkSync(staging, this.file);
           } catch (error) {
-            if (error.code === 'EEXIST') throw Error('A SQLite database appeared during migration. Reopen Paddock.');
+            if ((error       ).code === 'EEXIST') throw Error('A SQLite database appeared during migration. Reopen Paddock.');
             throw Error(
-              'Could not publish the verified SQLite database. The original JSON is unchanged. ' + error.message
+              'Could not publish the verified SQLite database. The original JSON is unchanged. ' + (error       ).message
             );
           }
           this.data = migrate(sqlite.read(this.file, false, true));
@@ -817,10 +844,12 @@ class Store {
       this.persistedManifest = baseline.manifest;
     } else {
       const packed = sqlite.pack(this.data, this.assetHashes);
-      this.persistedReferences = new Map(packed.records.filter(row => row.refs.length).map(row => [row.key, row.refs]));
+      this.persistedReferences = new Map          (
+        packed.records.filter((row     ) => row.refs.length).map((row     ) => [row.key, row.refs])
+      );
       this.persistedManifest = packed.manifest;
     }
-    this.persistedAssets = new Set([...this.persistedReferences.values()].flat());
+    this.persistedAssets = new Set     ([...this.persistedReferences.values()].flat());
     this.persistedData = this.data;
   }
   ensureLoaded() {
@@ -833,7 +862,7 @@ class Store {
     }
     if (this.deferredState) {
       this.persistedReferences = state.references();
-      this.persistedAssets = new Set([...this.persistedReferences.values()].flat());
+      this.persistedAssets = new Set     ([...this.persistedReferences.values()].flat());
       this.deferredState = null;
     }
   }
@@ -851,7 +880,7 @@ class Store {
     this.ensureLoaded();
     return clone(this.data);
   }
-  subscribe(fn) {
+  subscribe(fn     ) {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
@@ -869,34 +898,34 @@ class Store {
   }
   // Execute the callback in the same turn that observes an idle store. A
   // separate `await whenIdle()` leaves a gap for another writer to acquire it.
-  async withIdle(fn) {
+  async withIdle(fn     ) {
     while (this.pendingWrite) await this.pendingWrite;
     return fn();
   }
-  async exclusiveFileOperation(fn) {
+  async exclusiveFileOperation(fn     ) {
     while (this.pendingWrite) await this.pendingWrite;
     let release;
-    this.pendingWrite = new Promise(resolve => {
+    this.pendingWrite = new Promise     (resolve => {
       release = resolve;
     });
     try {
       return await fn();
     } finally {
       this.pendingWrite = null;
-      release();
+      release ();
     }
   }
-  async replaceReplica(data, state, guard) {
+  async replaceReplica(data     , state     , guard     ) {
     await transactions.runAsync(this, () => {
       guard?.();
       return { data: validateDatabase(data, this.data), scope: { kind: 'replica.sync', state, before: this.data } };
     });
   }
-  replace(data) {
+  replace(data     ) {
     transactions.run(this, () => ({ data: validateDatabase(data) }));
     return this.snapshot();
   }
-  async replaceAsync(data) {
+  async replaceAsync(data     ) {
     await transactions.runAsync(this, () => ({ data: validateDatabase(data) }));
     return this.snapshot();
   }
@@ -904,11 +933,11 @@ class Store {
     return collection.metadata(this.data, collectionContext);
   }
   pendingClubReviews() {
-    if (!this.deferredState) return this.data.club?.proposals.filter(p => p.status === 'pending').length || 0;
+    if (!this.deferredState) return this.data.club?.proposals.filter((p     ) => p.status === 'pending').length || 0;
     return require('./sqlite-query.cjs').read(
       this,
       this.deferredState.token,
-      r =>
+      (r     ) =>
         r.db
           .prepare(
             'SELECT count(*) n FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? AND f.path=? AND f.json=?'
@@ -916,7 +945,7 @@ class Store {
           .get('["club","proposals"]', '["status"]', '"pending"').n
     ).value;
   }
-  storageUsage(connection) {
+  storageUsage(connection     ) {
     const size = this.deferredState?.measure(connection);
     return require('./storage-resources.cjs').usage(
       this.file,
@@ -925,21 +954,21 @@ class Store {
       size?.metadataBytes ?? validatedMetadataSizes.get(this.data)
     );
   }
-  plan(action, p = {}) {
+  plan(action     , p                      = {}) {
     if (action === 'setup.suggest') return require('./setup-suggestions.cjs').plan(this, p);
     if (this.deferredState && require('./review-query.cjs').supportsPlan(action))
       return require('./review-query.cjs').plan(this, action, p);
     if (action === 'assembly.photo') return require('./assembly-photo.cjs').plan(this, p.id);
     if (action === 'rebuild.draft') {
       const d = this.data.buildDrafts.find(
-        d =>
+        (d     ) =>
           d.data.rebuild?.carId === p.carId &&
-          this.data.jobs.some(j => j.id === d.data.rebuild.jobId && j.status === 'active')
+          this.data.jobs.some((j     ) => j.id === d.data.rebuild.jobId && j.status === 'active')
       );
       return d ? { id: d.id } : null;
     }
     if (action === 'rebuild.context') return require('./rebuild.cjs').context(this.data, p.carId);
-    if (action === 'build.draft') return clone(this.data.buildDrafts.find(d => d.id === p.id) || null);
+    if (action === 'build.draft') return clone(this.data.buildDrafts.find((d     ) => d.id === p.id) || null);
     if (action === 'database.reset')
       return {
         databaseId: this.data.id,
@@ -962,6 +991,13 @@ class Store {
     if (action === 'part.delete') return inventory.deletion(this.data, p.id);
     if (action === 'job.view') return jobs.model(this.data, p.id, TECH_FIELDS);
     if (action === 'choices.catalogue') return collection.catalogue(this.data, collectionContext);
+    if (action === 'custom.usage') {
+      const { usage } = require('./custom-fields.cjs');
+      return {
+        revision: this.data.revision,
+        counts: Object.fromEntries(this.data.customFields.map((f     ) => [f.id, usage(this.data.cars, f.id)]))
+      };
+    }
     if (action === 'setup.options') return workshop.setupOptions(this.data, p.id);
     if (['setup.preview', 'choice.preview', 'bulk.preview'].includes(action)) {
       const draft = this.snapshot(),
@@ -976,11 +1012,11 @@ class Store {
     }
     throw new Error('Unknown preview.');
   }
-  packCarChange(db, scope) {
-    const car = db.cars.find(c => c.id === scope.carId),
-      event = db.events.find(e => e.id === scope.eventId);
+  packCarChange(db     , scope     ) {
+    const car = db.cars.find((c     ) => c.id === scope.carId),
+      event = db.events.find((e     ) => e.id === scope.eventId);
     assert(car && event, 'Missing targeted transaction records.');
-    const subset = {
+    const subset                      = {
       id: db.id,
       revision: db.revision,
       catalogueRevision: db.catalogueRevision,
@@ -992,36 +1028,36 @@ class Store {
     const packed = sqlite.pack(subset, this.assetHashes, false),
       manifest = JSON.parse(this.persistedManifest),
       selected = JSON.parse(packed.manifest),
-      roots = new Map(manifest.object),
-      updates = new Map(selected.object);
+      roots = new Map          (manifest.object),
+      updates = new Map          (selected.object);
     const newEvent = updates.get('events').array[0];
-    assert(!roots.get('events').array.some(x => x.record === newEvent.record), 'Duplicate event identity.');
+    assert(!roots.get('events').array.some((x     ) => x.record === newEvent.record), 'Duplicate event identity.');
     roots.get('events').array.unshift(newEvent);
     packed.removed = [];
     if (scope.focus) {
       const planning = roots.get('planning'),
-        focus = planning.object.find(([key]) => key === 'focus'),
-        next = updates.get('planning').object.find(([key]) => key === 'focus')[1];
-      const kept = new Set(next.array.map(x => x.record));
-      packed.removed = focus[1].array.map(x => x.record).filter(key => !kept.has(key));
+        focus = planning.object.find(([key]     ) => key === 'focus'),
+        next = updates.get('planning').object.find(([key]     ) => key === 'focus')[1];
+      const kept = new Set     (next.array.map((x     ) => x.record));
+      packed.removed = focus[1].array.map((x     ) => x.record).filter((key     ) => !kept.has(key));
       focus[1] = next;
     }
     packed.manifest = JSON.stringify(manifest);
     packed.partial = true;
     return packed;
   }
-  packClubChange(db, scope) {
+  packClubChange(db     , scope     ) {
     const packed = scope.car
         ? this.packCarChange(db, scope.car)
         : sqlite.pack({ revision: db.revision }, this.assetHashes, false),
-      proposal = db.club.proposals.find(p => p.id === scope.proposalId);
+      proposal = db.club.proposals.find((p     ) => p.id === scope.proposalId);
     assert(proposal, 'Missing review record.');
     const manifest = JSON.parse(scope.car ? packed.manifest : this.persistedManifest),
-      club = manifest.object.find(([key]) => key === 'club')[1],
-      list = club.object.find(([key]) => key === 'proposals')[1].array;
+      club = manifest.object.find(([key]     ) => key === 'club')[1],
+      list = club.object.find(([key]     ) => key === 'proposals')[1].array;
     const extra = sqlite.pack({ club: { proposals: [proposal] } }, this.assetHashes, false),
       descriptor = JSON.parse(extra.manifest).object[0][1].object[0][1].array[0];
-    if (!list.some(x => x.record === descriptor.record)) list.unshift(descriptor);
+    if (!list.some((x     ) => x.record === descriptor.record)) list.unshift(descriptor);
     packed.records.push(...extra.records);
     packed.assets.push(...extra.assets);
     packed.externalAssets.push(...extra.externalAssets);
@@ -1031,15 +1067,18 @@ class Store {
     packed.removed ||= [];
     return packed;
   }
-  preparePersistence(db, scope) {
+  preparePersistence(db     , scope     ) {
     if (scope?.kind === 'scoped') {
       assert(
         this.deferredState && this.persistedData === this.data && this.file === this.persistedFile,
         'The scoped write no longer matches this collection.'
       );
-      scope.packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(this.additionalPins || [])];
+      scope.packed.pinnedAssets = [
+        ...lazyAssets.pins(this.file),
+        ...((Reflect.get(this, 'additionalPins')            ) || [])
+      ];
       if (scope.receipt) scope.packed.commandReceipt = scope.receipt;
-      return { packed: scope.packed, currentAssets: new Set(), currentRefs: new Map() };
+      return { packed: scope.packed, currentAssets: new Set     (), currentRefs: new Map          () };
     }
     this.ensureLoaded();
     this.file = sqlite.sqlitePath(this.file);
@@ -1047,7 +1086,7 @@ class Store {
       assert(!fs.existsSync(this.file), 'Open the destination database before saving.');
       this.persistedFile = this.file;
       this.expectedIdentity = null;
-      this.persistedAssets = new Set();
+      this.persistedAssets = new Set     ();
     }
     const targeted = this.expectedIdentity !== null && this.persistedData === this.data,
       packed =
@@ -1063,21 +1102,21 @@ class Store {
       packed.resetEpoch = true;
       packed.refreshAssets = true;
     }
-    const currentRefs = packed.partial ? new Map(this.persistedReferences) : new Map();
+    const currentRefs = packed.partial ? new Map          (this.persistedReferences) : new Map          ();
     for (const row of packed.records) {
       if (row.refs.length) currentRefs.set(row.key, row.refs);
       else currentRefs.delete(row.key);
     }
     for (const key of packed.removed || []) currentRefs.delete(key);
-    const currentAssets = new Set([...currentRefs.values()].flat());
-    if (!packed.refreshAssets) packed.assets = packed.assets.filter(([hash]) => !this.persistedAssets.has(hash));
-    packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(this.additionalPins || [])];
+    const currentAssets = new Set     ([...currentRefs.values()].flat());
+    if (!packed.refreshAssets) packed.assets = packed.assets.filter(([hash]     ) => !this.persistedAssets.has(hash));
+    packed.pinnedAssets = [...lazyAssets.pins(this.file), ...((Reflect.get(this, 'additionalPins')            ) || [])];
     return { packed, currentAssets, currentRefs };
   }
   trimAssetCache() {
     this.assetHashes.clear();
   }
-  didPersist(db, currentAssets, stats, packed, currentRefs) {
+  didPersist(db     , currentAssets     , stats     , packed     , currentRefs     ) {
     lazyAssets.adopt(db, this.file, packed, stats.assetMetadata || []);
     this.assetHashes.clear();
     const { assetMetadata, ...counts } = stats;
@@ -1088,13 +1127,16 @@ class Store {
     this.persistedReferences = currentRefs;
     this.lastWrite = { ...counts, submittedRecords: packed.records.length };
     try {
-      this.photoPreviewWrites = { revision: db.revision, ids: require('./paddock-thumbnails.cjs').photoWrites(packed) };
+      this.photoPreviewWrites = {
+        revision: db.revision,
+        ids: require('./paddock-thumbnails.cjs').photoWrites(packed)
+      };
     } catch {
       this.photoPreviewWrites = null;
     }
     this.trimAssetCache();
   }
-  finishPersistence(db, scope, currentAssets, stats, packed, currentRefs) {
+  finishPersistence(db     , scope     , currentAssets     , stats     , packed     , currentRefs     ) {
     if (scope?.kind !== 'scoped') return this.didPersist(db, currentAssets, stats, packed, currentRefs);
     this.deferredState = scope.state;
     this.expectedIdentity = packed.identity;
@@ -1105,13 +1147,16 @@ class Store {
     const { assetMetadata, ...counts } = stats;
     this.lastWrite = { ...counts, submittedRecords: packed.records.length };
     try {
-      this.photoPreviewWrites = { revision: db.revision, ids: require('./paddock-thumbnails.cjs').photoWrites(packed) };
+      this.photoPreviewWrites = {
+        revision: db.revision,
+        ids: require('./paddock-thumbnails.cjs').photoWrites(packed)
+      };
     } catch {
       this.photoPreviewWrites = null;
     }
     this.trimAssetCache();
   }
-  persist(db, scope) {
+  persist(db     , scope     ) {
     if (!this.file) return;
     try {
       const { packed, currentAssets, currentRefs } = this.preparePersistence(db, scope);
@@ -1122,7 +1167,7 @@ class Store {
       throw error;
     }
   }
-  async persistAsync(db, scope) {
+  async persistAsync(db     , scope     ) {
     if (!this.file) return;
     try {
       const { packed, currentAssets, currentRefs } = this.preparePersistence(db, scope);
@@ -1139,10 +1184,10 @@ class Store {
   protectedFiles() {
     return sqlite.protectedFiles(this.file);
   }
-  async transactAsync(fn) {
-    return transactions.runAsync(this, before => this.prepareDraft(before, fn));
+  async transactAsync(fn     ) {
+    return transactions.runAsync(this, (before     ) => this.prepareDraft(before, fn));
   }
-  scopedTransact(action, fn) {
+  scopedTransact(action     , fn     ) {
     if (!this.deferredState) return this.transact(fn);
     return transactions.run(
       this,
@@ -1156,8 +1201,8 @@ class Store {
       { scoped: true }
     );
   }
-  prepareDraft(before, fn) {
-    const prepared = require('./record-draft.cjs').produce(before, draft => {
+  prepareDraft(before     , fn     ) {
+    const prepared = require('./record-draft.cjs').produce(before, (draft     ) => {
       const result = fn(draft);
       planning.pruneFocus(draft, before);
       draft.revision++;
@@ -1167,7 +1212,7 @@ class Store {
     validateDatabase(prepared.data, before);
     return { ...prepared, scope: { kind: 'records.edit', before } };
   }
-  prepareClubChange(before, proposalId, fn, base = before, carScope = null, full = false) {
+  prepareClubChange(before     , proposalId     , fn     , base = before, carScope      = null, full = false) {
     if (this.deferredState) return require('./scoped-write.cjs').clubChange(this, proposalId, fn, carScope);
     if (!validatedSizes.has(base)) {
       const draft = clone(base);
@@ -1203,21 +1248,21 @@ class Store {
           : { kind: 'club.edit', proposalId, car: carScope }
     };
   }
-  async addClubProposal(record) {
+  async addClubProposal(record     ) {
     return transactions.runAsync(
       this,
-      before => this.prepareClubChange(before, record.id, club => club.proposals.unshift(record)),
+      (before     ) => this.prepareClubChange(before, record.id, (club     ) => club.proposals.unshift(record)),
       { scoped: !!this.deferredState }
     );
   }
-  transact(fn) {
-    return transactions.run(this, before => {
+  transact(fn     ) {
+    return transactions.run(this, (before     ) => {
       const prepared = this.prepareDraft(before, fn);
       this.lastCommand = { kind: 'records.edit', scope: prepared.scope };
       return prepared;
     });
   }
-  async mutateAsync(action, p = {}, options = {}) {
+  async mutateAsync(action     , p                      = {}, options                      = {}) {
     if (action === 'assembly.photo' && !options.commandId && !this.deferredState) {
       await transactions.runAsync(
         this,
@@ -1226,8 +1271,8 @@ class Store {
           const { before, after } = require('./assembly-photo.cjs').updated(this, p);
           return before === after
             ? { noop: true }
-            : this.prepareDraft(this.data, db => {
-                db.assemblies[db.assemblies.findIndex(a => a.id === p.id)] = after;
+            : this.prepareDraft(this.data, (db     ) => {
+                db.assemblies[db.assemblies.findIndex((a     ) => a.id === p.id)] = after;
               });
         },
         { scoped: true }
@@ -1242,7 +1287,7 @@ class Store {
       // Persist a new collection first so a rejected first command never leaves
       // the main process believing an already-created database is still absent.
       if (this.expectedIdentity === null)
-        await transactions.runAsync(this, before =>
+        await transactions.runAsync(this, (before     ) =>
           this.expectedIdentity === null ? { data: before } : { noop: true }
         );
       const command = {
@@ -1260,7 +1305,7 @@ class Store {
         // readable, absent receipt proves rejection; transport errors do not.
         try {
           const saved = await require('./domain-tasks.cjs').run(this, { kind: 'receipt', command });
-          if (!saved) error.definiteRejection = true;
+          if (!saved) (error       ).definiteRejection = true;
         } catch {
           /* Outcome remains unconfirmed; retain the pending identity. */
         }
@@ -1275,7 +1320,7 @@ class Store {
           collection: this.metadata()
         };
       } catch (error) {
-        error.code = 'WRITE_UNCERTAIN';
+        (error       ).code = 'WRITE_UNCERTAIN';
         throw error;
       }
     }
@@ -1302,7 +1347,7 @@ class Store {
       return { result, data: options.snapshot === false ? undefined : this.snapshot(), collection: this.metadata() };
     }
     let result;
-    await transactions.runAsync(this, before => {
+    await transactions.runAsync(this, (before     ) => {
       // Reuse the authoritative command dispatcher on an isolated state. Its
       // fallback drafts before editing; converted commands copy only dependencies.
       const simulation = new Store();
@@ -1311,16 +1356,16 @@ class Store {
       return { data: simulation.data, noop: simulation.data === before, scope: simulation.lastCommand?.scope };
     });
     return {
-      result: result.result,
+      result: result .result,
       data: options.snapshot === false ? undefined : this.snapshot(),
       collection: this.metadata()
     };
   }
   // Existing-car edits cannot change identities or other records' references.
   // Validate the complete affected car and the dependencies it can change.
-  prepareCarEdit(before, p) {
+  prepareCarEdit(before     , p     ) {
     if (p.stockOverrides !== undefined || !validatedSizes.has(before)) return null;
-    const index = before.cars.findIndex(c => c.id === p.id),
+    const index = before.cars.findIndex((c     ) => c.id === p.id),
       old = before.cars[index];
     assert(old, 'Car not found.');
     assert(old.revision === p.revision, 'This car changed. Close the editor and reopen it before saving.');
@@ -1362,17 +1407,17 @@ class Store {
     draft.cars[index] = car;
     collection.rememberChoices(draft, old, collectionContext);
     collection.rememberChoices(draft, car, collectionContext);
-    for (const [key, values] of Object.entries(draft.choices))
+    for (const [key, values] of Object.entries(draft.choices)                   )
       if (values !== before.choices[key]) {
         assert(values.length <= 20000, 'Invalid saved choices.');
-        values.forEach(v => text(v));
+        values.forEach((v     ) => text(v));
       }
     if (Object.hasOwn(values, 'picture') || Object.hasOwn(values, 'photos')) {
       const photoAt = planning.photoData;
       draft.planning = {
         ...before.planning,
         focus: before.planning.focus.filter(
-          f =>
+          (f     ) =>
             f.carId !== old.id || (!!photoAt(car, f.photoKey) && photoAt(old, f.photoKey) === photoAt(car, f.photoKey))
         )
       };
@@ -1428,7 +1473,14 @@ class Store {
       scope: { kind: 'car.edit', carId: old.id, eventId: event.id, focus: draft.planning !== before.planning }
     };
   }
-  mutate(action, p = {}, options = {}) {
+  /**
+   * Applies one save action to the collection and saves it.
+   */
+  mutate                        (
+    action   ,
+    p                                         = {}       ,
+    options                                             = {}
+  )                      {
     this.assertIdle();
     if (action === 'car.save' && p.stockOverrides !== undefined)
       assert(
@@ -1444,8 +1496,8 @@ class Store {
     if (action === 'assembly.photo') {
       const { before, after } = require('./assembly-photo.cjs').updated(this, p);
       if (before !== after)
-        this.transact(db => {
-          db.assemblies[db.assemblies.findIndex(a => a.id === p.id)] = after;
+        this.transact((db     ) => {
+          db.assemblies[db.assemblies.findIndex((a     ) => a.id === p.id)] = after;
         });
       return {
         result: p.id,
@@ -1456,7 +1508,7 @@ class Store {
     this.ensureLoaded();
     object(p);
     this.lastCommand = null;
-    let result;
+    let result     ;
     const response = () => ({
       result: require('./record-draft.cjs').finish(result),
       data: options.snapshot === false ? this.data : this.snapshot(),
@@ -1476,15 +1528,18 @@ class Store {
       }
     }
     if (action.startsWith('planning.')) {
-      this.transact(db => {
+      this.transact((db     ) => {
         result = planning.mutate(db, action, p);
       });
       return response();
     }
     if (action === 'submission.add') {
       const pack = validatePackage(p.package);
-      require('./car-file.cjs').wishlistIds({ ...p, package: pack });
-      const existing = this.data.submissions.find(s => s.package.packageId === pack.packageId);
+      require('./car-file.cjs').wishlistIds({
+        ...p,
+        package: pack
+      });
+      const existing = this.data.submissions.find((s     ) => s.package.packageId === pack.packageId);
       if (existing) {
         assert(
           isDeepStrictEqual(existing.package, pack) && isDeepStrictEqual(existing.wishlistImport, p.wishlistImport),
@@ -1493,9 +1548,9 @@ class Store {
         return { result: 'duplicate', data: this.snapshot() };
       }
     }
-    this.transact(db => {
-      const getCar = id => {
-        const c = db.cars.find(c => c.id === id);
+    this.transact((db     ) => {
+      const getCar = (id     ) => {
+        const c = db.cars.find((c     ) => c.id === id);
         assert(c, 'Car not found.');
         return c;
       };
@@ -1504,13 +1559,13 @@ class Store {
         assert(c.revision === p.revision, 'This car changed. Close the editor and reopen it before saving.');
         return c;
       };
-      const event = (carId, type, title, notes = '', extra = {}) =>
+      const event = (carId     , type     , title     , notes = '', extra                      = {}) =>
         db.events.unshift({ id: randomUUID(), carId, type, title, date: now(), notes, ...extra });
-      const touch = c => {
+      const touch = (c     ) => {
         c.revision++;
         c.updated = now();
       };
-      const remember = c => collection.rememberChoices(db, c, collectionContext);
+      const remember = (c     ) => collection.rememberChoices(db, c, collectionContext);
       switch (action) {
         case 'catalogue.apply':
           result = catalogueImport.apply(db, p);
@@ -1535,11 +1590,15 @@ class Store {
         case 'guide.add':
         case 'guide.edit':
         case 'guide.remove':
-          result = require('./guides.cjs').mutate(db, action, p, { photo, event, touch });
+          result = require('./guides.cjs').mutate(db, action, p, {
+            photo,
+            event,
+            touch
+          });
           break;
         case 'part.appearance': {
           assert(p.revision === db.revision, 'The database changed. Reopen the icon picker.');
-          const part = db.parts.find(x => x.id === p.id);
+          const part = db.parts.find((x     ) => x.id === p.id);
           assert(part, 'Part not found.');
           Object.assign(part, iconAppearance.fields(object(p.data), part), { updated: now() });
           result = part.id;
@@ -1582,11 +1641,11 @@ class Store {
           break;
         }
         case 'document.remove': {
-          const d = db.documents.find(d => d.id === p.id);
+          const d = db.documents.find((d     ) => d.id === p.id);
           assert(d, 'Document not found.');
           const c = getCar(d.carId);
           assert(c.revision === p.revision, 'The car changed. Reopen the document action.');
-          db.documents = db.documents.filter(d => d.id !== p.id);
+          db.documents = db.documents.filter((d     ) => d.id !== p.id);
           touch(c);
           event(c.id, 'document', 'Document removed', d.title);
           break;
@@ -1758,7 +1817,7 @@ class Store {
         case 'part.save': {
           if (p.revision !== undefined)
             assert(p.revision === db.revision, 'The database changed. Reopen the part editor.');
-          const old = p.id ? db.parts.find(x => x.id === p.id) : null;
+          const old = p.id ? db.parts.find((x     ) => x.id === p.id) : null;
           assert(!p.id || old, 'Part not found.');
           if (old)
             assert(!workshop.assemblyForPart(db, old.id), 'Dismantle the assembly before editing its component stock.');
@@ -1797,9 +1856,9 @@ class Store {
             v[key] = text(d[key] ?? old?.[key] ?? '', 2000);
           if (old) {
             assert(
-              (!db.installations.some(i => i.partId === old.id) &&
-                !db.assemblies.some(a =>
-                  [...a.components, ...(a.history || []).flatMap(e => [...e.before, ...e.after])].some(
+              (!db.installations.some((i     ) => i.partId === old.id) &&
+                !db.assemblies.some((a     ) =>
+                  [...a.components, ...(a.history || []).flatMap((e     ) => [...e.before, ...e.after])].some(
                     c => c.partId === old.id
                   )
                 )) ||
@@ -1807,7 +1866,7 @@ class Store {
               'Cannot change tracking after a part has been used.'
             );
             if (v.name !== old.name) {
-              for (const i of db.installations.filter(i => i.partId === old.id)) {
+              for (const i of db.installations.filter((i     ) => i.partId === old.id)) {
                 i.name ??= old.name;
                 if (!i.removed && i.field) {
                   const c = getCar(i.carId);
@@ -1821,7 +1880,7 @@ class Store {
             Object.assign(old, v);
             result = old.id;
           } else {
-            const part = { id: randomUUID(), created: now(), ...v };
+            const part                      = { id: randomUUID(), created: now(), ...v };
             db.parts.push(part);
             result = part.id;
           }
@@ -1829,7 +1888,7 @@ class Store {
         }
         case 'part.install': {
           const c = getCar(p.carId),
-            part = db.parts.find(x => x.id === p.partId);
+            part = db.parts.find((x     ) => x.id === p.partId);
           membership.physical(c);
           assert(part, 'Part not found.');
           const quantity = Number(p.quantity);
@@ -1838,7 +1897,7 @@ class Store {
           assert(!field || TECH.has(field), 'Invalid component field.');
           if (field)
             assert(
-              !db.installations.some(i => i.carId === c.id && i.field === field && !i.removed),
+              !db.installations.some((i     ) => i.carId === c.id && i.field === field && !i.removed),
               'Remove the existing tracked component in this position first.'
             );
           db.installations.push({
@@ -1863,11 +1922,11 @@ class Store {
           break;
         }
         case 'part.remove': {
-          const i = db.installations.find(x => x.id === p.id);
+          const i = db.installations.find((x     ) => x.id === p.id);
           assert(i && !i.removed, 'Installation not found.');
           assert(!i.assemblyId, 'Remove the complete assembly or dismantle it first.');
           assert(['spares', 'discarded'].includes(p.destination), 'Choose spares or discarded.');
-          const part = db.parts.find(x => x.id === i.partId),
+          const part = db.parts.find((x     ) => x.id === i.partId),
             c = getCar(i.carId);
           i.removed = now();
           i.destination = p.destination;
@@ -1915,17 +1974,17 @@ class Store {
               : {
                   technical: clone(c.technical),
                   installations: db.installations
-                    .filter(i => i.carId === c.id && !i.removed)
-                    .map(i => ({
+                    .filter((i     ) => i.carId === c.id && !i.removed)
+                    .map((i     ) => ({
                       partId: i.partId,
                       quantity: i.quantity,
                       position: i.position,
                       field: i.field,
-                      name: db.parts.find(p => p.id === i.partId).name,
+                      name: db.parts.find((p     ) => p.id === i.partId).name,
                       ...(i.assemblyId
                         ? {
                             assemblyId: i.assemblyId,
-                            assemblyName: db.assemblies.find(a => a.id === i.assemblyId).name
+                            assemblyName: db.assemblies.find((a     ) => a.id === i.assemblyId).name
                           }
                         : {})
                     }))
@@ -1978,7 +2037,7 @@ class Store {
           const c = getCar(p.carId);
           membership.physical(c);
           assert(!c.rebuild?.to, 'Record new tests on the rebuilt successor car.');
-          const setup = p.setupId ? db.setups.find(s => s.id === p.setupId && s.carId === c.id) : null;
+          const setup = p.setupId ? db.setups.find((s     ) => s.id === p.setupId && s.carId === c.id) : null;
           assert(!p.setupId || setup, 'Setup does not belong to this car.');
           const t = {
             id: randomUUID(),
@@ -1988,8 +2047,8 @@ class Store {
             technical: clone(setup ? setup.technical : c.technical),
             installations: clone(setup ? setup.installations : jobs.snapshot(db, c.id).installations),
             configurationSource: setup ? 'saved' : 'current',
-            ...(!setup && db.jobs.some(j => j.carId === c.id && j.status === 'active')
-              ? { jobId: db.jobs.find(j => j.carId === c.id && j.status === 'active').id }
+            ...(!setup && db.jobs.some((j     ) => j.carId === c.id && j.status === 'active')
+              ? { jobId: db.jobs.find((j     ) => j.carId === c.id && j.status === 'active').id }
               : {}),
             track: text(p.track || '', 200),
             lane: text(p.lane || '', 50),
@@ -2003,8 +2062,8 @@ class Store {
             notes: text(p.notes || '')
           };
           for (const k of ['voltage', 'laps', 'best', 'average'])
-            if (t[k])
-              assert(Number.isFinite(Number(t[k])) && Number(t[k]) >= 0, 'Test figures must be non-negative numbers.');
+            if ((t       )[k])
+              assert(Number.isFinite(Number((t       )[k])) && Number((t       )[k]) >= 0, 'Test figures must be non-negative numbers.');
           if (t.laps) assert(Number.isInteger(Number(t.laps)), 'Lap count must be a whole number.');
           db.tests.unshift(t);
           collection.rememberValue(db, 'track', t.track);
@@ -2021,7 +2080,7 @@ class Store {
           }
           if (p.showroomFeaturedId)
             assert(
-              db.cars.some(c => c.id === p.showroomFeaturedId && membership.active(c)),
+              db.cars.some((c     ) => c.id === p.showroomFeaturedId && membership.active(c)),
               'Choose a car in the active collection.'
             );
           preferences.save(db.settings, p, collection.metadata(db, collectionContext).columns);
@@ -2045,18 +2104,14 @@ class Store {
           break;
         }
         case 'view.delete':
-          db.views = db.views.filter(v => v.id !== p.id);
+          db.views = db.views.filter((v     ) => v.id !== p.id);
           break;
-        case 'custom.add': {
-          assert(p.label?.trim(), 'Enter a field label.');
-          assert(['text', 'choice', 'number', 'date', 'yesno', 'notes'].includes(p.type), 'Invalid field type.');
-          assert(
-            !db.customFields.some(f => f.label.toLowerCase() === p.label.trim().toLowerCase()),
-            'That field already exists.'
-          );
-          db.customFields.push({ id: randomUUID(), label: text(p.label.trim(), 160), type: p.type });
+        case 'custom.add':
+        case 'custom.edit':
+        case 'custom.move':
+        case 'custom.delete':
+          result = require('./custom-fields.cjs').mutate(db, action, p);
           break;
-        }
         case 'submission.add': {
           const bundle = validatePackage(p.package);
           const sub = {
@@ -2075,26 +2130,26 @@ class Store {
           break;
         }
         case 'submission.cancelLocal': {
-          const sub = db.submissions.find(s => s.id === p.id);
+          const sub = db.submissions.find((s     ) => s.id === p.id);
           assert(sub?.localTransfer, 'Local transfer not found.');
           assert(
-            Array.isArray(p.carIds) && p.carIds.every(id => sub.package.cars.some(c => c.id === id)),
+            Array.isArray(p.carIds) && p.carIds.every(id => sub.package.cars.some((c     ) => c.id === id)),
             'Invalid cancellation.'
           );
           for (const id of p.carIds)
             if (!sub.outcomes[id])
               sub.outcomes[id] = { decision: 'reject', cancelled: true, date: now(), note: 'Cancelled in Timing.' };
-          if (sub.package.cars.every(c => sub.outcomes[c.id])) sub.status = 'reviewed';
+          if (sub.package.cars.every((c     ) => sub.outcomes[c.id])) sub.status = 'reviewed';
           break;
         }
         case 'submission.review': {
-          const sub = db.submissions.find(s => s.id === p.id);
+          const sub = db.submissions.find((s     ) => s.id === p.id);
           assert(sub && sub.status === 'pending', 'Submission already reviewed.');
-          const incoming = sub.package.cars.find(c => c.id === p.carId);
+          const incoming = sub.package.cars.find((c     ) => c.id === p.carId);
           assert(incoming && !sub.outcomes[incoming.id], 'Car already reviewed.');
           assert(['accept', 'reject'].includes(p.decision), 'Invalid decision.');
           if (p.decision === 'accept' && !require('./local-library-model.cjs').accept(db, sub, incoming)) {
-            let c = db.cars.find(c => c.id === incoming.id);
+            let c = db.cars.find((c     ) => c.id === incoming.id);
             const incomingStatus = require('./car-file.cjs').status(sub, incoming.id);
             if (c)
               assert(
@@ -2150,7 +2205,7 @@ class Store {
                     : clone(selected[f]);
             if (p.includeSetups)
               for (const s of incoming.sharedSetups || [])
-                if (!db.setups.some(x => x.carId === c.id && x.sourceId === s.id))
+                if (!db.setups.some((x     ) => x.carId === c.id && x.sourceId === s.id))
                   db.setups.unshift({ ...clone(s), id: randomUUID(), carId: c.id, sourceId: s.id, installations: [] });
             touch(c);
             remember(c);
@@ -2160,9 +2215,9 @@ class Store {
             decision: p.decision,
             date: now(),
             note: text(p.note || ''),
-            ...(sub.localTransfer ? { carRevision: db.cars.find(c => c.id === incoming.id)?.revision ?? null } : {})
+            ...(sub.localTransfer ? { carRevision: db.cars.find((c     ) => c.id === incoming.id)?.revision ?? null } : {})
           };
-          if (sub.package.cars.every(c => sub.outcomes[c.id])) sub.status = 'reviewed';
+          if (sub.package.cars.every((c     ) => sub.outcomes[c.id])) sub.status = 'reviewed';
           break;
         }
         default:
@@ -2170,13 +2225,13 @@ class Store {
       }
       if (require('./shopping-requirements.cjs').affects(action) || (action === 'car.save' && p.stockOverrides?.length))
         require('./shopping-requirements.cjs').refresh(db, now());
-      const prior = new Map(this.data.cars.map(c => [c.id, c.revision]));
+      const prior = new Map          (this.data.cars.map((c     ) => [c.id, c.revision]));
       for (const c of db.cars) if (prior.get(c.id) !== c.revision) remember(c);
     });
     return response();
   }
-  restore(input, revision) {
-    transactions.run(this, before => {
+  restore(input     , revision     ) {
+    transactions.run(this, (before     ) => {
       const data = migrate(input);
       assert(before.revision === revision, 'Database changed. Export again before restoring.');
       data.revision = before.revision + 1;
@@ -2190,8 +2245,8 @@ class Store {
     });
     return this.snapshot();
   }
-  async restoreAsync(input, revision, guard) {
-    await transactions.runAsync(this, before => {
+  async restoreAsync(input     , revision     , guard     ) {
+    await transactions.runAsync(this, (before     ) => {
       guard?.();
       const data = migrate(input);
       assert(before.revision === revision, 'Database changed. Reopen the restore dialog.');
@@ -2206,7 +2261,7 @@ class Store {
     return this.data;
   }
 }
-module.exports = {
+const api = {
   Store,
   validateStock,
   initial,
@@ -2221,3 +2276,5 @@ module.exports = {
   COMPONENT_FIELDS,
   TEXT_FIELDS
 };
+module.exports = api;
+                                  

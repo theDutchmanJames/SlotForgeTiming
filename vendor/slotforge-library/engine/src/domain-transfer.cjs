@@ -2,9 +2,9 @@
 // Internal worker transport only. Keep lazy originals out of structuredClone:
 // its getter evaluation would otherwise read photographs on the UI thread.
 const lazy = require('./lazy-assets.cjs');
-function pack(value) {
-  const assets = [];
-  function walk(v, path = []) {
+function pack(value     ) {
+  const assets        = [];
+  function walk(v     , path        = []) {
     if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return v;
     const out = Array.isArray(v) ? [] : {};
     for (const k of Object.keys(v)) {
@@ -17,7 +17,7 @@ function pack(value) {
   }
   return { value: walk(value), assets };
 }
-function unpack(envelope) {
+function unpack(envelope     ) {
   for (const a of envelope.assets) {
     let owner = envelope.value;
     for (const k of a.path.slice(0, -1)) owner = owner[k];
@@ -25,4 +25,6 @@ function unpack(envelope) {
   }
   return envelope.value;
 }
-module.exports = { pack, unpack };
+const api = { pack, unpack };
+module.exports = api;
+                                        

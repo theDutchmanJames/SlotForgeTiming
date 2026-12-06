@@ -3,7 +3,7 @@
 const Q = require('./sqlite-query.cjs'),
   C = require('./shared-car-library.cjs'),
   T = require('./timing-integration.cjs');
-function read(store, options, input = {}) {
+function read(store     , options     , input                      = {}) {
   if (
     Object.keys(input).some(k => !['search', 'limit', 'offset', 'token'].includes(k)) ||
     !Number.isSafeInteger(input.limit) ||
@@ -12,7 +12,7 @@ function read(store, options, input = {}) {
     (input.offset && !input.token)
   )
     throw Error('Invalid overview page.');
-  return Q.read(store, input.token, r => {
+  return Q.read(store, input.token, (r     ) => {
     const page = r.list('cars', {
       collectionStatus: 'collection',
       offset: input.offset || 0,
@@ -22,7 +22,7 @@ function read(store, options, input = {}) {
       archived: false
     });
     const definitions = store.data.customFields;
-    const cars = page.rows.map(car => {
+    const cars = page.rows.map((car     ) => {
       const binding = require('./car-merge-settings-store.cjs').load(r, {
         carId: car.id,
         sourceId: options.installationId
@@ -48,4 +48,6 @@ function read(store, options, input = {}) {
     return { cars, definitions, total: page.total, nextOffset: page.nextOffset, token: r.token };
   }).value;
 }
-module.exports = { read };
+const api = { read };
+module.exports = api;
+                                         

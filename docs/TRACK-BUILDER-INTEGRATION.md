@@ -96,11 +96,11 @@ and bridge drawing order are not simulated.
 - `npm run test:track-design`: supplied fixtures, validation, mapping, measured
   data preservation, profile geometry, persistence, transfer and shared displays.
 - `node tests/chartextras.test.js`: existing chart behaviour and event handling.
-- `electron tools/qa/track-design-electron.cjs`: actual application import/save,
+- `electron tools/qa/track-design-electron.cts`: actual application import/save,
   PNG alpha, embedded references, all eight themes, narrow screens, chart preview,
   real engine motion/pause, paused resizing, unfinished mappings, delayed saves,
   failed-save recovery and both imported/legacy live widgets.
-- `electron tools/qa/track-appearance-electron.cjs`: saved chart appearance,
+- `electron tools/qa/track-appearance-electron.cts`: saved chart appearance,
   tuning-profile pace, per-widget overrides, transient preview selection and
   matching car positions in both appearances across all eight themes.
   Both Electron checks use isolated test databases and no physical hardware.
@@ -140,7 +140,7 @@ pace choices follow the same lane paths; the tuning profile shapes movement and
 other pace choices scale that movement to their lap-time benchmark.
 
 New compatibility fixtures and receiving-side tests: tests/circuit.test.js.
-Production-renderer visual checks: tools/qa/circuit-electron.cjs.
+Production-renderer visual checks: tools/qa/circuit-electron.cts.
 
 ## Receiving-side audit repairs
 

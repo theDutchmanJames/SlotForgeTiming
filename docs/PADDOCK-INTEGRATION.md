@@ -47,7 +47,7 @@ From the Timing source folder in PowerShell:
 npm.cmd run test:paddock
 $env:PADDOCK_SOURCE = 'C:\path\to\updated\SlotForge Paddock source'
 npm.cmd run test:paddock
-& '.\node_modules\.bin\electron.cmd' tools/qa/paddock-electron.cjs
+& '.\node_modules\.bin\electron.cmd' tools/qa/paddock-electron.cts
 npm.cmd test
 ```
 

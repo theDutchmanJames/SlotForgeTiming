@@ -1,16 +1,16 @@
 const fs = require('node:fs');
 const { isDeepStrictEqual } = require('node:util');
 const { cloneJSON } = require('./json-data.cjs');
-const ACTIONS = new Set(
+const ACTIONS = new Set     (
   'car.save car.purchase car.favourite car.duplicate car.archive car.delete car.bulk part.save part.delete part.deleteMany part.appearance part.install part.remove assembly.photo assembly.create assembly.replace assembly.install assembly.remove assembly.dismantle setup.save setup.apply work.add test.add job.shopping job.edit job.note job.start job.fit job.remove job.setting job.complete job.cancel supply.save supply.delete supply.archive document.add document.remove guide.add guide.edit guide.remove choice.add choice.rename columns.save settings.save view.save view.delete custom.add rebuild.start build.draft.save build.draft.delete build.create catalogue.picture catalogue.apply submission.add planning.order.place planning.order.cancel planning.delivery.receive planning.receipt.correct planning.checklist.edit planning.checklist.done planning.checklist.delete planning.checklist.restore planning.shopping.applyRequirements planning.shopping.reconcile planning.shopping.add planning.shopping.edit planning.list.save planning.receive planning.shopping.remove planning.job.save planning.job.check planning.job.photo planning.job.photo.remove planning.shelf.save planning.shelf.remove planning.focus'.split(
     ' '
   )
 );
-const check = (v, m) => {
+const check = (v     , m     ) => {
   if (!v) throw Error(m);
 };
 const { hash } = require('./json-encoding.cjs');
-function clean(value) {
+function clean(value     ) {
   if (value && typeof value === 'object') {
     for (const key of Object.keys(value)) {
       check(!['__proto__', 'prototype', 'constructor'].includes(key), 'Unsafe change property.');
@@ -18,7 +18,7 @@ function clean(value) {
     }
   }
 }
-function approved(db) {
+function approved(db     ) {
   const copy = cloneJSON(db);
   delete copy.club;
   delete copy.revision;
@@ -26,20 +26,20 @@ function approved(db) {
   if (copy.timing) copy.timing.key = null;
   return copy;
 }
-function digest(db) {
+function digest(db     ) {
   check(
     require('./json-encoding.cjs').byteLength(db) <= 220 * 1024 * 1024,
     'This collection needs an updated Dealership connection for reviews. Reconnect with a current Paddock.'
   );
   return hash(approved(db));
 }
-function shared(db) {
+function shared(db     ) {
   const copy = cloneJSON(db);
   copy.timing.key = null;
   if (copy.club) copy.club.replica = true;
   return copy;
 }
-function validate(db) {
+function validate(db     ) {
   if (db.club === null) return;
   const c = db.club;
   check(
@@ -51,7 +51,7 @@ function validate(db) {
     'Invalid shared club state.'
   );
   check(c.replica === undefined || typeof c.replica === 'boolean', 'Invalid club copy flag.');
-  const ids = new Set();
+  const ids = new Set     ();
   for (const p of c.proposals) {
     check(
       typeof p.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(p.id) && !ids.has(p.id),
@@ -63,7 +63,7 @@ function validate(db) {
     check(typeof p.received === 'string' && typeof p.receiptHash === 'string', 'Invalid club receipt.');
   }
 }
-function command(p) {
+function command(p     ) {
   check(p?.baselineVersion === undefined || p.baselineVersion === 1, 'Unsupported review baseline version.');
   check(p && typeof p === 'object' && ACTIONS.has(p.action), 'This operation cannot be proposed to a club.');
   check(p.payload && typeof p.payload === 'object' && !Array.isArray(p.payload), 'Invalid change payload.');
@@ -82,14 +82,14 @@ function command(p) {
 }
 // Replication digests cover JSON bytes, including object key order. Deep value
 // equality alone misses reordered keys in corrected/imported Timing payloads.
-function sameOrderedData(a, b) {
+function sameOrderedData(a     , b     )      {
   if (Object.is(a, b)) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   const left = Object.keys(a),
     right = Object.keys(b);
   return left.length === right.length && left.every((key, i) => key === right[i] && sameMember(a, b, key));
 }
-function sameMember(a, b, key) {
+function sameMember(a     , b     , key     )      {
   const lazy = require('./lazy-assets.cjs'),
     left = lazy.property(a, key),
     right = lazy.property(b, key);
@@ -100,7 +100,7 @@ function sameMember(a, b, key) {
   }
   return sameOrderedData(a?.[key], b?.[key]);
 }
-function deltaMember(a, b, key, path, out) {
+function deltaMember(a     , b     , key     , path     , out     ) {
   if (sameMember(a, b, key)) return;
   const lazy = require('./lazy-assets.cjs'),
     left = lazy.property(a, key),
@@ -112,16 +112,16 @@ function deltaMember(a, b, key, path, out) {
   } else if (left) out.push({ path: [...path, key], value: cloneJSON(b[key]) });
   else delta(a[key], b[key], [...path, key], out);
 }
-function delta(a, b, path = [], out = []) {
+function delta(a     , b     , path        = [], out        = []) {
   if (sameOrderedData(a, b)) return out;
   if (
     Array.isArray(a) &&
     Array.isArray(b) &&
     [...a, ...b].every(x => x && typeof x.id === 'string') &&
-    new Set(a.map(x => x.id)).size === a.length &&
-    new Set(b.map(x => x.id)).size === b.length
+    new Set     (a.map(x => x.id)).size === a.length &&
+    new Set     (b.map(x => x.id)).size === b.length
   ) {
-    const old = new Map(a.map(x => [x.id, x]));
+    const old = new Map          (a.map(x => [x.id, x]));
     out.push({
       path,
       order: b.map(x => x.id),
@@ -153,16 +153,16 @@ function delta(a, b, path = [], out = []) {
   return out;
 }
 const { apply } = require('../renderer/snapshot-patch.js');
-function describe(value) {
+function describe(value     ) {
   if (value === undefined) return 'Not recorded';
   if (typeof value === 'string' && value.startsWith('data:')) return 'Image / attachment';
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   return (text ?? 'Empty').slice(0, 500);
 }
-function summary(a, b, action = '') {
-  const rows = [],
-    ignored = new Set(['id', 'revision', 'updated', 'created', 'date', 'received', 'reviewed']);
-  function walk(before, after, path = []) {
+function summary(a     , b     , action = '') {
+  const rows        = [],
+    ignored = new Set     (['id', 'revision', 'updated', 'created', 'date', 'received', 'reviewed']);
+  function walk(before     , after     , path        = []) {
     if (rows.length >= 200 || sameOrderedData(before, after)) return;
     if (before === undefined && (after === '' || after === null || (Array.isArray(after) && after.length === 0)))
       return;
@@ -171,9 +171,9 @@ function summary(a, b, action = '') {
       Array.isArray(after) &&
       [...before, ...after].every(x => x && typeof x.id === 'string')
     ) {
-      const old = new Map(before.map(x => [x.id, x])),
-        next = new Map(after.map(x => [x.id, x]));
-      for (const id of new Set([...old.keys(), ...next.keys()])) {
+      const old = new Map          (before.map(x => [x.id, x])),
+        next = new Map          (after.map(x => [x.id, x]));
+      for (const id of new Set     ([...old.keys(), ...next.keys()])) {
         const record = old.get(id) || next.get(id),
           label = record.name || record.title || record.device || record.id;
         walk(old.get(id), next.get(id), [...path, String(label).slice(0, 100)]);
@@ -184,7 +184,7 @@ function summary(a, b, action = '') {
       (before === undefined || (before && typeof before === 'object' && !Array.isArray(before))) &&
       (after === undefined || (after && typeof after === 'object' && !Array.isArray(after)))
     ) {
-      const keys = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].sort(
+      const keys = [...new Set     ([...Object.keys(before || {}), ...Object.keys(after || {})])].sort(
         (x, y) => (['name', 'title'].includes(x) ? -1 : 0) - (['name', 'title'].includes(y) ? -1 : 0)
       );
       for (const key of keys)
@@ -199,14 +199,14 @@ function summary(a, b, action = '') {
   }
   // Preserve unchanged record identities so an ordinary review does not clone
   // and compare all cars, histories and laps. This projection is read-only.
-  const ignoredRoots = new Set([
+  const ignoredRoots = new Set     ([
     'club',
     'revision',
     'catalogueRevision',
     'timing',
     ...(!action.startsWith('choice.') ? ['choices'] : [])
   ]);
-  const project = db =>
+  const project = (db     ) =>
     Object.defineProperties(
       {},
       Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(db)).filter(([key]) => !ignoredRoots.has(key)))
@@ -216,10 +216,10 @@ function summary(a, b, action = '') {
 }
 // Existing car editors submit complete forms. Preserve only deliberate edits so a
 // later approval cannot overwrite an unrelated edit or resend an unchanged photo.
-function compactPayload(db, action, payload) {
+function compactPayload(db     , action     , payload     ) {
   const p = cloneJSON(payload);
   if (action === 'car.save' && p.id && p.stockOverrides === undefined) {
-    const old = db.cars.find(x => x.id === p.id);
+    const old = db.cars.find((x     ) => x.id === p.id);
     if (old)
       for (const key of Object.keys(p.data)) {
         if (
@@ -238,14 +238,14 @@ function compactPayload(db, action, payload) {
     p.id &&
     sameMember(
       p.data,
-      db.parts.find(x => x.id === p.id),
+      db.parts.find((x     ) => x.id === p.id),
       'picture'
     )
   )
     delete p.data.picture;
   return p;
 }
-function write(file, data) {
+function write(file     , data     ) {
   if (!file) return;
   fs.mkdirSync(require('node:path').dirname(file), { recursive: true });
   const tmp = file + '.tmp',
@@ -258,7 +258,7 @@ function write(file, data) {
   }
   fs.renameSync(tmp, file);
 }
-module.exports = {
+const api = {
   ACTIONS,
   check,
   hash,
@@ -274,3 +274,5 @@ module.exports = {
   sameOrderedData,
   sameMember
 };
+module.exports = api;
+                                      

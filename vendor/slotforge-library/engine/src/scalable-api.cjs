@@ -22,33 +22,33 @@ const capability = {
   mediaChunkBytes: CHUNK,
   maxResponseBytes: MAX
 };
-const fail = (code, message, status = 400) => {
+const fail = (code     , message     , status = 400) => {
   throw T.fault(code, message, status);
 };
-function params(url, allowed) {
-  const seen = new Set();
+function params(url     , allowed     ) {
+  const seen = new Set     ();
   for (const k of url.searchParams.keys()) {
     if (!allowed.includes(k) || seen.has(k)) fail('INVALID_QUERY', 'Unknown or repeated query parameter.');
     seen.add(k);
   }
 }
-function number(raw, defaultValue = 0) {
+function number(raw     , defaultValue = 0) {
   if (raw === null) return defaultValue;
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))
     fail('INVALID_QUERY', 'Expected a non-negative integer.');
   return Number(raw);
 }
-function state(r) {
+function state(r     ) {
   return {
     epoch: r.epoch,
     after: Number(r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get().value)
   };
 }
-const encode = v => Buffer.from(JSON.stringify(v)).toString('base64url');
-function decode(raw) {
+const encode = (v     ) => Buffer.from(JSON.stringify(v)).toString('base64url');
+function decode(raw     ) {
   try {
     if (!raw || raw.length > 512 || !/^[a-zA-Z0-9_-]+$/.test(raw)) throw Error();
-    const v = JSON.parse(Buffer.from(raw, 'base64url'));
+    const v = JSON.parse(Buffer.from(raw, 'base64url')       );
     if (
       Object.keys(v).sort().join() !== 'after,databaseId,epoch' ||
       typeof v.databaseId !== 'string' ||
@@ -62,10 +62,10 @@ function decode(raw) {
     fail('INVALID_CURSOR', 'Invalid cursor.');
   }
 }
-function cursor(r) {
+function cursor(r     ) {
   return encode({ databaseId: r.id, ...state(r) });
 }
-function checkSnapshot(r, url, offset) {
+function checkSnapshot(r     , url     , offset     ) {
   const raw = url.searchParams.get('snapshot');
   if (!raw) {
     if (offset) fail('SNAPSHOT_REQUIRED', 'Continuation pages require the first page snapshot.');
@@ -73,7 +73,7 @@ function checkSnapshot(r, url, offset) {
   }
   if (raw !== cursor(r)) fail('SNAPSHOT_CHANGED', 'The collection changed; restart this listing.', 409);
 }
-function media(car) {
+function media(car     ) {
   const a = lazy.property(car, 'picture');
   if (a)
     return {
@@ -86,7 +86,7 @@ function media(car) {
   if (car.picture) fail('MEDIA_UNAVAILABLE', 'Save the collection before requesting media.', 409);
   return null;
 }
-function carValue(car) {
+function carValue(car     ) {
   return {
     id: car.id,
     revision: car.revision,
@@ -98,7 +98,7 @@ function carValue(car) {
     media: media(car)
   };
 }
-function resultToken(record, r) {
+function resultToken(record     , r     ) {
   return T.digest({
     databaseId: r.id,
     epoch: r.epoch,
@@ -107,7 +107,7 @@ function resultToken(record, r) {
     warnings: record.warnings
   });
 }
-function resultValue(record, r) {
+function resultValue(record     , r     ) {
   const p = record.payload;
   return {
     sourceId: p.source.id,
@@ -119,7 +119,7 @@ function resultValue(record, r) {
     resultToken: resultToken(record, r)
   };
 }
-function readSession(r, source, id, lapsOnly) {
+function readSession(r     , source     , id     , lapsOnly     ) {
   // Lap pages do not reconstruct every driver's configuration/stint metadata.
   const projection = lapsOnly
     ? `json_object('contentHash',json_extract(json,'$.contentHash'),'receivedAt',json_extract(json,'$.receivedAt'),'warnings',json_extract(json,'$.warnings'),
@@ -136,7 +136,7 @@ function readSession(r, source, id, lapsOnly) {
     fail('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   return row;
 }
-function bounded(value) {
+function bounded(value     ) {
   if (Buffer.byteLength(JSON.stringify(value)) > MAX)
     fail(
       'RESPONSE_TOO_LARGE',
@@ -145,14 +145,14 @@ function bounded(value) {
     );
   return value;
 }
-function changes(r, url) {
+function changes(r     , url     ) {
   params(url, ['kind', 'cursor']);
   const kind = url.searchParams.get('kind');
   if (!['cars', 'results'].includes(kind)) fail('INVALID_QUERY', 'Choose cars or results.');
   const since = decode(url.searchParams.get('cursor')),
     now = state(r);
   if (since.databaseId !== r.id) fail('DATABASE_MISMATCH', 'This cursor belongs to another database.', 409);
-  const reset = reason => ({
+  const reset = (reason     ) => ({
     version: 1,
     databaseId: r.id,
     kind,
@@ -168,7 +168,7 @@ function changes(r, url) {
     .prepare('SELECT sequence FROM change_log WHERE sequence>? ORDER BY sequence LIMIT 32')
     .all(since.after);
   if (since.after < now.after && (!rows.length || rows[0].sequence !== since.after + 1)) return reset('expired');
-  if (rows.some((row, i) => row.sequence !== since.after + i + 1)) return reset('expired');
+  if (rows.some((row     , i     ) => row.sequence !== since.after + i + 1)) return reset('expired');
   const next = rows.at(-1)?.sequence ?? since.after;
   // Extract keys only inside SQLite; never send internal deltas or private values.
   const entries = r.db
@@ -179,7 +179,7 @@ function changes(r, url) {
     )
     .all(since.after, next, kind === 'cars' ? '["cars",%' : '["timing","sessions",%');
   if (entries.length > 512) return reset('batch-size');
-  const selected = new Map();
+  const selected = new Map          ();
   if (kind === 'cars')
     for (const row of r.db
       .prepare(
@@ -220,7 +220,7 @@ function changes(r, url) {
     more: next < now.after
   };
 }
-function handle(store, method, url, access, expected) {
+function handle(store     , method     , url     , access     , expected     ) {
   if (method !== 'GET') fail('METHOD_NOT_ALLOWED', 'This extension is read-only.', 405);
   if (!expected) fail('DATABASE_REQUIRED', 'Send X-SlotForge-Database.');
   if (expected !== store.data.id) fail('DATABASE_MISMATCH', 'A different database is at this address.', 409);
@@ -243,11 +243,11 @@ function handle(store, method, url, access, expected) {
     return bounded({
       version: 1,
       profile: value,
-      media: Q.read(store, null, r => media(r.one('cars', profile[1]))).value
+      media: Q.read(store, null, (r     ) => media(r.one('cars', profile[1]))).value
     });
   }
   return bounded(
-    Q.read(store, null, r => {
+    Q.read(store, null, (r     )      => {
       const base = { version: 1, databaseId: r.id };
       if (route === '' || route === '/') {
         params(url, []);
@@ -316,7 +316,7 @@ function handle(store, method, url, access, expected) {
           ...base,
           snapshot: cursor(r),
           cursor: cursor(r),
-          results: rows.map(v => resultValue(JSON.parse(v.json), r)),
+          results: rows.map((v     ) => resultValue(JSON.parse(v.json), r)),
           nextOffset: offset + rows.length < total ? offset + rows.length : null
         };
       }
@@ -339,7 +339,7 @@ function handle(store, method, url, access, expected) {
           );
         if (session[3]) {
           if (record.payload.state !== 'active') fail('SESSION_WITHDRAWN', 'This session has been withdrawn.', 409);
-          if (!record.payload.participants.some(p => p.id === session[3]))
+          if (!record.payload.participants.some((p     ) => p.id === session[3]))
             fail('PARTICIPANT_NOT_FOUND', 'Participant no longer exists.', 404);
           const offset = number(url.searchParams.get('offset')),
             total = r.db
@@ -349,7 +349,7 @@ function handle(store, method, url, access, expected) {
           const laps = r.db
             .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position LIMIT ? OFFSET ?')
             .all(row.key, session[3], LAPS, offset)
-            .map(l => JSON.parse(l.json));
+            .map((l     ) => JSON.parse(l.json));
           return {
             ...base,
             sourceId: session[1],
@@ -361,8 +361,8 @@ function handle(store, method, url, access, expected) {
             nextOffset: offset + laps.length < total ? offset + laps.length : null
           };
         }
-        const payload = { ...record.payload };
-        if (payload.state === 'active') payload.participants = payload.participants.map(({ laps, ...p }) => p);
+        const payload                      = { ...record.payload };
+        if (payload.state === 'active') payload.participants = payload.participants.map(({ laps, ...p }     ) => p);
         return {
           ...base,
           resultToken: token,
@@ -380,9 +380,17 @@ function handle(store, method, url, access, expected) {
   );
 }
 class Events {
-  constructor(network) {
+                       
+                       
+                      
+                       
+                       
+                           
+                         
+                     
+  constructor(network     ) {
     this.network = network;
-    this.clients = new Set();
+    this.clients = new Set     ();
     this.closed = false;
     this.pending = false;
     this.running = false;
@@ -390,17 +398,17 @@ class Events {
     this.heartbeat = setInterval(() => this.queue(), 15000);
     this.heartbeat.unref();
   }
-  valid(c) {
+  valid(c     ) {
     return this.network.store.data.id === c.databaseId && this.network.access(c.code)?.browse;
   }
-  end(c) {
+  end(c     ) {
     this.clients.delete(c);
     if (!c.res.writableEnded && !c.res.destroyed) c.res.end();
   }
   revalidate() {
     for (const c of this.clients) if (!this.valid(c)) this.end(c);
   }
-  async open(req, res, url, code) {
+  async open(req     , res     , url     , code     ) {
     params(url, []);
     const network = this.network;
     const value = await network.store.withIdle(() =>
@@ -414,7 +422,7 @@ class Events {
     );
     if (this.closed) fail('HOST_STOPPED', 'Host stopped.', 503);
     if (this.clients.size >= 10) fail('STREAM_LIMIT', 'Maximum 10 scalable notification connections.', 429);
-    const c = { res, code, databaseId: value.databaseId };
+    const c                      = { res, code, databaseId: value.databaseId };
     this.clients.add(c);
     res.once('close', () => this.clients.delete(c));
     res.once('error', () => this.clients.delete(c));
@@ -425,7 +433,7 @@ class Events {
     });
     this.write(c, value);
   }
-  write(c, value) {
+  write(c     , value     ) {
     if (!this.valid(c)) {
       this.end(c);
       return;
@@ -460,7 +468,7 @@ class Events {
     this.running = true;
     try {
       const value = await this.network.store.withIdle(
-        () => Q.read(this.network.store, null, r => ({ version: 1, databaseId: r.id, cursor: cursor(r) })).value
+        () => Q.read(this.network.store, null, (r     ) => ({ version: 1, databaseId: r.id, cursor: cursor(r) })).value
       );
       if (!this.closed) for (const c of this.clients) this.write(c, value);
     } catch {
@@ -478,4 +486,6 @@ class Events {
     for (const c of [...this.clients]) this.end(c);
   }
 }
-module.exports = { capability, handle, BASE, Events };
+const api = { capability, handle, BASE, Events };
+module.exports = api;
+                                        

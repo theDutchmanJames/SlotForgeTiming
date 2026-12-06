@@ -2,7 +2,7 @@
 // Dependency workspaces for physical operations. SQLite remains authoritative:
 // stock users are selected across ALL cars, not just the currently open car.
 // Existing domain commands, validators and the revision-checked commit are reused.
-const actions = new Set([
+const actions = new Set     ([
   'car.delete',
   'part.save',
   'part.install',
@@ -32,13 +32,14 @@ const actions = new Set([
   'planning.order.cancel',
   'planning.shopping.applyRequirements'
 ]);
-const supports = (action, p = {}) => actions.has(action) || (action === 'car.save' && p.stockOverrides !== undefined);
-function context(store, action, p) {
+const supports = (action     , p                      = {}) =>
+  actions.has(action) || (action === 'car.save' && p.stockOverrides !== undefined);
+function context(store     , action     , p     ) {
   const { Store, validateDatabase } = require('./store.cjs'),
     s = new Store(),
     data = s.data,
     source = store.data,
-    recordKeys = new Map();
+    recordKeys = new Map          ();
   for (const key of [
     'schema',
     'id',
@@ -51,18 +52,18 @@ function context(store, action, p) {
     'customFields'
   ])
     data[key] = source[key];
-  store.deferredState.read(r => {
-    const maps = new Map(),
-      queues = [],
-      stock = new Set(),
-      fullCars = new Set(),
-      plans = new Set();
+  store.deferredState.read((r     ) => {
+    const maps = new Map          (),
+      queues        = [],
+      stock = new Set     (),
+      fullCars = new Set     (),
+      plans = new Set     ();
     let refreshed = false;
-    const bucketPath = b => b.split('.'),
-      array = b => bucketPath(b).reduce((o, k) => o[k], data);
-    const addKey = (b, key) => {
+    const bucketPath = (b     ) => b.split('.'),
+      array = (b     ) => bucketPath(b).reduce((o     , k     ) => o[k], data);
+    const addKey = (b     , key     ) => {
       let map = maps.get(b);
-      if (!map) maps.set(b, (map = new Map()));
+      if (!map) maps.set(b, (map = new Map          ()));
       if (map.has(key)) return map.get(key);
       const value = r.record(key, { assetHandle: true });
       if (!value) return null;
@@ -73,25 +74,25 @@ function context(store, action, p) {
         recordKeys.set(JSON.stringify([...bucketPath(b), 'index:' + (array(b).length - 1)]), key);
       return value;
     };
-    const add = (b, id) => (id ? addKey(b, JSON.stringify([...bucketPath(b), 'id:' + id])) : null);
-    const rows = (b, sql, args = []) =>
+    const add = (b     , id     ) => (id ? addKey(b, JSON.stringify([...bucketPath(b), 'id:' + id])) : null);
+    const rows = (b     , sql     , args        = []) =>
       r.db
         .prepare(sql)
         .all(...args)
-        .map(x => addKey(b, x.key));
-    const related = (b, path, value, active = false) =>
+        .map((x     ) => addKey(b, x.key));
+    const related = (b     , path     , value     , active = false) =>
       rows(
         b,
         `SELECT r.key FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? AND f.path=? AND f.json=? AND length(f.json)<=512 ${active ? "AND EXISTS(SELECT 1 FROM record_fields x WHERE x.record=r.key AND x.path='[\"removed\"]' AND x.json IN ('null','\"\"'))" : ''}`,
         [JSON.stringify(bucketPath(b)), JSON.stringify(path), JSON.stringify(value)]
       );
-    const contains = (b, path, id, property = 'partId') =>
+    const contains = (b     , path     , id     , property = 'partId') =>
       rows(
         b,
         `SELECT r.key FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? AND f.path=? AND EXISTS(SELECT 1 FROM json_each(f.json) a WHERE json_extract(a.value,?)=?) ${b === 'jobs' ? `AND EXISTS(SELECT 1 FROM record_fields j WHERE j.record=r.key AND j.path='["shoppingRequirements"]' AND j.json='true') AND EXISTS(SELECT 1 FROM record_fields j WHERE j.record=r.key AND j.path='["status"]' AND j.json='"active"')` : ''}`,
         [JSON.stringify(bucketPath(b)), JSON.stringify(path), '$.' + property, id]
       );
-    const part = id => {
+    const part = (id     ) => {
       if (!id) return;
       add('parts', id);
       if (!stock.has(id)) {
@@ -99,7 +100,7 @@ function context(store, action, p) {
         queues.push(['@stock', id]);
       }
     };
-    const car = id => {
+    const car = (id     ) => {
       if (!id) return;
       add('cars', id);
       if (!fullCars.has(id)) {
@@ -107,7 +108,7 @@ function context(store, action, p) {
         related('installations', ['carId'], id, true);
       }
     };
-    const job = id => {
+    const job = (id     ) => {
       const j = add('jobs', id);
       if (j && !plans.has('job:' + id)) {
         plans.add('job:' + id);
@@ -121,7 +122,7 @@ function context(store, action, p) {
       }
       return j;
     };
-    const draft = id => {
+    const draft = (id     ) => {
       const d = add('buildDrafts', id);
       if (d && !plans.has('build:' + id)) {
         plans.add('build:' + id);
@@ -131,7 +132,7 @@ function context(store, action, p) {
       }
       return d;
     };
-    const inputBuild = d => {
+    const inputBuild = (d     ) => {
       if (!d || typeof d !== 'object') return;
       for (const row of Array.isArray(d.parts) ? d.parts : []) part(row?.partId);
       for (const a of Array.isArray(d.assemblies) ? d.assemblies : []) add('assemblies', a?.id);
@@ -140,7 +141,7 @@ function context(store, action, p) {
         job(d.rebuild.jobId);
       }
     };
-    const selection = value => {
+    const selection = (value     ) => {
       if (typeof value !== 'string') return;
       const [type, id] = value.split(':');
       if (type === 'p') part(id);
@@ -156,12 +157,12 @@ function context(store, action, p) {
     // Sources have stable IDs but share IDs across the build/job namespaces.
     // Read by stored record key, retaining their manifest identity on commit.
     if (
-      new Map(new Map(JSON.parse(store.deferredState.manifest).object).get('planning').object).has(
+      new Map          (new Map          (JSON.parse(store.deferredState.manifest).object).get('planning').object).has(
         'shoppingChecklistSources'
       )
     )
       data.planning.shoppingChecklistSources = [];
-    const needsPurchasing = action !== 'setup.save' && action !== 'job.start' && action !== 'rebuild.start';
+    const needsPurchasing = action !== 'setup.save' && action !== 'job.start';
     if (needsPurchasing && version === undefined) {
       // One-time legacy upgrade needs every old line before setting its global
       // version. Modern collections do not take this path.
@@ -311,7 +312,7 @@ function context(store, action, p) {
       } else if (b === 'jobs') {
         add('cars', v.carId);
         if (v.setupId) add('setups', v.setupId);
-        for (const snap of [v.baseline, v.target, v.actual, ...v.log.map(e => e.actual)].filter(Boolean))
+        for (const snap of [v.baseline, v.target, v.actual, ...v.log.map((e     ) => e.actual)].filter(Boolean))
           for (const i of snap.installations) add('parts', i.partId);
       } else if (b === 'buildDrafts') {
         draft(v.id);
@@ -326,11 +327,11 @@ function context(store, action, p) {
     }
     // Preserve existing order: application choices and legacy duplicate lines can
     // use first-match semantics. SQL query ordering must not change those choices.
-    const roots = new Map(JSON.parse(store.deferredState.manifest).object);
+    const roots = new Map          (JSON.parse(store.deferredState.manifest).object);
     for (const [b, map] of maps) {
-      let node = { object: [...roots] };
-      for (const k of bucketPath(b)) node = new Map(node.object).get(k);
-      const order = new Map((node?.array || []).map((n, i) => [n.record, i]));
+      let node                      = { object: [...roots] };
+      for (const k of bucketPath(b)) node = new Map          (node.object).get(k);
+      const order = new Map          ((node?.array || []).map((n     , i     ) => [n.record, i]));
       const entries = [...map].sort((a, b) => order.get(a[0]) - order.get(b[0]));
       array(b).splice(0, array(b).length, ...entries.map(e => e[1]));
       for (const [i, [key]] of entries.entries())
@@ -341,22 +342,22 @@ function context(store, action, p) {
   s.data = validateDatabase(data);
   return { store: s, recordKeys };
 }
-function prepare(store, action, p) {
+function prepare(store     , action     , p     ) {
   const scoped = require('./scoped-write.cjs'),
     { store: s, recordKeys } = context(store, action, p),
     before = s.data,
     result = s.mutate(action, p, { snapshot: false }).result;
   // Deletion can shift index-keyed plans/focus. Map surviving entries by their
   // business identity rather than reusing the removed entry's array index.
-  const afterKeys = action === 'car.delete' ? new Map(recordKeys) : recordKeys;
+  const afterKeys = action === 'car.delete' ? new Map          (recordKeys) : recordKeys;
   if (action === 'car.delete')
     for (const [bucket, identity] of [
       ['jobs', v => v.jobId],
       ['focus', v => JSON.stringify([v.carId, v.photoKey])]
-    ]) {
+    ]                               ) {
       for (const key of [...afterKeys.keys()]) if (JSON.parse(key)[1] === bucket) afterKeys.delete(key);
       for (const [index, row] of s.data.planning[bucket].entries()) {
-        const old = before.planning[bucket].findIndex(v => identity(v) === identity(row));
+        const old = before.planning[bucket].findIndex((v     ) => identity(v) === identity(row));
         const original = recordKeys.get(JSON.stringify(['planning', bucket, 'index:' + old]));
         if (original) afterKeys.set(JSON.stringify(['planning', bucket, 'index:' + index]), original);
       }
@@ -370,4 +371,6 @@ function prepare(store, action, p) {
     afterKeys.size ? afterKeys : null
   );
 }
-module.exports = { supports, context, prepare };
+const api = { supports, context, prepare };
+module.exports = api;
+                                          

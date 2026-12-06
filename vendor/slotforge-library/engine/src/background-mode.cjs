@@ -4,7 +4,21 @@ const fs = require('node:fs'),
   crypto = require('node:crypto');
 // Desktop preference, not collection data: never replicated or exported.
 class BackgroundMode {
-  constructor({ profile, app, Tray, Menu, icon, getWindow, getLibrary, onChange = () => {} }) {
+                    
+                       
+                     
+                        
+                      
+                    
+                           
+                   
+                    
+                    
+                    
+                               
+                                
+                                             
+  constructor({ profile, app, Tray, Menu, icon, getWindow, getLibrary, onChange = () => {} }                     ) {
     Object.assign(this, { app, Tray, Menu, icon, getWindow, getLibrary, onChange });
     this.file = path.join(profile, 'desktop-settings.json');
     this.enabled = false;
@@ -35,8 +49,8 @@ class BackgroundMode {
       this.onChange();
     } catch {}
   }
-  attach(win) {
-    win.on('close', event => {
+  attach(win     ) {
+    win.on('close', (event     ) => {
       if (!this.quitting && (this.enabled || this.sessionOnly) && this.status().ready) {
         event.preventDefault();
         win.hide();
@@ -49,7 +63,7 @@ class BackgroundMode {
       this.changed();
     });
     // Windows session end must not be mistaken for the ordinary close button.
-    win.on('query-session-end', event => {
+    win.on('query-session-end', (event     ) => {
       event.preventDefault();
       this.quit();
     });
@@ -88,7 +102,7 @@ class BackgroundMode {
       ])
     );
   }
-  setEnabled(enabled) {
+  setEnabled(enabled     ) {
     if (typeof enabled !== 'boolean') throw Error('Choose whether background mode is enabled.');
     if (this.quitting) throw Error('Paddock is closing.');
     const hadTray = this.status().ready;
@@ -161,4 +175,6 @@ class BackgroundMode {
     this.destroyTray();
   }
 }
-module.exports = { BackgroundMode };
+const api = { BackgroundMode };
+module.exports = api;
+                                           

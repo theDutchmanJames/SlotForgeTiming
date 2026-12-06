@@ -1,33 +1,33 @@
 // First-party protocol layer around a trusted timing driver. A physical output
 // controller still needs its own watchdog: a dead process cannot switch a relay.
 const { performance } = require('node:perf_hooks');
-function create(plugin, context, descriptor, send) {
+function create(/** @type {any} */ plugin, /** @type {any} */ context, /** @type {any} */ descriptor, /** @type {any} */ send) {
   const driver = plugin.timing;
   for (const name of ['connect', 'arm', 'disconnect', ...(descriptor.outputs.length ? ['outputs'] : [])])
     if (typeof driver?.[name] !== 'function') throw Error('Missing timing driver method: ' + name);
-  let session = null,
+  let session = /** @type {any} */ (null),
     lastPulse = 0,
-    watch = null,
-    closing = null,
+    watch = /** @type {any} */ (null),
+    closing = /** @type {any} */ (null),
     tail = Promise.resolve(),
     renewing = false,
     renewAt = 0,
     lastWrite = 0,
     values = {};
-  const serial = fn => {
+  const serial = (/** @type {any} */ fn) => {
     const result = tail.then(fn);
     tail = result.catch(() => {});
     return result;
   };
-  const off = () => Object.fromEntries(descriptor.outputs.map(k => [k, false]));
-  function makeSession(p) {
+  const off = () => Object.fromEntries(descriptor.outputs.map((/** @type {any} */ k) => [k, false]));
+  function makeSession(/** @type {any} */ p) {
     let sequence = 0;
     const { connection, generation } = p;
     return Object.freeze({
       connection,
       generation,
       now: () => performance.now(),
-      sensor(kind, channel, on, at = performance.now()) {
+      sensor(/** @type {any} */ kind, /** @type {any} */ channel, /** @type {any} */ on, at = performance.now()) {
         send({ type: 'timing-input', connection, generation, sequence: ++sequence, kind, channel, on, at });
       },
       disconnected(reason = 'Device disconnected') {
@@ -54,11 +54,11 @@ function create(plugin, context, descriptor, send) {
       closing = null;
     }
   }
-  const valid = p => {
+  const valid = (/** @type {any} */ p) => {
     if (!session || p.connection !== session.connection || p.generation !== session.generation)
       throw Error('Stale timing connection or race session.');
   };
-  function pulse(p) {
+  function pulse(/** @type {any} */ p) {
     if (!session || p.connection !== session.connection || p.generation !== session.generation) return;
     lastPulse = performance.now();
     if (descriptor.outputs.length && !renewing && lastPulse - lastWrite >= 350) {
@@ -77,7 +77,7 @@ function create(plugin, context, descriptor, send) {
         });
     }
   }
-  async function handle(operation, p) {
+  async function handle(/** @type {any} */ operation, /** @type {any} */ p) {
     if (operation === 'clock') return { now: performance.now() };
     if (operation === 'disconnect') {
       await close();

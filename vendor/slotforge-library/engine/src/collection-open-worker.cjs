@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort, workerData } = require('node:worker_threads'),
   fs = require('node:fs');
 try {
@@ -12,5 +13,5 @@ try {
     parentPort.postMessage({ value: { ready: !!state, token: state?.token, recoveryFile: store.storageRecoveryFile } });
   }
 } catch (e) {
-  parentPort.postMessage({ error: e.message, code: e.code });
+  parentPort.postMessage({ error: (e       ).message, code: (e       ).code });
 }

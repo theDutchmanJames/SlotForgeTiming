@@ -3,7 +3,7 @@
 const fs = require('node:fs'),
   path = require('node:path');
 const port = process.parentPort;
-const send = value => {
+const send = (/** @type {any} */ value) => {
   try {
     if (port) port.postMessage(value);
     else if (process.send) process.send(value);
@@ -11,27 +11,27 @@ const send = value => {
     process.exit(1);
   }
 };
-const listen = fn => (port ? port.on('message', e => fn(e.data)) : process.on('message', fn));
-let plugin = null,
-  context = null,
+const listen = (/** @type {any} */ fn) => (port ? port.on('message', e => fn(e.data)) : process.on('message', fn));
+let plugin = /** @type {any} */ (null),
+  context = /** @type {any} */ (null),
   started = false,
   stopping = false,
-  heartbeat = null,
-  timing = null,
-  display = null;
-const bounded = v => String(v ?? '').slice(0, 2000);
-const fatal = e => {
+  heartbeat = /** @type {any} */ (null),
+  timing = /** @type {any} */ (null),
+  display = /** @type {any} */ (null);
+const bounded = (/** @type {any} */ v) => String(v ?? '').slice(0, 2000);
+const fatal = (/** @type {any} */ e) => {
   send({ type: 'fatal', message: bounded(e?.stack || e) });
   process.exit(1);
 };
 process.on('uncaughtException', fatal);
 process.on('unhandledRejection', fatal);
-listen(async message => {
+listen(async (/** @type {any} */ message) => {
   try {
     if (message?.type === 'init' && !started) {
       started = true;
       const { entry, dataDir, manifest, settings } = message;
-      const storageFile = key => {
+      const storageFile = (/** @type {any} */ key) => {
         if (!/^[a-z][a-z0-9_-]{0,39}$/.test(key)) throw Error('Invalid storage key.');
         return path.join(dataDir, key + '.json');
       };
@@ -40,16 +40,16 @@ listen(async message => {
         version: manifest.version,
         settings: Object.freeze(settings),
         dataDir,
-        log: text => send({ type: 'log', message: bounded(text) }),
-        status: text => send({ type: 'status', message: bounded(text) }),
+        log: (/** @type {any} */ text) => send({ type: 'log', message: bounded(text) }),
+        status: (/** @type {any} */ text) => send({ type: 'status', message: bounded(text) }),
         storage: Object.freeze({
-          get(key) {
+          get(/** @type {any} */ key) {
             const file = storageFile(key);
             if (!fs.existsSync(file)) return null;
             if (fs.statSync(file).size > 65536) throw Error('Storage item is too large.');
             return JSON.parse(fs.readFileSync(file, 'utf8'));
           },
-          set(key, value) {
+          set(/** @type {any} */ key, /** @type {any} */ value) {
             const file = storageFile(key),
               json = JSON.stringify(value);
             if (!json || Buffer.byteLength(json) > 65536) throw Error('Storage item is too large.');
@@ -75,16 +75,16 @@ listen(async message => {
       send({ type: 'ready' });
     } else if (message?.type === 'rule-prepare' && plugin && !stopping) {
       try {
-        const result = require('./renderer/ruleplugin').plan(await plugin.rules(context));
+        const result = require(/** @type {any} */ ('./renderer/ruleplugin')).plan(await plugin.rules(context));
         send({ type: 'result', request: message.request, result });
-      } catch (e) {
+      } catch (/** @type {any} */ e) {
         send({ type: 'result', request: message.request, error: bounded(e.message || e) });
       }
     } else if (message?.type === 'display' && display && !stopping) {
       try {
-        const D = require('./renderer/plugindisplay'),
+        const D = require(/** @type {any} */ ('./renderer/plugindisplay')), // (the path as any: a renderer page script is no module to checkJs, though Node loads it as one)
           p = message.payload;
-        const freeze = v => {
+        const freeze = (/** @type {any} */ v) => {
           if (v && typeof v === 'object') {
             Object.values(v).forEach(freeze);
             Object.freeze(v);
@@ -92,8 +92,8 @@ listen(async message => {
           return v;
         };
         const snapshot = freeze(p.snapshot || null);
-        const invoke = async r => {
-          const d = display[r.kind]?.find(x => x.id === r.item);
+        const invoke = async (/** @type {any} */ r) => {
+          const d = display[r.kind]?.find((/** @type {any} */ x) => x.id === r.item);
           if (!d) throw Error('Unknown display contribution.');
           return D.view(
             await plugin[r.kind][r.item](
@@ -105,7 +105,7 @@ listen(async message => {
         const result = p.tool ? await invoke(p.tool) : await Promise.all(p.requests.map(invoke));
         if (JSON.stringify(result).length > 128000) throw Error('Display batch exceeds 128 KB.');
         send({ type: 'display-result', request: message.request, result });
-      } catch (e) {
+      } catch (/** @type {any} */ e) {
         send({ type: 'display-result', request: message.request, error: bounded(e.message || e) });
       }
     } else if (message?.type === 'hardware-pulse' && timing && !stopping) {
@@ -114,7 +114,7 @@ listen(async message => {
       try {
         const result = await timing.handle(message.operation, message.payload);
         send({ type: 'result', request: message.request, result });
-      } catch (e) {
+      } catch (/** @type {any} */ e) {
         send({ type: 'result', request: message.request, error: bounded(e.message) });
       }
     } else if (message?.type === 'command' && plugin && !stopping) {
@@ -124,7 +124,7 @@ listen(async message => {
         const result = await fn(context);
         const text = typeof result === 'string' ? result : JSON.stringify(result ?? null);
         send({ type: 'result', request: message.request, result: bounded(text) });
-      } catch (e) {
+      } catch (/** @type {any} */ e) {
         send({ type: 'result', request: message.request, error: bounded(e.message || e) });
       }
     } else if (message?.type === 'stop') {

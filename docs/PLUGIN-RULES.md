@@ -72,4 +72,4 @@ Saved rows have `pluginPoints` and `pluginTimeMs`; standalone rows also retain `
 
 ## Verification
 
-`tests/pluginrules.test.js` covers expression validation, limits, raw timing, fuel/tyre interaction, invalidation, restore, heat/class/championship bonuses, database transfer, real worker preparation, exact-dependency verification, rollback and timeout. The full engine/system regression chain also runs. `tools/qa/plugin-rules-electron.cjs` exercises real IPC, the setup selector, racing, review, persistence and themes. `tools/qa/plugins-asar.cjs` verifies the worker from an application archive.
+`tests/pluginrules.test.js` covers expression validation, limits, raw timing, fuel/tyre interaction, invalidation, restore, heat/class/championship bonuses, database transfer, real worker preparation, exact-dependency verification, rollback and timeout. The full engine/system regression chain also runs. `tools/qa/plugin-rules-electron.cts` exercises real IPC, the setup selector, racing, review, persistence and themes. `tools/qa/plugins-asar.cts` verifies the worker from an application archive.

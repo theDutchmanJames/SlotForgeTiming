@@ -2,12 +2,15 @@
 const closingError = () =>
   Object.assign(Error('Paddock is closing. Reopen it before retrying.'), { code: 'APP_CLOSING' });
 class WorkGate {
+                           
+                                       
+                                         
   constructor() {
     this.closing = false;
     this.tasks = new Set();
     this.stopListeners = new Set();
   }
-  run(fn) {
+  run   (fn                      )             {
     if (this.closing) return Promise.reject(closingError());
     const job = Promise.resolve().then(fn);
     this.tasks.add(job);
@@ -18,23 +21,28 @@ class WorkGate {
     );
     return job;
   }
-  onStop(fn) {
+  onStop(fn            )                {
     if (this.closing) fn();
     else this.stopListeners.add(fn);
     return () => this.stopListeners.delete(fn);
   }
-  stop() {
+  stop()       {
     if (this.closing) return;
     this.closing = true;
     for (const fn of this.stopListeners) fn();
     this.stopListeners.clear();
   }
-  async idle() {
+  async idle()                {
     while (this.tasks.size) await Promise.allSettled([...this.tasks]);
   }
 }
-function http(gate, handler, { drainTimeoutMs = 10000 } = {}) {
-  return (req, res) => {
+/** Wraps an HTTP handler: refused while closing; a running request finishes before the gate is idle. */
+function http(
+  gate          ,
+  handler                                                                                                ,
+  { drainTimeoutMs = 10000 } = {}
+) {
+  return (req                                     , res                                    ) => {
     if (gate.closing) {
       res.writeHead(503, {
         'Content-Type': 'application/json',
@@ -59,7 +67,7 @@ function http(gate, handler, { drainTimeoutMs = 10000 } = {}) {
         } finally {
           // Bound only delivery of a completed response. Never time out a handler:
           // a disconnected or slow reader must not interrupt an accepted write.
-          let timer;
+          let timer                            ;
           const dispose = gate.onStop(() => {
             if (!res.writableFinished && !res.destroyed) {
               timer = setTimeout(() => res.destroy(), drainTimeoutMs);
@@ -77,4 +85,6 @@ function http(gate, handler, { drainTimeoutMs = 10000 } = {}) {
       .catch(() => res.destroy());
   };
 }
-module.exports = { WorkGate, http, closingError };
+const api = { WorkGate, http, closingError };
+module.exports = api;
+                                     

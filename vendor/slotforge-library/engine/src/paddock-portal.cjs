@@ -8,7 +8,7 @@ const { WorkGate } = require('./work-gate.cjs'),
   { fault, fields } = require('./portal-store.cjs');
 const MAX_BODY = 12 * 1024 * 1024 + 4096,
   MAX_PHOTOS_BODY = 60 * 1024 * 1024 + 8192;
-function privateIP(ip) {
+function privateIP(ip     ) {
   const parts = String(ip)
     .replace(/^::ffff:/, '')
     .split('.')
@@ -25,15 +25,14 @@ function privateIP(ip) {
 }
 function addresses() {
   return [
-    ...new Set(
-      Object.values(os.networkInterfaces())
-        .flat()
+    ...new Set     (
+      (Object.values(os.networkInterfaces()).flat()         )
         .filter(i => i.family === 'IPv4' && !i.internal && privateIP(i.address))
         .map(i => i.address)
     )
   ];
 }
-const equal = (a, b) =>
+const equal = (a     , b     ) =>
   typeof a === 'string' &&
   typeof b === 'string' &&
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
@@ -46,6 +45,18 @@ const staticFiles = {
   '/icon.png': ['../icon.png', 'image/png']
 };
 class PaddockPortal {
+                         
+                        
+                          
+                    
+                             
+                             
+                        
+                        
+                      
+                        
+                        
+                      
   constructor({
     getStore,
     available = () => true,
@@ -55,7 +66,7 @@ class PaddockPortal {
     onChange = () => {},
     interfaces = addresses,
     host = '0.0.0.0'
-  }) {
+  }     ) {
     Object.assign(this, { getStore, available, validatePhoto, makeThumbnail, onStatus, onChange, interfaces, host });
     this.active = null;
     this.starting = null;
@@ -78,18 +89,18 @@ class PaddockPortal {
       this.onStatus();
     } catch {}
   }
-  guard(s) {
+  guard(s     ) {
     const stopped = () =>
       fault('PORTAL_STOPPED', 'Paddock Portal is off or the collection changed. Enable it again on the computer.', 409);
     if (this.active !== s || this.getStore() !== s.store) throw stopped();
-    const validate = store => {
+    const validate = (store     ) => {
       if (!this.available(store)) throw stopped();
       require('./portal-store.cjs').identity(store, s);
     };
     try {
       validate(s.store);
     } catch (error) {
-      if (error.code !== 'QUERY_CHANGED') throw error;
+      if ((error       ).code !== 'QUERY_CHANGED') throw error;
       // Validate all the same protections against a fresh read-only generation.
       // The worker independently refreshes and revalidates before any write.
       validate(new (require('./store.cjs').Store)(s.store.file, { deferred: true }));
@@ -112,27 +123,27 @@ class PaddockPortal {
     const token = await store.withIdle(() => require('./sqlite-storage.cjs').syncState(store.file));
     if (!this.available() || this.getStore() !== store)
       throw Error('The collection changed. Enable Paddock Portal again.');
-    const s = {
+    const s                      = {
       store,
       databaseId: store.data.id,
       recoveryId: token.epoch,
       name: store.data.settings.name,
       code: String(crypto.randomInt(100000, 1000000)),
       join: crypto.randomBytes(24).toString('hex'),
-      sessions: new Map(),
-      attempts: new Map(),
+      sessions: new Map          (),
+      attempts: new Map          (),
       globalAttempts: [],
       work: new WorkGate(),
-      reading: new Set(),
+      reading: new Set     (),
       uploads: 0,
       photoUpload: false,
       thumbnails: 0,
-      thumbCache: new Map(),
+      thumbCache: new Map          (),
       addresses: this.interfaces(),
       port: 0
     };
     this.reason = '';
-    s.server = http.createServer((req, res) => {
+    s.server = http.createServer((req     , res     ) => {
       void s.work
         .run(() => this.handle(s, req, res))
         .catch(() => {
@@ -144,7 +155,7 @@ class PaddockPortal {
     s.server.keepAliveTimeout = 3000;
     s.server.maxConnections = 32;
     try {
-      await new Promise((resolve, reject) => {
+      await new Promise     ((resolve, reject) => {
         s.server.once('error', reject);
         s.server.listen(0, this.host, resolve);
       });
@@ -152,7 +163,7 @@ class PaddockPortal {
         throw Error('The collection changed while starting the Portal.');
       s.port = s.server.address().port;
       this.active = s;
-      s.links = s.addresses.map(ip => {
+      s.links = s.addresses.map((ip     ) => {
         const url = `http://${ip}:${s.port}/`;
         return {
           url,
@@ -194,7 +205,7 @@ class PaddockPortal {
       s.work.stop();
       s.sessions.clear();
       for (const req of s.reading) req.destroy();
-      const closed = new Promise(resolve => s.server.close(resolve));
+      const closed = new Promise     (resolve => s.server.close(resolve));
       s.server.closeIdleConnections();
       await s.work.idle();
       s.server.closeAllConnections();
@@ -206,7 +217,7 @@ class PaddockPortal {
       this.stopping = null;
     }
   }
-  async body(s, req, limit) {
+  async body(s     , req     , limit     ) {
     if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || ''))
       throw fault('INVALID_CONTENT_TYPE', 'Send JSON data.', 415);
     if (req.headers['content-encoding'] || Number(req.headers['content-length']) > limit)
@@ -233,7 +244,7 @@ class PaddockPortal {
       s.reading.delete(req);
     }
   }
-  authenticate(s, req) {
+  authenticate(s     , req     ) {
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
     const until = s.sessions.get(token);
     if (!until || until < Date.now()) {
@@ -241,8 +252,8 @@ class PaddockPortal {
       throw fault('ACCESS_REQUIRED', 'Enter the code shown in Paddock or scan its QR code.', 401);
     }
   }
-  async handle(s, req, res) {
-    const send = (status, value, type = 'application/json; charset=utf-8') => {
+  async handle(s     , req     , res     ) {
+    const send = (status     , value     , type = 'application/json; charset=utf-8') => {
       if (res.destroyed) return;
       res.writeHead(status, {
         'Content-Type': type,
@@ -271,15 +282,15 @@ class PaddockPortal {
       const url = new URL(req.url, origin);
       if (url.search) throw fault('INVALID_ROUTE', 'Unknown Portal address.', 404);
       if (req.method === 'GET' && Object.hasOwn(staticFiles, url.pathname)) {
-        const [file, type] = staticFiles[url.pathname];
-        return send(200, fs.readFileSync(path.join(__dirname, '..', 'assets', 'portal', file)), type);
+        const [file, type] = (staticFiles       )[url.pathname];
+        return send(200, portalFile(file), type);
       }
       if (req.method === 'POST' && url.pathname === '/api/session') {
         const now = Date.now(),
           ip = req.socket.remoteAddress;
-        s.globalAttempts = s.globalAttempts.filter(t => now - t < 60000);
+        s.globalAttempts = s.globalAttempts.filter((t     ) => now - t < 60000);
         for (const [key, tries] of s.attempts) if (now - (tries.at(-1) || 0) > 60000) s.attempts.delete(key);
-        const tries = (s.attempts.get(ip) || []).filter(t => now - t < 60000);
+        const tries = (s.attempts.get(ip) || []).filter((t     ) => now - t < 60000);
         if (tries.length >= 8 || s.globalAttempts.length >= 60)
           throw fault('TOO_MANY_ATTEMPTS', 'Too many attempts. Wait a minute and try again.', 429);
         tries.push(now);
@@ -324,7 +335,7 @@ class PaddockPortal {
         )
           throw fault('INVALID_QUERY', 'Invalid car selection.');
         const expected = { databaseId: s.databaseId, recoveryId: s.recoveryId },
-          run = input =>
+          run = (input     ) =>
             require('./domain-tasks.cjs').run(s.store, { kind: 'portal-read', input, expected }, () => this.guard(s));
         if (url.pathname === '/api/car-list') return send(200, await run({ ...input, kind: 'list' }));
         if (s.thumbnails >= 2) throw fault('PORTAL_BUSY', 'Retry the thumbnail shortly.', 503);
@@ -393,12 +404,34 @@ class PaddockPortal {
       }
       throw fault('INVALID_ROUTE', 'Unknown Portal action.', 404);
     } catch (e) {
+      // Refused before the upload was read: read the rest first (up to the size limit, for at
+      // most 30 seconds, like reading an upload), so the phone gets the reason. Closing while it is still sending gives
+      // it a broken connection instead (seen on macOS as EPIPE).
+      if (
+        !req.complete &&
+        !req.destroyed &&
+        (e       ).httpStatus !== 413 &&
+        Number(req.headers['content-length'] || 0) <= MAX_PHOTOS_BODY
+      )
+        await new Promise      (resolve => {
+          const timer = setTimeout(resolve, 30000);
+          timer.unref?.();
+          const done = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          // Stopping the Portal still ends this request at once.
+          s.reading.add(req);
+          req.once('end', done);
+          req.once('close', done);
+          req.resume();
+        }).finally(() => s.reading.delete(req));
       const known = ['COMMAND_CONFLICT', 'COMMAND_EPOCH_CHANGED', 'QUERY_CHANGED', 'WRITE_UNCERTAIN', 'WORKER_BUSY'];
-      send(e.httpStatus || (known.includes(e.code) ? 409 : 500), {
-        code: e.code || 'UPLOAD_FAILED',
-        error: e.httpStatus
-          ? e.message
-          : e.code === 'COMMAND_CONFLICT'
+      send((e       ).httpStatus || (known.includes((e       ).code) ? 409 : 500), {
+        code: (e       ).code || 'UPLOAD_FAILED',
+        error: (e       ).httpStatus
+          ? (e       ).message
+          : (e       ).code === 'COMMAND_CONFLICT'
             ? 'This upload was already saved with different details. Check Paddock before adding another car.'
             : 'Paddock could not confirm the save. Keep this page open and retry; the same upload will not create another car.'
       });
@@ -406,4 +439,15 @@ class PaddockPortal {
     }
   }
 }
-module.exports = { PaddockPortal, privateIP, MAX_BODY, MAX_PHOTOS_BODY };
+// The Portal page's files. Its scripts are TypeScript in the sources: app/ and the packaged app hold the
+// .js (types removed by scripts/build-app.cts), which is read as before; during development only the .ts
+// exists and is served with its types removed the same way.
+function portalFile(file        )         {
+  const full = path.join(__dirname, '..', 'assets', 'portal', file);
+  if (!file.endsWith('.js') || fs.existsSync(full)) return fs.readFileSync(full);
+  const typed = full.slice(0, -'.js'.length) + '.ts';
+  return Buffer.from(require('./dev-renderer.cjs').strip(fs.readFileSync(typed, 'utf8')));
+}
+const api = { PaddockPortal, privateIP, MAX_BODY, MAX_PHOTOS_BODY };
+module.exports = api;
+                                          

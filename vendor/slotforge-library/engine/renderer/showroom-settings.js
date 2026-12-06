@@ -1,6 +1,6 @@
 'use strict';
 // Display choices are personal to this computer and collection, not proposals.
-const showroomSessions = new Map();
+const showroomSessions = new Map          ();
 const showroomSeed = () => Math.floor(Math.random() * 4294967296);
 function showroomPreferencesKey() {
   return 'slotforge-showroom-v2:' + showroomKey();
@@ -17,7 +17,7 @@ function showroomContext() {
   if (showroom.context !== key) {
     closeShowroom();
     clearTimeout(showroom.coverTimer);
-    let saved = {};
+    let saved                      = {};
     try {
       saved = JSON.parse(localStorage.getItem('slotforge-showroom-v2:' + key) || '{}') || {};
     } catch {
@@ -70,7 +70,7 @@ function showroomAllChoices() {
 function showroomGroups() {
   return local() ? db.planning.shelves : [];
 }
-function showroomCandidates(kind) {
+function showroomCandidates(kind     ) {
   return ShowroomModel.candidates(showroomAllChoices(), showroomGroups(), showroom.preferences[kind]);
 }
 function showroomCoverCar() {
@@ -95,7 +95,7 @@ function showroomRequest() {
     coverSeed: showroom.session.seed
   };
 }
-function showroomStory(c, full = false) {
+function showroomStory(c     , full = false) {
   const history = c.realHistory || {},
     facts = [
       ['Team', history.team],
@@ -104,14 +104,14 @@ function showroomStory(c, full = false) {
     ].filter(([, v]) => v);
   return `<section class="showroom-story"><div class="label">${icon('history')} Real Racing History</div>${facts.length ? `<dl class="showroom-story-facts">${facts.map(([label, value]) => `<div class="showroom-fact-${label.toLowerCase()}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : ''}<p class="showroom-story-text ${full ? 'is-full' : ''}">${esc(history.history || 'Every car has a story. Add its real racing history from the car’s details.')}</p>${!full && history.history ? btn('Read full history →', 'showroom-history', 'ghost small', c.id) : ''}</section>`;
 }
-function showroomOptions(kind) {
+function showroomOptions(kind     ) {
   const presentation = kind === 'presentation',
     o = showroom.preferences[kind],
     all = showroomAllChoices(),
     groups = showroomGroups(),
-    usages = current()._view?.usage || [...new Set(all.flatMap(c => c.usage || []))].sort();
-  const select = (name, label, value, choices) =>
-    `<label class="field">${label}<select name="${name}">${choices.map(([id, text]) => `<option value="${esc(id)}" ${value === id ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+    usages = current()._view?.usage || [...new Set     (all.flatMap((c     ) => c.usage || []))].sort();
+  const select = (name     , label     , value     , choices     ) =>
+    `<label class="field">${label}<select name="${name}">${choices.map(([id, text]     ) => `<option value="${esc(id)}" ${value === id ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
   const sources = [
     ['all', 'All slotcars'],
     ['usage', 'Usage labels'],
@@ -136,18 +136,18 @@ function showroomOptions(kind) {
             'carId',
             'Cover car',
             o.carId,
-            all.map(c => [c.id, c.name])
+            all.map((c     ) => [c.id, c.name])
           )}</div>`
         : ''
-    }<div data-showroom-source>${select('source', 'Show cars from', o.source, sources)}</div><div data-showroom-group>${select('groupId', 'Group', o.groupId, [['', 'Choose a group'], ...groups.map(g => [g.id, g.name])])}</div><div data-showroom-interval><label class="field">Interval (seconds)<input name="seconds" type="number" min="5" max="3600" step="1" value="${o.seconds}" required></label></div>${
+    }<div data-showroom-source>${select('source', 'Show cars from', o.source, sources)}</div><div data-showroom-group>${select('groupId', 'Group', o.groupId, [['', 'Choose a group'], ...groups.map((g     ) => [g.id, g.name])])}</div><div data-showroom-interval><label class="field">Interval (seconds)<input name="seconds" type="number" min="5" max="3600" step="1" value="${o.seconds}" required></label></div>${
       presentation
         ? select('layout', 'Display', o.layout, [
             ['history', 'Photo and racing history'],
             ['photo', 'Photo only']
           ])
         : ''
-    }</div><div data-showroom-labels class="showroom-label-choices"><p class="muted">Include cars with any selected usage label.</p>${usages.map((label, i) => `<label class="check-row"><input type="checkbox" name="usage-${i}" value="${esc(label)}" ${o.labels.includes(label) ? 'checked' : ''}>${esc(label)}</label>`).join('') || '<p>No usage labels in this collection yet.</p>'}</div><div data-showroom-source><label class="check-row"><input name="photosOnly" type="checkbox" ${o.photosOnly ? 'checked' : ''}>Only cars with a main photo</label></div><div data-showroom-order><label class="check-row"><input name="shuffle" type="checkbox" ${o.shuffle ? 'checked' : ''}>Shuffle without repeats</label><p class="muted tiny">Otherwise use Group order, or car name A–Z.</p></div><p class="note info">Photos fill the frame without stretching. Edges may be cropped; existing photo framing is respected.</p><p class="muted" id="showroom-option-count" aria-live="polite"></p>`,
-    async values => {
+    }</div><div data-showroom-labels class="showroom-label-choices"><p class="muted">Include cars with any selected usage label.</p>${usages.map((label     , i     ) => `<label class="check-row"><input type="checkbox" name="usage-${i}" value="${esc(label)}" ${o.labels.includes(label) ? 'checked' : ''}>${esc(label)}</label>`).join('') || '<p>No usage labels in this collection yet.</p>'}</div><div data-showroom-source><label class="check-row"><input name="photosOnly" type="checkbox" ${o.photosOnly ? 'checked' : ''}>Only cars with a main photo</label></div><div data-showroom-order><label class="check-row"><input name="shuffle" type="checkbox" ${o.shuffle ? 'checked' : ''}>Shuffle without repeats</label><p class="muted tiny">Otherwise use Group order, or car name A–Z.</p></div><p class="note info">Photos fill the frame without stretching. Edges may be cropped; existing photo framing is respected.</p><p class="muted" id="showroom-option-count" aria-live="polite"></p>`,
+    async (values     ) => {
       const next = ShowroomModel.options({
         ...o,
         ...values,
@@ -158,7 +158,7 @@ function showroomOptions(kind) {
       const list = ShowroomModel.candidates(all, groups, next);
       if ((presentation || next.mode !== 'fixed') && !list.length)
         throw Error('No cars match these options. Choose another source or include cars without a main photo.');
-      if (!presentation && next.mode === 'fixed' && !all.some(c => c.id === next.carId))
+      if (!presentation && next.mode === 'fixed' && !all.some((c     ) => c.id === next.carId))
         throw Error('Choose an active car for the cover.');
       showroom.preferences[kind] = next;
       showroomSavePreferences();
@@ -185,10 +185,10 @@ function showroomOptions(kind) {
       source = form.elements.source.value,
       fixed = !presentation && mode === 'fixed',
       interval = presentation || mode === 'rotate';
-    const show = (selector, yes) =>
-      form.querySelectorAll(selector).forEach(el => {
+    const show = (selector     , yes     ) =>
+      form.querySelectorAll(selector).forEach((el     ) => {
         el.hidden = !yes;
-        el.querySelectorAll('input,select').forEach(input => (input.disabled = !yes));
+        el.querySelectorAll('input,select').forEach((input     ) => (input.disabled = !yes));
       });
     show('[data-showroom-fixed]', fixed);
     show('[data-showroom-source]', !fixed);
@@ -205,6 +205,7 @@ function showroomOptions(kind) {
       ? ''
       : ShowroomModel.candidates(all, groups, selected).length + ' cars match these options.';
   }
+  showroomOptionsTouch(form, presentation, all);
   form.addEventListener('change', update);
   update();
 }
@@ -244,14 +245,14 @@ function scheduleCover() {
         showroom.preferences.cover.shuffle,
         showroom.session.seed
       ),
-      index = list.findIndex(c => c.id === showroomCoverCar()?.id);
+      index = list.findIndex((c     ) => c.id === showroomCoverCar()?.id);
     if (list.length > 1) {
       showroom.session.coverId = list[(index + 1) % list.length].id;
       try {
         await refreshShowroom();
       } catch (error) {
         showroom.coverPaused = true;
-        toast(error.message, true);
+        toast((error       ).message, true);
       }
     }
     scheduleCover();
@@ -268,7 +269,7 @@ async function startShowroomPresentation() {
     return;
   }
   const opened = await openShowroom(list[0].id, true, {
-    ids: list.map(c => c.id),
+    ids: list.map((c     ) => c.id),
     presentation: true,
     layout: showroom.preferences.presentation.layout,
     seconds: showroom.preferences.presentation.seconds
@@ -277,6 +278,6 @@ async function startShowroomPresentation() {
     try {
       await fullscreenShowroom();
     } catch (e) {
-      toast(e.message, true);
+      toast((e       ).message, true);
     }
 }

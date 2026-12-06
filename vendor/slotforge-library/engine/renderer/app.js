@@ -1,9 +1,9 @@
 'use strict';
-const $ = s => document.querySelector(s);
-const esc = v =>
+const $ = (s     ) => document.querySelector(s);
+const esc = (v     ) =>
   String(v ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }                          )[c]
   );
 const icons = {
   car: '<path d="m4 10 2-5h12l2 5M3 10h18v8H3zM6 18v2m12-2v2M6 13h2m8 0h2"/>',
@@ -22,11 +22,16 @@ const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>'
 };
-const icon = name =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || uiIcons[name] || icons.car}</svg>`;
-const btn = (label, action, cls = '', id = '') =>
+const icon = (name     ) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(icons       )[name] || uiIcons[name] || icons.car}</svg>`;
+const btn = (label     , action     , cls = '', id = '') =>
   `<button type="button" class="btn ${cls}" data-action="${action}"${id ? ` data-id="${esc(id)}"` : ''}>${label}</button>`;
-const badge = (text, cls = '') =>
+const iconBtn = (name     , label     , action     , cls = '', id = '', disabled = false) =>
+  `<button type="button" class="btn small icon ${cls}" data-action="${action}"${id ? ` data-id="${esc(id)}"` : ''} aria-label="${esc(label)}" title="${esc(label)}"${disabled ? ' disabled' : ''}>${icon(name)}</button>`;
+const pagerBtn = (direction     , label     , action     , id = '', disabled = false) =>
+  iconBtn(direction === 'prev' ? 'arrow' : 'next', label, action, 'outline', id, disabled);
+const binBtn = (label     , action     , id = '') => iconBtn('trash', label, action, 'danger', id);
+const badge = (text     , cls = '') =>
   `<span class="badge ${cls}${cls === 'usage' ? (/collection|display/i.test(text) ? ' collecting' : /home/i.test(text) ? ' home-use' : '') : ''}">${esc(text)}</span>`;
 const date = slotforgeDomain.displayDate;
 const navs = [
@@ -42,6 +47,13 @@ const navs = [
   'Import & Export',
   'Settings'
 ];
+// The main menu in groups, like SlotForge Timing: home, the collection, the work, the app.
+const navGroups = [
+  ['Overview'],
+  ['Showroom', 'Cars', 'Parts', 'Shopping List'],
+  ['Build from Scratch', 'Workshop', 'Library'],
+  ['Connections', 'Import & Export', 'Settings']
+];
 const usageDefaults = ['Collection / Display', 'Home racing', 'Club racing', 'Competition', 'Testing / Development'];
 let carScope = 'collection',
   wishlistUi = false;
@@ -50,8 +62,8 @@ const carListStatus = () => (wishlistTab() ? 'wishlist' : 'collection');
 const carListCount = () =>
   local() && db._view?.carCounts
     ? db._view.carCounts[carListStatus()]
-    : current().cars.filter(c => !c.archived && (c.collectionStatus || 'collection') === carListStatus()).length;
-function switchCarScope(value) {
+    : current().cars.filter((c     ) => !c.archived && (c.collectionStatus || 'collection') === carListStatus()).length;
+function switchCarScope(value     ) {
   carSavedView = '';
   carScope = value === 'wishlist' && wishlistUi && local() ? 'wishlist' : 'collection';
   carId = null;
@@ -65,35 +77,35 @@ function switchCarScope(value) {
 function carTabs() {
   return carCollectionTabs();
 }
-let db,
-  net,
-  remote = null,
+let db     ,
+  net     ,
+  remote      = null,
   source = 'local',
   page = 'Overview',
-  carId = null,
+  carId      = null,
   section = 'Overview',
-  selected = new Set(),
+  selected = new Set     (),
   query = '',
-  usage = [],
+  usage        = [],
   matchAll = false,
   mode = 'gallery',
   sort = CarSort.load().sort,
   sortDirection = CarSort.load().sortDirection,
   archived = false,
-  partId = null,
+  partId      = null,
   partQuery = '',
-  reviewId = null,
-  reviewCarId = null,
+  reviewId      = null,
+  reviewCarId      = null,
   version = '',
   dataPath = '',
-  toastTimer;
+  toastTimer     ;
 const current = () => (source === 'remote' && remote ? remote : db);
 const local = () => source === 'local';
-function acceptSnapshot(next) {
+function acceptSnapshot(next     ) {
   if (db && db.id === next.id && db.revision > next.revision) return;
   db = next;
 }
-function switchCollection(next) {
+function switchCollection(next     ) {
   if (next !== source && net?.portal?.enabled)
     void api('portal', 'stop')
       .then(value => {
@@ -112,21 +124,21 @@ function switchCollection(next) {
   archived = false;
   matchAll = false;
 }
-const car = () => current().cars.find(c => c.id === carId);
+const car = () => current().cars.find((c     ) => c.id === carId);
 // Retry storage holds request hashes and IDs only, never entered values.
 const saveRetries = SaveRetry.create({
   storage: {
     get length() {
       return localStorage.length;
     },
-    key: i => localStorage.key(i),
-    getItem: k => localStorage.getItem(k),
-    setItem: (k, v) => localStorage.setItem(k, v),
-    removeItem: k => localStorage.removeItem(k)
+    key: (i     ) => localStorage.key(i),
+    getItem: (k     ) => localStorage.getItem(k),
+    setItem: (k     , v     ) => localStorage.setItem(k, v),
+    removeItem: (k     ) => localStorage.removeItem(k)
   },
   crypto
 });
-async function api(method, ...args) {
+async function api(method     , ...args       ) {
   const baseline = db,
     baselinePath = dataPath,
     epoch = baseline?._view?.token?.epoch;
@@ -151,10 +163,10 @@ async function api(method, ...args) {
     ['part.save', 'part.appearance', 'supply.save', 'supply.archive', 'planning.list.save'].includes(args[0])
   )
     known.queryView = desiredView();
-  const dispatch = async (values, commandId) => {
+  const dispatch = async (values     , commandId      ) => {
     if (method === 'mutate' && baseline) values[2] = { ...known, ...(commandId ? { commandId, epoch } : {}) };
-    if (method === 'file' && baseline?._view) values[2] = { queryView: known.queryView };
-    const r = await window.slotforge[method](...values);
+    if (method === 'file' && baseline?._view) values[2] = { queryView: known .queryView };
+    const r = await (window.slotforge       )[method](...values);
     if (r?.error)
       throw Object.assign(new Error(r.error), { code: r.code, definiteRejection: r.definiteRejection === true });
     if (r?.ok !== true) throw Error('Save acknowledgement was lost. Retry the same operation.');
@@ -168,12 +180,12 @@ async function api(method, ...args) {
     return r.value;
   };
   if (method === 'mutate' && baseline)
-    return saveRetries.run([baselinePath, baseline.id, epoch || '', args[0], args[1]], (value, id) =>
+    return saveRetries.run([baselinePath, baseline.id, epoch || '', args[0], args[1]], (value     , id     ) =>
       dispatch([value[3], value[4]], id)
     );
   return dispatch(args);
 }
-function toast(message, error = false) {
+function toast(message     , error = false) {
   clearTimeout(toastTimer);
   const t = $('#toast');
   t.textContent = message;
@@ -181,7 +193,7 @@ function toast(message, error = false) {
   t.hidden = false;
   toastTimer = setTimeout(() => (t.hidden = true), error ? 10000 : 4000);
 }
-async function change(action, p = {}) {
+async function change(action     , p                      = {}) {
   if (!local()) throw new Error('Switch to your local database to make changes.');
   const r = await api('mutate', action, p);
   acceptSnapshot(r.data);
@@ -193,34 +205,34 @@ async function change(action, p = {}) {
 function placeholder(label = 'Add your own photograph') {
   return `<div class="placeholder">${icon('car')}<span>${esc(label)}</span></div>`;
 }
-function thumbnailSource(value) {
+function thumbnailSource(value     ) {
   return value?.startsWith('paddock-media://') ? value + '?thumbnail=1' : value;
 }
-function photo(c, thumbnail = false) {
+function photo(c     , thumbnail = false) {
   return c.picture
     ? `<img src="${esc(thumbnail ? thumbnailSource(c.picture) : c.picture)}" alt="${esc(c.name)}" data-focus-car="${esc(c.id)}" data-focus-photo="main" decoding="async" ${thumbnail ? 'loading="lazy"' : ''}>`
     : placeholder();
 }
-function heading(title, subtitle = '', actions = '') {
+function heading(title     , subtitle = '', actions = '') {
   return uiHeading(title, subtitle, actions);
 }
-function empty(title, description, action = '') {
+function empty(title     , description     , action = '') {
   return `<div class="empty"><div class="empty-symbol">${icon('car')}</div><h2>${esc(title)}</h2><p>${esc(description)}</p>${action}</div>`;
 }
-function dl(pairs) {
-  return `<dl class="details">${pairs.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b || '—')}</dd></div>`).join('')}</dl>`;
+function dl(pairs     ) {
+  return `<dl class="details">${pairs.map(([a, b]     ) => `<div><dt>${esc(a)}</dt><dd>${esc(b || '—')}</dd></div>`).join('')}</dl>`;
 }
-function timeline(events) {
+function timeline(events     ) {
   return events.length
     ? events
         .map(
-          e =>
+          (e     ) =>
             `<div class="timeline-item"><span class="timeline-dot"></span><div><time>${date(e.performedDate || e.date)} · ${esc(JobTypes.valid(e.workCategory) ? JobTypes.get(e.workCategory).label : e.type)}</time><div>${esc(e.title)}</div>${e.notes ? `<p>${esc(e.notes)}</p>` : ''}${e.nextDue || e.nextDueLaps ? `<p>Next due: ${esc(slotforgeDomain.reminderText(e))}</p>` : ''}</div></div>`
         )
         .join('')
     : '<p class="muted">Nothing recorded yet.</p>';
 }
-function panel(title, body) {
+function panel(title     , body     ) {
   return uiPanel(title, body);
 }
 let startupAnnounced = false;
@@ -238,9 +250,9 @@ function render() {
   prepareShowroom();
   applyTheme();
   $('#header').innerHTML =
-    `<div class="brand"><span class="brand-mark" aria-hidden="true"><span class="paddock-brand-symbol"></span></span><div class="brand-copy"><span class="brand-wordmark" role="img" aria-label="SlotForge Paddock"><img class="brand-wordmark-light" src="../assets/paddock-wordmark-light.svg" alt="" width="600" height="90"><img class="brand-wordmark-dark" src="../assets/paddock-wordmark-dark.svg" alt="" width="600" height="90"></span><small>Collection & workshop</small></div></div><nav class="main-nav" aria-label="Main navigation">${navs.map(n => `<button class="nav-btn ${page === n ? 'active' : ''}" data-action="nav" data-id="${esc(n)}" aria-current="${page === n ? 'page' : 'false'}">${icon(uiPageIcons[n])}${esc(n)}</button>`).join('')}</nav>${reviewButton()}`;
+    `<div class="brand"><span class="brand-mark" aria-hidden="true"><span class="paddock-brand-symbol"></span></span><div class="brand-copy"><span class="brand-wordmark" role="img" aria-label="SlotForge Paddock"><img class="brand-wordmark-light" src="../assets/paddock-wordmark-light.svg" alt="" width="600" height="90"><img class="brand-wordmark-dark" src="../assets/paddock-wordmark-dark.svg" alt="" width="600" height="90"></span><small>Collection & workshop</small></div></div><nav class="main-nav" aria-label="Main navigation">${navGroups.map(group => `<span class="nav-group">${group.map(n => `<button class="nav-btn ${page === n ? 'active' : ''}" data-action="nav" data-id="${esc(n)}" aria-current="${page === n ? 'page' : 'false'}">${icon((uiPageIcons       )[n])}${esc(n)}</button>`).join('')}</span>`).join('')}</nav><div class="header-tools">${paletteButtonHtml()}${reviewButton()}</div>`;
   $('#database-bar').innerHTML =
-    `<span class="muted">Database</span><select id="database-select" aria-label="Current database"><option value="local">${esc(db.settings.name)}</option>${remote ? `<option value="remote" ${source === 'remote' ? 'selected' : ''}>${esc(remote.settings.name)} · Shared</option>` : ''}</select><span class="db-state">${icon('database')} ${local() ? (clubState?.active ? 'Dealership collection copy' : clubState?.role === 'coordinator' ? 'Dealership Mode' : 'Local database') : net.remote?.permissions?.submit ? 'Shared collection · Submit for review' : 'Shared collection · Browse only'}</span>${paletteButtonHtml()}<span class="spacer"></span><span class="db-state"><span class="dot ${local() ? (clubState?.active && clubState.state !== 'connected' ? 'offline' : '') : net.remote?.state !== 'connected' ? 'offline' : ''}"></span>${local() ? (clubState?.active ? (clubState.state === 'connected' ? 'Dealership connected' : clubState.state === 'outdated' ? 'Collection copy out of date' : 'Dealership offline · saved copy') : 'Saved on this computer') : net.remote?.state === 'connected' ? 'Connected' : 'Saved view · offline'}</span>${net.sharing ? badge(net.hostingMode === 'dealership' ? 'Dealership online' : 'Sharing enabled', 'good') : ''}${updateNoticeHtml()}`;
+    `<span class="muted">Database</span><select id="database-select" aria-label="Current database"><option value="local">${esc(db.settings.name)}</option>${remote ? `<option value="remote" ${source === 'remote' ? 'selected' : ''}>${esc(remote.settings.name)} · Shared</option>` : ''}</select><span class="db-state">${icon('database')} ${local() ? (clubState?.active ? 'Dealership collection copy' : clubState?.role === 'coordinator' ? 'Dealership Mode' : 'Local database') : net.remote?.permissions?.submit ? 'Shared collection · Submit for review' : 'Shared collection · Browse only'}</span><span class="spacer"></span><span class="db-state"><span class="dot ${local() ? (clubState?.active && clubState.state !== 'connected' ? 'offline' : '') : net.remote?.state !== 'connected' ? 'offline' : ''}"></span>${local() ? (clubState?.active ? (clubState.state === 'connected' ? 'Dealership connected' : clubState.state === 'outdated' ? 'Collection copy out of date' : 'Dealership offline · saved copy') : 'Saved on this computer') : net.remote?.state === 'connected' ? 'Connected' : 'Saved view · offline'}</span>${net.sharing ? badge(net.hostingMode === 'dealership' ? 'Dealership online' : 'Sharing enabled', 'good') : ''}${updateNoticeHtml()}`;
   const views = {
     'Overview': renderOverview,
     'Showroom': renderShowroom,
@@ -264,7 +276,7 @@ function render() {
     '<div id="remote-notice">' +
     remoteNotice() +
     '</div>' +
-    views[page]() +
+    (views       )[page]() +
     (local() && page === 'Review' ? viewPager(db._view?.list) : '');
   paintCustomTile();
   applyPhotoFocus();
@@ -279,7 +291,7 @@ function filteredCars() {
   if (local() && db._view?.list) return db.cars;
   return current()
     .cars.filter(
-      c =>
+      (c     ) =>
         (c.collectionStatus || 'collection') === carListStatus() &&
         !!c.archived === archived &&
         (!query ||
@@ -299,7 +311,24 @@ function filteredCars() {
         (!usage.length ||
           (matchAll ? usage.every(u => (c.usage || []).includes(u)) : usage.some(u => (c.usage || []).includes(u))))
     )
-    .sort((a, b) => CarSort.compare(a, b, sort, sortDirection));
+    .sort((a     , b     ) => CarSort.compare(a, b, sort, sortDirection, CarSort.kind(sort, current().customFields)));
+}
+// The detail rows of a car card (Garage Card): the label on the left, the value on the right.
+function carCardRows(c     ) {
+  const rows = [
+    ['Manufacturer', c.maker, ''],
+    ['Scale', c.scale, 'mono'],
+    ['Number', c.number, 'mono'],
+    ['Use', (c.usage || []).slice(0, 2).join(', '), '']
+  ].filter(([, value]) => value);
+  return rows.length
+    ? rows
+        .map(
+          ([label, value, kind]) =>
+            `<div class="card-row"><span>${label}</span><b class="${kind}">${esc(value)}</b></div>`
+        )
+        .join('')
+    : '<div class="card-row"><span>Details to add</span></div>';
 }
 function renderCars() {
   return renderCarsBrowser();
@@ -307,7 +336,15 @@ function renderCars() {
 function renderCarResults() {
   const list = filteredCars();
   let bar = selected.size
-    ? `<div class="selection-bar"><strong>${selected.size} selected</strong>${local() ? btn('Edit selected…', 'bulk-edit', 'small primary') + btn(icon('download') + ' Export selected (' + selected.size + ')', 'export-selected', 'small primary') + btn('Compare…', 'car-compare', 'small') + (!wishlistTab() && canSubmit() ? btn(icon('share') + ' Send to club', 'send-selected', 'small') : '') : ''}${btn('Clear selection', 'clear-selection', 'small ghost')}</div>`
+    ? `<div class="selection-bar"><strong>${selected.size} selected</strong>${
+        local()
+          ? btn('Edit selected…', 'bulk-edit', 'small primary') +
+            btn(icon('download') + ' Export selected (' + selected.size + ')', 'export-selected', 'small primary') +
+            btn('Compare…', 'car-compare', 'small') +
+            carSelectionActions() +
+            (!wishlistTab() && canSubmit() ? btn(icon('share') + ' Send to club', 'send-selected', 'small') : '')
+          : ''
+      }${btn('Clear selection', 'clear-selection', 'small ghost')}</div>`
     : '';
   if (exportChoosing)
     bar =
@@ -332,22 +369,15 @@ function renderCarResults() {
         local() ? btn(icon('plus') + (wishlistTab() ? ' Add to Wishlist' : ' Add car'), 'add-car', 'primary') : ''
       )
     );
-  const check = c =>
+  const check = (c     ) =>
     `<input type="checkbox" aria-label="Select ${esc(c.name)}" data-select-car="${c.id}" ${selected.has(c.id) ? 'checked' : ''}>`;
   if (mode === 'table') return bar + renderCollectionTable(list, check);
   return (
     bar +
-    `<div class="car-grid">${list
+    `<div class="car-grid per-row" data-per-row="cars" ${CardColumns.style('cars')}>${list
       .map(
-        c =>
-          `<article class="car-card"><label class="car-check">${check(c)}</label><button class="card-photo" data-action="open-car" data-id="${c.id}" aria-label="Open ${esc(c.name)}">${photo(c, true)}</button><div class="card-body"><button class="car-title" data-action="open-car" data-id="${c.id}">${esc(c.name)}</button><div class="card-sub">${esc([c.number, c.maker, c.scale].filter(Boolean).join(' · ') || 'Details to add')}</div><div class="row">${(
-            c.usage || []
-          )
-            .slice(0, 3)
-            .map(u => badge(u, 'usage'))
-            .join(
-              ' '
-            )}</div><div class="card-foot">${icon('pin')}${esc(c.location || 'No location set')}<span class="spacer"></span>${c.availability && c.availability !== 'Available' ? badge(c.availability) : ''}</div></div></article>`
+        (c     ) =>
+          `<article class="car-card"><label class="car-check">${check(c)}</label><button class="card-photo" data-action="open-car" data-id="${c.id}" aria-label="Open ${esc(c.name)}">${photo(c, true)}</button><div class="card-body"><button class="car-title" data-action="open-car" data-id="${c.id}">${esc(c.name)}</button>${carCardRows(c)}</div><div class="card-foot">${btn('Open', 'open-car', 'small', c.id)}<span class="spacer"></span>${c.availability && c.availability !== 'Available' ? badge(c.availability) : ''}${carCardActions(c)}</div></article>`
       )
       .join('')}</div>`
   );
@@ -374,108 +404,35 @@ function renderProfile() {
     archived = false;
     matchAll = false;
   }
-  return (
-    `<div class="row">${btn(icon('arrow') + (wish ? ' Wishlist' : ' Cars'), 'back-cars', 'ghost small')}</div>` +
-    heading(
-      c.name,
-      [c.number, c.maker, c.scale].filter(Boolean).join(' · '),
-      local()
-        ? btn('Compare', 'car-compare', '', c.id) +
-            btn(icon('search') + ' Google', 'google-car', '', c.id) +
-            btn('Edit details', 'edit-car', '', c.id) +
-            (wish && wishlistUi && !c.archived
-              ? db._view?.wishlistPurchasePending
-                ? badge('Purchase awaiting Review', 'warn')
-                : btn('Mark purchased', 'purchase-car', 'primary', c.id)
-              : '') +
-            btn('Add setup', 'save-setup', '', c.id) +
-            (wish ? '' : btn(icon('tool') + ' Record work', 'add-work', 'primary', c.id)) +
-            (!wish && !c.archived && !c.rebuild?.to ? btn('Start a Rebuild', 'rebuild-start', '', c.id) : '') +
-            btn('More', 'car-more', '', c.id)
-        : badge('Shared · Read only')
-    ) +
+  // Race weekend layout: the side panel (name, actions, sections) and the section itself.
+  const notices =
     (wish
       ? `<div class="note info wishlist-notice"><strong>Wishlist</strong> · A planned addition to your collection. Ownership text does not move this car to My Cars.</div>`
       : '') +
     (c.rebuild?.to
       ? `<div class="note info rebuild-history-notice"><strong>Rebuilt · historical record</strong><span> New work and races belong to ${esc(c.rebuild.to.name)}.</span>${btn('Continue with rebuilt car ' + icon('next'), 'rebuild-open', 'small', c.rebuild.to.id)}</div>`
-      : '') +
-    `<div class="profile-layout"><aside class="rail" aria-label="Car sections"><div class="row">${(c.usage || []).map(u => badge(u, 'usage')).join('')}</div><hr>${sections
-      .filter(s => !wish || !['Maintenance', 'Performance'].includes(s))
-      .map(
-        s =>
-          `<button class="${section === s ? 'active' : ''}" data-action="section" data-id="${s}" aria-current="${section === s ? 'page' : 'false'}">${icon(uiSectionIcons[s])}${s}</button>`
-      )
-      .join(
-        ''
-      )}</aside><div class="profile-section-stack">${profileContent(c)}${local() ? viewPager(db._view?.history) : ''}</div></div>`
-  );
+      : '');
+  return `<div class="profile-layout car-race">${renderCarSide(c, wish)}<div class="profile-section-stack">${notices}${profileContent(c)}${local() ? viewPager(db._view?.history) : ''}</div></div>`;
 }
-const techGroups = {
-  'Motor & transmission': [
-    ['motor', 'Motor'],
-    ['motorLayout', 'Motor layout'],
-    ['pod', 'Motor pod'],
-    ['podSettings', 'Pod settings'],
-    ['ratedRpm', 'Rated no-load RPM'],
-    ['ratedVoltage', 'Rated at (V)'],
-    ['motorType', 'Motor type'],
-    ['motorTorque', 'Motor torque (gf·cm)'],
-    ['torqueType', 'Torque rating type'],
-    ['torqueVoltage', 'Torque rated at (V)'],
-    ['measuredRpm', 'Measured RPM'],
-    ['measuredVoltage', 'Measured at (V)'],
-    ['measuredDate', 'Measurement date'],
-    ['pinionPart', 'Pinion component'],
-    ['pinion', 'Pinion teeth'],
-    ['gearPart', 'Driven gear component'],
-    ['gear', 'Driven gear teeth'],
-    ['gearType', 'Gear type / pitch']
-  ],
-  'Body & chassis': [
-    ['body', 'Body'],
-    ['bodyMaterial', 'Body material'],
-    ['bodySettings', 'Body screw settings'],
-    ['chassis', 'Chassis'],
-    ['wheelbase', 'Wheelbase (mm)'],
-    ['weight', 'Total weight (g)'],
-    ['clearance', 'Ground clearance (mm)']
-  ],
-  'Wheels tyres & axles': [
-    ['frontAxle', 'Front axle'],
-    ['rearAxle', 'Rear axle'],
-    ['frontBearings', 'Front bearings'],
-    ['rearBearings', 'Rear bearings'],
-    ['frontWheels', 'Front wheels'],
-    ['rearWheels', 'Rear wheels'],
-    ['frontTyres', 'Front tyres'],
-    ['rearTyres', 'Rear tyres'],
-    ['frontDiameter', 'Front tyre diameter (mm)'],
-    ['rearDiameter', 'Rear tyre diameter (mm)'],
-    ['frontWidth', 'Front track width (mm)'],
-    ['rearWidth', 'Rear track width (mm)'],
-    ['frontAxlePlay', 'Front axle play'],
-    ['rearAxlePlay', 'Rear axle play']
-  ],
-  'Guide electrical & fittings': [
-    ['guide', 'Guide'],
-    ['braids', 'Braids'],
-    ['wiring', 'Wiring'],
-    ['lights', 'Lighting'],
-    ['digitalSystem', 'Digital system'],
-    ['chip', 'Decoder'],
-    ['magnets', 'Magnets'],
-    ['ballast', 'Ballast / placement'],
-    ['suspension', 'Suspension'],
-    ['fasteners', 'Fasteners'],
-    ['technicalNotes', 'Technical notes']
-  ]
-};
+// The specification groups live in tech-groups.js (shared with the PDF reports).
+const techGroups                                     = TechGroups;
 const techLabels = Object.fromEntries(Object.values(techGroups).flat());
-function profileContent(c) {
+// Custom fields chosen for a car section show there, under "Your fields".
+function customDetails(c     , name     ) {
+  const fields = CustomFields.inSection(current().customFields, name);
+  return fields.length ? panel('Your fields', dl(fields.map((f     ) => [f.label, c.custom?.[f.id]]))) : '';
+}
+function profileContent(c     ) {
+  const content = profileSectionContent(c);
+  if (!['Technical & parts', 'Real Car History', 'Maintenance', 'Performance'].includes(section)) return content;
+  if (slotforgeDomain.isWishlist(c) && ['Maintenance', 'Performance'].includes(section)) return content;
+  const extra = customDetails(c, section);
+  return extra ? content + '<div class="mt">' + extra + '</div>' : content;
+}
+function profileSectionContent(c     ) {
   const d = current(),
-    events = d.events.filter(e => e.carId === c.id),
-    setups = d.setups.filter(s => s.carId === c.id);
+    events = d.events.filter((e     ) => e.carId === c.id),
+    setups = d.setups.filter((s     ) => s.carId === c.id);
   if (slotforgeDomain.isWishlist(c) && ['Maintenance', 'Performance'].includes(section))
     return empty('Wishlist car', 'Physical work and racing are available after purchase.');
   if (section === 'Overview') return renderCarOverviewDesign(c);
@@ -510,9 +467,9 @@ function profileContent(c) {
         ['Borrower', c.loanTo],
         ['Return due', c.returnDate]
       ])
-    )}</div>${panel('Notes', `<p class="prewrap">${esc(c.description || 'No description yet.')}</p>${local() && c.privateNotes ? `<h3>${icon('lock')} Private notes</h3><p class="prewrap">${esc(c.privateNotes)}</p>` : ''}${d.customFields.length ? dl(d.customFields.map(f => [f.label, c.custom?.[f.id]])) : ''}`)}`;
+    )}</div>${panel('Notes', `<p class="prewrap">${esc(c.description || 'No description yet.')}</p>${local() && c.privateNotes ? `<h3>${icon('lock')} Private notes</h3><p class="prewrap">${esc(c.privateNotes)}</p>` : ''}${CustomFields.inSection(d.customFields, CustomFields.DEFAULT).length ? dl(CustomFields.inSection(d.customFields, CustomFields.DEFAULT).map((f     ) => [f.label, c.custom?.[f.id]])) : ''}`)}`;
   if (section === 'Technical & parts') {
-    const installed = d.installations.filter(i => i.carId === c.id && !i.removed);
+    const installed = d.installations.filter((i     ) => i.carId === c.id && !i.removed);
     return `<div class="actions">${local() ? btn('Edit specifications', 'edit-car', '', c.id) + btn('Use Factory specifications…', 'factory-specs', '', c.id) + (slotforgeDomain.isWishlist(c) ? '' : btn('Install part', 'install-part', 'primary', c.id)) : ''}</div><div class="two-col mt">${Object.entries(
       techGroups
     )
@@ -527,7 +484,7 @@ function profileContent(c) {
       )
       .join(
         ''
-      )}</div>${PerformanceModel.keys.some(k => c.technical?.[k]) ? `<div class="mt">${panel('Theoretical performance', performanceStats(c.technical) + '<p class="tiny muted">Ideal calculations before losses and tyre slip. Stall torque is not available at no-load speed. Peak power uses a linear brushed DC model at matching test voltages and is not a continuous rating.</p>')}</div>` : ''}<div class="mt">${panel('Installed inventory', installed.length ? installed.map(i => `<div class="list-row"><div><strong>${esc(d.parts.find(p => p.id === i.partId)?.name)}</strong><div class="tiny muted">${i.quantity} piece(s) · ${esc(i.position)}</div></div>${local() ? (i.assemblyId ? btn('Remove assembly…', 'remove-assembly', 'small', i.assemblyId) : btn('Remove', 'remove-part', 'small', i.id)) : ''}</div>`).join('') : '<p class="muted">No tracked inventory installed. You can still describe all parts in the specifications.</p>')}</div><div class="stack mt">${local() ? slotcarResearchTools(c) : ''}${panel(
+      )}</div>${PerformanceModel.keys.some((k     ) => c.technical?.[k]) ? `<div class="mt">${panel('Theoretical performance', performanceStats(c.technical) + '<p class="tiny muted">Ideal calculations before losses and tyre slip. Stall torque is not available at no-load speed. Peak power uses a linear brushed DC model at matching test voltages and is not a continuous rating.</p>')}</div>` : ''}<div class="mt">${panel('Installed inventory', installed.length ? installed.map((i     ) => `<div class="list-row"><div><strong>${esc(d.parts.find((p     ) => p.id === i.partId)?.name)}</strong><div class="tiny muted">${i.quantity} piece(s) · ${esc(i.position)}</div></div>${local() ? (i.assemblyId ? btn('Remove assembly…', 'remove-assembly', 'small', i.assemblyId) : btn('Remove', 'remove-part', 'small', i.id)) : ''}</div>`).join('') : '<p class="muted">No tracked inventory installed. You can still describe all parts in the specifications.</p>')}</div><div class="stack mt">${local() ? slotcarResearchTools(c) : ''}${panel(
       'Factory reference',
       Object.keys(c.factory || {}).length
         ? dl([
@@ -540,22 +497,22 @@ function profileContent(c) {
     )}</div>`;
   }
   if (section === 'Setups')
-    return `<div class="page-head"><div><h2>Saved configurations</h2><p class="muted">Save a configuration snapshot or review a suggested setup plan before fitting parts.</p></div>${local() ? btn('Add setup', 'save-setup', 'primary', c.id) : ''}</div>${setups.length ? `<div class="setup-grid">${setups.map(s => panel(s.name, `${s.plan ? badge('Setup plan · ' + (s.plan.source === 'factory' ? 'Factory specifications' : 'Current configuration'), 'info') + '<p class="tiny muted">Planned configuration; saving did not fit parts.</p>' : ''}<div class="tiny muted">${date(s.date)}${s.track ? ' · ' + esc(s.track) : ''}</div><p class="prewrap mt">${esc(s.notes)}</p>${dl([['Motor', s.technical.motor], ...ratioRows(s.technical), ['Rear tyres', s.technical.rearTyres], ['Weight', s.technical.weight]])}${s.plan ? `<details class="mt"><summary>Planned parts (${s.installations.length})</summary>${s.installations.map(i => `<p class="tiny">${esc(i.position || techLabels[i.field] || 'Part')}: ${i.quantity} × ${esc(i.name)}</p>`).join('') || '<p class="tiny muted">Specifications only; no catalogue parts assigned.</p>'}</details>` : ''}<div class="actions mt">${btn('Compare setups…', 'compare-setup', '', s.id)}${local() && !slotforgeDomain.isWishlist(c) ? btn('Apply setup…', 'apply-setup', 'primary', s.id) + btn('Work in stages…', 'start-job', '', s.id) : ''}</div>`)).join('')}</div>` : empty('Save your first setup', 'Review a suggested plan from specifications, or capture your current fitted configuration.', local() ? btn('Add setup', 'save-setup', 'primary', c.id) : '')}`;
+    return `<div class="page-head"><div><h2>Saved configurations</h2><p class="muted">Save a configuration snapshot or review a suggested setup plan before fitting parts.</p></div>${local() ? btn('Add setup', 'save-setup', 'primary', c.id) : ''}</div>${setups.length ? `<div class="setup-grid">${setups.map((s     ) => panel(s.name, `${s.plan ? badge('Setup plan · ' + (s.plan.source === 'factory' ? 'Factory specifications' : 'Current configuration'), 'info') + '<p class="tiny muted">Planned configuration; saving did not fit parts.</p>' : ''}<div class="tiny muted">${date(s.date)}${s.track ? ' · ' + esc(s.track) : ''}</div><p class="prewrap mt">${esc(s.notes)}</p>${dl([['Motor', s.technical.motor], ...ratioRows(s.technical), ['Rear tyres', s.technical.rearTyres], ['Weight', s.technical.weight]])}${s.plan ? `<details class="mt"><summary>Planned parts (${s.installations.length})</summary>${s.installations.map((i     ) => `<p class="tiny">${esc(i.position || techLabels[i.field] || 'Part')}: ${i.quantity} × ${esc(i.name)}</p>`).join('') || '<p class="tiny muted">Specifications only; no catalogue parts assigned.</p>'}</details>` : ''}<div class="actions mt">${btn('Compare setups…', 'compare-setup', '', s.id)}${local() && !slotforgeDomain.isWishlist(c) ? btn('Apply setup…', 'apply-setup', 'primary', s.id) + btn('Work in stages…', 'start-job', '', s.id) : ''}</div>`)).join('')}</div>` : empty('Save your first setup', 'Review a suggested plan from specifications, or capture your current fitted configuration.', local() ? btn('Add setup', 'save-setup', 'primary', c.id) : '')}`;
   if (section === 'Maintenance')
     return panel(
       'Service & modification journal',
-      `<div class="actions">${local() ? btn('Record work', 'add-work', 'primary', c.id) : ''}</div>${timeline(events.filter(e => ['maintenance', 'modification', 'installation', 'removal'].includes(e.type)))}`
+      `<div class="actions">${local() ? btn('Record work', 'add-work', 'primary', c.id) : ''}</div>${timeline(events.filter((e     ) => ['maintenance', 'modification', 'installation', 'removal'].includes(e.type)))}`
     );
   if (section === 'History') return panel('Car history', timeline(events));
   if (section === 'Performance') {
-    const tests = d.tests.filter(t => t.carId === c.id);
+    const tests = d.tests.filter((t     ) => t.carId === c.id);
     return `${local() ? `<div class="actions">${btn('Compare pace…', 'compare-pace', '', c.id)}</div>` + renderTimingResults(c) + renderLaneRecords(c) : ''}<hr class="mt"><div class="page-head"><div><h2>Manual test records</h2><p class="muted">Record your own tests independently of imported Timing sessions.</p></div>${local() ? btn('Record test', 'add-test', 'primary', c.id) : ''}</div>${
       tests.length
         ? tests
-            .map(t =>
+            .map((t     ) =>
               panel(
                 t.track || 'Manual test',
-                `<div class="tiny muted">${date(t.date)} · ${esc(t.setupId ? 'Saved historical snapshot: ' + (setups.find(s => s.id === t.setupId)?.name || 'Setup') : 'Actual current configuration')}${t.jobId ? ' · During workshop job' : ''}</div>${dl([['Recorded motor', t.technical.motor], ...ratioRows(t.technical), ['Recorded rear tyres', t.technical.rearTyres], ['Recorded weight', t.technical.weight]])}<p class="tiny muted">${t.installations ? t.installations.length + ' tracked component record(s) captured' : 'Earlier record: no inventory snapshot'}</p>${dl(
+                `<div class="tiny muted">${date(t.date)} · ${esc(t.setupId ? 'Saved historical snapshot: ' + (setups.find((s     ) => s.id === t.setupId)?.name || 'Setup') : 'Actual current configuration')}${t.jobId ? ' · During workshop job' : ''}</div>${dl([['Recorded motor', t.technical.motor], ...ratioRows(t.technical), ['Recorded rear tyres', t.technical.rearTyres], ['Recorded weight', t.technical.weight]])}<p class="tiny muted">${t.installations ? t.installations.length + ' tracked component record(s) captured' : 'Earlier record: no inventory snapshot'}</p>${dl(
                   [
                     ['Driver', t.driver],
                     ['Lane', t.lane],
@@ -574,27 +531,27 @@ function profileContent(c) {
     }`;
   }
   if (section === 'Photos & documents')
-    return `<div class="page-head"><div><h2>Car photographs</h2><p class="muted">Photos are stored with your database and included in complete backups.</p></div>${local() ? btn('Add photo', 'add-photo', 'primary', c.id) : ''}</div><div class="photo-grid">${c.picture ? `<div class="panel">${photo(c)}<p>Main photograph</p>${local() ? btn('Replace', 'main-photo', 'small', c.id) : ''}</div>` : ''}${(c.photos || []).map(p => `<div class="panel"><img src="${esc(p.data)}" alt="${esc(p.name)}"><p>${esc(p.name)}</p>${local() ? btn('Remove', 'delete-photo', 'small', p.id) : ''}</div>`).join('')}</div>${!c.picture && !c.photos?.length ? `<div class="compact-photo-empty">${empty('Add a photograph', 'Use a PNG, JPEG or WebP image of the car or its components.', local() ? btn('Choose main photo', 'main-photo', 'primary', c.id) : '')}</div>` : ''}${renderDocuments(c)}`;
+    return `<div class="page-head"><div><h2>Car photographs</h2><p class="muted">Photos are stored with your database and included in complete backups.</p></div>${local() ? btn('Add photo', 'add-photo', 'primary', c.id) : ''}</div><div class="photo-grid">${c.picture ? `<div class="panel">${photo(c)}<p>Main photograph</p>${local() ? btn('Replace', 'main-photo', 'small', c.id) : ''}</div>` : ''}${(c.photos || []).map((p     ) => `<div class="panel"><img src="${esc(p.data)}" alt="${esc(p.name)}"><p>${esc(p.name)}</p>${local() ? btn('Remove', 'delete-photo', 'small', p.id) : ''}</div>`).join('')}</div>${!c.picture && !c.photos?.length ? `<div class="compact-photo-empty">${empty('Add a photograph', 'Use a PNG, JPEG or WebP image of the car or its components.', local() ? btn('Choose main photo', 'main-photo', 'primary', c.id) : '')}</div>` : ''}${renderDocuments(c)}`;
   return '';
 }
-function available(p) {
+function available(p     ) {
   if (local() && db._view?.available && Object.hasOwn(db._view.available, p.id)) return db._view.available[p.id];
   const reserved = (current().assemblies || [])
-    .filter(a => !a.dismantled && !a.carId)
-    .flatMap(a => a.components)
-    .filter(c => c.partId === p.id)
-    .reduce((n, c) => n + c.quantity, 0);
+    .filter((a     ) => !a.dismantled && !a.carId)
+    .flatMap((a     ) => a.components)
+    .filter((c     ) => c.partId === p.id)
+    .reduce((n     , c     ) => n + c.quantity, 0);
   return (
     p.quantity -
     reserved -
     current()
-      .installations.filter(i => i.partId === p.id && !i.removed)
-      .reduce((n, i) => n + i.quantity, 0)
+      .installations.filter((i     ) => i.partId === p.id && !i.removed)
+      .reduce((n     , i     ) => n + i.quantity, 0)
   );
 }
 function renderWorkshopJobs() {
-  const due = (db._view?.maintenance || slotforgeDomain.reminders(db.events)).filter(e =>
-    db.cars.some(c => c.id === e.carId && !c.archived)
+  const due = (db._view?.maintenance || slotforgeDomain.reminders(db.events)).filter((e     ) =>
+    db.cars.some((c     ) => c.id === e.carId && !c.archived)
   );
   return (
     heading(
@@ -604,18 +561,18 @@ function renderWorkshopJobs() {
     ) +
     toolboxTabs() +
     jobOverview() +
-    `<div class="two-col workshop-panels mt">${panel('Upcoming maintenance', (due.length ? due.map(e => `<div class="list-row"><div><strong>${esc(e.task)}</strong><div class="tiny muted">${esc(db.cars.find(c => c.id === e.carId)?.name)} · ${slotforgeDomain.reminderDue(e) ? '<strong class="reminder-due">Due</strong> · ' : ''}${esc(slotforgeDomain.reminderText(e))}</div></div>${btn('Open car', 'open-car', 'small', e.carId)}</div>`).join('') : '<p class="muted">Record maintenance on a car and set a next due date or a number of laps to create a reminder.</p>') + viewPager(db._view?.reminders))}${panel('Recent work', '<div id="recent-work-content">' + renderRecentWork() + '</div>')}</div>`
+    `<div class="two-col workshop-panels mt">${panel('Upcoming maintenance', (due.length ? due.map((e     ) => `<div class="list-row"><div><strong>${esc(e.task)}</strong><div class="tiny muted">${esc(db.cars.find((c     ) => c.id === e.carId)?.name)} · ${slotforgeDomain.reminderDue(e) ? '<strong class="reminder-due">Due</strong> · ' : ''}${esc(slotforgeDomain.reminderText(e))}</div></div>${btn('Open car', 'open-car', 'small', e.carId)}</div>`).join('') : '<p class="muted">Record maintenance on a car and set a next due date or a number of laps to create a reminder.</p>') + viewPager(db._view?.reminders))}${panel('Recent work', '<div id="recent-work-content">' + renderRecentWork() + '</div>')}</div>`
   );
 }
-function valuePreview(key, value) {
+function valuePreview(key     , value     ) {
   if (value === undefined) return 'Not recorded';
   if (key === 'realHistory')
     return [
       value.classification,
       ...historyFields.filter(([k]) => value[k]).map(([k, label]) => label + ': ' + value[k]),
-      ...(value.sources || []).map(s => 'Source: ' + s.title + ' · ' + s.url),
+      ...(value.sources || []).map((s     ) => 'Source: ' + s.title + ' · ' + s.url),
       ...(value.evidence || []).map(
-        e =>
+        (e     ) =>
           (HistoryResearch.labels[e.field] || e.field) +
           ' · ' +
           (e.method === 'webpage' ? 'Webpage extraction' : 'External research file') +
@@ -642,8 +599,8 @@ function valuePreview(key, value) {
 }
 function pendingItems() {
   return db.submissions
-    .filter(s => s.status === 'pending')
-    .flatMap(s => s.package.cars.filter(c => !s.outcomes[c.id]).map(c => ({ sub: s, incoming: c })));
+    .filter((s     ) => s.status === 'pending')
+    .flatMap((s     ) => s.package.cars.filter((c     ) => !s.outcomes[c.id]).map((c     ) => ({ sub: s, incoming: c })));
 }
 function renderReview() {
   return renderSubmissionReview();
@@ -654,9 +611,9 @@ function renderExchange() {
 function renderSettings() {
   return renderSettingsDesign();
 }
-function fieldLabel(k) {
+function fieldLabel(k     ) {
   return (
-    {
+    ({
       number: 'Collection number',
       maker: 'Slot-car manufacturer',
       reference: 'Product reference',
@@ -670,10 +627,10 @@ function fieldLabel(k) {
       name: 'Display name',
       privateNotes: 'Private notes',
       realHistory: 'Real Car History'
-    }[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())
+    }                       )[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (s     ) => s.toUpperCase())
   );
 }
-function field(name, label, value = '', type = 'text', choices = []) {
+function field(name     , label     , value      = '', type = 'text', choices        = []) {
   if (type !== 'select') choices = choiceSuggestions(name, choices);
   const dlid = 'dl-' + name.replace(/[^a-z0-9]/gi, '-'),
     required = name === 'name' ? ' required' : '';
@@ -681,23 +638,76 @@ function field(name, label, value = '', type = 'text', choices = []) {
     return `<label class="field wide">${esc(label)}<textarea name="${esc(name)}">${esc(value)}</textarea></label>`;
   if (type === 'select')
     return `<label class="field">${esc(label)}<select name="${esc(name)}">${choices.map(v => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
-  return `<label class="field">${esc(label)}<input name="${esc(name)}" type="${type}" value="${esc(value)}"${required}${type === 'number' ? (name.startsWith('custom.') ? ' step="any"' : ' step="any" min="0"') : ''}${choices.length ? ` list="${dlid}"` : ''}>${choices.length ? `<datalist id="${dlid}">${[...new Set(choices)].map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>` : ''}</label>`;
+  return `<label class="field">${esc(label)}<input name="${esc(name)}" type="${type}" value="${esc(value)}"${required}${type === 'number' ? (name.startsWith('custom.') ? ' step="any"' : ' step="any" min="0"') : ''}${choices.length ? ` list="${dlid}"` : ''}>${choices.length ? `<datalist id="${dlid}">${[...new Set     (choices)].map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>` : ''}</label>`;
 }
-let modalSubmit = null,
-  modalPhoto = null,
+let modalSubmit      = null,
+  modalPhoto      = null,
   modalSaving = false;
-function modal(title, body, onSubmit, submitLabel = 'Save') {
+function modal(title     , body     , onSubmit     , submitLabel = 'Save') {
   const dialog = $('#dialog');
   if (dialog.open) dialog.close();
   modalSubmit = onSubmit;
+  dialog.classList.remove('tu-showroom');
   dialog.innerHTML = `<form id="modal-form"><div class="dialog-head"><h2>${esc(title)}</h2><button type="button" class="btn ghost small" data-action="close-modal" aria-label="Close">✕</button></div><div class="dialog-body">${body}<div class="form-error" role="alert" id="form-error" hidden></div></div><div class="dialog-footer"><button type="button" class="btn" data-action="close-modal">Cancel</button>${onSubmit ? `<button type="submit" class="btn primary">${esc(submitLabel)}</button>` : ''}</div></form>`;
+  // A window that removes something gets the "cannot be undone" badge before its title.
+  dialog.classList.toggle('dialog-danger', !!onSubmit && /delete|remove|discard|reset|dismantle/i.test(submitLabel));
   dialog.showModal();
-  dialog.querySelector('input:not([type=hidden]),select,textarea')?.focus();
+  [...dialog.querySelectorAll('input:not([type=hidden]),select,textarea')]
+    .find(el => !el.hidden && !el.closest('[hidden]'))
+    ?.focus();
 }
-function simpleForm(title, fields, submit, label) {
+// Enter in a search box searches; it never submits (saves and closes) the window around it.
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target .matches?.('#modal-form input[type="search"]')) e.preventDefault();
+});
+// Keep keyboard focus on the same control when part of a window is redrawn: the button with the same action
+// inside the same item (data-key, data-shelf-car, data-id of an ancestor card), else the same action and id.
+function keepFocus(redraw     ) {
+  const el = document.activeElement,
+    action = el?.dataset?.action,
+    id = el?.dataset?.id ?? '',
+    owner = el?.closest?.('[data-key],[data-shelf-car]'),
+    ownerSel = owner
+      ? owner.dataset.key !== undefined
+        ? `[data-key="${CSS.escape(owner.dataset.key)}"]`
+        : `[data-shelf-car="${CSS.escape(owner.dataset.shelfCar)}"]`
+      : '',
+    elId = el?.id;
+  redraw();
+  if (!el || el === document.body || (document.contains(el) && document.activeElement === el)) return;
+  let next = null;
+  if (action && ownerSel) next = document.querySelector(`${ownerSel} [data-action="${CSS.escape(action)}"]`);
+  if (!next && action)
+    next = document.querySelector(`[data-action="${CSS.escape(action)}"][data-id="${CSS.escape(id)}"]`);
+  if (!next && elId) next = document.getElementById(elId);
+  if (next && !next.disabled) next.focus();
+}
+function customFormSections(c     , sections     , title = '') {
+  const input = (f     ) =>
+    field(
+      'custom.' + f.id,
+      f.label,
+      c.custom?.[f.id] || '',
+      f.type === 'notes' ? 'textarea' : f.type === 'yesno' ? 'select' : f.type === 'choice' ? 'text' : f.type,
+      f.type === 'yesno'
+        ? ['', 'Yes', 'No']
+        : f.type === 'choice'
+          ? db._view?.carCustomChoices?.[f.id] || db.cars.map((c     ) => c.custom?.[f.id]).filter(Boolean)
+          : []
+    );
+  return sections
+    .map((name     ) => {
+      const fields = CustomFields.inSection(db.customFields, name);
+      return fields.length
+        ? `<section class="form-section"><h3>${esc(title || name)}</h3><div class="form-grid">${fields.map(input).join('')}</div></section>`
+        : '';
+    })
+    .join('');
+}
+function simpleForm(title     , fields     , submit     , label      ) {
   modal(title, `<div class="form-grid">${fields}</div>`, submit, label);
 }
-function comma(value) {
+function comma(value     ) {
   return String(value || '')
     .split(',')
     .map(s => s.trim())
@@ -752,9 +762,9 @@ const ownershipFields = [
   'inspection',
   'privateNotes'
 ];
-function editCar(id) {
+function editCar(id      ) {
   const c = id
-    ? db.cars.find(c => c.id === id)
+    ? db.cars.find((c     ) => c.id === id)
     : {
         technical: {},
         factory: {},
@@ -777,7 +787,7 @@ function editCar(id) {
     currency: ['EUR', 'GBP', 'USD'],
     packaging: ['Original box', 'Replacement box', 'Unboxed']
   };
-  const input = k =>
+  const input = (k     ) =>
     field(
       k,
       k === 'price' && wish ? 'Price' : fieldLabel(k),
@@ -789,20 +799,25 @@ function editCar(id) {
           : ['price', 'costs', 'valuation', 'salePrice'].includes(k)
             ? 'number'
             : 'text',
-      [...(standard[k] || []), ...(db.choices[k] || []), ...db.cars.map(c => c[k]).filter(Boolean)]
+      [...((standard       )[k] || []), ...(db.choices[k] || []), ...db.cars.map((c     ) => c[k]).filter(Boolean)]
     );
-  const tech = prefix =>
+  const tech = (prefix     ) =>
     Object.entries(techGroups)
       .map(
         ([title, fields]) =>
-          `<section class="form-section"><h3>${title}</h3><div class="form-grid">${fields.map(([k, label]) => field(prefix + '.' + k, label, c[prefix]?.[k] || '', k === 'technicalNotes' ? 'textarea' : PerformanceModel.choices[k] ? 'select' : 'text', PerformanceModel.choices[k] ? ['', ...PerformanceModel.choices[k]] : [...(db.choices['tech_' + k] || []), ...db.cars.flatMap(c => [c.technical?.[k], c.factory?.[k]]).filter(Boolean)])).join('')}${title === 'Motor & transmission' ? ratioEditor(prefix, c[prefix]) : ''}</div></section>`
+          `<section class="form-section"><h3>${title}</h3><div class="form-grid">${fields.map(([k, label]) => field(prefix + '.' + k, label, c[prefix]?.[k] || '', k === 'technicalNotes' ? 'textarea' : PerformanceModel.choices[k] ? 'select' : 'text', PerformanceModel.choices[k] ? ['', ...PerformanceModel.choices[k]] : [...(db.choices['tech_' + k] || []), ...db.cars.flatMap((c     ) => [c.technical?.[k], c.factory?.[k]]).filter(Boolean)])).join('')}${title === 'Motor & transmission' ? ratioEditor(prefix, c[prefix]) : ''}</div></section>`
       )
       .join('');
   modal(
     id ? 'Edit ' + c.name : wish ? 'Add to Wishlist' : 'Add a car',
-    `<div class="tabs">${['Identity', 'Collection', 'Technical', 'Factory', 'Custom'].map((t, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-action="form-tab" data-id="${t}">${icon({ Identity: 'identity', Collection: 'box', Technical: 'gear', Factory: 'database', Custom: 'list' }[t])}${t}</button>`).join('')}</div><div data-form-panel="Identity"><p class="muted tiny">Only a display name is required. Type a new value or choose a previous entry.</p><div class="form-grid">${identityFields.map(input).join('')}${field('usage', 'Usage labels (comma separated)', (c.usage || []).join(', '), 'text', [...usageDefaults, ...(db.choices.usage || [])])}${field('tags', 'Tags (comma separated)', (c.tags || []).join(', '), 'text', db.choices.tags || [])}</div><div class="actions mt"><button type="button" class="btn" data-action="form-photo">Choose main photo</button><span id="photo-status" class="tiny muted">${modalPhoto ? 'Photo attached' : 'No photo yet'}</span></div></div><div data-form-panel="Collection" hidden><p class="muted tiny">Ownership, storage and purchase information stay out of car-sharing packages.</p><div class="form-grid">${ownershipFields.map(input).join('')}</div></div><div data-form-panel="Technical" hidden><p class="muted tiny">${wish ? 'Record the specifications you want or expect. These are plans, not installed inventory.' : 'Describe the configuration currently installed. Use Record work to journal physical changes; editing here records a correction.'}</p>${tech('technical')}</div><div data-form-panel="Factory" hidden><p class="muted tiny">Optional original specifications. These do not overwrite the current configuration.</p>${tech('factory')}</div><div data-form-panel="Custom" hidden><div class="form-grid">${db.customFields.map(f => field('custom.' + f.id, f.label, c.custom?.[f.id] || '', f.type === 'notes' ? 'textarea' : f.type === 'yesno' ? 'select' : f.type === 'choice' ? 'text' : f.type, f.type === 'yesno' ? ['', 'Yes', 'No'] : f.type === 'choice' ? db._view?.carCustomChoices?.[f.id] || db.cars.map(c => c.custom?.[f.id]).filter(Boolean) : [])).join('') || '<p class="muted">Add custom fields in Settings.</p>'}</div></div>`,
-    async values => {
-      const data = {
+    `<div class="tabs">${['Identity', 'Collection', 'Technical', 'Factory', 'Custom'].map((t, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-action="form-tab" data-id="${t}">${icon({ Identity: 'identity', Collection: 'box', Technical: 'gear', Factory: 'database', Custom: 'list' }[t])}${t}</button>`).join('')}</div><div data-form-panel="Identity"><p class="muted tiny">Only a display name is required. Type a new value or choose a previous entry.</p><div class="form-grid">${identityFields.map(input).join('')}${field('usage', 'Usage labels (comma separated)', (c.usage || []).join(', '), 'text', [...usageDefaults, ...(db.choices.usage || [])])}${field('tags', 'Tags (comma separated)', (c.tags || []).join(', '), 'text', db.choices.tags || [])}</div><div class="actions mt"><button type="button" class="btn" data-action="form-photo">Choose main photo</button><span id="photo-status" class="tiny muted">${modalPhoto ? 'Photo attached' : 'No photo yet'}</span></div></div><div data-form-panel="Collection" hidden><p class="muted tiny">Ownership, storage and purchase information stay out of car-sharing packages.</p><div class="form-grid">${ownershipFields.map(input).join('')}</div></div><div data-form-panel="Technical" hidden><p class="muted tiny">${wish ? 'Record the specifications you want or expect. These are plans, not installed inventory.' : 'Describe the configuration currently installed. Use Record work to journal physical changes; editing here records a correction.'}</p>${tech('technical')}${customFormSections(c, ['Technical & parts'], 'Your technical fields')}</div><div data-form-panel="Factory" hidden><p class="muted tiny">Optional original specifications. These do not overwrite the current configuration.</p>${tech('factory')}</div><div data-form-panel="Custom" hidden>${
+      customFormSections(
+        c,
+        CustomFields.SECTIONS.filter(s => s !== 'Technical & parts')
+      ) || '<p class="muted">Add custom fields in Library › Custom fields.</p>'
+    }</div>`,
+    async (values     ) => {
+      const data                      = {
         technical: {},
         factory: {},
         custom: {},
@@ -825,8 +840,8 @@ function editCar(id) {
     id ? 'Save changes' : wish ? 'Add to Wishlist' : 'Add car'
   );
 }
-function purchaseCar(id) {
-  const c = db.cars.find(c => c.id === id);
+function purchaseCar(id     ) {
+  const c = db.cars.find((c     ) => c.id === id);
   if (!wishlistUi || !c || !slotforgeDomain.isWishlist(c) || c.archived)
     throw Error('Open an active Wishlist car to mark it purchased.');
   const revision = c.revision,
@@ -834,7 +849,7 @@ function purchaseCar(id) {
   modal(
     'Mark purchased · ' + c.name,
     `<p>${review ? 'This purchase will wait for approval in Dealership Review. The car stays on Wishlist until approved.' : 'Move this car to My Cars and the Showroom.'} Photos, specifications and history stay with the same car.</p><p class="muted tiny">Confirm or update the purchase details below. Ownership will become Owned.</p><div class="form-grid">${field('acquired', 'Purchase date (optional)', c.acquired || '', 'date')}${field('seller', 'Seller (optional)', c.seller || '')}${field('price', 'Purchase price (optional)', c.price || '', 'number')}${field('currency', 'Currency', c.currency || '', 'text', ['EUR', 'GBP', 'USD', ...(db.choices.currency || [])])}</div><label class="check-row mt"><input type="checkbox" name="confirmed" required>I have purchased this car.</label>`,
-    async values => {
+    async (values     ) => {
       await change('car.purchase', {
         id,
         revision,
@@ -850,18 +865,18 @@ function purchaseCar(id) {
     review ? 'Submit purchase for Review' : 'Mark purchased'
   );
 }
-function installPart(fixedCarId, fixedPartId) {
+function installPart(fixedCarId     , fixedPartId     ) {
   const cars = db.cars.filter(slotforgeDomain.activeCar),
-    parts = db.parts.filter(p => available(p) > 0);
+    parts = db.parts.filter((p     ) => available(p) > 0);
   if (!cars.length || !parts.length) {
     toast('Add a car and available stock before installing a part.');
     return;
   }
-  const options = (items, value, label) =>
-    `<select name="${value}">${items.map(i => `<option value="${i.id}" ${(value === 'carId' ? fixedCarId : fixedPartId) === i.id ? 'selected' : ''}>${esc(label(i))}</option>`).join('')}</select>`;
+  const options = (items     , value     , label     ) =>
+    `<select name="${value}">${items.map((i     ) => `<option value="${i.id}" ${(value === 'carId' ? fixedCarId : fixedPartId) === i.id ? 'selected' : ''}>${esc(label(i))}</option>`).join('')}</select>`;
   simpleForm(
     'Install from inventory',
-    `<label class="field">Car${options(cars, 'carId', c => c.name)}</label><label class="field">Available part${options(parts, 'partId', p => p.name + ' · ' + available(p) + ' available')}</label>` +
+    `<label class="field">Car${options(cars, 'carId', (c     ) => c.name)}</label><label class="field">Available part${options(parts, 'partId', (p     ) => p.name + ' · ' + available(p) + ' available')}</label>` +
       field('quantity', 'Quantity', 1, 'number') +
       field('position', 'Position / description', '') +
       `<label class="field">Update technical field<select name="field"><option value="">Inventory only</option>${Object.entries(
@@ -870,39 +885,52 @@ function installPart(fixedCarId, fixedPartId) {
         .filter(([k]) => slotforgeDomain.componentFields.includes(k))
         .map(([k, v]) => `<option value="${k}">${v}</option>`)
         .join('')}</select></label>`,
-    async values => {
+    async (values     ) => {
       await change('part.install', values);
     },
     'Install part'
   );
 }
-function addWork(id) {
-  const c = db.cars.find(c => c.id === id),
-    revision = db.revision;
+function localDay(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function addWork(id     ) {
+  const c = db.cars.find((c     ) => c.id === id),
+    revision = db.revision,
+    today = slotforgeDomain.today(),
+    yesterday = localDay(-1),
+    tasks = [...new Set     (db.events.filter((e     ) => e.carId === id && e.task).map((e     ) => e.task))];
+  // Record work, touched up after docs/ui-reference/touch-ups-2026-11: the kind of work as tiles (the same as New
+  // workshop job), quick dates and the service reminder as a switch. The form keeps its field names.
   modal(
     'Record work · ' + c.name,
-    jobCategoryField('maintenance') +
-      '<div id="record-work-fields"><p class="muted">Record work you have already completed. To plan future work, create a Workshop job.</p><div class="form-grid">' +
-      field('title', 'Work performed', '') +
-      field('performedDate', 'Date', slotforgeDomain.today(), 'date') +
-      field('notes', 'Work, parts and observations', '', 'textarea') +
-      '</div><details class="shopping-optional"><summary>Optional service reminder</summary><div class="form-grid">' +
-      field(
-        'task',
-        'Reminder task (reuse the same name)',
-        '',
-        'text',
-        db.events.filter(e => e.carId === id && e.task).map(e => e.task)
-      ) +
-      field('nextDue', 'Next due date', '', 'date') +
-      field('nextDueLaps', 'Or after this many laps', '', 'number').replace('step="any" min="0"', 'step="1" min="1"') +
-      '<p class="tiny muted wide">Laps from SlotForge Timing races and manual track tests count from the start of the day of this work (do not also record Timing races as manual tests). Whichever comes first makes the reminder due.</p>' +
-      '</div></details></div><div id="record-rebuild-fields" class="note info mt" hidden>Start a rebuild project in Workshop. The original car and its history stay intact. Choose parts later in the rebuild editor; inventory changes only when the rebuild is completed.</div>',
-    async values => {
+    `<div class="tu-win tu-work">${jobCategoryField('maintenance').replace('<label class="field wide">', '<label class="field wide" hidden>')}<div class="tu-grp">What kind of work</div>${JobTypes.types
+      .map(t => t)
+      .reduce(
+        (html, t) =>
+          html +
+          `<button type="button" class="nj-kind ${t.id === 'maintenance' ? 'on' : ''}" data-action="rw-category" data-id="${t.id}" data-tone="${t.tone}" aria-pressed="${t.id === 'maintenance'}"><i aria-hidden="true">${icon(t.icon)}</i>${esc(t.label)}</button>`,
+        '<div class="nj-kinds tu-kinds" role="group" aria-label="What kind of work">'
+      )}</div><div id="record-work-fields"><p class="tu-hint">Record work you have already completed. To plan future work, create a Workshop job.</p><div class="tu-grp">The work</div><div class="tu-row tu-work-top">${field('title', 'Work performed', '')}<label class="field">Date<input name="performedDate" type="date" value="${today}"><span class="tu-chips"><button type="button" class="on" data-action="rw-date" data-id="${today}">Today</button><button type="button" data-action="rw-date" data-id="${yesterday}">Yesterday</button></span></label></div>${field('notes', 'Work, parts and observations', '', 'textarea')}<div class="tu-grp">Service reminder</div><label class="tu-switch"><input type="checkbox" id="rw-remind"><i aria-hidden="true"></i><span>Remind me to do this again<small>Whichever comes first: a date or a number of laps. Laps from SlotForge Timing races and manual track tests count from the start of the day of this work (do not also record Timing races as manual tests).</small></span></label><div class="tu-remind" id="rw-reminder" hidden>${field('task', 'Reminder task (reuse the same name)', '', 'text', tasks)}<div class="tu-row">${field('nextDue', 'Next due date', '', 'date').replace('</label>', `<span class="tu-chips">${[1, 3, 6].map(m => `<button type="button" data-action="rw-months" data-id="${m}">${m} ${m === 1 ? 'month' : 'months'}</button>`).join('')}</span></label>`)}${field(
+      'nextDueLaps',
+      'Or after this many laps',
+      '',
+      'number'
+    )
+      .replace('step="any" min="0"', 'step="1" min="1"')
+      .replace(
+        '</label>',
+        `<span class="tu-chips">${[250, 500, 1000].map(n => `<button type="button" data-action="rw-laps" data-id="${n}">${n}</button>`).join('')}</span></label>`
+      )}</div></div></div><div id="record-rebuild-fields" class="note info mt" hidden>Start a rebuild project in Workshop. The original car and its history stay intact. Choose parts later in the rebuild editor; inventory changes only when the rebuild is completed.</div></div>`,
+    async (values     ) => {
       if (values.category === 'rebuild') {
         await openRebuildJob(await change('rebuild.start', { carId: id, revision }));
         return;
       }
+      // With the reminder switched off, no reminder is saved.
+      if (!$('#rw-remind')?.checked) for (const k of ['task', 'nextDue', 'nextDueLaps']) delete values[k];
       await change('work.add', {
         carId: id,
         revision,
@@ -921,53 +949,80 @@ function addWork(id) {
   $('#dialog [name=category]').id = 'record-work-category';
 }
 function updateRecordWork() {
-  const rebuild = $('#record-work-category').value === 'rebuild';
+  const value = $('#record-work-category').value,
+    rebuild = value === 'rebuild';
   $('#record-work-fields').hidden = rebuild;
   $('#record-rebuild-fields').hidden = !rebuild;
   for (const el of $('#record-work-fields').querySelectorAll('input,textarea,select')) el.disabled = rebuild;
   $('#dialog button[type=submit]').textContent = rebuild ? 'Start rebuild' : 'Save work';
+  document.querySelectorAll('[data-action="rw-category"]').forEach(b => {
+    b.classList.toggle('on', b.dataset.id === value);
+    b.setAttribute('aria-pressed', String(b.dataset.id === value));
+  });
 }
-async function saveSetup(id) {
+function recordWorkSync(typed = false) {
+  const form = $('#modal-form');
+  if (!form?.querySelector('.tu-work')) return;
+  const remind = $('#rw-remind'),
+    any = ['task', 'nextDue', 'nextDueLaps'].some(k => form.querySelector(`[name="${k}"]`).value.trim());
+  if (typed && any && !remind.checked) remind.checked = true;
+  $('#rw-reminder').hidden = !remind.checked;
+  const date = form.querySelector('[name="performedDate"]').value;
+  form.querySelectorAll('[data-action="rw-date"]').forEach((b     ) => b.classList.toggle('on', b.dataset.id === date));
+  const laps = form.querySelector('[name="nextDueLaps"]').value;
+  form.querySelectorAll('[data-action="rw-laps"]').forEach((b     ) => b.classList.toggle('on', b.dataset.id === laps));
+}
+document.addEventListener('input', e => {
+  if (e.target .closest?.('.tu-work')) recordWorkSync(['task', 'nextDue', 'nextDueLaps'].includes(e.target .name));
+});
+document.addEventListener('change', e => {
+  if (e.target .id === 'rw-remind') recordWorkSync();
+});
+function recordWorkAction(action     , id     ) {
+  if (!['rw-category', 'rw-date', 'rw-months', 'rw-laps'].includes(action)) return false;
+  const form = $('#modal-form');
+  if (!form?.querySelector('.tu-work')) return true;
+  if (action === 'rw-category') {
+    const select = $('#record-work-category');
+    select.value = id;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (action === 'rw-date') form.querySelector('[name="performedDate"]').value = id;
+  if (action === 'rw-months') {
+    const from = form.querySelector('[name="performedDate"]').value || slotforgeDomain.today(),
+      d = new Date(from + 'T12:00:00');
+    d.setMonth(d.getMonth() + Number(id));
+    form.querySelector('[name="nextDue"]').value =
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    $('#rw-remind').checked = true;
+  }
+  if (action === 'rw-laps') {
+    form.querySelector('[name="nextDueLaps"]').value = id;
+    $('#rw-remind').checked = true;
+  }
+  recordWorkSync();
+  return true;
+}
+async function saveSetup(id     ) {
   await setupSuggestionEditor(id);
 }
-function addTest(id) {
-  const setups = db.setups.filter(s => s.carId === id);
-  simpleForm(
-    'Record a manual test',
-    `<label class="field">Configuration<select name="setupId"><option value="">Actual current car (including unfinished work)</option>${setups.map(s => `<option value="${s.id}">Saved historical snapshot: ${esc(s.name)} · ${date(s.date)}</option>`).join('')}</select></label>` +
-      field('track', 'Track', '') +
-      field('lane', 'Lane', '') +
-      field('driver', 'Driver', '') +
-      field('voltage', 'Track voltage (V)', '', 'number') +
-      field('direction', 'Track direction', 'Unknown', 'select', ['Unknown', 'Clockwise', 'Anticlockwise']) +
-      field('magnetStatus', 'Traction magnets during this test', 'Unknown', 'select', [
-        'Unknown',
-        'With magnets',
-        'Without magnets'
-      ]) +
-      field('laps', 'Laps', '', 'number') +
-      field('best', 'Best lap (seconds)', '', 'number') +
-      field('average', 'Average lap (seconds)', '', 'number') +
-      field('notes', 'Observations', '', 'textarea'),
-    async values => change('test.add', { carId: id, ...values })
-  );
-}
+// addTest lives in manual-test.js.
 function updateCarExportFormat() {
   const timing = $('#car-export-format')?.value === 'timing';
   const detail = $('#car-export-paddock'),
     notice = $('#car-export-timing');
   if (detail) {
     detail.hidden = timing;
-    detail.querySelectorAll('input').forEach(el => (el.disabled = timing));
+    detail.querySelectorAll('input').forEach((el     ) => (el.disabled = timing));
   }
   if (notice) notice.hidden = !timing;
 }
-function share(ids, network = false) {
+function share(ids     , network = false) {
   if (!ids.length) {
     toast('Select at least one car.');
     return;
   }
-  const cars = ids.map(id => db.cars.find(c => c.id === id)).filter(Boolean);
+  const cars = ids.map((id     ) => db.cars.find((c     ) => c.id === id)).filter(Boolean);
   const wishes = cars.some(slotforgeDomain.isWishlist);
   if (cars.length !== ids.length)
     throw Error('Some selected cars are no longer available. Refresh and select them again.');
@@ -984,7 +1039,7 @@ function share(ids, network = false) {
     '<p>' +
     cars.length +
     ' car(s): ' +
-    cars.map(c => esc(c.name)).join(', ') +
+    cars.map((c     ) => esc(c.name)).join(', ') +
     '</p>' +
     format +
     '<div class="note info">Includes the main photograph and public car details. Ownership, storage, prices, private notes, custom fields and club inspections are excluded.</div><label class="check-row"><input name="photos" type="checkbox">Include additional photos (check them for private information)</label><div id="car-export-paddock"><label class="check-row"><input name="setups" type="checkbox">Include saved setup snapshots and their notes</label><p class="tiny muted">The recipient reviews the car file before accepting new cars or changes. Extra photos and setup notes may contain information you entered.</p></div>' +
@@ -994,7 +1049,7 @@ function share(ids, network = false) {
   modal(
     network ? 'Send cars to ' + net.remote.name : 'Export cars',
     body,
-    async values => {
+    async (values     ) => {
       const timing = !network && values.format === 'timing',
         options = { photos: !!values.photos, setups: !timing && !!values.setups };
       if (network) {
@@ -1015,7 +1070,7 @@ function share(ids, network = false) {
 let exportChoosing = false;
 let actionBusy = false;
 document.addEventListener('click', async event => {
-  const target = event.target.closest('[data-action]');
+  const target = event.target .closest('[data-action]');
   if (!target) return;
   event.preventDefault();
   if (actionBusy || modalSaving) return;
@@ -1024,7 +1079,17 @@ document.addEventListener('click', async event => {
   try {
     actionBusy = true;
     if (await carBrowserAction(action, id)) return;
+    if (await carActionsAction(action, id)) return;
     if (await spreadsheetAction(action, id)) return;
+    if (newJobAction(action, id)) return;
+    if (shopBasketAction(action, id)) return;
+    if (bulkAction(action, id)) return;
+    if (setupAction(action, id)) return;
+    if (carPickerAction(action, id)) return;
+    if (fieldArrangerAction(action, id)) return;
+    if (manualTestAction(action, id)) return;
+    if (recordWorkAction(action, id)) return;
+    if (touchUpAction(action, id)) return;
     if (await picturePreviewAction(action, id)) return;
     if (await pictureAction(action, id)) return;
     if (await historicalEvidenceAction(action, id)) return;
@@ -1038,6 +1103,7 @@ document.addEventListener('click', async event => {
     if (await rebuildAction(action, id)) return;
     if (await slotcarResearchAction(action, id)) return;
     if (await carComparisonAction(action, id)) return;
+    if (await customFieldAction(action, id)) return;
     if (await workshopLibraryAction(action, id)) return;
     if (await historyAction(action, id, target)) return;
     if (await paceAction(action, id)) return;
@@ -1078,7 +1144,8 @@ document.addEventListener('click', async event => {
         selected.clear();
         if (id === 'Workshop') recentWorkLimit = 3;
         if (id === 'Parts') stockScope = 'owned';
-        if (id === 'Library' && local() && libraryTab !== 'parts') await loadChoices();
+        if (id === 'Library' && local() && libraryTab === 'choices') await loadChoices();
+        if (id === 'Library' && local() && libraryTab === 'fields') await loadCustomFieldUsage();
         break;
       case 'recent-work-more':
       case 'recent-work-less': {
@@ -1111,6 +1178,11 @@ document.addEventListener('click', async event => {
       case 'preview-bulk':
         await previewBulk();
         return;
+      case 'per-row': {
+        const [kind, n] = String(id).split(':');
+        if (CardColumns.set(kind, Number(n))) CardColumns.apply(kind);
+        return;
+      }
       case 'configure-columns':
         configureColumns();
         return;
@@ -1198,11 +1270,11 @@ document.addEventListener('click', async event => {
           toast('Narrow the filters to 1,000 cars or fewer.');
           return;
         }
-        selected = new Set(rows.map(c => c.id));
+        selected = new Set     (rows.map((c     ) => c.id));
         break;
       }
       case 'save-view':
-        simpleForm('Save this collection view', field('name', 'View name', ''), async values =>
+        simpleForm('Save this collection view', field('name', 'View name', ''), async (values     ) =>
           change('view.save', {
             ...values,
             collectionStatus: carListStatus(),
@@ -1220,22 +1292,16 @@ document.addEventListener('click', async event => {
       case 'delete-view':
         await change('view.delete', { id });
         break;
-      case 'car-more': {
-        const c = db.cars.find(c => c.id === id);
-        modal(
-          'More · ' + c.name,
-          `<div class="stack">${!slotforgeDomain.isWishlist(c) && !c.archived && !c.rebuild?.to ? btn('Start rebuild…', 'rebuild-start', '', id) : ''}${mergeReviewAvailable ? btn('Merge duplicate car…', 'merge-start', '', id) : ''}${btn(slotforgeDomain.isWishlist(c) ? 'Duplicate Wishlist entry' : 'Duplicate as another physical car', 'duplicate-car', '', id)}${btn('Export this car', 'export-car', '', id)}${btn('Print / PDF…', 'reports', '', id)}${btn('Photo framing…', 'photo-focus', '', id)}${!slotforgeDomain.isWishlist(c) && canSubmit() ? btn('Send to ' + esc(net.remote.name), 'send-car', '', id) : ''}${!c.rebuild?.to ? btn(c.archived ? 'Restore from archive' : 'Archive car', 'archive-car', '', id) : ''}${btn('Research slotcar…', 'slotcar-research', '', id)}${btn('Permanently delete car…', 'car-delete', 'danger', id)}</div>`,
-          null
-        );
+      case 'car-more':
+        toggleCarMore(id);
         return;
-      }
       case 'duplicate-car':
         carId = await change('car.duplicate', { id });
         $('#dialog').close();
         section = 'Overview';
         break;
       case 'archive-car': {
-        const c = db.cars.find(c => c.id === id);
+        const c = db.cars.find((c     ) => c.id === id);
         await change('car.archive', { id, revision: c.revision });
         $('#dialog').close();
         carId = null;
@@ -1261,7 +1327,7 @@ document.addEventListener('click', async event => {
       }
       case 'main-photo':
       case 'add-photo': {
-        const c = db.cars.find(c => c.id === id),
+        const c = db.cars.find((c     ) => c.id === id),
           revision = c.revision,
           result = await api('file', 'image');
         if (!result) return;
@@ -1277,13 +1343,24 @@ document.addEventListener('click', async event => {
         await change('car.save', {
           id: c.id,
           revision: c.revision,
-          data: { photos: c.photos.filter(p => p.id !== id) }
+          data: { photos: c.photos.filter((p     ) => p.id !== id) }
         });
         break;
       }
       case 'parts-tab':
         if (id === 'Build from Scratch') page = id;
-        else partsTab = id;
+        else {
+          // My stock: the Stock view of the parts you own.
+          if (id === 'Stock' && stockScope !== 'owned') {
+            stockScope = 'owned';
+            partCategory = '';
+            partTypeFilter = '';
+            partMakerFilter = '';
+            partQuery = '';
+            partId = null;
+          }
+          partsTab = id;
+        }
         break;
       case 'add-assembly':
         createAssembly();
@@ -1367,7 +1444,7 @@ document.addEventListener('click', async event => {
           'Remove installed component',
           field('destination', 'Destination', 'spares', 'select', ['spares', 'discarded']) +
             field('location', 'Return location', 'Used spares'),
-          async values => change('part.remove', { id, ...values }),
+          async (values     ) => change('part.remove', { id, ...values }),
           'Record removal'
         );
         return;
@@ -1409,7 +1486,7 @@ document.addEventListener('click', async event => {
         await changeLapPage(1);
         return;
       case 'test-snapshot': {
-        const t = db.tests.find(t => t.id === id);
+        const t = db.tests.find((t     ) => t.id === id);
         modal('Recorded test configuration', snapshotDetails(t), null);
         return;
       }
@@ -1494,18 +1571,10 @@ document.addEventListener('click', async event => {
           'Database preferences',
           field('name', 'Database name', db.settings.name) +
             `<label class="field">Theme<select name="theme">${themeOptions(db.settings.theme)}</select></label>`,
-          async values => change('settings.save', { ...values, revision })
+          async (values     ) => change('settings.save', { ...values, revision })
         );
         return;
       }
-      case 'custom-add':
-        simpleForm(
-          'Add a custom car field',
-          field('label', 'Field name', '') +
-            field('type', 'Field type', 'text', 'select', ['text', 'choice', 'number', 'date', 'yesno', 'notes']),
-          async values => change('custom.add', values)
-        );
-        return;
 
       case 'refresh-inbox': {
         const r = await readScreen();
@@ -1618,19 +1687,19 @@ document.addEventListener('click', async event => {
     }
     render();
   } catch (e) {
-    if (!finishClubQueued(e)) toast(e.message, true);
+    if (!finishClubQueued(e)) toast((e       ).message, true);
   } finally {
     actionBusy = false;
     if (pendingDatabaseChange) scheduleDatabaseChange();
   }
 });
 document.addEventListener('submit', async event => {
-  if (event.target.id !== 'modal-form') return;
+  if (event.target .id !== 'modal-form') return;
   event.preventDefault();
   if (!modalSubmit || modalSaving || actionBusy) return;
   modalSaving = true;
-  const values = Object.fromEntries(new FormData(event.target)),
-    controls = [...event.target.querySelectorAll('button,input,select,textarea')].map(el => ({
+  const values = Object.fromEntries(new FormData(event.target                   )),
+    controls = [...event.target .querySelectorAll('button,input,select,textarea')].map(el => ({
       el,
       disabled: el.disabled
     }));
@@ -1645,7 +1714,7 @@ document.addEventListener('submit', async event => {
   } catch (e) {
     if (finishClubQueued(e)) return;
     const error = $('#form-error');
-    error.textContent = e.message;
+    error.textContent = (e       ).message;
     error.hidden = false;
     error.scrollIntoView({ block: 'nearest' });
   } finally {
@@ -1654,7 +1723,7 @@ document.addEventListener('submit', async event => {
     if (pendingDatabaseChange) scheduleDatabaseChange();
   }
 });
-$('#dialog').addEventListener('cancel', event => {
+$('#dialog').addEventListener('cancel', (event     ) => {
   if (modalSaving || actionBusy) event.preventDefault();
   else {
     modalSubmit = null;
@@ -1664,7 +1733,7 @@ $('#dialog').addEventListener('cancel', event => {
 document.addEventListener(
   'invalid',
   event => {
-    const panel = event.target.closest('[data-form-panel]');
+    const panel = event.target .closest('[data-form-panel]');
     if (panel?.hidden) {
       for (const p of document.querySelectorAll('[data-form-panel]')) p.hidden = p !== panel;
       for (const tab of document.querySelectorAll('[data-action="form-tab"]'))
@@ -1674,15 +1743,15 @@ document.addEventListener(
   true
 );
 document.addEventListener('input', event => {
-  if (event.target.id === 'car-search') {
-    query = event.target.value;
+  if (event.target .id === 'car-search') {
+    query = event.target .value;
     selected.clear();
     carSavedView = '';
     if (local()) scheduleView();
     else refreshRemoteCarsSearch();
   }
-  if (event.target.id === 'part-search') {
-    partQuery = event.target.value;
+  if (event.target .id === 'part-search') {
+    partQuery = event.target .value;
     partCategory = '';
     partTypeFilter = '';
     partId = null;
@@ -1690,7 +1759,7 @@ document.addEventListener('input', event => {
       scheduleView();
       return;
     }
-    const position = event.target.selectionStart;
+    const position = event.target .selectionStart;
     $('#main').innerHTML = renderParts();
     $('#part-search').focus();
     $('#part-search').setSelectionRange(position, position);
@@ -1699,22 +1768,22 @@ document.addEventListener('input', event => {
 document.addEventListener('change', event => {
   const el = event.target;
   try {
-    if (el.dataset.selectCar) {
-      el.checked ? selected.add(el.dataset.selectCar) : selected.delete(el.dataset.selectCar);
+    if (el .dataset.selectCar) {
+      el .checked ? selected.add(el .dataset.selectCar) : selected.delete(el .dataset.selectCar);
       $('#cars-results').innerHTML = renderCarResults();
       applyPhotoFocus();
       return;
     }
-    if (el.id === 'car-export-format') {
+    if (el .id === 'car-export-format') {
       updateCarExportFormat();
       return;
     }
-    switch (el.id) {
+    switch (el .id) {
       case 'database-select':
-        switchCollection(el.value);
+        switchCollection(el .value);
         break;
       case 'cars-sort': {
-        const [key, direction] = el.value.split(':');
+        const [key, direction] = el .value.split(':');
         if (!CarSort.valid(key) || !['asc', 'desc'].includes(direction)) return;
         sort = key;
         sortDirection = direction;
@@ -1723,27 +1792,27 @@ document.addEventListener('change', event => {
         break;
       }
       case 'sort':
-        sort = el.value;
+        sort = el .value;
         sortDirection = CarSort.direction(sort);
         CarSort.save(sort, sortDirection);
         break;
       case 'sort-direction':
-        sortDirection = el.value;
+        sortDirection = el .value;
         CarSort.save(sort, sortDirection);
         break;
       case 'match':
-        matchAll = el.value === 'all';
+        matchAll = el .value === 'all';
         selected.clear();
         carSavedView = '';
         break;
       case 'archived':
-        archived = el.checked;
+        archived = el .checked;
         selected.clear();
         carSavedView = '';
         break;
       case 'saved-view': {
-        carSavedView = el.value;
-        if (!el.value) {
+        carSavedView = el .value;
+        if (!el .value) {
           query = '';
           usage = [];
           matchAll = false;
@@ -1751,7 +1820,7 @@ document.addEventListener('change', event => {
           selected.clear();
           break;
         }
-        const v = current().views.find(v => v.id === el.value);
+        const v = current().views.find((v     ) => v.id === el .value);
         if (!v || (v.collectionStatus || 'collection') !== carListStatus()) return;
         ({ query, usage, matchAll, mode, sort, archived } = structuredClone(v));
         sortDirection = CarSort.direction(sort, v.sortDirection);
@@ -1765,13 +1834,13 @@ document.addEventListener('change', event => {
     }
     render();
   } catch (e) {
-    toast(e.message, true);
+    toast((e       ).message, true);
   }
 });
 // A saved Timing session also raises a dealership notification. Coalesce bursts
 // and allow only one read at a time instead of copying all photos for each event.
-let pendingDatabaseChange = null,
-  databaseChangeTimer = null,
+let pendingDatabaseChange      = null,
+  databaseChangeTimer      = null,
   databaseChangeReading = false;
 function scheduleDatabaseChange() {
   if (!db || databaseChangeReading || databaseChangeTimer || $('#dialog').open || actionBusy || modalSaving) return;
@@ -1829,12 +1898,12 @@ async function flushDatabaseChange() {
       !(page === 'Import & Export' && catalogueReview?.active)
     ) {
       const focused = document.activeElement,
-        search = ['car-search', 'part-search', 'supply-search', 'showroom-search'].includes(focused?.id)
+        search = ['car-search', 'part-search', 'supply-search', 'showroom-search'].includes(focused?.id          )
           ? {
-              id: focused.id,
-              start: focused.selectionStart,
-              end: focused.selectionEnd,
-              direction: focused.selectionDirection
+              id: focused .id,
+              start: focused .selectionStart,
+              end: focused .selectionEnd,
+              direction: focused .selectionDirection
             }
           : null;
       render();
@@ -1855,7 +1924,7 @@ async function flushDatabaseChange() {
             : 'A new club submission has arrived. Refresh the inbox when your current review is ready.'
       );
   } catch (e) {
-    toast(e.message, true);
+    toast((e       ).message, true);
   } finally {
     databaseChangeReading = false;
     if (pendingDatabaseChange) scheduleDatabaseChange();
@@ -1890,12 +1959,12 @@ async function init() {
     } else render();
     if (pendingDatabaseChange) scheduleDatabaseChange();
   } catch (e) {
-    $('#main').innerHTML = empty('Unable to open the database', e.message);
+    $('#main').innerHTML = empty('Unable to open the database', (e       ).message);
     announceStartup();
   }
 }
-function followCarLink(target) {
-  if (target.databaseId !== db.id || (!db._view && !db.cars.some(c => c.id === target.carId))) {
+function followCarLink(target     ) {
+  if (target.databaseId !== db.id || (!db._view && !db.cars.some((c     ) => c.id === target.carId))) {
     render();
     toast('This car link belongs to another collection or a missing car. Open the matching collection first.', true);
     return;
@@ -1906,7 +1975,7 @@ function followCarLink(target) {
   section = 'Overview';
   render();
 }
-let queuedCarLink = null;
+let queuedCarLink      = null;
 window.slotforge.onOpenCar(target => {
   if (db) followCarLink(target);
   else queuedCarLink = target;

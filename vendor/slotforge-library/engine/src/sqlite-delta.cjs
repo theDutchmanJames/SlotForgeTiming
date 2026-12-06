@@ -3,7 +3,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { cloneJSON } = require('./json-data.cjs');
 // Internal manifest deltas. A history insertion stores one splice, not the IDs
 // of every existing event. Public protocols must negotiate their own schema.
-function delta(before, after, path = [], out = []) {
+function delta(before     , after     , path        = [], out        = []) {
   if (isDeepStrictEqual(before, after)) return out;
   if (Array.isArray(before) && Array.isArray(after)) {
     if (before.length === after.length) {
@@ -40,4 +40,6 @@ function delta(before, after, path = [], out = []) {
   out.push({ path, value: cloneJSON(after) });
   return out;
 }
-module.exports = { delta };
+const api = { delta };
+module.exports = api;
+                                     

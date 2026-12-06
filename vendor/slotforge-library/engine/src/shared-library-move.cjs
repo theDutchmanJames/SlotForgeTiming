@@ -10,29 +10,31 @@ const REQUEST = 'library-move-request.json';
 // is writing them, which can corrupt the library, so we warn (not block).
 const CLOUD =
   /(^|[\\/])(OneDrive(\s*-\s*[^\\/]*)?|Dropbox|Google Drive|GoogleDrive|My Drive|iCloud\s?Drive|iCloudDrive|Mobile Documents|CloudStorage|Box|Box Sync|pCloud\s?Drive|MEGA|MEGAsync|Nextcloud|ownCloud|Sync|SynologyDrive|Tresorit)([\\/]|$)/i;
-const fault = (code, message) => Object.assign(Error(message), { code });
-function same(a, b) {
+const fault = (code     , message     ) => Object.assign(Error(message), { code });
+function same(a     , b     ) {
   a = path.resolve(a);
   b = path.resolve(b);
   return process.platform === 'win32' || process.platform === 'darwin' ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
-function inside(child, parent) {
+function inside(child     , parent     ) {
   const rel = path.relative(path.resolve(parent), path.resolve(child));
   return rel === '' || (!!rel && !rel.startsWith('..') && !path.isAbsolute(rel));
 }
 // Check a folder the user picked. Returns what the confirmation needs to show.
 function inspect(
-  folder,
-  { file, appFolder, platform = process.platform, requireSpace = require('./storage-resources.cjs').requireSpace }
+  folder     ,
+  { file, appFolder, platform = process.platform, requireSpace = require('./storage-resources.cjs').requireSpace }     
 ) {
-  if (typeof folder !== 'string' || !folder || !path.isAbsolute(folder))
-    throw fault('INVALID_LOCATION', 'Choose a complete folder path.');
-  folder = path.resolve(folder);
-  if (platform === 'win32' && /^\\\\/.test(folder))
+  if (typeof folder !== 'string' || !folder) throw fault('INVALID_LOCATION', 'Choose a complete folder path.');
+  // Checked on the text itself, before anything that depends on the computer running this:
+  // a Windows network path is not a "complete path" on Linux or macOS, where the tests also run.
+  if (platform === 'win32' && /^[\\/]{2}/.test(folder))
     throw fault(
       'NETWORK_LOCATION',
       'Choose a folder on this computer. Network folders are not safe for the shared library.'
     );
+  if (!path.isAbsolute(folder)) throw fault('INVALID_LOCATION', 'Choose a complete folder path.');
+  folder = path.resolve(folder);
   if (same(folder, path.dirname(file))) throw fault('INVALID_LOCATION', 'The library is already in this folder.');
   if (appFolder && inside(folder, appFolder))
     throw fault('INVALID_LOCATION', 'Choose a folder outside the Paddock program folder. Updates replace that folder.');
@@ -75,7 +77,7 @@ function inspect(
         'There is not enough free space in this folder for the library. Free some space or choose another drive.'
       );
     }
-    result = { folder, target, current: file, size, warnings: [] };
+    result = { folder, target, current: file, size, warnings: []             };
   } finally {
     if (created) removeCreated(created, folder);
   }
@@ -86,7 +88,7 @@ function inspect(
   return result;
 }
 // Remove folders that inspect() created (deepest first), only while still empty.
-function removeCreated(first, folder) {
+function removeCreated(first     , folder     ) {
   for (let dir = path.resolve(folder); ; dir = path.dirname(dir)) {
     try {
       fs.rmdirSync(dir);
@@ -96,17 +98,17 @@ function removeCreated(first, folder) {
     if (same(dir, first) || same(path.dirname(dir), dir)) return;
   }
 }
-function requestFile(profile) {
+function requestFile(profile     ) {
   return path.join(profile, REQUEST);
 }
-function request(profile, { folder, file, databaseId }) {
+function request(profile     , { folder, file, databaseId }     ) {
   const value = { version: 1, folder, file, databaseId, requestedAt: new Date().toISOString() },
     temp = requestFile(profile) + '.' + crypto.randomUUID() + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(value), { flag: 'wx' });
   fs.renameSync(temp, requestFile(profile));
   return value;
 }
-function pending(profile) {
+function pending(profile     ) {
   try {
     const v = JSON.parse(fs.readFileSync(requestFile(profile), 'utf8'));
     return v &&
@@ -119,7 +121,7 @@ function pending(profile) {
     return null;
   }
 }
-function clear(profile) {
+function clear(profile     ) {
   try {
     fs.unlinkSync(requestFile(profile));
   } catch {}
@@ -136,7 +138,7 @@ async function runPending({
   dialog,
   location = require('./shared-library-location.cjs'),
   now = Date.now()
-}) {
+}     ) {
   const req = pending(profile);
   if (!req) {
     clear(profile);
@@ -164,7 +166,7 @@ async function runPending({
       clear(profile);
       return { status: 'moved', file: result.file, from: result.from };
     } catch (e) {
-      if (e.code === 'LIBRARY_IN_USE') {
+      if ((e       ).code === 'LIBRARY_IN_USE') {
         const r = await dialog.showMessageBox({
           type: 'warning',
           title: 'Close SlotForge Timing first',
@@ -181,8 +183,10 @@ async function runPending({
         return { status: 'cancelled' };
       }
       clear(profile);
-      return { status: 'error', error: e.message };
+      return { status: 'error', error: (e       ).message };
     }
   }
 }
-module.exports = { inspect, request, pending, clear, runPending, CLOUD };
+const api = { inspect, request, pending, clear, runPending, CLOUD };
+module.exports = api;
+                                              

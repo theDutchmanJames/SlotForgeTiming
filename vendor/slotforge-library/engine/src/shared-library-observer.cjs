@@ -2,7 +2,7 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   { DatabaseSync } = require('node:sqlite');
-function token(file) {
+function token(file     ) {
   const db = new DatabaseSync(file, { readOnly: true, timeout: 100 });
   try {
     db.exec('BEGIN');
@@ -10,19 +10,19 @@ function token(file) {
       db
         .prepare("SELECT key,value FROM state WHERE key IN ('identity','change_epoch')")
         .all()
-        .map(r => [r.key, r.value])
+        .map((r     ) => [r.key, r.value])
     );
     return { identity: values.identity, epoch: values.change_epoch };
   } finally {
     db.close();
   }
 }
-function observe(store, onChange, onError = () => {}) {
+function observe(store     , onChange     , onError                       = () => {}) {
   let closed = false,
-    pending = null,
-    timer,
+    pending      = null,
+    timer     ,
     last = token(store.file),
-    reportedError = null;
+    reportedError      = null;
   async function refresh() {
     if (closed) return false;
     if (pending) return pending;
@@ -70,9 +70,9 @@ function observe(store, onChange, onError = () => {}) {
     timer = setTimeout(poll, 100);
     timer.unref();
   };
-  let watcher;
+  let watcher     ;
   try {
-    watcher = fs.watch(path.dirname(store.file), { persistent: false }, (_kind, name) => {
+    watcher = fs.watch(path.dirname(store.file), { persistent: false }, (_kind     , name     ) => {
       if (!name || String(name).startsWith(path.basename(store.file))) check();
     });
   } catch {
@@ -91,4 +91,6 @@ function observe(store, onChange, onError = () => {}) {
     }
   };
 }
-module.exports = { observe, token };
+const api = { observe, token };
+module.exports = api;
+                                                  

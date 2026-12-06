@@ -4,17 +4,17 @@ const http = require('node:http'),
   dns = require('node:dns').promises,
   net = require('node:net');
 const { limits, link } = require('./catalogue-pictures-contract.cjs');
-const fault = (code, message) => Object.assign(Error(message), { code });
+const fault = (code     , message     ) => Object.assign(Error(message), { code });
 // Reuse the existing public-address policy, additionally excluding deprecated
 // 6to4 relay space. IPv4-mapped IPv6 and translation prefixes are not global-v6.
 const relay = new net.BlockList();
 relay.addSubnet('192.88.99.0', 24, 'ipv4');
-function publicAddress(address) {
+function publicAddress(address     ) {
   return (
     require('./history-web.cjs').publicAddress(address) && !(net.isIP(address) === 4 && relay.check(address, 'ipv4'))
   );
 }
-function url(value) {
+function url(value     ) {
   link(value);
   if (!value) throw fault('INVALID_URL', 'Enter a direct image URL.');
   return new URL(value);
@@ -22,10 +22,10 @@ function url(value) {
 function stopped() {
   return fault('DOWNLOAD_CANCELLED', 'Download stopped. Retry when ready.');
 }
-function wait(promise, ms, signal) {
-  return new Promise((resolve, reject) => {
+function wait(promise     , ms     , signal     ) {
+  return new Promise     ((resolve, reject) => {
     let finished = false;
-    const done = (error, value) => {
+    const done = (error     , value      ) => {
         if (finished) return;
         finished = true;
         clearTimeout(timer);
@@ -37,14 +37,20 @@ function wait(promise, ms, signal) {
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
     promise.then(
-      value => done(null, value),
-      error => done(error)
+      (value     ) => done(null, value),
+      (error     ) => done(error)
     );
   });
 }
 async function download(
-  value,
-  { signal, lookup = dns.lookup, request, attemptMs = limits.attemptTimeoutMs, totalMs = limits.itemTimeoutMs } = {}
+  value     ,
+  {
+    signal,
+    lookup = dns.lookup,
+    request,
+    attemptMs = limits.attemptTimeoutMs,
+    totalMs = limits.itemTimeoutMs
+  }                      = {}
 ) {
   let target = url(value);
   const deadline = Date.now() + Math.min(totalMs, limits.itemTimeoutMs);
@@ -71,11 +77,11 @@ async function download(
       );
     const address = addresses[0];
     if (Date.now() >= attemptDeadline) throw fault('DOWNLOAD_TIMEOUT', 'Image request timed out.');
-    const result = await new Promise((resolve, reject) => {
-      let req,
-        res,
+    const result = await new Promise     ((resolve, reject) => {
+      let req     ,
+        res     ,
         finished = false;
-      const done = (error, value) => {
+      const done = (error     , value      ) => {
           if (finished) return;
           finished = true;
           clearTimeout(timer);
@@ -109,10 +115,10 @@ async function download(
               'Accept': 'image/png,image/jpeg,image/webp',
               'Accept-Encoding': 'identity'
             },
-            lookup: (_host, options, callback) =>
+            lookup: (_host     , options     , callback     ) =>
               callback(null, ...(options?.all ? [[address]] : [address.address, address.family]))
           },
-          response => {
+          (response     ) => {
             res = response;
             res.on('error', () => done(fault('DOWNLOAD_INTERRUPTED', 'The image transfer was interrupted.')));
             res.on('aborted', () => done(fault('DOWNLOAD_INTERRUPTED', 'The image transfer was interrupted.')));
@@ -135,8 +141,8 @@ async function download(
             )
               return done(fault('IMAGE_TOO_LARGE', 'The image exceeds the original-photo size limit.'));
             let size = 0;
-            const chunks = [];
-            res.on('data', chunk => {
+            const chunks        = [];
+            res.on('data', (chunk     ) => {
               if (finished) return;
               size += chunk.length;
               if (size > limits.sourcePhotoBytes)
@@ -176,4 +182,6 @@ async function download(
     return { bytes: result.bytes, picture, ...dimensions };
   }
 }
-module.exports = { download, publicAddress, url };
+const api = { download, publicAddress, url };
+module.exports = api;
+                                                     

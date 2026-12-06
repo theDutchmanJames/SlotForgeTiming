@@ -4,30 +4,30 @@ const results = require('../renderer/timing-results-model.js');
 const MAX_BYTES = 8 * 1024 * 1024,
   MAX_LAPS = 50000,
   MAX_SESSIONS = 10000;
-function fault(code, message, status = 400) {
-  const e = Error(message);
+function fault(code     , message     , status = 400) {
+  const e      = Error(message);
   e.apiCode = code;
   e.httpStatus = status;
   return e;
 }
-function check(ok, message) {
+function check(ok     , message     ) {
   if (!ok) throw fault('INVALID_PAYLOAD', message);
 }
-function canonical(value) {
+function canonical(value     )      {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
   if (value && typeof value === 'object')
     return (
       '{' +
       Object.keys(value)
         .sort()
-        .map(k => JSON.stringify(k) + ':' + canonical(value[k]))
+        .map((k)      => JSON.stringify(k) + ':' + canonical(value[k]))
         .join(',') +
       '}'
     );
   return JSON.stringify(value);
 }
-const digest = value => crypto.createHash('sha256').update(canonical(value)).digest('hex');
-const sign = (key, value) => crypto.createHmac('sha256', key).update(canonical(value)).digest('hex');
+const digest = (value     ) => crypto.createHash('sha256').update(canonical(value)).digest('hex');
+const sign = (key     , value     ) => crypto.createHmac('sha256', key).update(canonical(value)).digest('hex');
 function capabilities() {
   return {
     timing: {
@@ -46,11 +46,11 @@ function capabilities() {
     }
   };
 }
-function profile(store, carId, { includePicture = true } = {}) {
+function profile(store     , carId     , { includePicture = true }                      = {}) {
   const car =
     store.file && store.expectedIdentity !== null
-      ? require('./sqlite-query.cjs').read(store, null, r => r.one('cars', carId)).value
-      : store.data.cars.find(c => c.id === carId);
+      ? require('./sqlite-query.cjs').read(store, null, (r     ) => r.one('cars', carId)).value
+      : store.data.cars.find((c     ) => c.id === carId);
   if (!car) throw fault('CAR_NOT_FOUND', 'The requested car does not exist.', 404);
   require('./car-membership.cjs').physical(car);
   if (car.rebuild?.to) {
@@ -60,12 +60,12 @@ function profile(store, carId, { includePicture = true } = {}) {
   }
   // A capture must remain verifiable after restart, even for a previously unsaved collection.
   if (!store.data.timing.key)
-    store.scopedTransact('@timing-key', db => {
+    store.scopedTransact('@timing-key', (db     ) => {
       db.timing.key = crypto.randomBytes(32).toString('hex');
     });
   const db =
       store.file && store.expectedIdentity !== null
-        ? require('./sqlite-query.cjs').read(store, null, r => {
+        ? require('./sqlite-query.cjs').read(store, null, (r     ) => {
             const installations = [];
             let offset = 0;
             for (;;) {
@@ -74,7 +74,7 @@ function profile(store, carId, { includePicture = true } = {}) {
               if (page.nextOffset === null) break;
               offset = page.nextOffset;
             }
-            const parts = [...new Set(installations.filter(i => !i.removed).map(i => i.partId))].map(id =>
+            const parts = [...new Set     (installations.filter(i => !i.removed).map(i => i.partId))].map(id =>
               r.one('parts', id)
             );
             return {
@@ -87,19 +87,19 @@ function profile(store, carId, { includePicture = true } = {}) {
           }).value
         : store.data,
     technical = Object.fromEntries(
-      contract.fields.filter(k => Object.hasOwn(car.technical, k)).map(k => [k, car.technical[k]])
+      contract.fields.filter((k     ) => Object.hasOwn(car.technical, k)).map((k     ) => [k, car.technical[k]])
     );
   const components = db.installations
-    .filter(i => i.carId === carId && !i.removed)
-    .map(i => ({
+    .filter((i     ) => i.carId === carId && !i.removed)
+    .map((i     ) => ({
       partId: i.partId,
-      name: db.parts.find(p => p.id === i.partId).name,
+      name: db.parts.find((p     ) => p.id === i.partId).name,
       quantity: i.quantity,
       field: i.field,
       position: i.position,
       assemblyId: i.assemblyId || null
     }))
-    .sort((a, b) => canonical(a).localeCompare(canonical(b), 'en'));
+    .sort((a     , b     ) => canonical(a).localeCompare(canonical(b), 'en'));
   const revision = digest({ databaseId: db.id, carId, kind: 'current', technical, components });
   const unsigned = {
     databaseId: db.id,
@@ -133,7 +133,7 @@ function profile(store, carId, { includePicture = true } = {}) {
   contract.validate(value, contract.schema.$defs.profile);
   return value;
 }
-function verifyConfiguration(db, carId, configuration) {
+function verifyConfiguration(db     , carId     , configuration     ) {
   if (!configuration || configuration.databaseId !== db.id || configuration.carId !== carId)
     throw fault('CONFIGURATION_MISMATCH', 'The captured configuration belongs to another car or database.', 409);
   const { signature, ...unsigned } = configuration;
@@ -144,15 +144,15 @@ function verifyConfiguration(db, carId, configuration) {
   if (configurationId !== revision || revision !== digest({ databaseId, carId, kind, technical, components }))
     throw fault('CONFIGURATION_INVALID', 'Configuration content and revision disagree.', 409);
 }
-function unique(rows, key, label) {
-  const map = new Map();
+function unique(rows     , key     , label     ) {
+  const map = new Map          ();
   for (const row of rows) {
     check(!map.has(row[key]), 'Duplicate ' + label + ': ' + row[key]);
     map.set(row[key], row);
   }
   return map;
 }
-function validatePayload(payload, { stored = false } = {}) {
+function validatePayload(payload     , { stored = false }                      = {}) {
   if (payload?.integrationVersion !== 1)
     throw fault('UNSUPPORTED_VERSION', 'Supported Timing integration versions: 1.', 422);
   contract.validate(payload, contract.schema.$defs[payload.state === 'withdrawn' ? 'withdrawal' : 'active']);
@@ -166,8 +166,8 @@ function validatePayload(payload, { stored = false } = {}) {
   for (const h of heats.values())
     check(h.startedAtMs <= h.endedAtMs && h.endedAtMs <= duration, 'Heat times fall outside the session.');
   let lapCount = 0;
-  const cars = new Set(),
-    lapIds = new Set();
+  const cars = new Set     (),
+    lapIds = new Set     ();
   for (const p of participants.values()) {
     check(
       (p.carId === null) === (p.configuration === null),
@@ -180,8 +180,8 @@ function validatePayload(payload, { stored = false } = {}) {
     }
     const drivers = unique(p.drivers, 'id', 'driver'),
       stints = unique(p.stints, 'id', 'stint'),
-      sequences = new Set(),
-      lastLap = new Map();
+      sequences = new Set     (),
+      lastLap = new Map          ();
     let previousEnd = -1,
       previousLapEnd = -1;
     for (const s of [...stints.values()].sort((a, b) => a.startedAtMs - b.startedAtMs)) {
@@ -246,7 +246,7 @@ function validatePayload(payload, { stored = false } = {}) {
             throw fault('SUMMARY_MISMATCH', 'Participant ' + p.id + ' summary disagrees with measured laps: ' + key);
       }
 }
-function formatReceipt(db, record, duplicate, requiresCorrection, summaries) {
+function formatReceipt(db     , record     , duplicate     , requiresCorrection     , summaries     ) {
   const warnings = [...record.warnings];
   if (requiresCorrection)
     for (const p of record.payload.participants)
@@ -266,7 +266,7 @@ function formatReceipt(db, record, duplicate, requiresCorrection, summaries) {
     summaries
   };
 }
-function receipt(db, record, duplicate = false) {
+function receipt(db     , record     , duplicate = false) {
   if (record.format === 'history-v1')
     throw fault('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   return formatReceipt(
@@ -277,14 +277,14 @@ function receipt(db, record, duplicate = false) {
     results.summaries(record.payload)
   );
 }
-function receive(store, input, { guarded = false } = {}) {
+function receive(store     , input     , { guarded = false }                      = {}) {
   validatePayload(input);
   if (input.databaseId !== store.data.id)
     throw fault('DATABASE_MISMATCH', 'This session targets a different Paddock database.', 409);
   if (store.deferredState) return require('./scoped-write.cjs').receiveTiming(store, input, { guarded });
   const contentHash = digest(input),
     existing = store.data.timing.sessions.find(
-      s => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
+      (s     ) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
     );
   if (existing?.format === 'history-v1')
     throw fault(
@@ -317,16 +317,16 @@ function receive(store, input, { guarded = false } = {}) {
   if (input.state === 'active')
     for (const p of input.participants) {
       if (!p.carId) continue;
-      const car = store.data.cars.find(c => c.id === p.carId);
+      const car = store.data.cars.find((c     ) => c.id === p.carId);
       if (!car) throw fault('CAR_NOT_FOUND', 'Car ' + p.carId + ' does not exist in this database.', 404);
       require('./car-membership.cjs').physical(car);
       verifyConfiguration(store.data, p.carId, p.configuration);
       if (car.archived) warnings.push({ code: 'CAR_ARCHIVED', carId: car.id });
     }
   const carIds = [
-    ...new Set([
+    ...new Set     ([
       ...(existing?.carIds || []),
-      ...(input.state === 'active' ? input.participants.map(p => p.carId).filter(Boolean) : [])
+      ...(input.state === 'active' ? input.participants.map((p     ) => p.carId).filter(Boolean) : [])
     ])
   ];
   const history = [
@@ -343,7 +343,7 @@ function receive(store, input, { guarded = false } = {}) {
       : [])
   ];
   if (history.length >= 1000) throw fault('CAPACITY_EXCEEDED', 'Maximum 1,000 accepted revisions per session.', 507);
-  const record = {
+  const record                      = {
     payload: structuredClone(input),
     contentHash,
     receivedAt: new Date().toISOString(),
@@ -358,33 +358,33 @@ function receive(store, input, { guarded = false } = {}) {
     record.lastActive = { startedAt: active.startedAt, trackId: active.track.id, trackName: active.track.name };
   else if (existing?.lastActive) record.lastActive = structuredClone(existing.lastActive);
   try {
-    store.transact(db => {
+    store.transact((db     ) => {
       const index = db.timing.sessions.findIndex(
-        s => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
+        (s     ) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
       );
       if (index < 0) db.timing.sessions.push(record);
       else db.timing.sessions[index] = record;
     });
   } catch (e) {
-    if (e.apiCode) throw e;
+    if ((e       ).apiCode) throw e;
     throw fault(
-      e.code === 'COLLECTION_LIMIT' ? 'CAPACITY_EXCEEDED' : 'STORAGE_FAILED',
-      e.code === 'COLLECTION_LIMIT'
+      (e       ).code === 'COLLECTION_LIMIT' ? 'CAPACITY_EXCEEDED' : 'STORAGE_FAILED',
+      (e       ).code === 'COLLECTION_LIMIT'
         ? 'Database metadata exceeds its working limit. Archive unneeded records before retrying.'
         : 'Paddock could not save this session. Retry after checking host storage.',
-      e.code === 'COLLECTION_LIMIT' ? 507 : 500
+      (e       ).code === 'COLLECTION_LIMIT' ? 507 : 500
     );
   }
   return receipt(store.data, record);
 }
-function validateStored(db, previous = null) {
+function validateStored(db     , previous      = null) {
   const t = db.timing;
   check(t && typeof t === 'object' && !Array.isArray(t), 'Missing Timing storage.');
   check(t.key === null || (typeof t.key === 'string' && /^[a-f0-9]{64}$/.test(t.key)), 'Invalid Timing capture key.');
   check(Array.isArray(t.sessions) && t.sessions.length <= MAX_SESSIONS, 'Invalid Timing sessions.');
   // Only a validated immutable predecessor supplied by Store may be reused.
   // Key, identity or replica-policy changes require signature validation again.
-  const unchanged = new Set(
+  const unchanged = new Set     (
       previous &&
       previous.id === db.id &&
       previous.timing.key === t.key &&
@@ -392,7 +392,7 @@ function validateStored(db, previous = null) {
         ? previous.timing.sessions
         : []
     ),
-    ids = new Set();
+    ids = new Set     ();
   for (const r of t.sessions) {
     check(r.format === undefined || r.format === 'history-v1', 'Unsupported stored session format.');
     if (r.format === 'history-v1') {
@@ -418,8 +418,8 @@ function validateStored(db, previous = null) {
     check(
       Array.isArray(r.carIds) &&
         r.carIds.length <= 10000 &&
-        new Set(r.carIds).size === r.carIds.length &&
-        r.carIds.every(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id)),
+        new Set     (r.carIds).size === r.carIds.length &&
+        r.carIds.every((id     ) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id)),
       'Invalid session car references.'
     );
     if (Object.hasOwn(r, 'lastActive')) {
@@ -468,7 +468,7 @@ function validateStored(db, previous = null) {
   require('./shared-history.cjs').validateAudit(db, previous);
   require('./history-imports.cjs').validateStored(db, previous);
 }
-async function receiveAsync(store, bytes, guard = () => {}) {
+async function receiveAsync(store     , bytes     , guard = () => {}) {
   if (!store.file || store.expectedIdentity === null) {
     await store.whenIdle();
     guard();
@@ -482,7 +482,7 @@ async function receiveAsync(store, bytes, guard = () => {}) {
   }
   return require('./domain-tasks.cjs').run(store, { kind: 'timing', bytes }, guard);
 }
-module.exports = {
+const api = {
   capabilities,
   profile,
   receive,
@@ -497,3 +497,5 @@ module.exports = {
   fault,
   MAX_BYTES
 };
+module.exports = api;
+                                              
