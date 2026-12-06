@@ -6,6 +6,18 @@ declare namespace SF {
   interface Widget {
     /** its own widget theme (widgetthemes.ts): '' follows the layout, 'classic' is Classic on a themed layout */
     theme?: string;
+    /** Neon glow (widgetthemes.ts): the parts that glow in their own colour, and how strongly each one (10 to 100; strength: a shared one) */
+    glow?: {
+      text?: boolean;
+      border?: boolean;
+      stripe?: boolean;
+      textStrength?: number | string;
+      borderStrength?: number | string;
+      stripeStrength?: number | string;
+      strength?: number | string;
+    };
+    /** the theme's own touches that are switched off (widgetthemes.ts EXTRAS: { plate: false }); missing is on */
+    themeExtras?: Record<string, boolean>;
     /** a slanted side (widgetthemes.ts): 'left', 'right', 'both', 'none'; empty takes the theme's */
     slant?: string;
     /** the angle of the slant in degrees (3 to 40; empty is 12) */

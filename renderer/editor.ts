@@ -1824,6 +1824,30 @@ function sideHtml() {
         `<div class="field"><label for="s-radius">Rounded corners</label><input id="s-radius" type="number" min="0" max="50" step="0.5" value="${esc(rad === undefined ? '' : rad)}" placeholder="${rad === undefined ? 'different' : 'as the layout'}"><span class="muted hint">Empty follows the layout. 0 is square, 50 is fully round (on a square widget, a circle).</span></div>`);
   // Arrange (1.47.0): line up, spread out, one size, mirror. Several widgets line up with the box that holds them; one widget with the page.
   const settings = !row && typeof WidgetSettings !== 'undefined' ? WidgetSettings.panel(w0, state.editing!.draft, sel) : null;
+  // (Neon glow, any widget: the parts that glow in their own colour, and how strongly)
+  const glowBox = (() => {
+    if (row || typeof WidgetThemes === 'undefined') return '';
+    // a switch and its own strength for each part (the strength shows while the part glows)
+    const of = (w: SF.Widget) => WidgetThemes.glowOf(w) as unknown as Record<string, number | boolean>;
+    return (
+      WidgetThemes.GLOW_PARTS.map(([k, t]) => {
+        const on = sel.every((w: SF.Widget) => of(w)[k] === true),
+          some = !on && sel.some((w: SF.Widget) => of(w)[k] === true),
+          n = of(w0)[k + 'Strength'] as number,
+          same = sel.every((w: SF.Widget) => of(w)[k + 'Strength'] === n);
+        return `<div class="field"><label class="inline"><input type="checkbox" id="s-glow-${k}" data-glow="${k}"${on ? ' checked' : ''}${some ? ' data-mixed="1"' : ''}> ${t}</label>${on ? `<label for="s-glow-${k}-strength">${t} strength <output id="s-glow-${k}-strength-v">${same ? n + '%' : 'different'}</output></label><input id="s-glow-${k}-strength" type="range" data-glow="${k}Strength" min="${WidgetThemes.GLOW.min}" max="${WidgetThemes.GLOW.max}" step="5" value="${n}">` : ''}</div>`;
+      }).join('') +
+      '<span class="muted hint">Each part glows in its own colour (the text, the border, the stripe), in every widget theme. A border glow takes the place of the depth shadow; a text glow takes the place of a text shadow; the stripe glows only where the widget has one.</span>'
+    );
+  })();
+  // (the theme's own touches for this kind of widget, each a switch: on unless it is switched off)
+  const extrasBox = (() => {
+    if (row || typeof WidgetThemes === 'undefined') return '';
+    const list = WidgetThemes.extrasOf(w0, state.editing!.draft);
+    return list.length
+      ? `<div class="field"><span class="lbl">Theme touches</span>${list.map(x => `<label class="inline"><input type="checkbox" id="s-wtx-${esc(x.key)}" data-wtx="${esc(x.key)}"${sel.every((w: SF.Widget) => !(w.themeExtras && w.themeExtras[x.key] === false)) ? ' checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>`
+      : '';
+  })();
   // (a slanted side and its angle, for any widget: the widget's own choice, or empty for the theme's)
   const slantBox = (() => {
     if (row || typeof WidgetThemes === 'undefined') return '';
@@ -1837,7 +1861,8 @@ function sideHtml() {
   const ownTheme = sel.every((w: SF.Widget) => (w.theme || '') === (w0.theme || '')) ? w0.theme || '' : null;
   const themeBox =
     !row && typeof WidgetThemes !== 'undefined'
-      ? `<div class="field"><label for="s-wtheme">Theme</label><select id="s-wtheme">${ownTheme === null ? '<option value="" selected>(different)</option>' : ''}<option value=""${ownTheme === '' ? ' selected' : ''}>Same as the layout (${esc(WidgetThemes.THEMES.find(t => t[0] === WidgetThemes.layoutTheme(state.editing!.draft))![1])})</option>${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k || 'classic'}"${ownTheme === (k || 'classic') ? ' selected' : ''}>${t}</option>`).join('')}</select><p class="muted hint">The layout's theme is under Widget appearance in the top bar.</p></div>` +
+      ? `<div class="field"><label for="s-wtheme">Theme</label><select id="s-wtheme">${ownTheme === null ? '<option value="" selected>(different)</option>' : ''}<option value=""${ownTheme === '' ? ' selected' : ''}>Same as the layout (${esc(WidgetThemes.THEMES.find(t => t[0] === WidgetThemes.layoutTheme(state.editing!.draft))![1])})</option>${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k || 'classic'}"${ownTheme === (k || 'classic') ? ' selected' : ''}>${t}</option>`).join('')}</select><p class="muted hint">The layout's theme is under Widget appearance in the top bar. Every setting below changes the theme's look, as it changes Classic.</p></div>` +
+        extrasBox +
         slantBox
       : '';
   const clockStyleBox =
@@ -1912,7 +1937,7 @@ function sideHtml() {
           )
         : ''
     }
-    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
+    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('glow', 'Neon glow', glowBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
     <div class="row"><button class="btn" id="s-dup">Duplicate${allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
@@ -2005,6 +2030,9 @@ function edDrawing({
   };
   const drawSide = () => {
     $('side').innerHTML = sideHtml();
+    $('side')
+      .querySelectorAll('[data-mixed]')
+      .forEach((el: HTMLInputElement) => (el.indeterminate = true)); // (on for some of the selected widgets)
     foldSideHints($('side'));
     if (!row && typeof LayoutTry !== 'undefined') LayoutTry.refreshWarn(ed, $('side'));
     fitPanels();
@@ -3145,6 +3173,30 @@ function edSideInput({
       sel.forEach((w: SF.Widget) => {
         w.radius = v === null ? '' : v;
       });
+    } else if (t.dataset.glow && typeof WidgetThemes !== 'undefined') {
+      const key = t.dataset.glow;
+      const strength = key.endsWith('Strength');
+      sel.forEach((w: SF.Widget) => {
+        const g: Record<string, unknown> = { ...(w.glow || {}) };
+        if (strength) g[key] = Number(t.value);
+        else if ((t as HTMLInputElement).checked) g[key] = true;
+        else delete g[key];
+        if (g.text || g.border || g.stripe) w.glow = g as SF.Widget['glow'];
+        else delete w.glow;
+      });
+      const out = $(t.id + '-v');
+      if (out && strength) out.textContent = `${t.value}%`;
+    } else if (t.dataset.wtx) {
+      const key = t.dataset.wtx,
+        on = !!(t as HTMLInputElement).checked;
+      sel.forEach((w: SF.Widget) => {
+        if (!WidgetThemes.extrasOf(w, d).some(e => e.key === key)) return; // (only the widgets this touch is for)
+        const x = { ...(w.themeExtras || {}) };
+        if (on) delete x[key];
+        else x[key] = false;
+        if (Object.keys(x).length) w.themeExtras = x;
+        else delete w.themeExtras;
+      });
     } else if (t.id === 's-slant' && typeof WidgetThemes !== 'undefined') {
       const v = WidgetThemes.SLANTS.some(x => x[0] === t.value) ? t.value : '';
       sel.forEach((w: SF.Widget) => {
@@ -3210,8 +3262,8 @@ function edSideChange({
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;
-    // (the theme or the slant changed: the Slant field names the theme's own slant, so the panel is drawn again)
-    if (t.id === 's-wtheme' || t.id === 's-slant') {
+    // (the theme or the slant changed: the Slant field names the theme's own slant; a glow switched on shows its strength: the panel is drawn again)
+    if (t.id === 's-wtheme' || t.id === 's-slant' || /^s-glow-(text|border|stripe)$/.test(t.id)) {
       redraw();
       return;
     }

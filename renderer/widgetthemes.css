@@ -1,125 +1,153 @@
-/* Widget themes (widgetthemes.ts): Endurance, Night Race and Heritage. A themed widget has the class wt and wt-<theme>, data-wt-k (its kind),
-   data-wt-lane (1 to 8) and --lanec (its lane colour); a Position widget gets data-wt-p (its place) and the fastest Best lap data-wt-fast.
-   The page behind the widgets has wt-canvas-<theme> when the layout has a theme. The sizes stay the widgets' own (they are fitted);
-   a theme sets the surface, the type and the colours, so it wins over a widget's own colours (!important, as the widget's are inline).
-   Clocks with their own display (Digital, Pit Wall, LED board) keep it. */
+/* Widget themes (widgetthemes.ts): Endurance, Night Race and Heritage.
+   A theme gives a widget its starting look and every setting of the widget changes it, as it changes a Classic widget:
+   - the colours are the app's own tokens set on the widget (--panel, --ink, --muted, --line, --accent, by widgetthemes.ts), so Background
+     (Theme, Lane or your own colour; Fill solid, gradient or none; the opacity), Border, Transparency, race-state colours, design rules and
+     the automatic text colour all work on top of the theme;
+   - the value's weight, italic and alignment are --wt-weight, --wt-style, --wt-justify and --wt-align, used only when the widget has no
+     choice of its own (Widgets.valueStyleOf); the fonts only when Fonts has none (data-wf-*);
+   - corners are always the layout's and the widget's Rounded corners;
+   - the theme's own touches (a car-number plate, a light trail, a roundel...) are switches of the widget: the class wt-x-<touch> is there
+     while it is on.
+   A themed widget has the classes wt and wt-<theme>, data-wt-k (its kind), data-wt-lane (1 to 8) and --lanec (its lane colour); a Position
+   widget gets data-wt-p (its place), the fastest Best lap data-wt-fast and the leader's Gap data-wt-lead. The page behind the widgets has
+   wt-canvas-<theme>. Clocks with their own display (Digital, Pit Wall, LED board) keep it. */
 
-/* in the Layout Editor the page takes only the theme's colour, so its grid stays */
-.canvas:not(.live).wt-canvas-endurance{background-color:#0c1a2e!important}
-.canvas:not(.live).wt-canvas-nightrace{background-color:#0b0c18!important}
-.canvas:not(.live).wt-canvas-heritage{background-color:#efe5cf!important}
-/* in the Layout Editor a selected widget is not cut by a slanted shape, so its outline and handles show */
-.canvas:not(.live) .lw.sel:is(.wt-slant-left,.wt-slant-right,.wt-slant-both){clip-path:none!important}
-/* ...and the part the slant will cut away is shaded, so the slant shows while it is set */
-.canvas:not(.live) .lw.sel:is(.wt-slant-left,.wt-slant-right,.wt-slant-both)::before{content:''!important;position:absolute;inset:0!important;width:auto!important;display:block!important;pointer-events:none;z-index:2;text-shadow:none;background-color:transparent!important;background-repeat:no-repeat!important;background-size:var(--wt-slant,10%) 100%!important}
-.canvas:not(.live) .lw.sel.wt-slant-left::before{background-image:linear-gradient(to bottom right,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:left!important}
-.canvas:not(.live) .lw.sel.wt-slant-right::before{background-image:linear-gradient(to top left,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:right!important}
-.canvas:not(.live) .lw.sel.wt-slant-both::before{background-image:linear-gradient(to bottom right,rgba(76,154,255,.45) 50%,transparent 50%),linear-gradient(to top left,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:left,right!important}
+/* ---------------------------------------------------------------- every theme */
+/* the surface, the line and the text from the tokens; inline values (a widget's own settings) win */
+.lw.wt{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.lw.wt>.lw-title{text-transform:uppercase;letter-spacing:.12em}
+/* (the title in the theme's quiet colour while the widget uses the theme's surface and text; with a look of its own it follows the text) */
+.lw.wt:not([data-wt-own])>.lw-title{color:var(--muted)}
+.lw.wt:not([data-wf-title-font])>.lw-title{font-family:var(--wt-title-font,inherit)}
+/* (an error or "enlarge" note is never see-through) */
+.lw.wt:is(.widget-error,.wf-crowded)::before{background:var(--wt-solid,var(--panel))}
+/* (a widget inside a widget, as the cells of a Rows widget, keeps its own weight and alignment) */
+.lw.wt .lw{--wt-weight:initial;--wt-style:initial;--wt-justify:initial;--wt-align:initial}
+.lw.wt:not([data-wf-value-font])>.lw-val{font-family:var(--wt-font,inherit)}
+/* the column names: small spaced capitals */
+.lw.wt[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{text-transform:uppercase;letter-spacing:.14em}
+/* the leader's gap says so (a touch of the theme: wt-x-leader) */
+.lw.wt.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{content:var(--wt-leader,'LEADER')}
+
+/* the page behind a themed layout: on the live screens the whole look; in the Layout Editor only its colour, so the grid stays */
+.canvas:not(.live).wt-canvas-endurance{background-color:#0c1a2e}
+.canvas:not(.live).wt-canvas-nightrace{background-color:#0b0c18}
+.canvas:not(.live).wt-canvas-heritage{background-color:#efe5cf}
 
 /* any widget, any theme: a slanted side (widgetthemes.ts sets --wt-slant from the angle); the value keeps clear of it */
 .lw.wt-slant-left{clip-path:polygon(var(--wt-slant,10%) 0,100% 0,100% 100%,0 100%)}
 .lw.wt-slant-right{clip-path:polygon(0 0,100% 0,calc(100% - var(--wt-slant,10%)) 100%,0 100%)}
 .lw.wt-slant-both{clip-path:polygon(var(--wt-slant,10%) 0,100% 0,calc(100% - var(--wt-slant,10%)) 100%,0 100%)}
-.lw.wt-slant-left>.lw-val,.lw.wt-slant-both>.lw-val{padding-left:calc(var(--wt-slant,10%) * .6)!important}
-.lw.wt-slant-right>.lw-val,.lw.wt-slant-both>.lw-val{padding-right:calc(var(--wt-slant,10%) * .6)!important}
+.lw.wt-slant-left>.lw-val,.lw.wt-slant-both>.lw-val{padding-left:calc(var(--ws-padding,0px) + var(--wt-slant,10%) * .6)!important}
+.lw.wt-slant-right>.lw-val,.lw.wt-slant-both>.lw-val{padding-right:calc(var(--ws-padding,0px) + var(--wt-slant,10%) * .6)!important}
 .lw:is(.wt-slant-left,.wt-slant-both)>.lw-title{padding-left:calc(var(--wt-slant,10%) * .95)}
+/* in the Layout Editor a selected slanted widget is not cut (its outline and handles show); the part the slant cuts away is shaded */
+.canvas:not(.live) .lw.sel:is(.wt-slant-left,.wt-slant-right,.wt-slant-both){clip-path:none!important}
+.canvas:not(.live) .lw.sel:is(.wt-slant-left,.wt-slant-right,.wt-slant-both)::before{content:''!important;position:absolute;inset:0!important;width:auto!important;display:block!important;pointer-events:none;z-index:2;text-shadow:none;background-color:transparent!important;background-repeat:no-repeat!important;background-size:var(--wt-slant,10%) 100%!important}
+.canvas:not(.live) .lw.sel.wt-slant-left::before{background-image:linear-gradient(to bottom right,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:left!important}
+.canvas:not(.live) .lw.sel.wt-slant-right::before{background-image:linear-gradient(to top left,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:right!important}
+.canvas:not(.live) .lw.sel.wt-slant-both::before{background-image:linear-gradient(to bottom right,rgba(76,154,255,.45) 50%,transparent 50%),linear-gradient(to top left,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:left,right!important}
 
-/* every theme: the title a little in from the edge, the value under it */
-.lw.wt>.lw-title{top:.8cqw!important;left:1.2cqw!important}
-.lw.wt>.lw-title~.lw-val{padding-top:.4cqw!important}
+/* any widget, any theme: Neon glow (widgetthemes.ts sets each part's strength, --wg-text-s, --wg-border-s and --wg-stripe-s, 0.1 to 1, and --wg-border, the border's colour as it is now, kept up to date by Frame).
+   The text glows in its own colour; the border glows out and in (it takes the place of the depth shadow); the lane or accent stripe glows. */
+.lw.wg-text>.lw-val,.lw.wg-text .fg-value{text-shadow:0 0 calc(var(--wg-text-s,.6) * .3cqw) var(--wg-text-c,currentColor),0 0 calc(var(--wg-text-s,.6) * 1cqw) var(--wg-text-c,currentColor),0 0 min(calc(var(--wg-text-s,.6) * 2.4cqw),28px) color-mix(in srgb,var(--wg-text-c,currentColor) 55%,transparent)!important}
+.lw.wg-border:not(.btnw:active){box-shadow:0 0 calc(var(--wg-border-s,.6) * .5cqw) var(--wg-border,var(--line)),0 0 calc(var(--wg-border-s,.6) * 1.8cqw) var(--wg-border,var(--line)),inset 0 0 calc(var(--wg-border-s,.6) * .8cqw) color-mix(in srgb,var(--wg-border,var(--line)) 55%,transparent),var(--wt-shadow,0 0 #0000)!important}
+/* (a slanted side: the outer glow still shows on the straight sides; the slanted side stays cut exactly) */
+.lw.wg-border.wt-slant-left{--g:calc(var(--wg-border-s,.6) * 2.2cqw);clip-path:polygon(var(--wt-slant,10%) calc(-1 * var(--g)),calc(100% + var(--g)) calc(-1 * var(--g)),calc(100% + var(--g)) calc(100% + var(--g)),0 calc(100% + var(--g)),0 100%,var(--wt-slant,10%) 0)}
+.lw.wg-border.wt-slant-right{--g:calc(var(--wg-border-s,.6) * 2.2cqw);clip-path:polygon(calc(-1 * var(--g)) calc(-1 * var(--g)),100% calc(-1 * var(--g)),100% 0,calc(100% - var(--wt-slant,10%)) 100%,calc(100% - var(--wt-slant,10%)) calc(100% + var(--g)),calc(-1 * var(--g)) calc(100% + var(--g)))}
+.lw.wg-border.wt-slant-both{--g:calc(var(--wg-border-s,.6) * 2.2cqw);clip-path:polygon(var(--wt-slant,10%) calc(-1 * var(--g)),100% calc(-1 * var(--g)),100% 0,calc(100% - var(--wt-slant,10%)) 100%,calc(100% - var(--wt-slant,10%)) calc(100% + var(--g)),0 calc(100% + var(--g)),0 100%,var(--wt-slant,10%) 0)}
+.lw.wg-stripe:is(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{filter:drop-shadow(0 0 calc(var(--wg-stripe-s,.6) * .45cqw) var(--lane-stripe,transparent)) drop-shadow(0 0 calc(var(--wg-stripe-s,.6) * 1.2cqw) var(--lane-stripe,transparent))}
 
 /* ---------------------------------------------------------------- Endurance: daylight rows on a deep navy board (GT3 / IMSA) */
-.canvas.live.wt-canvas-endurance{background:#0c1a2e linear-gradient(180deg,#132743 0%,#0c1a2e 55%,#0a1626 100%)!important}
-.lw.wt-endurance{--wt-navy:#0c1a2e;border:0!important;box-shadow:none!important;background:#16304f!important;border-bottom:.3cqw solid #2b5c94!important;color:#fff!important;font-family:'SF Inter','Segoe UI',system-ui,sans-serif!important}
-.lw.wt-endurance>.lw-title{font-family:'SF Inter','Segoe UI',sans-serif!important;font-weight:700!important;letter-spacing:.1em!important;text-transform:uppercase;color:#7f93b0!important}
-.lw.wt-endurance>.lw-val{font-weight:800!important}
-.lw.wt-endurance[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{font-style:italic!important;font-variant-numeric:tabular-nums}
-.lw.wt-endurance[data-wt-k=info]{background:#f3f5f8!important;border-bottom:0!important}
-.lw.wt-endurance[data-wt-k=info]>.lw-title{color:#5b6b82!important}
-.lw.wt-endurance[data-wt-k=info]>.lw-val{font-weight:900!important;font-style:italic!important;text-transform:uppercase;color:var(--wt-navy)!important}
+.canvas.live.wt-canvas-endurance{background:#0c1a2e linear-gradient(180deg,#132743 0%,#0c1a2e 55%,#0a1626 100%)}
+.lw.wt-endurance{--wt-font:'SF Inter','Segoe UI',system-ui,sans-serif;--wt-title-font:'SF Inter','Segoe UI',sans-serif;--wt-weight:800;--wt-leader:'LEADER'}
+/* the header tiles: a blue edge along the bottom (it goes with the widget's own surface: gone when it is see-through) */
+.lw.wt-endurance:not([data-wt-lane]):not([data-wt-k=textrace]):not([data-wt-own]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:inset 0 -.3cqw 0 #2b5c94;box-shadow:var(--wt-shadow)}
+.lw.wt-endurance.wt-x-italic[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led){--wt-style:italic}
+.lw.wt-endurance[data-wt-k=info]{--wt-weight:900}
+.lw.wt-endurance[data-wt-k=info]:not(.rcell):not(.flat):not(.btnw){--wt-shadow:0 0 #0000;box-shadow:none}
+.lw.wt-endurance.wt-x-italic[data-wt-k=info]{--wt-style:italic}
+.lw.wt-endurance[data-wt-k=info]>.lw-val{text-transform:uppercase}
 .lw.wt-endurance[data-wt-k=lights] circle{fill:#0e2240;stroke:#2b5c94}
-.lw.wt-endurance[data-wt-k=textrace]:not([data-wt-lane]){background:transparent!important;border-bottom:0!important}
-.lw.wt-endurance[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{font-weight:800!important;letter-spacing:.12em;text-transform:uppercase;color:#7f93b0!important}
-/* a lane row: one white strip; every other column a shade darker; slanted at the end */
-.lw.wt-endurance[data-wt-lane]{background:#f3f5f8!important;border-bottom:0!important;box-shadow:.6cqw 0 0 0 #f3f5f8!important;color:#1d2b40!important}
-.lw.wt-endurance[data-wt-lane]>.lw-val{font-family:'SF Roboto Mono',Consolas,monospace!important;font-weight:600!important}
-.lw.wt-endurance:is([data-wt-k=lap],[data-wt-k=lastlap]){background:#e4e8ee!important;box-shadow:.6cqw 0 0 0 #e4e8ee!important}
-.lw.wt-endurance[data-wt-k=lap]>.lw-val{color:#5b6b82!important}
-.lw.wt-endurance[data-wt-k=lanecolor]{background:transparent!important;box-shadow:none!important}
-.lw.wt-endurance[data-wt-k=gap]{box-shadow:none!important}
-.lw.wt-endurance[data-wt-k=gap]>.lw-val{font-weight:700!important;color:#c0262d!important}
-.lw.wt-endurance[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{content:'LEADER';font:italic 900 1.9cqw/1 'SF Inter','Segoe UI',sans-serif;color:#d8a21a}
-.lw.wt-endurance[data-wt-k=position]{background:#1f3d66!important;box-shadow:none!important;color:#fff!important}
-.lw.wt-endurance[data-wt-k=position]>.lw-val{font-family:'SF Inter','Segoe UI',sans-serif!important;font-weight:900!important;font-style:italic!important}
-.lw.wt-endurance[data-wt-k=position][data-wt-p="1"]{background:#d8a21a!important;color:#0c1a2e!important}
-/* the car-number plate: the lane number on its lane colour, in front of the name */
-.lw.wt-endurance:is([data-wt-k=name],[data-wt-k=nickname]){background:linear-gradient(90deg,var(--lanec,#8f98a3) 0 4.2cqw,#f3f5f8 4.2cqw)!important}
-.lw.wt-endurance:is([data-wt-k=name],[data-wt-k=nickname]):not(.widget-error,.wf-crowded)::before{content:attr(data-wt-lane);position:absolute;left:0;width:4.2cqw;top:0;bottom:0;display:flex;align-items:center;justify-content:center;
-  font:italic 900 2.4cqw/1 'SF Inter','Segoe UI',sans-serif;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35);background:linear-gradient(105deg,transparent 78%,rgba(255,255,255,.35) 78% 84%,transparent 84%);z-index:1}
-.lw.wt-endurance:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{font-family:'SF Inter','Segoe UI',sans-serif!important;font-weight:900!important;font-style:italic!important;text-transform:uppercase;
-  justify-content:flex-start!important;text-align:left!important;padding-left:5.4cqw!important;color:#0c1a2e!important}
-.lw.wt-endurance[data-wt-k=bestlap][data-wt-fast]{background:#7b3fe4!important;box-shadow:.6cqw 0 0 0 #7b3fe4!important;color:#fff!important}
+/* a lane row: numbers in Roboto Mono; the position and the name in Inter Black italic */
+.lw.wt-endurance[data-wt-lane]{--wt-font:'SF Roboto Mono',Consolas,monospace;--wt-weight:600}
+.lw.wt-endurance:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname]){--wt-font:'SF Inter','Segoe UI',sans-serif;--wt-weight:900}
+.lw.wt-endurance.wt-x-italic:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname]){--wt-style:italic}
+.lw.wt-endurance:is([data-wt-k=name],[data-wt-k=nickname]){--wt-justify:flex-start;--wt-align:left}
+.lw.wt-endurance:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{text-transform:uppercase}
+.lw.wt-endurance[data-wt-k=gap]{--wt-weight:700}
+.lw.wt-endurance[data-wt-k=position][data-wt-p="1"]:not([data-wt-own]){--panel:#d8a21a!important;--ink:#0c1a2e!important;--line:#d8a21a!important}
+.lw.wt-endurance[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]){--panel:#7b3fe4!important;--ink:#ffffff!important;--line:#7b3fe4!important}
+.lw.wt-endurance.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:italic 900 1.9cqw/1 'SF Inter','Segoe UI',sans-serif;color:#d8a21a}
+/* touch: the car-number plate, the lane number on its lane colour before the name */
+.lw.wt-endurance.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname]):not(.widget-error,.wf-crowded)::before{content:attr(data-wt-lane);position:absolute;left:0;width:4.2cqw;top:0;bottom:0;display:flex;align-items:center;justify-content:center;
+  font:italic 900 2.4cqw/1 'SF Inter','Segoe UI',sans-serif;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35);z-index:1;
+  background:linear-gradient(105deg,transparent 78%,rgba(255,255,255,.35) 78% 84%,transparent 84%),var(--lanec,#8f98a3);border-radius:inherit}
+.lw.wt-endurance.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{padding-left:calc(var(--ws-padding,0px) + 5.4cqw)!important}
+.lw.wt-endurance:is([data-wt-k=name],[data-wt-k=nickname]):not(.wt-x-plate,.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.4cqw)!important}
 
 /* ---------------------------------------------------------------- Night Race: frosted glass over a city-at-night glow, light trails */
-.canvas.live.wt-canvas-nightrace{background:#05060d!important;background-image:
+.canvas.live.wt-canvas-nightrace{background:#05060d;background-image:
   radial-gradient(38% 55% at 12% 18%,rgba(124,77,255,.55),transparent 70%),radial-gradient(34% 50% at 88% 22%,rgba(0,209,255,.42),transparent 70%),
-  radial-gradient(45% 60% at 62% 108%,rgba(255,61,139,.45),transparent 70%),radial-gradient(30% 40% at 30% 90%,rgba(0,255,170,.18),transparent 70%)!important}
-.lw.wt-nightrace:not(.clock-led){border:1px solid rgba(255,255,255,.13)!important;background:rgba(255,255,255,.055)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 .6cqw 2cqw rgba(0,0,0,.35)!important;color:rgba(255,255,255,.88)!important;font-family:'SF Inter','Segoe UI',system-ui,sans-serif!important}
-.lw.wt-nightrace>.lw-title{font-family:'SF Inter','Segoe UI',sans-serif!important;font-weight:600!important;letter-spacing:.18em!important;text-transform:uppercase;color:rgba(255,255,255,.55)!important}
-.lw.wt-nightrace>.lw-val{font-weight:600!important;font-variant-numeric:tabular-nums}
-.lw.wt-nightrace[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{font-weight:200!important;background:linear-gradient(180deg,#fff 30%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent!important}
-.lw.wt-nightrace[data-wt-k=info]>.lw-val{font-weight:800!important;background:linear-gradient(90deg,#c9b6ff,#fff 45%,#8ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent!important}
-.lw.wt-nightrace[data-wt-k=flag] svg{filter:drop-shadow(0 0 .5cqw rgba(255,255,255,.6))}
+  radial-gradient(45% 60% at 62% 108%,rgba(255,61,139,.45),transparent 70%),radial-gradient(30% 40% at 30% 90%,rgba(0,255,170,.18),transparent 70%)}
+.lw.wt-nightrace{--wt-font:'SF Inter','Segoe UI',system-ui,sans-serif;--wt-title-font:'SF Inter','Segoe UI',sans-serif;--wt-weight:600;--wt-leader:'LEADER'}
+.lw.wt-nightrace:not(.clock-led):not(.rcell):not(.flat):not(.btnw){--wt-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 .6cqw 2cqw rgba(0,0,0,.35);box-shadow:var(--wt-shadow)}
+.lw.wt-nightrace>.lw-title{letter-spacing:.18em}
+.lw.wt-nightrace>.lw-val{font-variant-numeric:tabular-nums}
+.lw.wt-nightrace[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led){--wt-weight:200}
+.lw.wt-nightrace[data-wt-k=info]{--wt-weight:800}
 .lw.wt-nightrace[data-wt-k=lights] circle{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.18)}
-.lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane]){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.45)!important}
-/* a lane row: one glass bar (its corners: the layout's Rounded corners) */
-.lw.wt-nightrace[data-wt-lane]{border-left:0!important;border-right:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)!important}
-.lw.wt-nightrace[data-wt-k=position]{border-left:1px solid rgba(255,255,255,.13)!important}
-.lw.wt-nightrace[data-wt-k=gap]{border-right:1px solid rgba(255,255,255,.13)!important}
-.lw.wt-nightrace[data-wt-k=lanecolor]{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.lw.wt-nightrace[data-wt-k=position]>.lw-val{font-weight:900!important;color:transparent!important;-webkit-text-stroke:.14cqw var(--lanec,#fff);filter:drop-shadow(0 0 .6cqw var(--lanec,#fff))}
-.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname]){background:linear-gradient(90deg,color-mix(in srgb,var(--lanec,#8f98a3) 55%,transparent) 0%,color-mix(in srgb,var(--lanec,#8f98a3) 18%,transparent) 38%,rgba(255,255,255,.04) 75%)!important}
-.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{content:'';position:absolute;left:0;right:22%;bottom:7%;height:.22cqw;border-radius:9px;background:linear-gradient(90deg,var(--lanec,#8f98a3),transparent);box-shadow:0 0 .9cqw var(--lanec,#8f98a3)}
-.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{font-weight:800!important;letter-spacing:.03em;justify-content:flex-start!important;text-align:left!important;padding-left:1.6cqw!important;color:#fff!important;
-  text-shadow:0 0 1.2cqw color-mix(in srgb,var(--lanec,#8f98a3) 70%,transparent)}
-.lw.wt-nightrace[data-wt-k=lap]>.lw-val{color:rgba(255,255,255,.45)!important}
-.lw.wt-nightrace[data-wt-k=laptime]>.lw-val{color:#fff!important;font-weight:700!important}
-.lw.wt-nightrace[data-wt-k=bestlap][data-wt-fast]>.lw-val{color:#e3cbff!important;text-shadow:0 0 .8cqw #a66bff,0 0 1.8cqw #7c4dff}
-.lw.wt-nightrace[data-wt-k=gap]>.lw-val{color:#8ee8ff!important;text-shadow:0 0 .8cqw rgba(0,209,255,.6)}
-.lw.wt-nightrace[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{content:'LEADER';font:700 1.15cqw/1 'SF Inter','Segoe UI',sans-serif;letter-spacing:.2em;color:#ffd36b;text-shadow:0 0 .8cqw rgba(255,190,60,.7)}
+.lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:0 0 #0000;box-shadow:none}
+.lw.wt-nightrace:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname]){--wt-weight:800}
+.lw.wt-nightrace[data-wt-k=position]{--wt-weight:900}
+.lw.wt-nightrace[data-wt-k=laptime]{--wt-weight:700}
+.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname]){--wt-justify:flex-start;--wt-align:left}
+/* (a name keeps clear of the edge: added to the widget's own padding) */
+.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname]):not(.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.6cqw)!important}
+.lw.wt-nightrace[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]){--ink:#e3cbff!important}
+.lw.wt-nightrace.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:700 1.15cqw/1 'SF Inter','Segoe UI',sans-serif;letter-spacing:.2em;color:#ffd36b}
+/* touch: the glow (outlined positions in the lane colour, glowing gaps and fastest lap, the clock and race info in light) */
+.lw.wt-nightrace.wt-x-glow[data-wt-k=position]>.lw-val{--wg-text-c:var(--lanec,#fff);color:transparent!important;-webkit-text-stroke:.14cqw var(--lanec,#fff);filter:drop-shadow(0 0 .6cqw var(--lanec,#fff))}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=gap]>.lw-val{text-shadow:0 0 .8cqw color-mix(in srgb,currentColor 60%,transparent)}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=bestlap][data-wt-fast]>.lw-val{text-shadow:0 0 .8cqw #a66bff,0 0 1.8cqw #7c4dff}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{text-shadow:0 0 .8cqw rgba(255,190,60,.7)}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{--wg-text-c:#9fe9ff;background:linear-gradient(180deg,#fff 30%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=info]>.lw-val{--wg-text-c:#c9b6ff;background:linear-gradient(90deg,#c9b6ff,#fff 45%,#8ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=flag] svg{filter:drop-shadow(0 0 .5cqw rgba(255,255,255,.6))}
+/* touch: the light trail, the lane colour streaming out behind the name, and a glowing line under it (it fades with the widget) */
+.lw.wt-nightrace.wt-x-trail:is([data-wt-k=name],[data-wt-k=nickname]):not(.widget-error,.wf-crowded)::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:var(--wf,1);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--lanec,#8f98a3) 55%,transparent) 0%,color-mix(in srgb,var(--lanec,#8f98a3) 18%,transparent) 38%,transparent 75%)}
+.lw.wt-nightrace.wt-x-trail:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{content:'';position:absolute;left:0;right:22%;bottom:7%;height:.22cqw;border-radius:9px;
+  background:linear-gradient(90deg,var(--lanec,#8f98a3),transparent);box-shadow:0 0 .9cqw var(--lanec,#8f98a3)}
+.lw.wt-nightrace.wt-x-trail:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{z-index:1;text-shadow:0 0 1.2cqw color-mix(in srgb,var(--lanec,#8f98a3) 70%,transparent)}
 
 /* ---------------------------------------------------------------- Heritage: a race programme from the sixties */
-.canvas.live.wt-canvas-heritage{background:#efe5cf!important;background-image:radial-gradient(rgba(60,40,10,.07) 1px,transparent 1.2px),
+.canvas.live.wt-canvas-heritage{background:#efe5cf;background-image:radial-gradient(rgba(60,40,10,.07) 1px,transparent 1.2px),
   linear-gradient(180deg,transparent 0 97.2%,#c8322b 97.2% 98.2%,transparent 98.2% 98.6%,#1d2a44 98.6% 99.6%,transparent 99.6%),
-  linear-gradient(180deg,rgba(255,255,255,.35),rgba(120,90,40,.12))!important;background-size:.5cqw .5cqw,100% 100%,100% 100%!important;box-shadow:inset 0 0 4cqw rgba(110,80,30,.25)!important}
-.lw.wt-heritage:not(.clock-led){--wt-ink:#1d2a44;--wt-red:#c8322b;border:0!important;background:#1d2a44!important;color:#f3e9d2!important;
-  box-shadow:inset 0 0 0 .25cqw #1d2a44,inset 0 0 0 .38cqw #f3e9d2,inset 0 0 0 .5cqw #1d2a44!important;font-family:'SF Barlow Condensed','Bahnschrift',sans-serif!important}
-.lw.wt-heritage>.lw-title{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif!important;font-weight:700!important;letter-spacing:.22em!important;text-transform:uppercase;color:#f3e9d2!important}
-.lw.wt-heritage>.lw-val{font-weight:700!important}
-.lw.wt-heritage[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{font-family:'SF Roboto Mono',Consolas,monospace!important}
-.lw.wt-heritage[data-wt-k=info]{background:#c8322b!important;box-shadow:inset 0 0 0 .25cqw #c8322b,inset 0 0 0 .38cqw #f3e9d2,inset 0 0 0 .5cqw #c8322b!important}
-.lw.wt-heritage[data-wt-k=info]>.lw-val{font-weight:900!important;font-style:italic!important;text-transform:uppercase;letter-spacing:.03em;color:#f7eedb!important;text-shadow:.15cqw .15cqw 0 rgba(0,0,0,.25)}
+  linear-gradient(180deg,rgba(255,255,255,.35),rgba(120,90,40,.12));background-size:.5cqw .5cqw,100% 100%,100% 100%;box-shadow:inset 0 0 4cqw rgba(110,80,30,.25)}
+.lw.wt-heritage{--wt-font:'SF Barlow Condensed','Bahnschrift',sans-serif;--wt-title-font:'SF Barlow Condensed','Bahnschrift',sans-serif;--wt-weight:700;--wt-leader:'WINNING'}
+.lw.wt-heritage>.lw-title{letter-spacing:.22em}
+.lw.wt-heritage[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led){--wt-font:'SF Roboto Mono',Consolas,monospace}
+.lw.wt-heritage[data-wt-k=info]{--wt-weight:900}
+.lw.wt-heritage.wt-x-italic[data-wt-k=info]{--wt-style:italic}
+.lw.wt-heritage[data-wt-k=info]>.lw-val{text-transform:uppercase;letter-spacing:.03em;text-shadow:.15cqw .15cqw 0 rgba(0,0,0,.25)}
 .lw.wt-heritage[data-wt-k=lights] circle{fill:#2c3c5c;stroke:#f3e9d2;stroke-width:3px}
-.lw.wt-heritage[data-wt-k=textrace]:not([data-wt-lane]){background:#f7f0de!important;box-shadow:none!important;border-bottom:.32cqw double #1d2a44!important}
-.lw.wt-heritage[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.24em;text-transform:uppercase;color:#1d2a44!important}
-/* a lane row: a printed line of the results sheet */
-.lw.wt-heritage[data-wt-lane]{background:#f7f0de!important;box-shadow:inset 0 0 0 1px rgba(29,42,68,.12)!important;border-bottom:1px solid rgba(29,42,68,.35)!important;color:#1d2a44!important}
-.lw.wt-heritage[data-wt-lane]>.lw-val{font-family:'SF Roboto Mono',Consolas,monospace!important;font-weight:600!important}
-.lw.wt-heritage[data-wt-k=lanecolor]{border-bottom:0!important}
-.lw.wt-heritage[data-wt-k=lap]>.lw-val{color:#6d6250!important}
-.lw.wt-heritage[data-wt-k=position]{overflow:visible!important}
-.lw.wt-heritage[data-wt-k=position]>.lw-val{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif!important;font-weight:700!important;color:#111!important;background:#fbf7ee;border-radius:50%;
-  aspect-ratio:1;height:78%!important;width:auto!important;inset:11% auto auto 50%!important;transform:translateX(-50%)!important;
+.lw.wt-heritage[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.24em}
+/* a lane row: a printed line of the results sheet, numbers in Roboto Mono, names in tall condensed capitals */
+.lw.wt-heritage[data-wt-lane]{--wt-font:'SF Roboto Mono',Consolas,monospace;--wt-weight:600}
+.lw.wt-heritage:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname]){--wt-font:'SF Barlow Condensed','Bahnschrift',sans-serif;--wt-weight:700}
+.lw.wt-heritage:is([data-wt-k=name],[data-wt-k=nickname]){--wt-justify:flex-start;--wt-align:left}
+.lw.wt-heritage:is([data-wt-k=name],[data-wt-k=nickname]):not(.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.2cqw)!important}
+.lw.wt-heritage:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{text-transform:uppercase;letter-spacing:.05em}
+.lw.wt-heritage[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]){--ink:#5b2a9e!important}
+.lw.wt-heritage[data-wt-k=bestlap][data-wt-fast]>.lw-val{text-decoration:underline .25cqw;text-underline-offset:.5cqw;text-decoration-color:#8a55d6}
+.lw.wt-heritage.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:italic 900 2cqw/1 'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.06em;color:#c8322b}
+/* touch: the pin-stripe frame of the header plates (it goes with the widget's own surface: gone when it is see-through) */
+.lw.wt-heritage.wt-x-frame:not([data-wt-lane]):not([data-wt-k=textrace]):not([data-wt-own]):not(.clock-led):not(.rcell):not(.flat):not(.btnw){--wt-shadow:inset 0 0 0 .25cqw var(--panel),inset 0 0 0 .38cqw var(--line),inset 0 0 0 .5cqw var(--panel);box-shadow:var(--wt-shadow)}
+/* touch: the number roundel, the position in a white roundel ringed in the lane colour */
+.lw.wt-heritage.wt-x-roundel[data-wt-k=position]{overflow:visible}
+.lw.wt-heritage.wt-x-roundel[data-wt-k=position]>.lw-val{color:#111!important;background:#fbf7ee;border-radius:50%;aspect-ratio:1;height:78%!important;width:auto!important;inset:11% auto auto 50%!important;transform:translateX(-50%)!important;
   box-shadow:0 0 0 .38cqw var(--lanec,#8f98a3),0 0 0 .5cqw #1d2a44,.2cqw .3cqw .5cqw rgba(60,40,10,.3);justify-content:center!important}
-.lw.wt-heritage:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif!important;font-weight:700!important;text-transform:uppercase;letter-spacing:.05em;
-  justify-content:flex-start!important;text-align:left!important;padding-left:1.2cqw!important;color:#1d2a44!important}
-.lw.wt-heritage:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{content:'';position:absolute;right:1cqw;top:50%;width:2.4cqw;height:.9cqw;transform:translateY(-50%) skewX(-20deg);
+/* touch: the lane mark, a small double stripe in the lane colour after the name */
+.lw.wt-heritage.wt-x-mark:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{content:'';position:absolute;right:1cqw;top:50%;width:2.4cqw;height:.9cqw;transform:translateY(-50%) skewX(-20deg);
   background:linear-gradient(90deg,var(--lanec,#8f98a3) 0 40%,transparent 40% 60%,var(--lanec,#8f98a3) 60%)}
-.lw.wt-heritage[data-wt-k=bestlap][data-wt-fast]>.lw-val{color:#5b2a9e!important;text-decoration:underline .25cqw;text-underline-offset:.5cqw;text-decoration-color:#8a55d6}
-.lw.wt-heritage[data-wt-k=gap]>.lw-val{color:#c8322b!important}
-.lw.wt-heritage[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{content:'WINNING';font:italic 900 2cqw/1 'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.06em;color:#c8322b}
-
-/* every theme: the Lane Colour widget is its lane colour (its only content) */
-.lw.wt[data-wt-k=lanecolor]{background:var(--lanec,transparent)!important}

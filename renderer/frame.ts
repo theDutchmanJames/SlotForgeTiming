@@ -401,9 +401,13 @@ const FrameLib = (function (root: any) {
     }
     return paletteCache;
   }
+  // (a widget theme: the theme's surface and page instead of the app theme's, widgetthemes.ts)
+  const themeTokens = (w: SF.FrameWidget, l: SF.FrameLayout) => root.WidgetThemes?.tokens?.(w, l) || null;
   function surfaceSamples(w: SF.FrameWidget, l: SF.FrameLayout, eventBg?: string) {
-    const p = palette();
-    if (!p) return null;
+    const p0 = palette();
+    if (!p0) return null;
+    const T = themeTokens(w, l),
+      p = T ? { ...p0, panel: hex(T.panelHex) || p0.panel, bg: hex(T.page) || p0.bg, accent: hex(T.accent) || p0.accent } : p0;
     const a = appearance(w, l),
       base = a.source === 'theme' ? p.panel : a.source === 'custom' ? a.baseColor : laneColour(w, l) || p.panel;
     let ends = [base, base];
@@ -420,7 +424,17 @@ const FrameLib = (function (root: any) {
     const p = palette(),
       points = surfaceSamples(w, l, eventBg);
     if (!p || !points) return '';
-    return [p.ink, '#101820', '#ffffff'].sort(
+    // a themed widget keeps its theme's text colour while it reads well on what is behind it
+    const T = themeTokens(w, l),
+      own = hex(T?.ink),
+      a = appearance(w, l),
+      themeSurface =
+        a.source === 'theme' &&
+        a.fill !== 'none' &&
+        a.surfaceOpacity >= 50 &&
+        !(a.highlights && a.highlightTarget === 'background' && eventBg);
+    if (own && themeSurface && Math.min(...points.map(x => contrast(own, x))) >= 3) return 'var(--ink)';
+    return [own || p.ink, '#101820', '#ffffff'].sort(
       (x, y) => Math.min(...points.map(p => contrast(y, p))) - Math.min(...points.map(p => contrast(x, p)))
     )[0];
   }
@@ -433,6 +447,8 @@ const FrameLib = (function (root: any) {
       key = JSON.stringify([
         seed,
         p,
+        themeTokens(w, l)?.panelHex,
+        themeTokens(w, l)?.page,
         baseColour(w, l),
         a.fill,
         a.gradientSource,
@@ -552,6 +568,12 @@ const FrameLib = (function (root: any) {
       el.style.setProperty('--lane-size', stripe.size || '0px');
     }
     root.WidgetDesign?.decorate(el, w, out, l);
+    // (Neon glow of the border, widgetthemes.css: the border's own colour as it is painted now, also a race-state or design-rule colour;
+    // a border that is off has no glow)
+    const borderNow = el.style.borderColor;
+    if (borderNow && borderNow !== 'transparent') el.style.setProperty('--wg-border', borderNow);
+    else if (borderNow === 'transparent') el.style.setProperty('--wg-border', 'transparent');
+    else el.style.removeProperty('--wg-border');
     if (!type) return;
     if (t.mode === 'auto' && root.Widgets?.def) el.style.fontSize = (root.Widgets.def(w.type)?.textSize || 30) / 10 + 'cqw';
     el.classList.add('ws-type');

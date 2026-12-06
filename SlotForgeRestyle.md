@@ -2843,9 +2843,22 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
 `widget-themes`; the previews are in `docs/ui-reference/widget-themes-2026-12/`.
 
 - **Where you set it:** the layout's theme at the top of *Widget appearance* (the layout defaults; `layout.widgetTheme`); a widget's own under
-  *Appearance › Widget theme* (`widget.theme`: empty follows the layout, `classic` is Classic on a themed layout). A theme wins over a widget's
-  own colours. Clocks with their own display (Digital, Pit Wall, [LED Board](#led-board)) keep it. Corners always follow the layout's and
-  the widget's *Rounded corners* (a theme sets none); every Heritage widget has its own surface (paper for the sheet), not the page's.
+  *Appearance › Widget theme* (`widget.theme`: empty follows the layout, `classic` is Classic on a themed layout).
+- **A theme is a starting look; every setting changes it, as it changes Classic.** The theme's colours are the app's own tokens set on the
+  widget (`--panel`, `--ink`, `--muted`, `--line`, `--accent`, by part: header, column name, lane row, then by kind), so Background (Theme,
+  Lane or your own colour; solid, gradient or none; the opacity), Border, Transparency, race-state colours, design rules and the automatic
+  text colour (`Frame.inkFor` reads the theme's surface) all work on a themed widget. The value's weight, italic and alignment are
+  `--wt-weight`, `--wt-style`, `--wt-justify`, `--wt-align`, used when the widget has no choice of its own (Bold on = the theme's weight); the
+  fonts when *Fonts* has none. Corners are always *Rounded corners*. Clocks with their own display (Digital, Pit Wall, [LED Board](#led-board))
+  keep it.
+- **Neon glow** (any widget, every theme, also Classic): *Appearance › Neon glow*, switches *Text*, *Border* and *Lane or accent stripe* and a
+  *Glow strength* (10–100 %, standard 60; `widget.glow = { text, border, stripe, strength }`, classes `wg-text|border|stripe`, `--wg`). Each part
+  glows in its own colour: the text in its colour (`text-shadow` in `currentColor`), the border in its colour as it is now (`--wg-border`, kept
+  up to date by Frame, also a race-state colour; the glow takes the place of the depth shadow), the stripe in the stripe's colour (a
+  `drop-shadow` on the stripe).
+- **Theme touches:** what is the theme's own is a switch of the widget (*Appearance › Theme touches*, `widget.themeExtras`, on unless set
+  to false; class `wt-x-<touch>`): Endurance *Italic*, *Car-number plate*, *LEADER*; Night Race *Light trail*, *Glow*, *LEADER*; Heritage
+  *Italic race info*, *Number roundel*, *Lane mark*, *Pin-stripe frame*, *WINNING*.
 - **Slant** (any widget, also Classic): *Appearance › Slant* (`widget.slant`: `left`, `right`, `both`, `none`; empty takes the theme's) and
   *Slant angle* (3–40°, standard 12). The side is cut with `clip-path` (classes `wt-slant-left|right|both`, `--wt-slant` = tan(angle) × h / w
   of the width, layout units being square); the value and title keep clear of it. Endurance slants the position (left), the gap (right) and
@@ -2998,3 +3011,5 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | LED Board | New: the Race Clock widget's *LED board* style, glowing dot-matrix figures on a black board |
 | 2026-12 | Widget Themes | New (branch `widget-themes`, being fine-tuned): Endurance, Night Race and Heritage for a layout or one widget |
 | 2026-12 | Widget Themes | Changed: Slant (side and angle) for any widget; themes follow Rounded corners; Heritage widgets on paper; the layout's theme under Widget appearance |
+| 2026-12 | Widget Themes | Changed: a theme is a starting look (colour tokens on the widget), so every appearance setting works on it; its own touches are switches |
+| 2026-12 | Widget Themes | New: Neon glow (text, border, stripe, strength) for any widget in every theme |

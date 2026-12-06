@@ -34,16 +34,24 @@ test('a themed widget has its class, kind, lane and lane colour; a Classic one h
   const l = { widgetTheme: 'endurance', laneColors: [{ bg: '#123456' }] };
   const name = { type: 'name', lane: 0 },
     clock = { type: 'clock', lane: null };
-  assert.equal(WT.classOf(name, l), ' wt wt-endurance');
-  assert.equal(WT.attrText(name, l), ' data-wt-k="name" data-wt-lane="1"');
-  assert.equal(WT.styleText(name, l), ';--lanec:#123456;');
+  assert.equal(WT.classOf(name, l), ' wt wt-endurance wt-x-italic wt-x-plate', 'with its touches (italic, the car-number plate) on');
+  assert.equal(WT.classOf({ ...name, themeExtras: { plate: false } }, l), ' wt wt-endurance wt-x-italic', 'a touch switched off');
+  assert.equal(WT.attrText(name, l), ' data-wt-k="name" data-wt-lane="1" data-wt-own="1"', 'on its own lane colour: a look of its own');
+  assert.equal(WT.attrText(name, { widgetTheme: 'endurance' }), ' data-wt-k="name" data-wt-lane="1"');
+  assert.match(WT.styleText(name, l), /^;--lanec:#123456;/);
+  assert.match(
+    WT.styleText(name, l),
+    /;--panel:#f3f5f8;;--ink:#0c1a2e;/,
+    "the theme's colours as the app's tokens: a row of Endurance, a name"
+  );
   assert.equal(WT.attrText(clock, l), ' data-wt-k="clock"');
-  assert.equal(WT.styleText(clock, l), '');
+  assert.doesNotMatch(WT.styleText(clock, l), /--lanec/);
+  assert.match(WT.styleText(clock, l), /;--panel:#16304f;/, 'the header tiles of Endurance');
   assert.equal(WT.classOf(name, {}), '');
   assert.equal(WT.attrText(name, {}), '');
   assert.match(
     WT.styleText({ type: 'name', lane: 2 }, { widgetTheme: 'heritage' }),
-    /^;--lanec:#[0-9a-f]{6};$/i,
+    /^;--lanec:#[0-9a-f]{6};/i,
     'a lane without its own colour gets the standard one'
   );
 });
@@ -56,7 +64,7 @@ test('the widget HTML of WidgetView carries the theme', () => {
   assert.match(html, /--lanec:#[0-9a-f]{6};/i);
   assert.doesNotMatch(
     WV.html({ id: 'b', type: 'name', lane: 1, x: 0, y: 0, w: 100, h: 40 }, { ...l, widgetTheme: '' }, 'Kim'),
-    /wt-|data-wt/
+    /class="[^"]*wt|data-wt|--panel:/
   );
   // a lane stripe ends its style without a ; the theme's lane colour must still be a declaration of its own
   const striped = WV.html(
@@ -70,7 +78,7 @@ test('the widget HTML of WidgetView carries the theme', () => {
   assert.doesNotMatch(style, /cqw--lanec/);
   assert.doesNotMatch(
     WV.html({ id: 'd', type: 'name', lane: 0, x: 0, y: 0, w: 100, h: 40 }, l, 'Kim', { row: true }),
-    /wt-|data-wt/,
+    /class="[^"]*wt|data-wt|--panel:/,
     'a row cell is not themed'
   );
 });
@@ -173,4 +181,55 @@ test('apply() keeps a mounted widget up to date: a resize changes the slant, no 
   WT.apply(el, { ...w, slant: 'none' }, {});
   assert(!props.has('--wt-slant') && !props.has('--lanec') && el.dataset.wtK === undefined);
   assert.equal(WT.angleOf({ slantAngle: null }), 12, 'no angle is the standard one');
+});
+
+test("a theme's colours are tokens per part, and the Lane Colour widget is its lane colour", () => {
+  const e = { widgetTheme: 'endurance' };
+  assert.equal(WT.tokens({ type: 'clock' }, e).panel, '#16304f');
+  assert.equal(WT.tokens({ type: 'textrace' }, e).panel, '#0c1a2e', 'a column name');
+  assert.equal(WT.tokens({ type: 'textrace', lane: 0 }, e).panel, '#f3f5f8', 'a text in a lane row');
+  assert.equal(WT.tokens({ type: 'gap', lane: 0 }, e).ink, '#c0262d');
+  assert.equal(WT.tokens({ type: 'lanecolor', lane: 0 }, { ...e, laneColors: [{ bg: '#00ff00' }] }).panel, '#00ff00');
+  assert.equal(WT.tokens({ type: 'clock' }, {}), null, 'Classic has none');
+  const night = WT.tokens({ type: 'laptime', lane: 1 }, { widgetTheme: 'nightrace' });
+  assert.equal(night.panelHex, '#15161f', 'a see-through surface has a plain colour for the automatic text colour');
+  assert.equal(night.page, '#05060d');
+  assert.deepEqual(
+    WT.extrasOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, { widgetTheme: 'nightrace' }).map(
+      (x: { key: string; on: boolean }) => [x.key, x.on]
+    ),
+    [
+      ['trail', false],
+      ['glow', true]
+    ]
+  );
+});
+
+test('Neon glow: any widget, in any theme, can glow its text, border and stripe, each at its own strength', () => {
+  const w = { type: 'laptime', lane: 0, glow: { text: true, border: true, textStrength: 30, borderStrength: 90 } };
+  assert.deepEqual(WT.glowOf(w), { text: true, border: true, stripe: false, textStrength: 30, borderStrength: 90, stripeStrength: 60 });
+  assert.equal(WT.classOf(w, {}), ' wg-text wg-border', 'also on a Classic widget');
+  assert.match(WT.classOf(w, { widgetTheme: 'heritage' }), / wt wt-heritage wt-x-frame wg-text wg-border$/);
+  assert.match(WT.styleText(w, {}), /;--wg-text-s:0\.3;;--wg-border-s:0\.9;/);
+  assert.doesNotMatch(WT.styleText(w, {}), /--wg-stripe-s/, 'only the parts that glow');
+  assert.equal(WT.glowOf({ glow: { stripe: true, stripeStrength: 500 } }).stripeStrength, 100);
+  assert.equal(WT.glowOf({ glow: { stripe: true } }).stripeStrength, 60, 'the standard strength');
+  assert.equal(WT.glowOf({ glow: { text: true, strength: 40 } }).textStrength, 40, 'a shared strength of before is the fallback');
+  assert.equal(WT.glowOn({ glow: { textStrength: 50 } }), false, 'a strength alone does not glow');
+  assert.equal(WT.classOf({ type: 'laptime', glow: { text: 'yes' } }, {}), '', 'only true switches a part on');
+});
+
+test("a widget with a look of its own (its own or the lane's surface, see-through, its own text colour) is marked, so the theme's touches stand back", () => {
+  const e = { widgetTheme: 'endurance' };
+  assert.equal(WT.ownLook({ type: 'position', lane: 0 }, e), false, "the theme's own surface");
+  assert.equal(WT.ownLook({ type: 'position', lane: 0, appearance: { fill: 'none' } }, e), true, 'Fill none');
+  assert.equal(WT.ownLook({ type: 'position', lane: 0, appearance: { surfaceOpacity: 20 } }, e), true, 'a low opacity');
+  assert.equal(
+    WT.ownLook({ type: 'position', lane: 0, appearance: { source: 'custom', baseColor: '#ff0000' } }, e),
+    true,
+    'its own colour'
+  );
+  assert.equal(WT.ownLook({ type: 'position', lane: 0, textColor: '#00ff00' }, e), true, 'its own text colour');
+  assert.equal(WT.ownLook({ type: 'position', lane: 0, transparency: 80 }, e), true, 'Transparency');
+  assert.equal(WT.ownLook({ type: 'position', lane: 0, appearance: { fill: 'none' } }, {}), false, 'Classic: nothing to stand back from');
 });
