@@ -517,7 +517,8 @@ const WidgetsLib = (function (root: any) {
   const CLOCK_STYLES = [
     ['classic', 'Original'],
     ['digital', 'Digital'],
-    ['pitwall', 'Pit Wall']
+    ['pitwall', 'Pit Wall'],
+    ['led', 'LED board']
   ];
   // Resolve old choices without rewriting saved layouts: plain clocks remain plain.
   const clockStyleOf = (w: SF.Widget | null | undefined) => {
@@ -532,7 +533,7 @@ const WidgetsLib = (function (root: any) {
       type: 'select',
       default: 'classic',
       choices: CLOCK_STYLES,
-      hint: 'Original uses your normal text settings. Digital uses seven-segment digits. Pit Wall separates seconds and tenths with a race-status label.'
+      hint: 'Original uses your normal text settings. Digital uses seven-segment digits. Pit Wall separates seconds and tenths with a race-status label. LED board shows the time as glowing dots on a black board, like a scoreboard beside the track.'
     },
     { key: 'countdown', label: 'Count down when the race has a time limit', type: 'checkbox', default: true },
     { key: 'flagColour', label: 'Follow flags — green, yellow and red text', type: 'checkbox', default: true }
@@ -554,6 +555,11 @@ const WidgetsLib = (function (root: any) {
     const label = (CLOCK_STATES as Record<string, string[]>)[state] || CLOCK_STATES.ready;
     if (style === 'digital')
       return `<span class="rc-digital" role="img" aria-label="${esc(time + ' · ' + label[0])}">${[...time].map(c => (/\d/.test(c) ? `<span class="rc-digit" aria-hidden="true">${[...'abcdefg'].map(s => `<i class="rc-seg-${s}${CLOCK_SEGMENTS[Number(c)].includes(s) ? ' on' : ''}"></i>`).join('')}</span>` : `<span aria-hidden="true" class="rc-punct ${c === ':' ? 'rc-colon' : 'rc-dot'}"></span>`)).join('')}</span>`;
+    // LED board: the time as glowing dots on a black board; red, or the colour of the flag while the clock follows the flags
+    if (style === 'led') {
+      const flag = w.opt?.flagColour !== false && ['running', 'yellow', 'red'].includes(state) ? ` data-flag="${state}"` : '';
+      return `<span class="rc-led"${flag} role="img" aria-label="${esc(time + ' · ' + label[0])}"><span class="rc-led-time" aria-hidden="true">${esc(time)}</span></span>`;
+    }
     const [whole, tenth] = time.split('.');
     return `<span class="rc-pitwall"><span class="rc-pw-head"><b>${label[0]}</b></span><span class="rc-pw-display"><span class="rc-pw-whole"><strong>${esc(whole)}</strong><small>MINUTES : SECONDS</small></span><span class="rc-pw-fraction"><strong>.${esc(tenth || '0')}</strong><small>TENTHS</small></span></span><span class="rc-pw-foot"><span>${remaining ? 'REMAINING' : 'ELAPSED'}</span><span>${label[1]}</span></span></span>`;
   }
@@ -574,7 +580,17 @@ const WidgetsLib = (function (root: any) {
     const F = frameModule(),
       manual = w.typography?.mode === 'manual' || (!w.typography?.mode && !!w.textSize),
       requested = F?.typography(w).valueSize * (el.clientWidth / (w.w || 1000));
-    if (clockStyleOf(w) === 'digital') {
+    if (clockStyleOf(w) === 'led') {
+      // Roboto Mono: every character is .6 of the size wide
+      // (below the title when it is shown, so the two never overlap)
+      // (measured against the value box: with separate padding it already starts under the title)
+      const t = el.querySelector(':scope > .lw-title') as HTMLElement | null,
+        top = t && t.offsetHeight ? Math.max(0, t.offsetTop + t.offsetHeight - (v as HTMLElement).offsetTop) : 0;
+      el.style.setProperty('--rc-led-top', top + 'px');
+      const chars = v.querySelector('.rc-led-time')?.textContent.length || 7;
+      const available = Math.min((height - top) * 0.7, (width - 24) / (chars * 0.62));
+      el.style.setProperty('--rc-led-size', Math.max(1, Math.min(available, manual ? requested * 1.2 : available)) + 'px');
+    } else if (clockStyleOf(w) === 'digital') {
       const count = v.querySelectorAll('.rc-digit').length,
         punct = v.querySelectorAll('.rc-punct').length;
       const available = Math.min(height * 0.82, (width - 16) / (count * 0.66 + punct * 0.23));
@@ -2055,7 +2071,7 @@ const WidgetsLib = (function (root: any) {
   function layoutOfWidget(w: any) {
     // any: a widget (its opt.style is tested with includes, which wants a string)
     if (w.opt?.composition) return 'composition';
-    if (w.type === 'clock' && ['digital', 'pitwall', 'timing'].includes(w.opt?.style)) return 'clock';
+    if (w.type === 'clock' && clockStyleOf(w) !== 'classic') return 'clock';
     return def(w.type)?.layout || 'text';
   }
 

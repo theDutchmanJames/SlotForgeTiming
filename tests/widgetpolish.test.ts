@@ -39,8 +39,9 @@ test('Gap in laps falls back to time until the leader has a valid lap', () => {
   s.eng.cars[0].bad = [true];
   assert.equal(T.gapText(s, s.eng.cars[1], { display: 'laps' }), '+1.000');
 });
-test('Race Clock offers Original, Digital and Pit Wall with legacy aliases', () => {
-  assert.deepEqual(W.CLOCK_STYLES.map((x: string[]) => x[0]), ['classic', 'digital', 'pitwall']);
+test('Race Clock offers Original, Digital, Pit Wall and LED board with legacy aliases', () => {
+  assert.deepEqual(W.CLOCK_STYLES.map((x: string[]) => x[0]), ['classic', 'digital', 'pitwall', 'led']);
+  assert.equal(W.clockClassOf({ type: 'clock', opt: { style: 'led' } }), ' clock-led');
   assert.equal(W.clockStyleOf({ type: 'clock', opt: {} }), 'classic');
   assert.equal(W.clockClassOf({ type: 'clock', opt: { style: 'timing' } }), ' clock-pitwall');
   assert.equal(W.clockStyleOf({type:'clock',opt:{style:'minimal'}}),'classic');
@@ -64,8 +65,16 @@ test('Digital draws true segments and Pit Wall labels its time direction and sta
   assert(wall.includes('123:59')&&wall.includes('.9')&&wall.includes('REMAINING')&&wall.includes('STOPPED'));
   assert.equal(W.clockHtml({type:'clock'},'01:23.4'),'01:23.4');
 });
+test('LED board shows the time on a board, in the colour of the flag only while it follows the flags', () => {
+  const led = (opt: Record<string, unknown>, state: string) => W.clockHtml({ type: 'clock', opt: { style: 'led', ...opt } }, '01:23.4', state);
+  assert.match(led({}, 'running'), /class="rc-led" data-flag="running" role="img" aria-label="01:23\.4 · RACING"><span class="rc-led-time" aria-hidden="true">01:23\.4<\/span>/);
+  assert(led({}, 'yellow').includes('data-flag="yellow"') && led({}, 'red').includes('data-flag="red"'));
+  assert(!led({}, 'paused').includes('data-flag') && !led({}, 'finished').includes('data-flag'), 'paused and finished: the board is red');
+  assert(!led({ flagColour: false }, 'running').includes('data-flag'), 'not following the flags: always red');
+  assert(W.clockHtml({ type: 'clock', opt: { style: 'led' } }, '<b>', 'running').includes('&lt;b&gt;'));
+});
 test('every clock style preserves countdown, expiry and elapsed-time behavior',()=>{
-  for(const style of ['classic','digital','pitwall']){
+  for(const style of ['classic','digital','pitwall','led']){
     const s=raceState(),w={...W.newWidget('clock'),opt:{style}},before=JSON.stringify(s.eng.cars);
     s.setup={sessionType:'timed',duration:1};s.now=16000;
     const output=T.content(w,s);assert(output.html.includes(style==='pitwall'?'00:44':style==='digital'?'00:44.0 ·':'00:44.0'));assert.equal(output.bg,undefined);

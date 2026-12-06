@@ -87,6 +87,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Commentary Booth](#commentary-booth) | The audio set editor: the voice on air first, the presets as cards, driver names said or recorded, a sample race | Customization › Audio Settings › Edit |
 | [Widget Workshop](#widget-workshop) | The Widget Builder: widgets as cards on a race screen, Used in, Add to a layout, Simple / Canvas, eight lanes, Play a race; the Fuel Strip | Customization › Widget Builder |
 | [Race Control](#race-control) | The race window while a race is on: a bar with the state in words and the colour of its flag, the clock and the controls; a track call as a decision; the order as a timing tower; the race screen as a monitor | Race tab |
+| [LED Board](#led-board) | A clock as glowing dots on a black board, like a scoreboard beside the track; red, green or yellow with the flag | Race Clock widget, Clock style *LED board* |
 | [Chequered Flag](#chequered-flag) | The screens after a race as broadcast graphics: the winner big with the lane's helmet, a timing tower, the race story, the title fight as big as the race, the break between heats | Race tab, after Finalize |
 | [Record Card](#record-card) | The card of a slotcar, a driver or a track: the picture beside the name, the statistics as tiles, the service with a meter, the progress of a driver as track cards | Database (a click on a row or card) |
 | [Token Desk](#token-desk) | The time tokens of a Time Token Session: a card for every lane with the clock large, the buttons as a grid, the state as the edge | Race tab and Live Race › Tokens (Time Token Sessions) |
@@ -2809,6 +2810,30 @@ For a Claude session restyling another SlotForge app:
 
 ---
 
+## LED Board
+
+A Race Clock widget style (*Clock style › LED board*, `opt.style: 'led'`): the time as glowing dot-matrix figures on a black board, like the big
+scoreboard beside a track. The board covers the widget's own surface, transparency and background highlights (it is the style); the title stays on it, above the time, in a light grey (`--muted` on the board).
+
+- **The figures:** Roboto Mono 700, sized to the widget (`--rc-led-size`, by `Widgets.fitClock`, below the title when it is shown: `--rc-led-top`), a glow
+  of their own colour, and a fine grid of dark dots over them so they read as LEDs.
+- **The colour:** red. While the clock follows the flags (*Follow flags*, the standard), green while racing and yellow under a yellow flag; paused,
+  stopped and finished stay red. The LED colours are their own (`--clock-led`, `--clock-led-green`, `--clock-led-yellow`), the same in every theme.
+
+```css
+:is(.lw,.wc-standard).clock-led{--muted:#a3a9b3;background:#0b0c0e!important;background-image:radial-gradient(120% 140% at 50% 50%,transparent 55%,#000 100%)!important}
+.rc-led{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;padding-top:var(--rc-led-top,0px);color:var(--clock-led)}
+.rc-led[data-flag=running]{color:var(--clock-led-green)}.rc-led[data-flag=yellow]{color:var(--clock-led-yellow)}
+.rc-led-time{font:700 var(--rc-led-size,40px)/1 'SF Roboto Mono',Consolas,monospace;letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 calc(var(--rc-led-size,40px)*.12) currentColor,0 0 calc(var(--rc-led-size,40px)*.35) color-mix(in srgb,currentColor 45%,transparent)}
+.rc-led:after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle,transparent 52%,rgba(0,0,0,.62) 58%) 0 0/max(3px,calc(var(--rc-led-size,40px)*.085)) max(3px,calc(var(--rc-led-size,40px)*.085))}
+```
+
+(Timing: `renderer/raceclock.css`, the markup in `Widgets.clockHtml`.)
+
+---
+
 ## Change log
 
 Add a line here for every style change, so the other apps can follow.
@@ -2938,3 +2963,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Driver Page | New: a driver's results and records as a page (it was a window) — hero, tabs, figures, form, highlights, cars as cards, tracks, head to head, every race by car |
 | 2026-11 | Record Book | Changed: Personal bests has the heading of Track records (22 px condensed italic title, the line beside it); side by side, each block has its own heading of one height, so both rows of cards start on one line |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |
+| 2026-12 | LED Board | New: the Race Clock widget's *LED board* style, glowing dot-matrix figures on a black board |

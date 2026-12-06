@@ -1826,7 +1826,7 @@ function sideHtml() {
   const settings = !row && typeof WidgetSettings !== 'undefined' ? WidgetSettings.panel(w0, state.editing!.draft, sel) : null;
   const clockStyleBox =
     sameType && d0.type === 'clock'
-      ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background.</p></div>`
+      ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background (an LED board has its own black board).</p></div>`
       : '';
   const abtn = (k: string, t: string, tip?: string) =>
       (ARR_ICON as Record<string, string>)[k]

@@ -379,7 +379,7 @@ const WidgetDesignLib = (function (root: any) {
           (['clock', 'totaltime', 'pitstop', 'tokenclock'].includes(w.type)
             ? field('Leading minutes (00:00)', `<input type="checkbox" data-wd-format="clock" ${f.clock ? 'checked' : ''}>`)
             : '') +
-          '<p class="muted hint">Presentation only. Stored timing precision stays unchanged. Applies to numeric values, not driver names or chart axes. Digital and Pit Wall clocks keep their own display.</p><button class="btn" data-wd-action="format-reset">Original formatting</button>'
+          '<p class="muted hint">Presentation only. Stored timing precision stays unchanged. Applies to numeric values, not driver names or chart axes. Digital, Pit Wall and LED board clocks keep their own display.</p><button class="btn" data-wd-action="format-reset">Original formatting</button>'
         : '',
       styles:
         field(
