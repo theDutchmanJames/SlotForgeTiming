@@ -121,31 +121,8 @@ async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): 
     box.innerHTML = `<div class="rr-empty"><span class="rr-emptyico" aria-hidden="true">${Icons.svg('flag', { size: 26, stroke: 1.6 })}</span><h3>No races yet</h3><p class="muted">No results yet. Run a race from the Home tab and every lap is saved here.</p></div>`;
     return;
   }
-  // (2.5.4) a driver's page: back to the book, a race opened from it comes back to it, a personal best taken out reads the book again
-  const openDriver = async (id: string) => {
-    if (!rbDriverView.id || rbDriverView.id !== id) Object.assign(rbDriverView, { id, tab: 'overview', car: null });
-    // the cars as the Garage knows them (their colours and numbers for the drawings) and the revision their photos are read with
-    const run = ++subRun; // (a second driver clicked while this one opens wins)
-    box.innerHTML = `<p role="status" aria-live="polite">Opening ${esc(nameOfDriver(id))}…</p>`;
-    box.onclick = box.onchange = box.oninput = box.onkeydown = null;
-    const garage: SF.HomeReferenceGroup = await readReferenceSet('slotcars').catch(() => ({ items: [], revision: null }));
-    if (run !== subRun) return;
-    return rbDriverPage(box, id, {
-      cars: garage.items || [],
-      carRevision: garage.revision || null,
-      sessions,
-      personal,
-      records,
-      tracks,
-      drivers,
-      helmet,
-      nameOfDriver,
-      refs: data.refs,
-      back: () => ((rbDriverView.id = null), renderRecordBook(box)),
-      reload: (id2: string) => renderRecordBook(box, { driver: id2 }),
-      openRace: (sid: string, back?: SF.RecordBookBack) => rbOpenRace(box, sid, back)
-    });
-  };
+  // (2.5.5) a driver's page lives in Database › Statistics now: opened from here, its back button comes back to the book
+  const openDriver = (id: string) => openStatistics('drivers', id, 'results');
   if (o.driver) return openDriver(o.driver);
   // the record of every track: the lap that holds it (records), its history from the races
   const recs = records
@@ -622,7 +599,7 @@ ${c.tracks.map((t: { trackId: string; record?: boolean; best: number; races: num
                   : p.races
                     ? `${tiles()}<div class="dv-two">${formHtml()}${hlHtml()}</div>${carsHtml()}<div class="dv-two">${tracksHtml()}${rivalsHtml()}</div>${racesHtml(8)}`
                     : `<div class="rr-empty"><h3>No races yet</h3><p class="muted">${esc(name)} has not raced yet. Every race they drive shows up here.</p></div>`;
-    box.innerHTML = `<div class="rb-back"><button type="button" class="btn ghost" data-rb-back>${RB_ICON.back}Record book</button></div><div class="dv" style="--dc:${esc(dc)}">
+    box.innerHTML = `<div class="rb-back"><button type="button" class="btn ghost" data-rb-back>${RB_ICON.back}${esc(o.backLabel || 'Record book')}</button></div><div class="dv" style="--dc:${esc(dc)}">
 <div class="dv-hero">${o.helmet(id)}<div class="who"><small class="k">Driver · results and records</small><h2>${esc(name)}</h2><p>${esc(
       p.races
         ? [

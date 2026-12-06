@@ -260,6 +260,7 @@ module.exports = [
   ['racecheck.test.js', 'node-test'],
   ['garage.test.js', 'node-test'],
   ['recordbook.test.js', 'node-test'],
+  ['clubstats.test.js', 'node-test'],
   ['hwdesk.test.js', 'node-test'],
   ['audiobooth.test.js', 'node-test'],
   ['widgetworkshop.test.js', 'node-test'],

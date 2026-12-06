@@ -89,6 +89,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Race Control](#race-control) | The race window while a race is on: a bar with the state in words and the colour of its flag, the clock and the controls; a track call as a decision; the order as a timing tower; the race screen as a monitor | Race tab |
 | [LED Board](#led-board) | A clock as glowing dots on a black board, like a scoreboard beside the track; red, green or yellow with the flag | Race Clock widget, Clock style *LED board* |
 | [Chequered Flag](#chequered-flag) | The screens after a race as broadcast graphics: the winner big with the lane's helmet, a timing tower, the race story, the title fight as big as the race, the break between heats | Race tab, after Finalize |
+| [Statistics](#statistics) | Drivers, Cars and Tracks: the club at a glance, a card for each, a car's page and a track's page (its record as it fell, its lanes compared) | Database › Statistics |
 | [Record Card](#record-card) | The card of a slotcar, a driver or a track: the picture beside the name, the statistics as tiles, the service with a meter, the progress of a driver as track cards | Database (a click on a row or card) |
 | [Token Desk](#token-desk) | The time tokens of a Time Token Session: a card for every lane with the clock large, the buttons as a grid, the state as the edge | Race tab and Live Race › Tokens (Time Token Sessions) |
 | [Live Pages](#live-pages) | The Live Race pages that follow the race: a Page Bar with the phase as a pill, Customize as a button, the classic leaderboard as a Race Sheet in the lane colours, Driver stats as tiles | Live Race (second screen, tablets, phones) |
@@ -2834,6 +2835,38 @@ scoreboard beside a track. The board covers the widget's own surface, transparen
 
 ---
 
+## Statistics
+
+A section of the Database under *Racing* (`renderer/database/statisticsview.ts`, the figures in `renderer/clubstats.ts`, the styles in
+`renderer/statistics.css`): **Drivers, Cars and Tracks**. Everything is counted from the saved races and laps, as the Record Book counts them; Time Token
+Sessions are left out (Token Records keeps them).
+
+- **The picker:** a [Gear Selector](#gear-selector)-like switch *Drivers · Cars · Tracks* with the counts (`.st-gear`), then **the club** in a band with an
+  accent wash (`.st-club`): six tiles (`.st-tile`, a label in 11 px caps, the figure in Roboto Mono 24 px, a name in condensed italic caps), then a search
+  field and the order as a small switch (`.st-bar`), then a grid of cards (`.st-card`, 300 px and up): a 4 px stripe in the colour of the driver or car, the
+  helmet, car or track drawn on a wash of that colour, the name in condensed italic caps, three or four small figures in a row (`.st-mini`) and a foot (the
+  form as place chips `.fp`, or the record holder).
+- **A page** (car, track): a back button, a [Broadcast Hero](#broadcast-hero)-like band in the colour of the car (`.st-hero`, the track's in blue) with
+  *Open in Slotcars / Tracks*, tabs underlined in that colour (`.st-tabs`), seven tiles, then boxes two by two (`.st-two`, one column below 1100 px).
+  A car: its form as a line of places (a win is a gold dot), highlights with gold icons (`.st-hl`), its drivers with a share bar (`.st-share`), its tracks
+  against the record. A track: the record as it fell (every lap a grey dot, the record a gold step line, the record of now purple), the last four records
+  (`.st-steps`), the lanes (`.st-lns`: each lane's average lap against the mean as a bar from the middle, green quicker, red slower, and a verdict in words,
+  `.st-verdict`, amber when the lanes differ by 1.5 % or more), the fastest drivers as a timing tower (`.st-tower`), the cars with their best lap here.
+- **A driver** opens the [Driver Page](#driver-page) here (its back button says *Statistics · Drivers*, or *Record book* when it came from there).
+- **Colours:** record gold `#f2b33d` (light `#a87500`), lap purple `#b57aff` (light `#7c4dff`), quicker green `#3ecf8e` (light `#1e8a4c`), slower red
+  `#ff8a8a` (light `#c23b3b`), all as `--st-*` on `.st`. The hero is dark in the dark themes and a light wash in the light ones.
+- **Links:** a driver in the Record Book, and *Statistics* on the card of a slotcar, driver or track (a [Record Card](#record-card)), open these pages.
+
+```css
+.st-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;position:relative}
+.st-card::before{content:'';position:absolute;inset:0 0 auto;height:4px;background:var(--c,var(--accent))}
+.st-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:22px;align-items:center;padding:22px 26px;border-radius:16px;color:#fff;
+  background:repeating-linear-gradient(115deg,transparent 0 14px,rgba(255,255,255,.025) 14px 15px),linear-gradient(100deg,color-mix(in srgb,var(--dc) 38%,#11151b) 0%,#141922 55%,#171b22 100%)}
+.st-lns .st-lbar{height:10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 8%,transparent);position:relative}
+```
+
+---
+
 ## Change log
 
 Add a line here for every style change, so the other apps can follow.
@@ -2964,3 +2997,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Record Book | Changed: Personal bests has the heading of Track records (22 px condensed italic title, the line beside it); side by side, each block has its own heading of one height, so both rows of cards start on one line |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |
 | 2026-12 | LED Board | New: the Race Clock widget's *LED board* style, glowing dot-matrix figures on a black board |
+| 2026-12 | Statistics | New: Database › Statistics — Drivers, Cars and Tracks pickers with the club at a glance, a car's page, a track's page with the record's history and the lanes compared; the driver page moves here |

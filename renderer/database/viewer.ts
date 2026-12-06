@@ -86,6 +86,8 @@ function openView(e: string, item: any) {
     frame = s.image && item[s.image + 'Frame'];
   const gal = s.gallery && Array.isArray(item[s.gallery]) ? item[s.gallery].filter(Boolean) : [];
   const pics = [main, ...gal].filter(Boolean); // (what a click can show large: the main picture first)
+  // (2.5.5) its statistics: Database › Statistics
+  const statsKind = ({ slotcars: 'cars', drivers: 'drivers', tracks: 'tracks' } as Record<string, SF.StatisticsKind>)[e];
   dlg.oninput = null;
   dlg.onchange = null;
   dlg.innerHTML = `<div class="vcard vc-${esc(e)}"><div class="vchead"><button type="button" class="vcpic gimg${main ? '' : ' nopic'}"${main ? ' data-big="0" aria-label="Show the picture large"' : ' tabindex="-1" aria-hidden="true"'}>${main ? `<img src="${esc(main)}" alt="" style="transform:${Widgets.frameTransform(frame)}">` : noPictureDrawn(e, item, t)}</button>
@@ -93,7 +95,7 @@ function openView(e: string, item: any) {
     ${e === 'slotcars' && typeof PaddockSpecs !== 'undefined' ? PaddockSpecs.html(item) : ''}
     ${rows.length ? sections : '<p class="muted">Nothing more is filled in.</p>'}
     ${gal.length ? `<h4 class="vcgaltitle">${gal.length === 1 ? 'Another picture' : gal.length + ' more pictures'}</h4><div class="vcgal">${gal.map((src: string, i: number) => `<button type="button" class="vcthumb" data-big="${i + (main ? 1 : 0)}" aria-label="Show picture ${i + 1} large"><img class="galthumb" src="${esc(src)}" alt="Picture ${i + 1}"></button>`).join('')}</div>` : ''}
-    <div class="row"><button class="btn" type="button" id="vcclose">Close</button><button class="btn primary" type="button" id="vcedit">${e === 'slotcars' && item.paddock ? 'Edit Timing settings' : 'Edit'}</button></div>
+    <div class="row"><button class="btn" type="button" id="vcclose">Close</button>${statsKind && item.id ? '<button class="btn" type="button" id="vcstats">Statistics</button>' : ''}<button class="btn primary" type="button" id="vcedit">${e === 'slotcars' && item.paddock ? 'Edit Timing settings' : 'Edit'}</button></div>
     <div class="vcbig" id="vcbig" hidden role="dialog" aria-label="Large picture"><img id="vcbigimg" alt=""><p>Click the picture or press Escape to close it</p></div></div>`;
   let large = false; // is a picture shown large at the moment? (it covers the card, so any click while it is shown is a click on it)
   if (e === 'slotcars' && typeof PaddockSpecs !== 'undefined') PaddockSpecs.mount(dlg.querySelector('.paddock-specs'), item);
@@ -113,6 +115,10 @@ function openView(e: string, item: any) {
     if (!b) return;
     if (b.id === 'vcclose') return dlg.close();
     if (b.id === 'vcedit') return openForm(e, item);
+    if (b.id === 'vcstats') {
+      dlg.close();
+      return openStatistics(statsKind, item.id);
+    }
     if (b.dataset && b.dataset.big !== undefined && pics[Number(b.dataset.big)]) {
       byId('vcbigimg').src = pics[Number(b.dataset.big)];
       showLarge(true);

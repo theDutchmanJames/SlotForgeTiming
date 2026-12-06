@@ -25,6 +25,8 @@ declare namespace SF {
     focusSession?: string | null;
     focusCar?: string | null;
     focusDriver?: string | null;
+    /** (2.5.5) Open in Tracks on a track's statistics */
+    focusTrack?: string | null;
     query?: string;
     topic?: string;
     page?: string;

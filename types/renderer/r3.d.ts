@@ -131,9 +131,14 @@ declare namespace SF {
     nameOfDriver: (id: string | undefined) => string;
     refs: RecordBookRefs;
     back: () => void;
+    /** the label of the back button (Record book when left out) */
+    backLabel?: string;
     reload: (id: string) => void;
     openRace: (sid: string, back?: RecordBookBack) => void;
   }
+
+  /** a part of Database › Statistics (database/statisticsview.ts) */
+  type StatisticsKind = 'drivers' | 'cars' | 'tracks';
 
   /** what goes in the PDF of a session (database/results.ts pdfChoice): the pages, colour or mono, the columns of the results table */
   interface PdfChoice {

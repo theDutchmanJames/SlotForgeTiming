@@ -852,4 +852,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     state.focusDriver = null;
     await viewItem(id);
   } // (2.5.4) Open in Drivers on a driver's page of the Record Book
+  if (e === 'tracks' && state.focusTrack) {
+    const id = state.focusTrack;
+    state.focusTrack = null;
+    await viewItem(id);
+  } // (2.5.5) Open in Tracks on a track's statistics
 }

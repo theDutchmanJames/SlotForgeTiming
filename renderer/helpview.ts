@@ -88,6 +88,7 @@ const HelpViewLib = (function (root: any) {
       [
         'results',
         'recordbook',
+        'statistics',
         'paddockhistory',
         'paddockhistorical',
         'paddockhistoryuploads',
@@ -138,6 +139,7 @@ const HelpViewLib = (function (root: any) {
     ['database/tracks', 'trackbuilder', 'Open Tracks'],
     ['database/teams', 'teams', 'Open Teams'],
     ['database/results', 'recordbook', 'Open Results and Records'],
+    ['database/statistics', 'statistics', 'Open Statistics'],
     ['setup/setups', 'setups', 'Open Race Setups'],
     ['setup/fuel', 'fuel', 'Open Fuel Systems'],
     ['setup/penalties', 'penaltytiers', 'Open Penalty Systems'],

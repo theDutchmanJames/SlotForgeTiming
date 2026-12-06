@@ -7,10 +7,11 @@ const SUBS = [
   ['drivers', 'Drivers'],
   ['tracks', 'Tracks'],
   ['teams', 'Teams'],
-  ['results', 'Results and Records']
+  ['results', 'Results and Records'],
+  ['statistics', 'Statistics']
 ];
 // (2.4.0) the side list: an icon for every section, and a small heading before each group
-const SUB_ICONS = { slotcars: 'car', drivers: 'driver', tracks: 'pin', teams: 'users', results: 'star' };
+const SUB_ICONS = { slotcars: 'car', drivers: 'driver', tracks: 'pin', teams: 'users', results: 'star', statistics: 'gauge' };
 const SUB_GROUPS = { slotcars: 'Your club', results: 'Racing' };
 const XTYPES = { text: 'Text', number: 'Number', date: 'Date', list: 'Pick-list' };
 const dlg = document.getElementById('dlg');
@@ -87,7 +88,8 @@ async function drawSub() {
     SUBS,
     state.sub,
     (id: string) => {
-      if (state.sub === id) return;
+      if (state.sub === id && !(id === 'statistics' && stView.id)) return;
+      if (id === 'statistics') Object.assign(stView, { id: null, tab: 'overview', from: null }); // (Statistics in the list opens its picker, also from a page)
       state.sub = id;
       drawSub();
     },
@@ -104,6 +106,7 @@ async function drawSub() {
     await renderResults(box);
     return;
   }
+  if (state.sub === 'statistics') return renderStatistics(box); // (2.5.5) Drivers, Cars and Tracks
   await mountManager(box, state.sub);
 }
 
