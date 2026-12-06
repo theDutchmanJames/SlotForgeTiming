@@ -6,6 +6,10 @@ declare namespace SF {
   interface Widget {
     /** its own widget theme (widgetthemes.ts): '' follows the layout, 'classic' is Classic on a themed layout */
     theme?: string;
+    /** a slanted side (widgetthemes.ts): 'left', 'right', 'both', 'none'; empty takes the theme's */
+    slant?: string;
+    /** the angle of the slant in degrees (3 to 40; empty is 12) */
+    slantAngle?: number | string;
     id: string;
     /** its kind (a WidgetKind's type) */
     type: string;

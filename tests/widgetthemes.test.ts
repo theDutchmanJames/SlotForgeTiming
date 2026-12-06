@@ -133,3 +133,44 @@ test('LEADER is only on the Gap widget of the leader once it has a lap (every ga
     'without a race frame nobody leads'
   );
 });
+
+test('Slant: any widget can have a slanted side at an angle; without its own, a theme can slant some kinds', () => {
+  const plain = { type: 'name', w: 200, h: 50 },
+    endurance = { widgetTheme: 'endurance' };
+  assert.equal(WT.slantOf(plain, {}), '', 'no slant by default');
+  assert.equal(WT.slantOf({ ...plain, slant: 'right' }, {}), 'right', 'also on a Classic widget');
+  assert.equal(WT.classOf({ ...plain, slant: 'right' }, {}), ' wt-slant-right');
+  assert.equal(WT.slantOf({ type: 'position', w: 60, h: 43 }, endurance), 'left', "Endurance's position");
+  assert.equal(WT.slantOf({ type: 'gap', w: 115, h: 43 }, endurance), 'right');
+  assert.equal(WT.slantOf({ type: 'info', w: 330, h: 60 }, endurance), 'both');
+  assert.equal(WT.slantOf({ type: 'position', w: 60, h: 43, slant: 'none' }, endurance), '', 'None wins over the theme');
+  assert.equal(WT.slantOf({ type: 'position', w: 60, h: 43, slant: 'oblique' }, endurance), 'left', 'an unknown slant takes the theme');
+  assert.equal(WT.angleOf({}), 12);
+  assert.equal(WT.angleOf({ slantAngle: '90' }), 40);
+  assert.equal(WT.angleOf({ slantAngle: 1 }), 3);
+  // tan(12°) x 50/200 = 5.31% of the width; a steeper angle or a taller widget comes in further
+  assert.equal(WT.slantShare(plain), 5.31);
+  assert(WT.slantShare({ ...plain, slantAngle: 30 }) > WT.slantShare(plain));
+  assert.match(WT.styleText({ ...plain, slant: 'left' }, {}), /;--wt-slant:5\.31%;/);
+  assert.equal(WT.styleText(plain, {}), '');
+});
+
+test('apply() keeps a mounted widget up to date: a resize changes the slant, no theme and no slant clear it', () => {
+  const props = new Map<string, string>();
+  const el = {
+    dataset: {} as Record<string, string | undefined>,
+    style: { setProperty: (k: string, v: string) => props.set(k, v), removeProperty: (k: string) => props.delete(k) }
+  };
+  const w = { type: 'name', lane: 0, w: 200, h: 50, slant: 'left' },
+    l = { widgetTheme: 'endurance' };
+  WT.apply(el, w, l);
+  assert.equal(props.get('--wt-slant'), '5.31%');
+  assert.equal(el.dataset.wtK, 'name');
+  assert(props.has('--lanec'));
+  w.h = 100; // (taller: the same angle comes in twice as far)
+  WT.apply(el, w, l);
+  assert.equal(props.get('--wt-slant'), '10.63%');
+  WT.apply(el, { ...w, slant: 'none' }, {});
+  assert(!props.has('--wt-slant') && !props.has('--lanec') && el.dataset.wtK === undefined);
+  assert.equal(WT.angleOf({ slantAngle: null }), 12, 'no angle is the standard one');
+});

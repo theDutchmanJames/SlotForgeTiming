@@ -1824,11 +1824,21 @@ function sideHtml() {
         `<div class="field"><label for="s-radius">Rounded corners</label><input id="s-radius" type="number" min="0" max="50" step="0.5" value="${esc(rad === undefined ? '' : rad)}" placeholder="${rad === undefined ? 'different' : 'as the layout'}"><span class="muted hint">Empty follows the layout. 0 is square, 50 is fully round (on a square widget, a circle).</span></div>`);
   // Arrange (1.47.0): line up, spread out, one size, mirror. Several widgets line up with the box that holds them; one widget with the page.
   const settings = !row && typeof WidgetSettings !== 'undefined' ? WidgetSettings.panel(w0, state.editing!.draft, sel) : null;
+  // (a slanted side and its angle, for any widget: the widget's own choice, or empty for the theme's)
+  const slantBox = (() => {
+    if (row || typeof WidgetThemes === 'undefined') return '';
+    const same = (k: 'slant' | 'slantAngle') => sel.every((w: SF.Widget) => (w[k] ?? '') === (w0[k] ?? ''));
+    const own = same('slant') ? WidgetThemes.ownSlant(w0) : null,
+      kinds = new Set(sel.map((w: SF.Widget) => WidgetThemes.themeSlant(w, state.editing!.draft) || 'none')),
+      theirs = kinds.size > 1 ? 'different' : WidgetThemes.SLANTS.find(x => x[0] === [...kinds][0])![1];
+    return `<div class="field"><label for="s-slant">Slant</label><select id="s-slant">${own === null ? '<option value="" selected>(different)</option>' : ''}<option value=""${own === '' ? ' selected' : ''}>As the theme (${esc(theirs)})</option>${WidgetThemes.SLANTS.map(([k, t]) => `<option value="${k}"${own === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label for="s-slantangle">Slant angle (degrees)</label><input id="s-slantangle" type="number" min="${WidgetThemes.ANGLE.min}" max="${WidgetThemes.ANGLE.max}" step="1" value="${same('slantAngle') ? esc(w0.slantAngle ?? '') : ''}" placeholder="${same('slantAngle') ? WidgetThemes.ANGLE.standard : 'different'}"><span class="muted hint">A slanted side, like a broadcast name plate (it cuts off a side stripe and an outer shadow on that side). Empty is ${WidgetThemes.ANGLE.standard}°.</span></div>`;
+  })();
   // (the widget's own theme: '' follows the layout's, 'classic' is Classic on a themed layout)
   const ownTheme = sel.every((w: SF.Widget) => (w.theme || '') === (w0.theme || '')) ? w0.theme || '' : null;
   const themeBox =
     !row && typeof WidgetThemes !== 'undefined'
-      ? `<div class="field"><label for="s-wtheme">Theme</label><select id="s-wtheme">${ownTheme === null ? '<option value="" selected>(different)</option>' : ''}<option value=""${ownTheme === '' ? ' selected' : ''}>Same as the layout (${esc(WidgetThemes.THEMES.find(t => t[0] === WidgetThemes.layoutTheme(state.editing!.draft))![1])})</option>${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k || 'classic'}"${ownTheme === (k || 'classic') ? ' selected' : ''}>${t}</option>`).join('')}</select><p class="muted hint">The layout's theme is under Background in the top bar.</p></div>`
+      ? `<div class="field"><label for="s-wtheme">Theme</label><select id="s-wtheme">${ownTheme === null ? '<option value="" selected>(different)</option>' : ''}<option value=""${ownTheme === '' ? ' selected' : ''}>Same as the layout (${esc(WidgetThemes.THEMES.find(t => t[0] === WidgetThemes.layoutTheme(state.editing!.draft))![1])})</option>${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k || 'classic'}"${ownTheme === (k || 'classic') ? ' selected' : ''}>${t}</option>`).join('')}</select><p class="muted hint">The layout's theme is under Widget appearance in the top bar.</p></div>` +
+        slantBox
       : '';
   const clockStyleBox =
     sameType && d0.type === 'clock'
@@ -2583,13 +2593,24 @@ function edAppearance({ $, d, redraw, row, step }: Pick<SF.LayoutEditorParts, '$
   // the page background: a picture behind all the widgets, and filters that only change the picture
   if (!row && $('e-appearance'))
     $('e-appearance').onclick = () => {
-      const draft = { appearance: clone(d.widgetAppearance || {}), fonts: clone(d.widgetFonts || {}), lane: 0, w: 250, h: 170 };
+      const draft = {
+        appearance: clone(d.widgetAppearance || {}),
+        fonts: clone(d.widgetFonts || {}),
+        lane: 0,
+        w: 250,
+        h: 170,
+        theme: typeof WidgetThemes !== 'undefined' ? WidgetThemes.layoutTheme(d) : ''
+      };
       const openDefaults = new Set(['frame']);
       const show = () => {
         const panels = WidgetSettings.panel(draft, { ...d, widgetAppearance: {}, widgetFonts: {} }, [draft], { defaults: true });
         const folder = (key: string, label: string, body: string) =>
           `<details class="sidegroup" data-side="${key}"${openDefaults.has(key) ? ' open' : ''}><summary>${WidgetSettings.folderHeading(key, label)}</summary>${body}</details>`;
-        dlg.innerHTML = `<div class="ws-defaults"><h3>Widget appearance — layout defaults</h3><p class="muted">Applies to widgets without their own override, including widgets added later. Individual settings win. Changes apply when you choose Save defaults.</p>${folder('title', 'Fonts', panels.fonts)}${folder('frame', 'Appearance', panels.appearance)}${folder('advanced', 'Advanced', panels.advanced)}${folder('status', 'Race states & Lap Highlights', panels.status)}<div class="row"><button class="btn" id="wa-cancel">Cancel</button><button class="btn" id="wa-clear">Clear defaults</button><button class="btn primary" id="wa-save">Save defaults</button></div></div>`;
+        const themeField =
+          typeof WidgetThemes === 'undefined'
+            ? ''
+            : `<div class="field"><label for="wa-theme">Widget theme</label><select id="wa-theme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k}"${k === draft.theme ? ' selected' : ''}>${t}</option>`).join('')}</select><span class="muted hint">A whole look for every widget of this layout: Endurance (daylight rows on navy), Night Race (glass and light trails) or Heritage (a sixties race programme). A widget can have its own theme (its Appearance).</span></div>`;
+        dlg.innerHTML = `<div class="ws-defaults"><h3>Widget appearance — layout defaults</h3><p class="muted">Applies to widgets without their own override, including widgets added later. Individual settings win. Changes apply when you choose Save defaults.</p>${themeField}${folder('title', 'Fonts', panels.fonts)}${folder('frame', 'Appearance', panels.appearance)}${folder('advanced', 'Advanced', panels.advanced)}${folder('status', 'Race states & Lap Highlights', panels.status)}<div class="row"><button class="btn" id="wa-cancel">Cancel</button><button class="btn" id="wa-clear">Clear defaults</button><button class="btn primary" id="wa-save">Save defaults</button></div></div>`;
         dlg.querySelectorAll('details[data-side]').forEach(
           (el: HTMLDetailsElement) =>
             (el.ontoggle = () => {
@@ -2602,11 +2623,17 @@ function edAppearance({ $, d, redraw, row, step }: Pick<SF.LayoutEditorParts, '$
         $('wa-clear').onclick = () => {
           draft.appearance = {};
           draft.fonts = {};
+          draft.theme = '';
           show();
         };
         $('wa-save').onclick = () => {
           d.widgetAppearance = Frame.cleanAppearance(draft.appearance);
           d.widgetFonts = WidgetFonts.clean(draft.fonts);
+          if (typeof WidgetThemes !== 'undefined') {
+            const t = WidgetThemes.clean(draft.theme);
+            if (t) d.widgetTheme = t;
+            else delete d.widgetTheme;
+          }
           step();
           dlg.close();
           redraw();
@@ -2614,6 +2641,7 @@ function edAppearance({ $, d, redraw, row, step }: Pick<SF.LayoutEditorParts, '$
       };
       dlg.oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
         const t = e.target;
+        if (t.id === 'wa-theme') draft.theme = t.value;
         if (t.type === 'range' && t.previousElementSibling?.tagName === 'OUTPUT')
           t.previousElementSibling.textContent = t.value + (t.dataset.key === 'lapDuration' ? ' ms' : '%');
         if (t.dataset.ws)
@@ -2697,7 +2725,6 @@ function edGrid({
         ${slider('bg-bright', 'Brightness', Backdrop.brightness(d), 20, 150, '100% is as it is; lower makes it darker.')}
         ${slider('bg-sat', 'Colour', Backdrop.saturation(d), 0, 200, '0% is black and white, 100% is as it is.')}
         <h4>Widgets</h4>
-        ${typeof WidgetThemes === 'undefined' ? '' : `<div class="field"><label for="bg-wtheme">Widget theme</label><select id="bg-wtheme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k}"${k === WidgetThemes.layoutTheme(d) ? ' selected' : ''}>${t}</option>`).join('')}</select><span class="muted hint">A whole look for every widget of this layout: Endurance (daylight rows on navy), Night Race (glass and light trails) or Heritage (a sixties race programme). A widget can have its own theme (Appearance).</span></div>`}
         ${slider('bg-wtrans', 'Widget transparency', Frame.layoutTransparency(d), 0, 100, 'The look of all widgets of this layout, also the ones you add later. Fades the widget background and border, not the text. A widget can have its own setting (Background and border) that wins.', true)}
         <p class="error" id="bg-err" role="alert"></p>
         <div class="row"><button class="btn" type="button" id="bg-reset">Reset filters</button><button class="btn primary" type="submit">Done</button></div></form>`;
@@ -2731,13 +2758,6 @@ function edGrid({
           d.bgFit = e.target.value;
           refresh(true);
         };
-        if ($('bg-wtheme'))
-          $('bg-wtheme').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
-            const t = WidgetThemes.clean(e.target.value);
-            if (t) d.widgetTheme = t;
-            else delete d.widgetTheme;
-            again(true);
-          };
         $('bg-wtrans').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
           d.widgetTransparency = Frame.layoutTransparency({ widgetTransparency: e.target.value });
           $('bg-wtrans-v').textContent = `${d.widgetTransparency}%`;
@@ -3125,6 +3145,17 @@ function edSideInput({
       sel.forEach((w: SF.Widget) => {
         w.radius = v === null ? '' : v;
       });
+    } else if (t.id === 's-slant' && typeof WidgetThemes !== 'undefined') {
+      const v = WidgetThemes.SLANTS.some(x => x[0] === t.value) ? t.value : '';
+      sel.forEach((w: SF.Widget) => {
+        if (v) w.slant = v;
+        else delete w.slant;
+      });
+    } else if (t.id === 's-slantangle' && typeof WidgetThemes !== 'undefined') {
+      sel.forEach((w: SF.Widget) => {
+        if (t.value === '') delete w.slantAngle;
+        else w.slantAngle = WidgetThemes.angleOf({ slantAngle: t.value });
+      });
     } else if (t.id === 's-wtheme' && typeof WidgetThemes !== 'undefined') {
       const v = t.value === 'classic' ? 'classic' : WidgetThemes.clean(t.value);
       sel.forEach((w: SF.Widget) => {
@@ -3179,6 +3210,11 @@ function edSideChange({
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;
+    // (the theme or the slant changed: the Slant field names the theme's own slant, so the panel is drawn again)
+    if (t.id === 's-wtheme' || t.id === 's-slant') {
+      redraw();
+      return;
+    }
     if (t.dataset.chartPreview !== undefined) {
       ed.previewTrackId = t.value;
       refreshAssets();

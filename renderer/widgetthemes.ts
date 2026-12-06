@@ -20,10 +20,40 @@ const WidgetThemesLib = (function (root: any) {
     w && w.theme === 'classic' ? '' : clean(w && w.theme) || layoutTheme(l);
   const esc = (v: unknown) =>
     String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
-  // the class of a themed widget (' wt wt-endurance'), nothing for Classic
+  // Slant: a slanted left side, right side or both, at an angle, for any widget (also Classic). A widget's own choice wins ('none' is no slant);
+  // without one, a theme can slant some kinds (Endurance: the position on the left, the gap on the right, the race info on both sides).
+  const SLANTS: [string, string][] = [
+    ['none', 'None'],
+    ['left', 'Left side'],
+    ['right', 'Right side'],
+    ['both', 'Both sides']
+  ];
+  const THEME_SLANTS: Record<string, Record<string, string>> = { endurance: { position: 'left', gap: 'right', info: 'both' } };
+  const ANGLE = { min: 3, max: 40, standard: 12 };
+  const ownSlant = (w: { slant?: unknown } | null | undefined) => (SLANTS.some(x => x[0] === (w && w.slant)) ? (w!.slant as string) : '');
+  // the theme's slant for a kind of widget, '' when it has none
+  const themeSlant = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => THEME_SLANTS[of(w, l)]?.[w.type] || '';
+  const slantOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
+    const own = ownSlant(w),
+      s = own || themeSlant(w, l);
+    return s === 'none' ? '' : s;
+  };
+  const angleOf = (w: { slantAngle?: unknown } | null | undefined) => {
+    const n = Number(w && w.slantAngle);
+    return w && w.slantAngle != null && w.slantAngle !== '' && Number.isFinite(n)
+      ? Math.min(ANGLE.max, Math.max(ANGLE.min, Math.round(n)))
+      : ANGLE.standard;
+  };
+  // how far the slant comes in, as a share of the widget's width (layout units are square: a widget w wide and h high)
+  const slantShare = (w: SF.Widget) => {
+    const ratio = Number(w.h) > 0 && Number(w.w) > 0 ? Number(w.h) / Number(w.w) : 0.3;
+    return Math.round(Math.min(45, Math.tan((angleOf(w) * Math.PI) / 180) * ratio * 100) * 100) / 100;
+  };
+  // the class of a themed widget (' wt wt-endurance') and of a slant (' wt-slant-left'); nothing for a plain Classic widget
   const classOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    const t = of(w, l);
-    return t ? ` wt wt-${t}` : '';
+    const t = of(w, l),
+      s = slantOf(w, l);
+    return (t ? ` wt wt-${t}` : '') + (s ? ` wt-slant-${s}` : '');
   };
   // what the style sheet needs to know: the kind of widget, its lane (1 to 8) and the lane colour
   function attrs(w: SF.Widget, l: SF.WidgetLayout | null | undefined): { data: { wtK?: string; wtLane?: string }; lane: string } {
@@ -37,9 +67,10 @@ const WidgetThemesLib = (function (root: any) {
     const a = attrs(w, l);
     return `${a.data.wtK ? ` data-wt-k="${esc(a.data.wtK)}"` : ''}${a.data.wtLane ? ` data-wt-lane="${esc(a.data.wtLane)}"` : ''}`;
   }
+  // (the leading ; ends a declaration before it that has none)
   const styleText = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
     const c = attrs(w, l).lane;
-    return c && /^#[0-9a-f]{3,8}$/i.test(c) ? `;--lanec:${c};` : ''; // (the leading ; ends a declaration before it that has none)
+    return (c && /^#[0-9a-f]{3,8}$/i.test(c) ? `;--lanec:${c};` : '') + (slantOf(w, l) ? `;--wt-slant:${slantShare(w)}%;` : '');
   };
   // on a mounted widget element
   function apply(el: HTMLElement, w: SF.Widget, l: SF.WidgetLayout | null | undefined) {
@@ -51,6 +82,8 @@ const WidgetThemesLib = (function (root: any) {
     // (?.: a stand-in page in the tests may lack them)
     if (a.lane && /^#[0-9a-f]{3,8}$/i.test(a.lane)) el.style?.setProperty?.('--lanec', a.lane);
     else el.style?.removeProperty?.('--lanec');
+    if (slantOf(w, l)) el.style?.setProperty?.('--wt-slant', slantShare(w) + '%');
+    else el.style?.removeProperty?.('--wt-slant');
   }
   // the page behind the widgets takes the layout's theme (its colour, glow or paper)
   function canvas(el: HTMLElement | null | undefined, l: SF.WidgetLayout | null | undefined) {
@@ -97,7 +130,27 @@ const WidgetThemesLib = (function (root: any) {
     const min = Math.min(...best.map(b => (Number.isFinite(b.s) && b.s > 0 ? b.s : Infinity)));
     best.forEach(b => b.themed && mark(b.el, 'wtFast', Number.isFinite(min) && b.s === min ? '1' : null));
   }
-  const api = { THEMES, clean, of, layoutTheme, classOf, attrs, attrText, styleText, apply, canvas, decorate, seconds };
+  const api = {
+    THEMES,
+    SLANTS,
+    ANGLE,
+    clean,
+    of,
+    layoutTheme,
+    ownSlant,
+    themeSlant,
+    slantOf,
+    angleOf,
+    slantShare,
+    classOf,
+    attrs,
+    attrText,
+    styleText,
+    apply,
+    canvas,
+    decorate,
+    seconds
+  };
   root.WidgetThemes = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

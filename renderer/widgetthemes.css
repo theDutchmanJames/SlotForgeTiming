@@ -9,7 +9,20 @@
 .canvas:not(.live).wt-canvas-nightrace{background-color:#0b0c18!important}
 .canvas:not(.live).wt-canvas-heritage{background-color:#efe5cf!important}
 /* in the Layout Editor a selected widget is not cut by a slanted shape, so its outline and handles show */
-.canvas:not(.live) .lw.wt.sel{clip-path:none!important}
+.canvas:not(.live) .lw.sel:is(.wt-slant-left,.wt-slant-right,.wt-slant-both){clip-path:none!important}
+/* ...and the part the slant will cut away is shaded, so the slant shows while it is set */
+.canvas:not(.live) .lw.sel:is(.wt-slant-left,.wt-slant-right,.wt-slant-both)::before{content:''!important;position:absolute;inset:0!important;width:auto!important;display:block!important;pointer-events:none;z-index:2;text-shadow:none;background-color:transparent!important;background-repeat:no-repeat!important;background-size:var(--wt-slant,10%) 100%!important}
+.canvas:not(.live) .lw.sel.wt-slant-left::before{background-image:linear-gradient(to bottom right,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:left!important}
+.canvas:not(.live) .lw.sel.wt-slant-right::before{background-image:linear-gradient(to top left,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:right!important}
+.canvas:not(.live) .lw.sel.wt-slant-both::before{background-image:linear-gradient(to bottom right,rgba(76,154,255,.45) 50%,transparent 50%),linear-gradient(to top left,rgba(76,154,255,.45) 50%,transparent 50%)!important;background-position:left,right!important}
+
+/* any widget, any theme: a slanted side (widgetthemes.ts sets --wt-slant from the angle); the value keeps clear of it */
+.lw.wt-slant-left{clip-path:polygon(var(--wt-slant,10%) 0,100% 0,100% 100%,0 100%)}
+.lw.wt-slant-right{clip-path:polygon(0 0,100% 0,calc(100% - var(--wt-slant,10%)) 100%,0 100%)}
+.lw.wt-slant-both{clip-path:polygon(var(--wt-slant,10%) 0,100% 0,calc(100% - var(--wt-slant,10%)) 100%,0 100%)}
+.lw.wt-slant-left>.lw-val,.lw.wt-slant-both>.lw-val{padding-left:calc(var(--wt-slant,10%) * .6)!important}
+.lw.wt-slant-right>.lw-val,.lw.wt-slant-both>.lw-val{padding-right:calc(var(--wt-slant,10%) * .6)!important}
+.lw:is(.wt-slant-left,.wt-slant-both)>.lw-title{padding-left:calc(var(--wt-slant,10%) * .95)}
 
 /* every theme: the title a little in from the edge, the value under it */
 .lw.wt>.lw-title{top:.8cqw!important;left:1.2cqw!important}
@@ -17,12 +30,12 @@
 
 /* ---------------------------------------------------------------- Endurance: daylight rows on a deep navy board (GT3 / IMSA) */
 .canvas.live.wt-canvas-endurance{background:#0c1a2e linear-gradient(180deg,#132743 0%,#0c1a2e 55%,#0a1626 100%)!important}
-.lw.wt-endurance{--wt-navy:#0c1a2e;border:0!important;border-radius:0!important;box-shadow:none!important;background:#16304f!important;border-bottom:.3cqw solid #2b5c94!important;color:#fff!important;font-family:'SF Inter','Segoe UI',system-ui,sans-serif!important}
+.lw.wt-endurance{--wt-navy:#0c1a2e;border:0!important;box-shadow:none!important;background:#16304f!important;border-bottom:.3cqw solid #2b5c94!important;color:#fff!important;font-family:'SF Inter','Segoe UI',system-ui,sans-serif!important}
 .lw.wt-endurance>.lw-title{font-family:'SF Inter','Segoe UI',sans-serif!important;font-weight:700!important;letter-spacing:.1em!important;text-transform:uppercase;color:#7f93b0!important}
 .lw.wt-endurance>.lw-val{font-weight:800!important}
 .lw.wt-endurance[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{font-style:italic!important;font-variant-numeric:tabular-nums}
-.lw.wt-endurance[data-wt-k=info]{background:#f3f5f8!important;border-bottom:0!important;clip-path:polygon(2.5% 0,100% 0,97.5% 100%,0 100%)}
-.lw.wt-endurance[data-wt-k=info]>.lw-title{color:#5b6b82!important;padding-left:1.5%}
+.lw.wt-endurance[data-wt-k=info]{background:#f3f5f8!important;border-bottom:0!important}
+.lw.wt-endurance[data-wt-k=info]>.lw-title{color:#5b6b82!important}
 .lw.wt-endurance[data-wt-k=info]>.lw-val{font-weight:900!important;font-style:italic!important;text-transform:uppercase;color:var(--wt-navy)!important}
 .lw.wt-endurance[data-wt-k=lights] circle{fill:#0e2240;stroke:#2b5c94}
 .lw.wt-endurance[data-wt-k=textrace]:not([data-wt-lane]){background:transparent!important;border-bottom:0!important}
@@ -33,10 +46,10 @@
 .lw.wt-endurance:is([data-wt-k=lap],[data-wt-k=lastlap]){background:#e4e8ee!important;box-shadow:.6cqw 0 0 0 #e4e8ee!important}
 .lw.wt-endurance[data-wt-k=lap]>.lw-val{color:#5b6b82!important}
 .lw.wt-endurance[data-wt-k=lanecolor]{background:transparent!important;box-shadow:none!important}
-.lw.wt-endurance[data-wt-k=gap]{box-shadow:none!important;clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}
+.lw.wt-endurance[data-wt-k=gap]{box-shadow:none!important}
 .lw.wt-endurance[data-wt-k=gap]>.lw-val{font-weight:700!important;color:#c0262d!important}
 .lw.wt-endurance[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{content:'LEADER';font:italic 900 1.9cqw/1 'SF Inter','Segoe UI',sans-serif;color:#d8a21a}
-.lw.wt-endurance[data-wt-k=position]{background:#1f3d66!important;box-shadow:none!important;clip-path:polygon(14% 0,100% 0,100% 100%,0 100%);color:#fff!important}
+.lw.wt-endurance[data-wt-k=position]{background:#1f3d66!important;box-shadow:none!important;color:#fff!important}
 .lw.wt-endurance[data-wt-k=position]>.lw-val{font-family:'SF Inter','Segoe UI',sans-serif!important;font-weight:900!important;font-style:italic!important}
 .lw.wt-endurance[data-wt-k=position][data-wt-p="1"]{background:#d8a21a!important;color:#0c1a2e!important}
 /* the car-number plate: the lane number on its lane colour, in front of the name */
@@ -51,7 +64,7 @@
 .canvas.live.wt-canvas-nightrace{background:#05060d!important;background-image:
   radial-gradient(38% 55% at 12% 18%,rgba(124,77,255,.55),transparent 70%),radial-gradient(34% 50% at 88% 22%,rgba(0,209,255,.42),transparent 70%),
   radial-gradient(45% 60% at 62% 108%,rgba(255,61,139,.45),transparent 70%),radial-gradient(30% 40% at 30% 90%,rgba(0,255,170,.18),transparent 70%)!important}
-.lw.wt-nightrace:not(.clock-led){border:1px solid rgba(255,255,255,.13)!important;border-radius:1.1cqw!important;background:rgba(255,255,255,.055)!important;
+.lw.wt-nightrace:not(.clock-led){border:1px solid rgba(255,255,255,.13)!important;background:rgba(255,255,255,.055)!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 .6cqw 2cqw rgba(0,0,0,.35)!important;color:rgba(255,255,255,.88)!important;font-family:'SF Inter','Segoe UI',system-ui,sans-serif!important}
 .lw.wt-nightrace>.lw-title{font-family:'SF Inter','Segoe UI',sans-serif!important;font-weight:600!important;letter-spacing:.18em!important;text-transform:uppercase;color:rgba(255,255,255,.55)!important}
 .lw.wt-nightrace>.lw-val{font-weight:600!important;font-variant-numeric:tabular-nums}
@@ -61,11 +74,11 @@
 .lw.wt-nightrace[data-wt-k=lights] circle{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.18)}
 .lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane]){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 .lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.45)!important}
-/* a lane row: one glass bar, rounded at the ends */
-.lw.wt-nightrace[data-wt-lane]{border-radius:0!important;border-left:0!important;border-right:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)!important}
+/* a lane row: one glass bar (its corners: the layout's Rounded corners) */
+.lw.wt-nightrace[data-wt-lane]{border-left:0!important;border-right:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)!important}
+.lw.wt-nightrace[data-wt-k=position]{border-left:1px solid rgba(255,255,255,.13)!important}
+.lw.wt-nightrace[data-wt-k=gap]{border-right:1px solid rgba(255,255,255,.13)!important}
 .lw.wt-nightrace[data-wt-k=lanecolor]{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.lw.wt-nightrace[data-wt-k=position]{border-radius:1.4cqw 0 0 1.4cqw!important;border-left:1px solid rgba(255,255,255,.13)!important}
-.lw.wt-nightrace[data-wt-k=gap]{border-radius:0 1.4cqw 1.4cqw 0!important;border-right:1px solid rgba(255,255,255,.13)!important}
 .lw.wt-nightrace[data-wt-k=position]>.lw-val{font-weight:900!important;color:transparent!important;-webkit-text-stroke:.14cqw var(--lanec,#fff);filter:drop-shadow(0 0 .6cqw var(--lanec,#fff))}
 .lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname]){background:linear-gradient(90deg,color-mix(in srgb,var(--lanec,#8f98a3) 55%,transparent) 0%,color-mix(in srgb,var(--lanec,#8f98a3) 18%,transparent) 38%,rgba(255,255,255,.04) 75%)!important}
 .lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{content:'';position:absolute;left:0;right:22%;bottom:7%;height:.22cqw;border-radius:9px;background:linear-gradient(90deg,var(--lanec,#8f98a3),transparent);box-shadow:0 0 .9cqw var(--lanec,#8f98a3)}
@@ -81,7 +94,7 @@
 .canvas.live.wt-canvas-heritage{background:#efe5cf!important;background-image:radial-gradient(rgba(60,40,10,.07) 1px,transparent 1.2px),
   linear-gradient(180deg,transparent 0 97.2%,#c8322b 97.2% 98.2%,transparent 98.2% 98.6%,#1d2a44 98.6% 99.6%,transparent 99.6%),
   linear-gradient(180deg,rgba(255,255,255,.35),rgba(120,90,40,.12))!important;background-size:.5cqw .5cqw,100% 100%,100% 100%!important;box-shadow:inset 0 0 4cqw rgba(110,80,30,.25)!important}
-.lw.wt-heritage:not(.clock-led){--wt-ink:#1d2a44;--wt-red:#c8322b;border:0!important;border-radius:.5cqw!important;background:#1d2a44!important;color:#f3e9d2!important;
+.lw.wt-heritage:not(.clock-led){--wt-ink:#1d2a44;--wt-red:#c8322b;border:0!important;background:#1d2a44!important;color:#f3e9d2!important;
   box-shadow:inset 0 0 0 .25cqw #1d2a44,inset 0 0 0 .38cqw #f3e9d2,inset 0 0 0 .5cqw #1d2a44!important;font-family:'SF Barlow Condensed','Bahnschrift',sans-serif!important}
 .lw.wt-heritage>.lw-title{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif!important;font-weight:700!important;letter-spacing:.22em!important;text-transform:uppercase;color:#f3e9d2!important}
 .lw.wt-heritage>.lw-val{font-weight:700!important}
@@ -89,10 +102,10 @@
 .lw.wt-heritage[data-wt-k=info]{background:#c8322b!important;box-shadow:inset 0 0 0 .25cqw #c8322b,inset 0 0 0 .38cqw #f3e9d2,inset 0 0 0 .5cqw #c8322b!important}
 .lw.wt-heritage[data-wt-k=info]>.lw-val{font-weight:900!important;font-style:italic!important;text-transform:uppercase;letter-spacing:.03em;color:#f7eedb!important;text-shadow:.15cqw .15cqw 0 rgba(0,0,0,.25)}
 .lw.wt-heritage[data-wt-k=lights] circle{fill:#2c3c5c;stroke:#f3e9d2;stroke-width:3px}
-.lw.wt-heritage[data-wt-k=textrace]:not([data-wt-lane]){background:transparent!important;box-shadow:none!important;border-radius:0!important;border-bottom:.32cqw double #1d2a44!important}
+.lw.wt-heritage[data-wt-k=textrace]:not([data-wt-lane]){background:#f7f0de!important;box-shadow:none!important;border-bottom:.32cqw double #1d2a44!important}
 .lw.wt-heritage[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.24em;text-transform:uppercase;color:#1d2a44!important}
 /* a lane row: a printed line of the results sheet */
-.lw.wt-heritage[data-wt-lane]{background:transparent!important;box-shadow:none!important;border-radius:0!important;border-bottom:1px solid rgba(29,42,68,.35)!important;color:#1d2a44!important}
+.lw.wt-heritage[data-wt-lane]{background:#f7f0de!important;box-shadow:inset 0 0 0 1px rgba(29,42,68,.12)!important;border-bottom:1px solid rgba(29,42,68,.35)!important;color:#1d2a44!important}
 .lw.wt-heritage[data-wt-lane]>.lw-val{font-family:'SF Roboto Mono',Consolas,monospace!important;font-weight:600!important}
 .lw.wt-heritage[data-wt-k=lanecolor]{border-bottom:0!important}
 .lw.wt-heritage[data-wt-k=lap]>.lw-val{color:#6d6250!important}
