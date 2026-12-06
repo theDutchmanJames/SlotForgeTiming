@@ -88,6 +88,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Widget Workshop](#widget-workshop) | The Widget Builder: widgets as cards on a race screen, Used in, Add to a layout, Simple / Canvas, eight lanes, Play a race; the Fuel Strip | Customization › Widget Builder |
 | [Race Control](#race-control) | The race window while a race is on: a bar with the state in words and the colour of its flag, the clock and the controls; a track call as a decision; the order as a timing tower; the race screen as a monitor | Race tab |
 | [LED Board](#led-board) | A clock as glowing dots on a black board, like a scoreboard beside the track; red, green or yellow with the flag | Race Clock widget, Clock style *LED board* |
+| [Widget Themes](#widget-themes) | A whole look for the widgets of a layout (or one widget): Endurance, Night Race, Heritage | Layout Editor › Widget appearance › Widget theme; a widget's Appearance › Widget theme and Slant (branch `widget-themes`, being fine-tuned) |
 | [Chequered Flag](#chequered-flag) | The screens after a race as broadcast graphics: the winner big with the lane's helmet, a timing tower, the race story, the title fight as big as the race, the break between heats | Race tab, after Finalize |
 | [Statistics](#statistics) | Drivers, Cars and Tracks: the club at a glance, a card for each, a car's page and a track's page (its record as it fell, its lanes compared) | Database › Statistics |
 | [Record Card](#record-card) | The card of a slotcar, a driver or a track: the picture beside the name, the statistics as tiles, the service with a meter, the progress of a driver as track cards | Database (a click on a row or card) |
@@ -2867,6 +2868,50 @@ Sessions are left out (Token Records keeps them).
 
 ---
 
+## Widget Themes
+
+A whole look for the widgets of a layout, or for one widget of its own: the frame, the type, the numbers, the position and the lane colour
+change; where a widget sits and what it shows do not. Timing: `renderer/widgetthemes.ts` (which theme a widget has, the classes and data it
+gets, the leader and the fastest lap marked after a paint) and `renderer/widgetthemes.css` (the looks). Being fine-tuned on the branch
+`widget-themes`; the previews are in `docs/ui-reference/widget-themes-2026-12/`.
+
+- **Where you set it:** the layout's theme at the top of *Widget appearance* (the layout defaults; `layout.widgetTheme`); a widget's own under
+  *Appearance › Widget theme* (`widget.theme`: empty follows the layout, `classic` is Classic on a themed layout).
+- **A theme is a starting look; every setting changes it, as it changes Classic.** The theme's colours are the app's own tokens set on the
+  widget (`--panel`, `--ink`, `--muted`, `--line`, `--accent`, by part: header, column name, lane row, then by kind), so Background (Theme,
+  Lane or your own colour; solid, gradient or none; the opacity), Border, Transparency, race-state colours, design rules and the automatic
+  text colour (`Frame.inkFor` reads the theme's surface) all work on a themed widget. The value's weight, italic and alignment are
+  `--wt-weight`, `--wt-style`, `--wt-justify`, `--wt-align`, used when the widget has no choice of its own (Bold on = the theme's weight); the
+  fonts when *Fonts* has none. Corners are always *Rounded corners*. Clocks with their own display (Digital, Pit Wall, [LED Board](#led-board))
+  keep it.
+- **Neon glow** (any widget, every theme, also Classic): *Appearance › Neon glow*, switches *Text*, *Border* and *Lane or accent stripe* and a
+  *Glow strength* (10–100 %, standard 60; `widget.glow = { text, border, stripe, strength }`, classes `wg-text|border|stripe`, `--wg`). Each part
+  glows in its own colour: the text in its colour (`text-shadow` in `currentColor`), the border in its colour as it is now (`--wg-border`, kept
+  up to date by Frame, also a race-state colour; the glow takes the place of the depth shadow), the stripe in the stripe's colour (a
+  `drop-shadow` on the stripe).
+- **Theme touches:** what is the theme's own is a switch of the widget (*Appearance › Theme touches*, `widget.themeExtras`, on unless set
+  to false; class `wt-x-<touch>`): Endurance *Italic*, *Car-number plate*, *LEADER*; Night Race *Light trail*, *Glow*, *LEADER*; Heritage
+  *Italic race info*, *Number roundel*, *Lane mark*, *Pin-stripe frame*, *WINNING*.
+- **Slant** (any widget, also Classic): *Appearance › Slant* (`widget.slant`: `left`, `right`, `both`, `none`; empty takes the theme's) and
+  *Slant angle* (3–40°, standard 12). The side is cut with `clip-path` (classes `wt-slant-left|right|both`, `--wt-slant` = tan(angle) × h / w
+  of the width, layout units being square); the value and title keep clear of it. Endurance slants the position (left), the gap (right) and
+  the race info (both) unless a widget says otherwise. In the editor a selected slanted widget is not cut (its handles stay usable): the part
+  the slant cuts away is shaded blue instead.
+- **What a themed widget carries:** the classes `wt wt-<theme>`, `data-wt-k` (its kind), `data-wt-lane` (1–8) and `--lanec` (its lane colour,
+  `Frame.laneColour`); a Position widget `data-wt-p` (its place), the fastest Best lap `data-wt-fast`. The page gets `wt-canvas-<theme>`.
+- **Endurance** (GT3 / IMSA broadcasts): daylight rows on a deep navy board; a lane row is one white strip (every other column a shade darker,
+  slanted at the end); the position on a navy plate (the leader on gold); the lane number on its lane colour as a car-number plate before the
+  name; names in Inter Black italic capitals; times in dark Roboto Mono; the fastest lap on purple; the race info as a white slanted band.
+- **Night Race:** frosted glass (`backdrop-filter`) over a dark page lit by violet, cyan and pink glows; the lane colour streams out behind the
+  name as a light trail with a glowing line; positions as glowing outlines in the lane colour; the clock in thin figures fading to ice blue;
+  gaps glowing cyan, the fastest lap violet.
+- **Heritage:** a sixties race programme: cream paper with a printed dot and red and navy stripes along the bottom; enamel header plates with a
+  pin-stripe frame (the race info on red); the rows a printed results sheet (a rule under every line, the column names over a double rule);
+  the position in a white roundel ringed in the lane colour; names in tall condensed navy capitals; the fastest lap underlined in purple ink.
+- **The leader's empty gap** reads *LEADER* (Endurance, Night Race) or *WINNING* (Heritage).
+
+---
+
 ## Change log
 
 Add a line here for every style change, so the other apps can follow.
@@ -2998,3 +3043,8 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |
 | 2026-12 | LED Board | New: the Race Clock widget's *LED board* style, glowing dot-matrix figures on a black board |
 | 2026-12 | Statistics | New: Database › Statistics — Drivers, Cars and Tracks pickers with the club at a glance, a car's page, a track's page with the record's history and the lanes compared; the driver page moves here |
+| 2026-12 | Widget Themes | New (branch `widget-themes`, being fine-tuned): Endurance, Night Race and Heritage for a layout or one widget |
+| 2026-12 | Widget Themes | Changed: Slant (side and angle) for any widget; themes follow Rounded corners; Heritage widgets on paper; the layout's theme under Widget appearance |
+| 2026-12 | Widget Themes | Changed: a theme is a starting look (colour tokens on the widget), so every appearance setting works on it; its own touches are switches |
+| 2026-12 | Widget Themes | New: Neon glow (text, border, stripe, strength) for any widget in every theme |
+| 2026-12 | Widget Themes | Changed: merged into main, so every layout can use them |

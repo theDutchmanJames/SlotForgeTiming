@@ -115,6 +115,7 @@ module.exports = [
   ['auditrepairs.test.js', 'plain'],
   ['customtyres.test.js', 'plain'],
   ['widgetpolish.test.js', 'plain'],
+  ['widgetthemes.test.js', 'node-test'],
   ['racesetuprewrite.test.js', 'plain'],
   ['chartwidgets.test.js', 'plain'],
   ['strategywidgets.test.js', 'plain'],

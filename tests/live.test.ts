@@ -842,7 +842,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   say('slotcar name on the live page', nodeL('carname').val.innerHTML.includes('NSR') && nodeL('carname').val.innerHTML.includes('GT40'));
   say('race clock starts at 00:00.0', run<LiveTestNode>("live.nodes.find(n => n.w.type === 'clock')").val.innerHTML === '00:00.0');
   say('legacy titleSpace never shifts the centred value', !nodeL('bestlap').el.className.includes('tspace') && !nodeL('name').el.className.includes('tspace') && nodeL('bestlap').tit!.className === 'lw-title');
-  say('title bold and value italic / normal weight are applied', nodeL('bestlap').tit!.style.cssText.includes('font-weight:700') && nodeL('bestlap').val.style.cssText.includes('font-style:italic') && nodeL('bestlap').val.style.cssText.includes('font-weight:400') && nodeL('name').val.style.cssText.includes('font-weight:600'));
+  say('title bold and value italic / normal weight are applied', nodeL('bestlap').tit!.style.cssText.includes('font-weight:700') && nodeL('bestlap').val.style.cssText.includes('font-style:italic') && nodeL('bestlap').val.style.cssText.includes('font-weight:400') && /font-weight:\s*(600|var\(--wt-weight,\s*600\))/.test(nodeL('name').val.style.cssText)); // (bold: the widget theme's weight, 600 without a theme)
 
   // ---------- batch G on the live page: speed ----------
   store.tracks[0].length = 13; store.tracks[0].scale = '1:32';

@@ -295,6 +295,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'chartwidgets.js',
   'widgets.js',
   'frame.js',
+  'widgetthemes.js',
   'laphighlights.js',
   'widgetview.js',
   'backdrop.js',

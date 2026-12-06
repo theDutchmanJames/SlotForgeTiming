@@ -2126,10 +2126,16 @@ const WidgetsLib = (function (root: any) {
   // Text styling shared by the editor and the live page. Old layouts without these
   // settings look as before (bold value). Titles are overlays, so they never move
   // the displayed value away from the mathematical centre of its widget.
+  // (a widget theme can change what is not set: the weight, italic and alignment come from --wt-* when the widget has no choice of its own;
+  // without a theme they fall back to the standard ones, so a Classic widget looks exactly as before)
   const valueStyleOf = (w: SF.Widget) => {
     const a = valueAlignOf(w),
-      justify = a === 'left' ? 'flex-start' : a === 'right' ? 'flex-end' : 'center';
-    return `font-weight:${w.valueBold === false ? 400 : 600};${w.valueItalic ? 'font-style:italic;' : ''}justify-content:${justify};text-align:${a};`;
+      justify = a === 'left' ? 'flex-start' : a === 'right' ? 'flex-end' : 'center',
+      own = !!w.valueAlign && w.type !== 'leaderboard';
+    // (bold, the standard, is the theme's weight; italic off is the theme's style: a theme's italics are a switch of the theme)
+    const weight = w.valueBold === false ? '400' : 'var(--wt-weight,600)',
+      italic = w.valueItalic ? 'font-style:italic;' : 'font-style:var(--wt-style,normal);';
+    return `font-weight:${weight};${italic}justify-content:${own ? justify : `var(--wt-justify,${justify})`};text-align:${own ? a : `var(--wt-align,${a})`};`;
   };
   const titleStyleOf = (w: SF.Widget) => {
     const a = titleAlignOf(w);
