@@ -4,6 +4,8 @@
 declare namespace SF {
   /** a widget placed in a layout */
   interface Widget {
+    /** its own widget theme (widgetthemes.ts): '' follows the layout, 'classic' is Classic on a themed layout */
+    theme?: string;
     id: string;
     /** its kind (a WidgetKind's type) */
     type: string;
@@ -605,6 +607,8 @@ declare namespace SF {
   }
   /** a layout's design: its widgets on a grid of ratioW by ratioH (a Layout record holds one; a row design is one with kind 'row') */
   interface WidgetLayout {
+    /** the widget theme of all its widgets (widgetthemes.ts): '' is Classic */
+    widgetTheme?: string;
     name: string;
     ratioW: number;
     ratioH: number;

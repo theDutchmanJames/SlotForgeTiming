@@ -67,6 +67,7 @@ const LiveCanvas = (() => {
     canvas.style.width = `min(100%, calc((100vh - ${o.maxH ?? 190}px) * ${layout.ratioW / layout.ratioH}))`;
     const back = Backdrop.node(layout);
     if (back) canvas.appendChild(back);
+    if (typeof WidgetThemes !== 'undefined') WidgetThemes.canvas(canvas, layout);
     for (const w of layout.widgets) {
       const d = Widgets.def(w.type);
       if (!d || (d.perLane && w.lane >= lanes) || (d.button && !o.onButton)) continue;
@@ -181,6 +182,7 @@ const LiveCanvas = (() => {
       })
     );
     fits.forEach(([n, fit]) => protect(n, fit));
+    if (typeof WidgetThemes !== 'undefined') WidgetThemes.decorate(nodes, frame); // (the leader's place and the fastest lap, for a widget theme)
   }
   // The fullscreen view: only the widgets of the layout, as large as the window allows, without the buttons (the race is run with the keys).
   // A small bar with a way out appears when the pointer moves (or the screen is touched) and goes away again after a moment. Esc closes the view.

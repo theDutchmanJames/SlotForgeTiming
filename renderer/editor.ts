@@ -1824,6 +1824,12 @@ function sideHtml() {
         `<div class="field"><label for="s-radius">Rounded corners</label><input id="s-radius" type="number" min="0" max="50" step="0.5" value="${esc(rad === undefined ? '' : rad)}" placeholder="${rad === undefined ? 'different' : 'as the layout'}"><span class="muted hint">Empty follows the layout. 0 is square, 50 is fully round (on a square widget, a circle).</span></div>`);
   // Arrange (1.47.0): line up, spread out, one size, mirror. Several widgets line up with the box that holds them; one widget with the page.
   const settings = !row && typeof WidgetSettings !== 'undefined' ? WidgetSettings.panel(w0, state.editing!.draft, sel) : null;
+  // (the widget's own theme: '' follows the layout's, 'classic' is Classic on a themed layout)
+  const ownTheme = sel.every((w: SF.Widget) => (w.theme || '') === (w0.theme || '')) ? w0.theme || '' : null;
+  const themeBox =
+    !row && typeof WidgetThemes !== 'undefined'
+      ? `<div class="field"><label for="s-wtheme">Theme</label><select id="s-wtheme">${ownTheme === null ? '<option value="" selected>(different)</option>' : ''}<option value=""${ownTheme === '' ? ' selected' : ''}>Same as the layout (${esc(WidgetThemes.THEMES.find(t => t[0] === WidgetThemes.layoutTheme(state.editing!.draft))![1])})</option>${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k || 'classic'}"${ownTheme === (k || 'classic') ? ' selected' : ''}>${t}</option>`).join('')}</select><p class="muted hint">The layout's theme is under Background in the top bar.</p></div>`
+      : '';
   const clockStyleBox =
     sameType && d0.type === 'clock'
       ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background (an LED board has its own black board).</p></div>`
@@ -1896,7 +1902,7 @@ function sideHtml() {
           )
         : ''
     }
-    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
+    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
     <div class="row"><button class="btn" id="s-dup">Duplicate${allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
@@ -1981,6 +1987,7 @@ function edDrawing({
       ed.bgKey = null;
       ed.bgNode = null;
     }
+    if (!row && typeof WidgetThemes !== 'undefined') WidgetThemes.canvas($('canvas'), d); // (the page of a themed layout: its colour, glow or paper)
     if ($('e-background')) $('e-background').setAttribute('aria-pressed', String(Backdrop.has(d)));
     if (!row && typeof LayoutTry !== 'undefined') LayoutTry.refreshWarn(ed, $('side')); // (2.4.0: the words a widget does not know)
     if ($('e-guides')) $('e-guides').setAttribute('aria-pressed', String(hasGuides()));
@@ -2690,6 +2697,7 @@ function edGrid({
         ${slider('bg-bright', 'Brightness', Backdrop.brightness(d), 20, 150, '100% is as it is; lower makes it darker.')}
         ${slider('bg-sat', 'Colour', Backdrop.saturation(d), 0, 200, '0% is black and white, 100% is as it is.')}
         <h4>Widgets</h4>
+        ${typeof WidgetThemes === 'undefined' ? '' : `<div class="field"><label for="bg-wtheme">Widget theme</label><select id="bg-wtheme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${k}"${k === WidgetThemes.layoutTheme(d) ? ' selected' : ''}>${t}</option>`).join('')}</select><span class="muted hint">A whole look for every widget of this layout: Endurance (daylight rows on navy), Night Race (glass and light trails) or Heritage (a sixties race programme). A widget can have its own theme (Appearance).</span></div>`}
         ${slider('bg-wtrans', 'Widget transparency', Frame.layoutTransparency(d), 0, 100, 'The look of all widgets of this layout, also the ones you add later. Fades the widget background and border, not the text. A widget can have its own setting (Background and border) that wins.', true)}
         <p class="error" id="bg-err" role="alert"></p>
         <div class="row"><button class="btn" type="button" id="bg-reset">Reset filters</button><button class="btn primary" type="submit">Done</button></div></form>`;
@@ -2723,6 +2731,13 @@ function edGrid({
           d.bgFit = e.target.value;
           refresh(true);
         };
+        if ($('bg-wtheme'))
+          $('bg-wtheme').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
+            const t = WidgetThemes.clean(e.target.value);
+            if (t) d.widgetTheme = t;
+            else delete d.widgetTheme;
+            again(true);
+          };
         $('bg-wtrans').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
           d.widgetTransparency = Frame.layoutTransparency({ widgetTransparency: e.target.value });
           $('bg-wtrans-v').textContent = `${d.widgetTransparency}%`;
@@ -3109,6 +3124,12 @@ function edSideInput({
       const v = Frame.cornerPct(t.value);
       sel.forEach((w: SF.Widget) => {
         w.radius = v === null ? '' : v;
+      });
+    } else if (t.id === 's-wtheme' && typeof WidgetThemes !== 'undefined') {
+      const v = t.value === 'classic' ? 'classic' : WidgetThemes.clean(t.value);
+      sel.forEach((w: SF.Widget) => {
+        if (v) w.theme = v;
+        else delete w.theme;
       });
     } else if (t.id === 's-trans') {
       sel.forEach((w: SF.Widget) => {

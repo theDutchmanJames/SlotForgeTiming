@@ -88,6 +88,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Widget Workshop](#widget-workshop) | The Widget Builder: widgets as cards on a race screen, Used in, Add to a layout, Simple / Canvas, eight lanes, Play a race; the Fuel Strip | Customization › Widget Builder |
 | [Race Control](#race-control) | The race window while a race is on: a bar with the state in words and the colour of its flag, the clock and the controls; a track call as a decision; the order as a timing tower; the race screen as a monitor | Race tab |
 | [LED Board](#led-board) | A clock as glowing dots on a black board, like a scoreboard beside the track; red, green or yellow with the flag | Race Clock widget, Clock style *LED board* |
+| [Widget Themes](#widget-themes) | A whole look for the widgets of a layout (or one widget): Endurance, Night Race, Heritage | Layout Editor › Background › Widget theme; a widget's Appearance › Widget theme (branch `widget-themes`, being fine-tuned) |
 | [Chequered Flag](#chequered-flag) | The screens after a race as broadcast graphics: the winner big with the lane's helmet, a timing tower, the race story, the title fight as big as the race, the break between heats | Race tab, after Finalize |
 | [Record Card](#record-card) | The card of a slotcar, a driver or a track: the picture beside the name, the statistics as tiles, the service with a meter, the progress of a driver as track cards | Database (a click on a row or card) |
 | [Token Desk](#token-desk) | The time tokens of a Time Token Session: a card for every lane with the clock large, the buttons as a grid, the state as the edge | Race tab and Live Race › Tokens (Time Token Sessions) |
@@ -2834,6 +2835,31 @@ scoreboard beside a track. The board covers the widget's own surface, transparen
 
 ---
 
+## Widget Themes
+
+A whole look for the widgets of a layout, or for one widget of its own: the frame, the type, the numbers, the position and the lane colour
+change; where a widget sits and what it shows do not. Timing: `renderer/widgetthemes.ts` (which theme a widget has, the classes and data it
+gets, the leader and the fastest lap marked after a paint) and `renderer/widgetthemes.css` (the looks). Being fine-tuned on the branch
+`widget-themes`; the previews are in `docs/ui-reference/widget-themes-2026-12/`.
+
+- **Where you set it:** the layout's theme under *Background › Widgets › Widget theme* (`layout.widgetTheme`); a widget's own under
+  *Appearance › Widget theme* (`widget.theme`: empty follows the layout, `classic` is Classic on a themed layout). A theme wins over a widget's
+  own colours. Clocks with their own display (Digital, Pit Wall, [LED Board](#led-board)) keep it.
+- **What a themed widget carries:** the classes `wt wt-<theme>`, `data-wt-k` (its kind), `data-wt-lane` (1–8) and `--lanec` (its lane colour,
+  `Frame.laneColour`); a Position widget `data-wt-p` (its place), the fastest Best lap `data-wt-fast`. The page gets `wt-canvas-<theme>`.
+- **Endurance** (GT3 / IMSA broadcasts): daylight rows on a deep navy board; a lane row is one white strip (every other column a shade darker,
+  slanted at the end); the position on a navy plate (the leader on gold); the lane number on its lane colour as a car-number plate before the
+  name; names in Inter Black italic capitals; times in dark Roboto Mono; the fastest lap on purple; the race info as a white slanted band.
+- **Night Race:** frosted glass (`backdrop-filter`) over a dark page lit by violet, cyan and pink glows; the lane colour streams out behind the
+  name as a light trail with a glowing line; positions as glowing outlines in the lane colour; the clock in thin figures fading to ice blue;
+  gaps glowing cyan, the fastest lap violet.
+- **Heritage:** a sixties race programme: cream paper with a printed dot and red and navy stripes along the bottom; enamel header plates with a
+  pin-stripe frame (the race info on red); the rows a printed results sheet (a rule under every line, the column names over a double rule);
+  the position in a white roundel ringed in the lane colour; names in tall condensed navy capitals; the fastest lap underlined in purple ink.
+- **The leader's empty gap** reads *LEADER* (Endurance, Night Race) or *WINNING* (Heritage).
+
+---
+
 ## Change log
 
 Add a line here for every style change, so the other apps can follow.
@@ -2964,3 +2990,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Record Book | Changed: Personal bests has the heading of Track records (22 px condensed italic title, the line beside it); side by side, each block has its own heading of one height, so both rows of cards start on one line |
 | 2026-11 | Flag Dialog | New: in a dialog with Choice Rows the arrow keys move the choice and Enter answers |
 | 2026-12 | LED Board | New: the Race Clock widget's *LED board* style, glowing dot-matrix figures on a black board |
+| 2026-12 | Widget Themes | New (branch `widget-themes`, being fine-tuned): Endurance, Night Race and Heritage for a layout or one widget |

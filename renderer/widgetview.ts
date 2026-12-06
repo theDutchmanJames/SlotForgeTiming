@@ -20,10 +20,12 @@ const WidgetViewLib = (function (root: any) {
   function kind(w: SF.WidgetViewNode['w']) {
     return get('Widgets').layoutOfWidget(w);
   }
-  function classes(w: SF.Widget) {
+  // (l: the layout, for its widget theme)
+  function classes(w: SF.Widget, l?: SF.WidgetLayout | null) {
     const W = get('Widgets'),
       d = W.def(w.type);
     return (
+      (l ? get('WidgetThemes')?.classOf(w, l) || '' : '') +
       (d?.button ? ' btnw' : '') +
       W.alignClassOf(w) +
       W.clockClassOf(w) +
@@ -51,7 +53,8 @@ const WidgetViewLib = (function (root: any) {
     const W = get('Widgets'),
       F = get('Frame'),
       stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
-    return `<div class="lw${extraClass}${classes(w)}${stripe?.cls || ''}" ${attributes} style="${style(w, l, { row })}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
+    const T = row ? null : get('WidgetThemes'); // (a row cell is not themed: the live rows are not)
+    return `<div class="lw${extraClass}${classes(w, row ? null : l)}${stripe?.cls || ''}" ${attributes}${T ? T.attrText(w, l) : ''} style="${style(w, l, { row })}${T ? T.styleText(w, l) : ''}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
   }
   function mount(canvas: HTMLElement, w: SF.Widget, l: SF.WidgetLayout, o: { onButton?: (type: string) => void } = {}) {
     const W = get('Widgets'),
@@ -59,9 +62,10 @@ const WidgetViewLib = (function (root: any) {
       d = W.def(w.type),
       el = root.document.createElement('div'),
       val = root.document.createElement(d.button ? 'button' : 'span');
-    el.className = 'lw live' + classes(w);
+    el.className = 'lw live' + classes(w, l);
     val.className = 'lw-val';
     el.style.cssText = style(w, l);
+    get('WidgetThemes')?.apply(el, w, l);
     if (!d.button) val.style.cssText = W.valueStyleOf(w);
     let tit = null;
     if (W.showTitleOf(w)) {
