@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6.0 — 2026-12-07
+
+- **Widget themes: Endurance, Night Race and Heritage.** A whole look for the widgets of a layout (Background › Widgets › Widget theme), or for one widget of its own. A theme is a starting look: a widget's own background, border, colours and fonts still win, and each theme's touches (car-number plate, light trail, roundel, LEADER…) can be switched off. The leader, the leader's gap and the fastest lap are marked.
+- **Effects for every widget, in any theme:** Light trail, Lane wash, Outlined text and Neon glow (text, border and stripe), each with its own strength. Any widget can also have a **Slant** on one or both sides.
+- **All-in-One cards redesigned** in their widget theme, and they scale with the widget: the card picks a wide, standard, square or tall shape, and the lap time grows into the room.
+- **Head to Head:** a new All-in-One card for the fight for a place or two lanes of your choice, with the gap between them, who is closing and by how much a lap.
+- **Race Overview remade as a race board:** a flag block that follows the race, the countdown large, the leader and the fastest lap, and a progress line with every car.
+- **Built-in race layouts:** a race setup without a layout of its own uses race cards in Night Race on one to four lanes (five to eight lanes keep the timing rows). Layouts lists both with Copy to edit.
+- **Start Lights: six new Light styles:** Gantry, LED cluster, Light bar, Neon rings, Classic bulbs and Tower.
+- **Race Clock: an LED board style:** glowing dot-matrix figures, green while racing, yellow under a yellow flag.
+- **Leaderboard rows take the widget theme**, with marks for P1, the leader's gap and the fastest lap; out, pit and penalty rows still show. A design can choose "Always Classic".
+- **Widget settings sorted by task:** Arrange, Content, Text, Look, Effects, Race states and Saved styles, with a summary on every closed folder and **Find a setting**. The Leaderboard Editor has them too, with **Preview in** any theme.
+- **Widget Builder:** a Look strip to preview a design in each widget theme, with its effects and slant.
+- **Database › Statistics:** a page for every driver, car and track: figures, form, highlights, the lanes compared, the record as it fell, and every race. The driver pages of the Record Book move here.
+- **Fixed:** a refused Download in the update check now says why; Back while a picture set is being saved; a catalogue refresh from Paddock that could fail halfway; a cancel while the database restarts its worker.
+- **Under the hood:** the app is now written in TypeScript.
+
 ## 2.5.4 — 2026-11-30
 
 - **Results and Records: a page for every driver.** *Full history* (and a top-3 card) now opens a page instead of a window, with tabs:
