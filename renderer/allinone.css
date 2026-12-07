@@ -1,28 +1,244 @@
-/* Content typography is fitted by Frame / AllInOne; the outer widget owns its surface. */
+/* All-in-One cards (allinone.ts), 2026-12 redesign. The outer widget owns its surface (Background, Border, the widget theme's tokens); the card
+   lays out its fields by shape and sizes them from its own size:
+   - AllInOne.fit sets data-shape (wide, standard, square, tall), data-small (under 210 pixels high) and --aio-k, one factor for every size
+     (1: the design's size; smaller only where the fields would not fit, or a manual text size);
+   - every size is a multiple of --u, a container unit of the card for its shape, times --aio-k;
+   - a widget theme gives the card its look: Classic (no theme) a lane edge and wash, Endurance a navy header with a car-number plate, Night Race
+     frosted glass with a light trail and outlined places, Heritage a printed programme with a number roundel. */
 .lw.aio-widget .lw-val,.lw.live.aio-widget .lw-val{display:block;inset:0;padding:0;white-space:normal;text-align:left;transform:none!important;container-type:size;font-size:14px;line-height:1.25}
-.aio-box{width:100%;height:100%;min-width:0;min-height:0;container-type:size;font-weight:400;font-style:normal;text-align:left;--aio-primary:36px;--aio-value:26px;--aio-name:26px;--aio-support:12px;--aio-label:11px;--aio-gap:8px;--aio-avatar:36px}
-.aio-content{padding:0;width:100%;min-width:0;display:flex;flex-direction:column;gap:var(--aio-gap)}
-.aio-heading{display:flex;justify-content:space-between;gap:var(--aio-gap);font-size:var(--aio-label);line-height:1.5;text-transform:uppercase;letter-spacing:.04em;font-weight:700;opacity:.8}
-.aio-heading>span{overflow-wrap:anywhere}.aio-identity{display:flex;gap:var(--aio-gap);align-items:center;min-width:0}
-.aio-position{flex:none;display:grid;place-items:center;min-width:1em;font-size:var(--aio-value);font-weight:750;color:inherit}
-.aio-avatar{width:var(--aio-avatar);height:var(--aio-avatar);flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:color-mix(in srgb,currentColor 12%,transparent)}
+.aio-box{--aio-k:1;--u:min(1cqw,1.7cqh);width:100%;height:100%;min-width:0;min-height:0;container-type:size;position:relative;font-weight:400;font-style:normal;text-align:left;
+  --aio-primary:max(var(--aio-fl,0px),calc(var(--u) * 15.5 * var(--aio-k)));--aio-value:max(var(--aio-fl,0px),calc(var(--u) * 6.4 * var(--aio-k)));--aio-name:max(var(--aio-fl,0px),calc(var(--u) * 7.6 * var(--aio-k)));--aio-pos:max(var(--aio-fl,0px),calc(var(--u) * 9.5 * var(--aio-k)));
+  --aio-support:max(var(--aio-sfl,10px),calc(var(--u) * 2.6 * var(--aio-k)));--aio-label:max(var(--aio-sfl,9px),calc(var(--u) * 2.2 * var(--aio-k)));--aio-gap:calc(var(--u) * 1.6 * var(--aio-k));--aio-avatar:calc(var(--u) * 11 * var(--aio-k));
+  --aio-lane:var(--wfx-c,var(--lanec,var(--accent,#8f98a3)));--aio-muted:color-mix(in srgb,currentColor 62%,transparent);--aio-rule:color-mix(in srgb,currentColor 14%,transparent);--aio-track:color-mix(in srgb,currentColor 12%,transparent)}
+.aio-content{position:relative;z-index:1;width:100%;height:100%;min-width:0;min-height:0;padding:0;display:grid;gap:var(--aio-gap);grid-template-columns:minmax(0,1fr);align-content:stretch}
+
+/* ---------------------------------------------------------------- the parts every card shares */
+.aio-heading{display:flex;align-items:center;gap:var(--aio-gap);min-width:0;font-size:var(--aio-label);line-height:1.35;text-transform:uppercase;letter-spacing:.12em;font-weight:700;color:var(--aio-muted)}
+.aio-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aio-plate{display:none}
+.aio-pill{flex:none;display:inline-flex;align-items:center;gap:.4em;padding:.35em .6em;border-radius:99px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;letter-spacing:.14em;font-weight:800;white-space:nowrap}
+.aio-pill.aio-live::before{content:'';width:.55em;height:.55em;border-radius:50%;background:#33d17a;box-shadow:0 0 .6em #33d17a}
+.aio-identity{display:flex;align-items:center;gap:calc(var(--u) * 2.2 * var(--aio-k));min-width:0}
+.aio-position{flex:none;display:grid;place-items:center;min-width:1.05em;font-size:var(--aio-pos);font-weight:900;line-height:1;color:inherit}
+.aio-avatar{width:var(--aio-avatar);height:var(--aio-avatar);flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:color-mix(in srgb,currentColor 10%,transparent);box-shadow:0 0 0 max(1px,calc(var(--u) * .35 * var(--aio-k))) var(--aio-lane)}
 .aio-avatar>.avframe,.aio-avatar>img{width:100%;height:100%}.aio-avatar .av{font-size:var(--aio-name);width:100%;height:100%}
-.aio-who{flex:1;min-width:0;display:grid;gap:2px}.aio-who>strong{font-size:var(--aio-name);line-height:1.15;overflow-wrap:anywhere}.aio-who>span{font-size:var(--aio-support);opacity:.8;overflow-wrap:anywhere}
-.aio-laprow{display:flex;justify-content:space-between;align-items:center;gap:var(--aio-gap)}.aio-laprow>div{display:flex;align-items:baseline;gap:var(--aio-gap)}
-.aio-laprow small,.aio-fact small,.aio-system small{display:block;font-size:var(--aio-label);font-weight:700;letter-spacing:.02em;text-transform:uppercase;margin-bottom:2px;opacity:.8;overflow-wrap:anywhere}
-.aio-laprow strong{font-size:var(--aio-value);font-variant-numeric:tabular-nums;line-height:1.15}.aio-laprow em{font-size:var(--aio-support);font-style:normal;opacity:.8;font-weight:400}
-.aio-status{font-size:var(--aio-support);padding:2px 4px;border-radius:4px;background:color-mix(in srgb,currentColor 8%,transparent)}
-.aio-rule{height:1px;flex:none;background:currentColor;opacity:.15}.aio-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--aio-gap);min-width:0}
-.aio-fact{min-width:0;display:flex;flex-direction:column}.aio-fact b{display:block;font-size:var(--aio-value);font-weight:750;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:auto}
-.aio-fact.aio-primary b{font-size:var(--aio-primary)}.aio-fact b small{font-size:var(--aio-label);display:inline;letter-spacing:0;text-transform:none}
-.aio-systems{display:grid;grid-template-columns:repeat(var(--aio-system-count,3),minmax(0,1fr));gap:var(--aio-gap);padding-top:var(--aio-gap);border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
-.aio-system{min-width:0}.aio-system strong{display:block;font-size:var(--aio-support);font-weight:750;overflow-wrap:anywhere}.aio-system>span:not(.aio-meter){display:block;font-size:var(--aio-support);opacity:.8;margin-top:2px;overflow-wrap:anywhere}
-.aio-meter{display:block;height:4px;margin-top:4px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,currentColor 14%,transparent)}.aio-meter i{display:block;height:100%;background:var(--aio-meter,currentColor);border-radius:inherit}
-.aio-foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--aio-gap);font-size:var(--aio-support)}.aio-foot>span{overflow-wrap:anywhere}.aio-lines{display:grid;gap:var(--aio-gap)}.aio-line{display:flex;justify-content:space-between;gap:var(--aio-gap);font-size:var(--aio-support);min-width:0}.aio-line>*{overflow-wrap:anywhere}.aio-line>strong{text-align:right}.aio-note,.aio-service p{font-size:var(--aio-support);opacity:.8;margin:0;overflow-wrap:anywhere}.aio-service p{margin-top:4px}
-.aio-range{grid-template-columns:repeat(2,minmax(0,1fr))}.aio-session{display:grid;gap:2px}.aio-session strong{font-size:var(--aio-name);overflow-wrap:anywhere}.aio-session span{font-size:var(--aio-support);opacity:.8;overflow-wrap:anywhere}
-.aio-stacked .aio-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.aio-stacked .aio-primary{grid-column:1/-1}
-@container (max-width:300px){.aio-auto .aio-facts:not(.aio-range){grid-template-columns:repeat(2,minmax(0,1fr))}.aio-auto .aio-facts:not(.aio-range)>.aio-primary{grid-column:1/-1}}
-.aio-fuel{--aio-meter:#4bc597}.aio-pace>strong{display:inline-block;border-radius:4px;padding:2px 4px;white-space:nowrap}
-.aio-push>strong{background:#ff6672;color:#161b22}.aio-normal>strong{background:#c7cfd8;color:#161b22}.aio-save>strong{background:#65d6a3;color:#161b22}
+.aio-who{flex:1;min-width:0;display:grid;gap:2px}
+.aio-who>strong{font-size:var(--aio-name);line-height:.95;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-who>span{font-size:var(--aio-support);color:var(--aio-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-laprow{display:flex;justify-content:flex-end;align-items:center;gap:var(--aio-gap);min-width:0}
+.aio-laprow>div{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.aio-laprow strong{font-size:var(--aio-value);font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
+.aio-laprow em{font-size:.5em;font-style:normal;color:var(--aio-muted);font-weight:400}
+.aio-laprow .aio-status{display:none}
+.aio-laprow small,.aio-fact small,.aio-system small{display:block;font-size:var(--aio-label);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--aio-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-rule{display:none}
+.aio-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--aio-gap);min-width:0;align-items:end}
+.aio-fact{min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * .5 * var(--aio-k))}
+.aio-fact b{display:block;font-size:var(--aio-value);font-weight:700;line-height:.95;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.aio-fact.aio-primary b{font-size:var(--aio-primary);letter-spacing:-.02em}
+.aio-fact b small{font-size:var(--aio-label);display:inline;letter-spacing:0;text-transform:none}
+.aio-systems{display:grid;grid-template-columns:repeat(var(--aio-system-count,3),minmax(0,1fr));gap:calc(var(--u) * 3 * var(--aio-k));padding-top:var(--aio-gap);border-top:1px solid var(--aio-rule);min-width:0}
+.aio-system{min-width:0;display:flex;flex-direction:column;justify-content:flex-end}
+.aio-system strong{display:block;font-size:max(11px,calc(var(--u) * 3.4 * var(--aio-k)));font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.aio-system>span:not(.aio-meter){display:block;font-size:var(--aio-support);color:var(--aio-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-meter{display:block;height:max(3px,calc(var(--u) * .9 * var(--aio-k)));margin-top:calc(var(--u) * .8 * var(--aio-k));border-radius:9px;overflow:hidden;background:var(--aio-track)}
+.aio-meter i{display:block;height:100%;background:var(--aio-meter,currentColor);border-radius:inherit}
+.aio-fuel{--aio-meter:#4bc597}.aio-tyres{--aio-meter:#ff9f43}
+.aio-pace>strong{align-self:flex-start;display:inline-block;border-radius:4px;padding:.25em .45em;white-space:nowrap;text-transform:uppercase;letter-spacing:.06em;font-weight:900}
+.aio-push{--aio-ps:#ff5a67}.aio-normal{--aio-ps:#c7cfd8}.aio-save{--aio-ps:#65d6a3}
+.aio-pace:is(.aio-push,.aio-normal,.aio-save)>strong{background:var(--aio-ps);color:#14161c}
+.aio-foot{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:var(--aio-gap);font-size:var(--aio-support);color:var(--aio-muted);min-width:0}
+.aio-foot b,.aio-foot strong{color:var(--aio-ink,currentColor);font-weight:700}
+.aio-foot>span{overflow-wrap:anywhere}
+.aio-lines{display:grid;gap:var(--aio-gap);align-content:center;min-width:0}
+.aio-line{display:flex;justify-content:space-between;gap:var(--aio-gap);font-size:var(--aio-support);min-width:0}
+.aio-line>span{color:var(--aio-muted)}.aio-line>*{overflow-wrap:anywhere}.aio-line>strong{text-align:right}
+.aio-note,.aio-service p{font-size:var(--aio-support);color:var(--aio-muted);margin:0;overflow-wrap:anywhere}
+.aio-service{display:flex;flex-direction:column;justify-content:center;min-width:0}.aio-service p{margin-top:4px}
+.aio-session{display:grid;gap:calc(var(--u) * .8 * var(--aio-k));min-width:0;align-content:center}
+.aio-session strong{font-size:var(--aio-name);line-height:.95;font-weight:900;overflow-wrap:anywhere}
+.aio-session span{font-size:var(--aio-support);color:var(--aio-muted);overflow-wrap:anywhere}
 .aio-box[data-medal]{background:linear-gradient(120deg,color-mix(in srgb,var(--aio-medal) 22%,transparent),transparent 78%)}
 .aio-box[data-medal=gold]{--aio-medal:#e4b636}.aio-box[data-medal=silver]{--aio-medal:#aab8cb}.aio-box[data-medal=bronze]{--aio-medal:#c98851}
+/* the leader's gap and the fastest lap of the race */
+.aio-lead b{font-style:italic;font-weight:900;color:var(--aio-lead,var(--wfx-c,#ffc23d))}
+.aio-fast b{color:#fff;background:#7c4dff;padding:0 .18em;border-radius:4px;justify-self:start;width:max-content;max-width:100%}
+
+/* ---------------------------------------------------------------- Driver Dashboard: identity, the lap time, the timing facts, the systems */
+.aio-box[data-aio=aiodriver] .aio-content{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"head head" "id lap" "facts facts" "foot foot" "sys sys"}
+.aio-box:is([data-aio=aiodriver],[data-aio=aiolane],[data-aio=aiotiming],[data-aio=aiorace],[data-aio=aiopit],[data-aio=aioresults][data-shape=wide]) .aio-heading{grid-area:head}
+.aio-box[data-aio=aiodriver] .aio-identity{grid-area:id}
+.aio-box[data-aio=aiodriver] .aio-laprow{grid-area:lap;align-self:start}
+.aio-box[data-aio=aiodriver] .aio-facts{grid-area:facts;align-self:center;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-areas:"p g" "p b";column-gap:calc(var(--u) * 3 * var(--aio-k))}
+.aio-box[data-aio=aiodriver] .aio-facts>:nth-child(1),.aio-box[data-aio=aioresults] .aio-facts>:nth-child(1){grid-area:p;align-self:end}
+.aio-box[data-aio=aiodriver] .aio-facts>:nth-child(2){grid-area:g}
+.aio-box[data-aio=aiodriver] .aio-facts>:nth-child(3){grid-area:b}
+.aio-box[data-aio=aiodriver] .aio-foot{grid-area:foot}
+.aio-box[data-aio=aiodriver] .aio-systems{grid-area:sys}
+.aio-box[data-aio=aiodriver] .aio-fact.aio-primary b{font-size:max(var(--aio-fl,0px),min(var(--aio-primary),30cqh))}
+/* wide strip: identity | the lap time and facts | the systems */
+.aio-box[data-aio=aiodriver][data-shape=wide]{--u:min(.62cqw,2.6cqh)}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-content{grid-template-columns:minmax(0,1fr) max-content minmax(0,.85fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head head" "id facts sys" "lap facts sys" "foot foot foot";column-gap:calc(var(--u) * 5 * var(--aio-k));row-gap:calc(var(--u) * 1 * var(--aio-k))}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-laprow{justify-content:flex-start;align-self:start}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-laprow>div{flex-direction:row;align-items:baseline;gap:var(--aio-gap)}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-identity{align-self:end}.aio-box[data-aio=aiodriver][data-shape=wide] .aio-systems{align-self:center}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-facts{grid-template-columns:auto auto;justify-content:start}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-fact.aio-primary b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 13.5 * var(--aio-k)))}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-fact:not(.aio-primary) b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 5.4 * var(--aio-k)))}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-systems{grid-template-columns:minmax(0,1fr);border-top:0;padding-top:0;gap:calc(var(--u) * 1.6 * var(--aio-k))}
+/* (in a strip a system is one line: its name, its value, and the bar under them; the pace is its chip) */
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-system{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:var(--aio-gap)}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-system>.aio-meter{grid-column:1/-1;margin-top:2px}
+.aio-box[data-aio=aiodriver][data-shape=wide] .aio-system>span:not(.aio-meter){display:none}
+/* near-square: the lap time takes the room; the gap and the best lap side by side under it */
+.aio-box[data-aio=aiodriver][data-shape=square]{--u:min(1.18cqw,1.45cqh)}
+.aio-box[data-aio][data-shape=square] .aio-facts,.aio-box[data-aio][data-shape=tall] .aio-facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"p p" "g b"}
+.aio-box[data-aio=aiodriver][data-shape=square] .aio-fact.aio-primary b,.aio-box[data-aio=aiodriver][data-shape=tall] .aio-fact.aio-primary b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 19 * var(--aio-k)))}
+/* tall: everything stacked */
+.aio-box[data-aio=aiodriver][data-shape=tall]{--u:min(1.25cqw,1.15cqh)}
+.aio-box[data-aio=aiodriver][data-shape=tall] .aio-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"head" "id" "lap" "facts" "foot" "sys"}
+.aio-box[data-aio=aiodriver][data-shape=tall] .aio-laprow{justify-content:flex-start}
+.aio-box[data-aio=aiodriver][data-shape=tall] .aio-laprow>div{flex-direction:row;align-items:baseline;gap:var(--aio-gap)}
+.aio-box[data-aio=aiodriver][data-shape=tall] .aio-who>strong{font-size:max(var(--aio-fl,0px),calc(var(--u) * 6.6 * var(--aio-k)))}
+.aio-box[data-aio=aiodriver][data-shape=tall] .aio-systems{grid-template-columns:minmax(0,1fr)}
+/* small: the car line and the systems' details go; the bars stay */
+.aio-box[data-small] .aio-who>span,.aio-box[data-small] .aio-system>:not(.aio-meter),.aio-box[data-small] .aio-system.aio-pace{display:none}
+.aio-box[data-small] .aio-systems{padding-top:0;border-top:0}
+.aio-box[data-small][data-aio=aiodriver] .aio-systems{grid-template-columns:repeat(2,minmax(0,1fr))}
+.aio-box[data-small][data-aio=aiodriver][data-shape=tall] .aio-systems{grid-template-columns:minmax(0,1fr)}
+
+/* ---------------------------------------------------------------- Lane Card: the place, the driver, the laps, the gap */
+.aio-box[data-aio=aiolane]{--u:min(1.15cqw,2.6cqh);--aio-pos:max(var(--aio-fl,0px),min(calc(var(--u) * 15 * var(--aio-k)),42cqh));--aio-name:max(var(--aio-fl,0px),min(calc(var(--u) * 8.5 * var(--aio-k)),22cqh));--aio-value:max(var(--aio-fl,0px),min(calc(var(--u) * 9 * var(--aio-k)),24cqh))}
+.aio-box[data-aio=aiolane] .aio-content{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "id lap" "foot foot";align-items:center}
+.aio-box[data-aio=aiolane] .aio-identity{grid-area:id}.aio-box[data-aio=aiolane] .aio-laprow{grid-area:lap}
+.aio-box[data-aio=aiolane] .aio-foot{grid-area:foot;border-top:1px solid var(--aio-rule);padding-top:calc(var(--u) * 1.4 * var(--aio-k));flex-wrap:nowrap}
+.aio-box[data-aio=aiolane] .aio-foot>span{text-transform:uppercase;letter-spacing:.12em;font-size:var(--aio-label);font-weight:700}
+.aio-box[data-aio=aiolane] .aio-foot>b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 5.4 * var(--aio-k)));font-variant-numeric:tabular-nums;white-space:nowrap}
+.aio-box[data-aio=aiolane][data-shape=tall]{--u:min(1.6cqw,1.2cqh)}
+.aio-box[data-aio=aiolane][data-shape=tall] .aio-content{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "id" "lap" "foot"}
+.aio-box[data-aio=aiolane][data-shape=tall] .aio-identity{flex-wrap:wrap}
+.aio-box[data-aio=aiolane][data-shape=tall] .aio-laprow{justify-content:flex-start}
+
+/* ---------------------------------------------------------------- Timing Bar: the lap time, the gap, the best lap */
+.aio-box[data-aio=aiotiming]{--u:min(.95cqw,2.4cqh)}
+.aio-box[data-aio=aiotiming] .aio-content{grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head" "facts" "foot"}
+.aio-box[data-aio=aiotiming] .aio-facts{grid-area:facts}.aio-box[data-aio=aiotiming] .aio-foot{grid-area:foot}
+.aio-box[data-aio=aiotiming] .aio-facts{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr);align-self:center}
+.aio-box[data-aio=aiotiming] .aio-fact.aio-primary b{font-size:max(var(--aio-fl,0px),min(calc(var(--u) * 13 * var(--aio-k)),38cqh))}
+.aio-box[data-aio=aiotiming][data-shape=wide]{--u:min(.62cqw,3.1cqh)}
+.aio-box[data-aio=aiotiming][data-shape=wide] .aio-facts{grid-template-columns:max-content max-content max-content;justify-content:space-between}
+.aio-box[data-aio=aiotiming][data-shape=square],.aio-box[data-aio=aiotiming][data-shape=tall]{--u:min(1.3cqw,1.5cqh)}
+.aio-box[data-aio=aiotiming]:is([data-shape=square],[data-shape=tall]) .aio-fact.aio-primary{grid-area:p}
+.aio-box[data-aio=aiotiming]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(2){grid-area:g}
+.aio-box[data-aio=aiotiming]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(3){grid-area:b}
+.aio-box[data-aio=aiotiming]:is([data-shape=square],[data-shape=tall]) .aio-fact.aio-primary b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 17 * var(--aio-k)))}
+
+/* ---------------------------------------------------------------- Race Overview: the broadcast banner */
+.aio-box[data-aio=aiorace]{--u:min(.62cqw,2.4cqh);--aio-name:max(var(--aio-fl,0px),calc(var(--u) * 9.5 * var(--aio-k)));--aio-label:max(var(--aio-sfl,10px),calc(var(--u) * 3 * var(--aio-k)));--aio-support:max(var(--aio-sfl,11px),calc(var(--u) * 3.4 * var(--aio-k)))}
+.aio-box[data-aio=aiorace] .aio-content{grid-template-columns:minmax(0,1.3fr) minmax(0,3fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head facts" "sess facts" "sess foot";column-gap:calc(var(--u) * 4 * var(--aio-k))}
+.aio-box[data-aio=aiorace] .aio-session{grid-area:sess;padding-right:calc(var(--u) * 3 * var(--aio-k));border-right:1px solid var(--aio-rule);align-content:start}
+.aio-box[data-aio=aiorace] .aio-facts{grid-area:facts;align-self:center;align-items:end}
+.aio-box[data-aio=aiorace] .aio-fact b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 12.5 * var(--aio-k)))}
+.aio-box[data-aio=aiorace] .aio-fact:nth-child(3) b{font-style:italic;font-weight:900;text-transform:uppercase;font-size:max(var(--aio-fl,0px),calc(var(--u) * 8 * var(--aio-k)))}
+.aio-box[data-aio=aiorace] .aio-foot{grid-area:foot;justify-content:flex-start;gap:calc(var(--u) * 5 * var(--aio-k))}
+.aio-box[data-aio=aiorace]:not([data-shape=wide]){--u:min(1cqw,1.9cqh)}
+.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "sess" "facts" "foot"}
+.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-session{border-right:0;padding-right:0}
+.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"p p" "g b"}
+.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(1){grid-area:p}
+.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(2){grid-area:g}
+.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(3){grid-area:b}
+
+/* ---------------------------------------------------------------- Pit & Service: the stop, and the lines beside it */
+.aio-box[data-aio=aiopit]{--u:min(1cqw,1.8cqh)}
+.aio-box[data-aio=aiopit] .aio-content{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head head" "svc lines";column-gap:calc(var(--u) * 4 * var(--aio-k))}
+.aio-box[data-aio=aiopit] .aio-service{grid-area:svc}.aio-box[data-aio=aiopit] .aio-lines{grid-area:lines}
+.aio-box[data-aio=aiopit] .aio-service .aio-fact b{font-size:max(var(--aio-fl,0px),min(calc(var(--u) * 15 * var(--aio-k)),36cqh))}
+.aio-box[data-aio=aiopit]:is([data-shape=square],[data-shape=tall]){--u:min(1.25cqw,1.3cqh)}
+.aio-box[data-aio=aiopit]:is([data-shape=square],[data-shape=tall]) .aio-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"head" "svc" "lines"}
+
+/* ---------------------------------------------------------------- Strategy: fuel range and tyre life, the pace and its multipliers */
+.aio-box[data-aio=aiostrategy]{--u:min(1cqw,1.8cqh)}
+.aio-box[data-aio=aiostrategy] .aio-content{grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
+.aio-box[data-aio=aiostrategy] .aio-range{grid-template-columns:repeat(2,minmax(0,1fr));align-self:center;column-gap:calc(var(--u) * 5 * var(--aio-k))}
+.aio-box[data-aio=aiostrategy] .aio-range .aio-fact b{font-size:max(var(--aio-fl,0px),min(calc(var(--u) * 9.5 * var(--aio-k)),30cqh))}
+.aio-box[data-aio=aiostrategy] .aio-line strong{font-weight:800}
+
+/* ---------------------------------------------------------------- Driver Results: the driver, the result */
+.aio-box[data-aio=aioresults] .aio-content{grid-template-rows:auto minmax(0,1fr) auto auto}
+.aio-box[data-aio=aioresults] .aio-identity{align-self:center}
+.aio-box[data-aio=aioresults] .aio-facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.aio-box[data-aio=aioresults] .aio-fact.aio-primary b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 9 * var(--aio-k)))}
+.aio-box[data-aio=aioresults][data-shape=wide]{--u:min(.7cqw,2.4cqh)}
+.aio-box[data-aio=aioresults][data-shape=wide] .aio-content{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "id facts" "id foot"}
+.aio-box[data-aio=aioresults][data-shape=wide] .aio-identity{grid-area:id}.aio-box[data-aio=aioresults][data-shape=wide] .aio-facts{grid-area:facts;align-self:center}.aio-box[data-aio=aioresults][data-shape=wide] .aio-foot{grid-area:foot}
+
+/* the Arrangement of before (Stacked: two columns of facts) and an avatar above the name */
+.aio-icon-above{flex-wrap:wrap}
+
+/* ================================================================ the themes' looks (a font the user chose in Fonts wins: :where keeps these
+   below widgetfonts.css) */
+/* --- Classic (no theme): the lane colour along the left edge and washing in; the place in the lane colour; names in Barlow italic capitals;
+   numbers in Roboto Mono */
+.lw.aio-widget:not(.wt) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){background:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 24%,transparent),transparent 38%)}
+.lw.aio-widget:not(.wt):not(.lcstripe-side,.lcstripe-top,.lcstripe-right) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults])::before{content:'';position:absolute;left:0;top:0;bottom:0;width:max(3px,calc(var(--u) * .9));background:var(--aio-lane);border-radius:2px}
+.lw.aio-widget:not(.wt):not(.lcstripe-side,.lcstripe-top,.lcstripe-right) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]) .aio-content{padding-left:calc(var(--u) * 2.4)}
+:where(.lw.aio-widget:not(.wt)) :is(.aio-who>strong,.aio-session strong,.aio-position,.aio-fact.aio-lead b,.aio-pace>strong){font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-style:italic;text-transform:uppercase}
+:where(.lw.aio-widget:not(.wt)) :is(.aio-fact b,.aio-laprow strong,.aio-system strong){font-family:'SF Roboto Mono',Consolas,monospace;font-weight:600}
+:where(.lw.aio-widget:not(.wt)) :is(.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small){font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.1em}
+.lw.aio-widget:not(.wt) .aio-position{color:var(--aio-lane);transform:skewX(-8deg)}
+.lw.aio-widget:not(.wt) .aio-box[data-aio=aiorace]{background:linear-gradient(100deg,color-mix(in srgb,var(--accent,#ff4655) 20%,transparent),transparent 40%)}
+
+/* --- Endurance: a navy header with the car-number plate; the place on a navy plate (gold for the leader); Inter Black italic names; numbers
+   in Roboto Mono; the gap in red; the fastest lap on purple */
+.lw.wt-endurance .aio-box{--aio-lead:var(--wfx-c,#d8a21a)}
+.lw.wt-endurance .aio-box[data-aio]:not([data-aio=aiorace]) .aio-heading{background:#16304f;color:#c9d6e8;margin:0;padding:calc(var(--u) * 1.2 * var(--aio-k)) calc(var(--u) * 1.6 * var(--aio-k));border-radius:2px;overflow:hidden}
+.lw.wt-endurance .aio-heading .aio-pill{background:rgba(255,255,255,.1);color:#fff}
+.lw.wt-endurance .aio-plate{display:inline-grid;place-items:center;align-self:stretch;margin:calc(var(--u) * -1.2 * var(--aio-k)) 0 calc(var(--u) * -1.2 * var(--aio-k)) calc(var(--u) * -1.6 * var(--aio-k));padding:0 .9em 0 .7em;
+  font:italic 900 max(10px,calc(var(--u) * 2.8 * var(--aio-k)))/1 'SF Inter','Segoe UI',sans-serif;color:#fff;background:linear-gradient(105deg,transparent 74%,rgba(255,255,255,.4) 74% 80%,transparent 80%),var(--lanec,#8f98a3);clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
+:where(.lw.wt-endurance) :is(.aio-who>strong,.aio-session strong,.aio-position,.aio-lead b){font-family:'SF Inter','Segoe UI',sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;letter-spacing:-.01em}
+:where(.lw.wt-endurance) :is(.aio-fact b,.aio-laprow strong,.aio-system strong){font-family:'SF Roboto Mono',Consolas,monospace;font-weight:600}
+:where(.lw.wt-endurance) :is(.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small,.aio-who>span,.aio-line,.aio-note){font-family:'SF Inter','Segoe UI',sans-serif}
+.lw.wt-endurance .aio-position{background:#1f3d66;color:#fff;border-radius:2px;padding:0 .18em;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%)}
+.lw.wt-endurance .aio-box[data-aio-p="1"] .aio-position{background:#d8a21a;color:#0c1a2e}
+.lw.wt-endurance .aio-fact.aio-gap b,.lw.wt-endurance .aio-box[data-aio=aiolane] .aio-foot:not(.aio-lead) b{color:var(--wfx-c,#c0262d)}
+.lw.wt-endurance .aio-fast b{background:#7b3fe4;border-radius:0}
+.lw.wt-endurance .aio-box[data-aio=aiorace]{box-shadow:inset 0 calc(var(--u) * -.6) 0 #2b5c94}
+
+/* --- Night Race: the lane colour washing in from the left and a light trail under the name; the place as a glowing outline; the lap time in
+   thin light; gaps glowing cyan, the leader gold, the fastest lap violet */
+.lw.wt-nightrace .aio-box{--aio-lead:var(--wfx-c,#ffd36b)}
+.lw.wt-nightrace .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){background:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 40%,transparent),color-mix(in srgb,var(--aio-lane) 12%,transparent) 36%,transparent 70%);border-radius:inherit}
+.lw.wt-nightrace .aio-box[data-aio=aiorace]{background:linear-gradient(90deg,rgba(124,77,255,.32),transparent 45%)}
+:where(.lw.wt-nightrace) :is(.aio-who>strong,.aio-session strong){font-family:'SF Inter','Segoe UI',sans-serif;font-weight:800;letter-spacing:-.02em}
+:where(.lw.wt-nightrace) :is(.aio-fact b,.aio-laprow strong){font-family:'SF Inter','Segoe UI',sans-serif;font-weight:300}
+:where(.lw.wt-nightrace) .aio-fact.aio-gap b{font-weight:500}
+:where(.lw.wt-nightrace) :is(.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small){font-family:'SF Inter','Segoe UI',sans-serif;letter-spacing:.2em;font-weight:600}
+.lw.wt-nightrace .aio-who>strong{padding-bottom:calc(var(--u) * 1.1 * var(--aio-k));background:linear-gradient(90deg,var(--aio-lane),transparent 85%) left bottom/100% max(2px,calc(var(--u) * .38 * var(--aio-k))) no-repeat;
+  filter:drop-shadow(0 calc(var(--u) * .25) calc(var(--u) * .9) color-mix(in srgb,var(--aio-lane) 75%,transparent));text-shadow:0 0 calc(var(--u) * 2) color-mix(in srgb,var(--aio-lane) 70%,transparent)}
+.lw.wt-nightrace .aio-position{color:transparent;-webkit-text-stroke:max(1px,calc(var(--u) * .32 * var(--aio-k))) var(--aio-lane);filter:drop-shadow(0 0 calc(var(--u) * 1.2) var(--aio-lane));font-family:'SF Inter','Segoe UI',sans-serif;font-weight:900}
+:where(.lw.wt-nightrace .aio-fact.aio-primary b,.lw.wt-nightrace .aio-box[data-aio=aiorace] .aio-fact:first-child b){font-weight:200}
+.lw.wt-nightrace .aio-fact.aio-primary b,.lw.wt-nightrace .aio-box[data-aio=aiorace] .aio-fact:first-child b{background:linear-gradient(180deg,#fff 35%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(var(--u) * 1.4) rgba(120,220,255,.45))}
+.lw.wt-nightrace .aio-fact.aio-gap b,.lw.wt-nightrace .aio-box[data-aio=aiolane] .aio-foot:not(.aio-lead) b{color:var(--wfx-c,#8ee8ff);text-shadow:0 0 calc(var(--u) * 1.4) rgba(142,232,255,.6)}
+.lw.wt-nightrace .aio-lead b{font-family:'SF Inter','Segoe UI',sans-serif;font-style:normal;font-weight:700;letter-spacing:.22em;text-transform:uppercase;font-size:max(var(--aio-fl,0px),calc(var(--u) * 4 * var(--aio-k)));text-shadow:0 0 calc(var(--u) * 1.4) rgba(255,190,60,.7)}
+.lw.wt-nightrace .aio-fast b{background:none;color:#e3cbff;text-shadow:0 0 calc(var(--u) * 1) #a66bff,0 0 calc(var(--u) * 2.4) #7c4dff}
+.lw.wt-nightrace .aio-meter i{box-shadow:0 0 calc(var(--u) * 1.2) var(--aio-meter,currentColor)}
+.lw.wt-nightrace .aio-pace:is(.aio-push,.aio-normal,.aio-save)>strong{background:transparent;color:var(--aio-ps);box-shadow:inset 0 0 0 1px var(--aio-ps),0 0 calc(var(--u) * 1.4) var(--aio-ps);letter-spacing:.18em}
+:where(.lw.wt-nightrace) .aio-pace>strong{font-family:'SF Inter','Segoe UI',sans-serif;font-weight:800}
+
+/* --- Heritage: the place in a white roundel ringed in the lane colour; a lane mark after the name; condensed capitals; the leader in red; the
+   fastest lap underlined in purple ink */
+.lw.wt-heritage .aio-box{--aio-lead:var(--wfx-c,#c8322b)}
+:where(.lw.wt-heritage) :is(.aio-who>strong,.aio-session strong,.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small,.aio-who>span,.aio-line,.aio-note,.aio-foot,.aio-lead b,.aio-pace>strong){font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.05em}
+:where(.lw.wt-heritage) :is(.aio-who>strong,.aio-session strong){font-weight:700}
+:where(.lw.wt-heritage) :is(.aio-fact b,.aio-laprow strong,.aio-system strong){font-family:'SF Roboto Mono',Consolas,monospace;font-weight:600}
+.lw.wt-heritage .aio-box[data-aio]:not([data-aio=aiorace]) .aio-heading{border-bottom:1px solid var(--aio-rule);padding-bottom:calc(var(--u) * 1 * var(--aio-k))}
+.lw.wt-heritage .aio-heading .aio-pill{background:#1d2a44;color:#f3e9d2}
+.lw.wt-heritage .aio-position{color:#111;background:#fbf7ee;border-radius:50%;width:1.45em;height:1.45em;min-width:0;font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-weight:700;font-size:calc(var(--aio-pos) * .75);margin:calc(var(--u) * 1 * var(--aio-k));
+  box-shadow:0 0 0 calc(var(--u) * .7 * var(--aio-k)) var(--aio-lane),0 0 0 calc(var(--u) * 1 * var(--aio-k)) #1d2a44,1px 2px 4px rgba(60,40,10,.3)}
+.lw.wt-heritage .aio-who>strong::after{content:'';display:inline-block;margin-left:.35em;width:1.1em;height:.36em;vertical-align:.2em;transform:skewX(-20deg);background:linear-gradient(90deg,var(--aio-lane) 0 40%,transparent 40% 60%,var(--aio-lane) 60%)}
+.lw.wt-heritage .aio-fact.aio-gap b,.lw.wt-heritage .aio-box[data-aio=aiolane] .aio-foot:not(.aio-lead) b{color:var(--wfx-c,#c8322b)}
+.lw.wt-heritage .aio-lead b{font-style:normal}
+.lw.wt-heritage .aio-fast b{background:none;color:#5b2a9e;text-decoration:underline 2px #8a55d6;text-underline-offset:.15em}
+.lw.wt-heritage .aio-pace:is(.aio-push,.aio-normal,.aio-save)>strong{background:#c8322b;color:#f7eedb}
+.lw.wt-heritage .aio-box[data-aio=aiorace] .aio-session strong{text-shadow:.06em .06em 0 #c8322b}

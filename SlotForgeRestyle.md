@@ -88,7 +88,8 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Widget Workshop](#widget-workshop) | The Widget Builder: widgets as cards on a race screen, Used in, Add to a layout, Simple / Canvas, eight lanes, Play a race; the Fuel Strip | Customization › Widget Builder |
 | [Race Control](#race-control) | The race window while a race is on: a bar with the state in words and the colour of its flag, the clock and the controls; a track call as a decision; the order as a timing tower; the race screen as a monitor | Race tab |
 | [LED Board](#led-board) | A clock as glowing dots on a black board, like a scoreboard beside the track; red, green or yellow with the flag | Race Clock widget, Clock style *LED board* |
-| [Widget Themes](#widget-themes) | A whole look for the widgets of a layout (or one widget): Endurance, Night Race, Heritage | Layout Editor › Widget appearance › Widget theme; a widget's Appearance › Widget theme and Slant (branch `widget-themes`, being fine-tuned) |
+| [Widget Themes](#widget-themes) | A whole look for the widgets of a layout (or one widget): Endurance, Night Race, Heritage | Layout Editor › Widget appearance › Widget theme; a widget's Appearance › Widget theme, Effects and Slant |
+| [Race Cards](#race-cards) | The All-in-One widgets as broadcast cards in their theme, laid out by shape (strip, standard, square, tall) and sized from the widget | Layout Editor › All-in-One |
 | [Chequered Flag](#chequered-flag) | The screens after a race as broadcast graphics: the winner big with the lane's helmet, a timing tower, the race story, the title fight as big as the race, the break between heats | Race tab, after Finalize |
 | [Statistics](#statistics) | Drivers, Cars and Tracks: the club at a glance, a card for each, a car's page and a track's page (its record as it fell, its lanes compared) | Database › Statistics |
 | [Record Card](#record-card) | The card of a slotcar, a driver or a track: the picture beside the name, the statistics as tiles, the service with a meter, the progress of a driver as track cards | Database (a click on a row or card) |
@@ -2868,6 +2869,30 @@ Sessions are left out (Token Records keeps them).
 
 ---
 
+## Race Cards
+
+The All-in-One widgets (`renderer/allinone.ts`, `allinone.css`): Driver Dashboard, Lane Card, Timing Bar, Race Overview, Pit & Service,
+Strategy and Driver Results, each a broadcast card in its widget theme.
+
+- **By shape, from its size:** `AllInOne.fit` sets `data-shape` from the widget's width ÷ height: *wide* (over 2.7, a strip: identity, the
+  lap time with the gap and best lap, the systems beside), *standard*, *square* (0.95–1.55: the lap time takes the room, gap and best under
+  it) or *tall* (under 0.95: everything stacked); `data-small` under 210 px high (the car line and the systems' details go, the bars stay).
+  *Arrangement* Wide, Stacked (tall) and Compact (small) choose it.
+- **Sized from the card:** every size is a multiple of `--u`, a container unit of the card for its shape, times `--aio-k`, one factor the
+  fitter lowers only when the fields would not fit (a manual text size sets it). No empty band: the lap time grows into the room left.
+- **The parts:** a heading (the label, a *Live* pill with a green dot or the state, an Endurance number plate), the place, the avatar ringed
+  in the lane colour, the name and car, *Laps driven*, the lap time large, the gap (*Leader* in italics: `.aio-lead`), the best lap (the
+  fastest of the race marked: `.aio-fast`), fuel and tyre bars, the Push & Save chip.
+- **Classic:** the lane colour along the left edge and washing in; the place in the lane colour, slanted; names Barlow Condensed italic
+  capitals; numbers Roboto Mono; the fastest lap on purple, the leader amber.
+- **Endurance:** a navy header with the car-number plate; the place on a navy plate (gold for the leader); Inter Black italic names; the gap
+  red; the Race Overview navy with a blue edge.
+- **Night Race:** the lane colour washing in from the left, a light trail under the name, the place as a glowing outline; the lap time in
+  thin light fading to ice blue; gaps cyan, the leader gold in spaced capitals, the fastest lap violet; glowing bars and an outlined chip.
+- **Heritage:** a rule under the heading, the place in a white roundel ringed in the lane colour, a lane mark after the name, condensed
+  capitals, the gap red, the fastest lap underlined in purple ink.
+- A card filled with its lane colour has its lane touches in its text colour (`--wfx-c`). Fonts chosen under *Fonts* win (`:where`).
+
 ## Widget Themes
 
 A whole look for the widgets of a layout, or for one widget of its own: the frame, the type, the numbers, the position and the lane colour
@@ -3059,3 +3084,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Widget Themes | New: Neon glow (text, border, stripe, strength) for any widget in every theme |
 | 2026-12 | Widget Themes | Changed: merged into main, so every layout can use them |
 | 2026-12 | Widget Themes | New: Effects for any widget (Light trail, Lane wash, Outlined text, each with a strength); Night Race's trail and outlined position are these Effects |
+| 2026-12 | Race Cards | New: the All-in-One widgets redesigned in each widget theme, laid out by shape and sized from the widget |

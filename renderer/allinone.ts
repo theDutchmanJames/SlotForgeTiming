@@ -173,6 +173,13 @@ const AllInOneLib = (function (root: any) {
       physical = i >= 0 && !c.virtual;
     m.laps = c.virtual ? c.lapsAll : e.lapsOf ? e.lapsOf(c) : c.laps.length;
     m.best = fmt(c.best);
+    // (the fastest legal lap of the race: the theme marks it)
+    // (a virtual rival and a disqualified car do not count)
+    const bests = e.cars
+      .filter((x: SF.Car) => !x.virtual && !x.dq)
+      .map((x: SF.Car) => x.best)
+      .filter((x: number) => Number.isFinite(x) && x > 0);
+    m.fast = !c.virtual && !c.dq && c.best != null && Number.isFinite(c.best) && c.best > 0 && c.best === Math.min(...bests);
     const a = E.averageLaps(c);
     m.average = a.length ? fmt(a.reduce((n: number, x: number) => n + x, 0) / a.length) : '—';
     m.last = c.laps.length ? fmt(c.laps[c.laps.length - 1]) : '—';
@@ -223,8 +230,11 @@ const AllInOneLib = (function (root: any) {
     }
     return m;
   }
-  const fact = (label: string, value: string | number | null | undefined, primary = false, raw = false) =>
-    `<div class="aio-fact${primary ? ' aio-primary' : ''}"><small>${esc(label)}</small><b>${raw ? value : esc(value ?? '—')}</b></div>`;
+  // (mark: 'lead' for the leader's gap, 'fast' for the fastest lap of the race; a theme shows them)
+  const fact = (label: string, value: string | number | null | undefined, primary = false, raw = false, mark = '') =>
+    `<div class="aio-fact${primary ? ' aio-primary' : ''}${mark ? ' aio-' + mark : ''}"><small>${esc(label)}</small><b>${raw ? value : esc(value ?? '—')}</b></div>`;
+  // (a gap: the leader's says so, the others are marked as gaps, for the theme's gap colour)
+  const leads = (v: unknown) => (v === 'Leader' ? 'lead' : 'gap');
   const line = (label: string, value: string | null | undefined, numeric = false) =>
     `<div class="aio-line"><span>${esc(label)}</span><strong${numeric ? ' data-wd-numeric' : ''}>${esc(value ?? '—')}</strong></div>`;
   const meter = (p: any) =>
@@ -240,12 +250,17 @@ const AllInOneLib = (function (root: any) {
     const lap = () =>
       `<div class="aio-laprow"><div><small>Laps driven</small><strong>${esc(m.laps)}${m.limit > 0 ? ` <em>/ ${esc(m.limit)}</em>` : ''}</strong></div><span class="aio-status">${esc(m.status)}</span></div>`;
     const timing = () =>
-      `<div class="aio-facts">${fact('Current lap', m.current, true, true)}${fact(o.gapTo === 'ahead' ? 'Gap ahead' : 'Gap to leader', o.gapTo === 'ahead' ? m.ahead : m.gap, false, true)}${fact('Best legal lap', m.best)}</div>${o.last ? `<div class="aio-foot">${line('Last lap', m.last)}${line('Average lap', m.average)}</div>` : ''}`;
+      `<div class="aio-facts">${fact('Current lap', m.current, true, true)}${fact(o.gapTo === 'ahead' ? 'Gap ahead' : 'Gap to leader', o.gapTo === 'ahead' ? m.ahead : m.gap, false, true, leads(o.gapTo === 'ahead' ? m.ahead : m.gap))}${fact('Best legal lap', m.best, false, false, m.fast ? 'fast' : '')}</div>${o.last ? `<div class="aio-foot">${line('Last lap', m.last)}${line('Average lap', m.average)}</div>` : ''}`;
     const sys = (label: string, v: string, pct: number | null, note: string, kind = '', color = '') =>
       `<div class="aio-system ${kind}"${/^#[0-9a-f]{3,8}$/i.test(color) ? ` style="--aio-meter:${color}"` : ''}><small>${esc(label)}</small><strong>${esc(v)}</strong>${meter(pct)}${note ? `<span>${esc(note)}</span>` : ''}</div>`;
     let body = '';
     if (type === 'aiolane')
-      body = identity() + lap() + (o.gap ? `<div class="aio-foot"><span>Gap to leader</span><b>${m.gap || '—'}</b></div>` : '');
+      body =
+        identity() +
+        lap() +
+        (o.gap
+          ? `<div class="aio-foot${m.gap === 'Leader' ? ' aio-lead' : ''}"><span>Gap to leader</span><b>${m.gap || '—'}</b></div>`
+          : '');
     if (type === 'aiotiming') body = timing();
     if (type === 'aiodriver')
       body =
@@ -266,7 +281,7 @@ const AllInOneLib = (function (root: any) {
       body =
         identity() +
         '<div class="aio-rule"></div>' +
-        `<div class="aio-facts">${fact('Laps driven', m.laps, true)}${fact('Best legal lap', m.best)}${fact('Gap to leader', m.gap, false, true)}</div><div class="aio-foot">${o.total ? `<span>Total time <b>${m.total || '—'}</b></span>` : ''}${o.points ? `<span>Championship / heat points <b>${esc(m.points ?? '—')}</b></span>` : ''}</div>`;
+        `<div class="aio-facts">${fact('Laps driven', m.laps, true)}${fact('Best legal lap', m.best, false, false, m.fast ? 'fast' : '')}${fact('Gap to leader', m.gap, false, true, leads(m.gap))}</div><div class="aio-foot">${o.total ? `<span>Total time <b>${m.total || '—'}</b></span>` : ''}${o.points ? `<span>Championship / heat points <b>${esc(m.points ?? '—')}</b></span>` : ''}</div>`;
     const label =
       type === 'aioresults'
         ? m.final
@@ -279,7 +294,10 @@ const AllInOneLib = (function (root: any) {
           : m.virtualRival
             ? 'Virtual rival'
             : `Lane ${m.lane}`;
-    return `<div class="aio-box aio-${o.arrangement}" data-aio="${type}"${type === 'aioresults' && m.final && !['Disqualified', 'Retired'].includes(m.status) && m.position >= 1 && m.position <= 3 ? ` data-medal="${['gold', 'silver', 'bronze'][m.position - 1]}"` : ''}><div class="aio-content"><div class="aio-heading"><span>${esc(label)}</span>${type !== 'aiorace' ? `<span>${esc(m.status === 'On track' ? 'Live' : m.status)}</span>` : ''}</div>${body}</div></div>`;
+    // (the heading: the lane's number plate (a theme shows it), the label and the state as a pill; the box carries the place, for the leader's look)
+    const live = m.status === 'On track',
+      place = Number.isInteger(m.position) && m.position >= 1 ? ` data-aio-p="${m.position}"` : '';
+    return `<div class="aio-box aio-${o.arrangement}" data-aio="${type}"${place}${type === 'aioresults' && m.final && !['Disqualified', 'Retired'].includes(m.status) && m.position >= 1 && m.position <= 3 ? ` data-medal="${['gold', 'silver', 'bronze'][m.position - 1]}"` : ''}><div class="aio-content"><div class="aio-heading">${type !== 'aiorace' && Number.isInteger(m.lane) ? `<span class="aio-plate" aria-hidden="true">${esc(m.lane)}</span>` : ''}<span class="aio-label">${esc(label)}</span>${type !== 'aiorace' ? `<span class="aio-pill${live ? ' aio-live' : ''}">${esc(live ? 'Live' : m.status)}</span>` : ''}</div>${body}</div></div>`;
   }
   function sample(type: string, lane: number, opt: SF.WidgetOptions, avatarHtml = '') {
     const n = lane % 8;
@@ -299,6 +317,7 @@ const AllInOneLib = (function (root: any) {
         gap: n ? '+0.642' : 'Leader',
         ahead: n ? '+0.642' : 'Leader',
         best: '8.402',
+        fast: n === 0,
         last: '9.208',
         average: '9.364',
         fuel: { value: '62%', percent: 62 },
@@ -324,13 +343,55 @@ const AllInOneLib = (function (root: any) {
       opt
     );
   }
-  // One shared bounded fitter adjusts typography and spacing together, without
-  // transforming or hiding selected fields. Frame reports genuinely undersized cards.
-  const fitCache = new WeakMap<Element, { key: string; factor: number }>();
+  // The shape of a card follows its widget (2026-12 redesign): wide (a strip), standard, square or tall, from its width and height, unless the
+  // Arrangement says (Wide, Stacked = tall, Compact = the small version). Every size in allinone.css comes from the card's own size (container
+  // units); a card under 170 layout units high is small (the car line and the system details go, the bars stay): the layout's size, so the
+  // editor at any zoom and every screen agree (layoutHeight; without one, 210 pixels).
+  function shapeOf(width: number, height: number, arrangement: string, layoutHeight?: number) {
+    const small = arrangement === 'compact' || (Number(layoutHeight) > 0 ? Number(layoutHeight) < 170 : height > 0 && height < 210);
+    if (arrangement === 'wide') return { shape: 'wide', small: false };
+    if (arrangement === 'stacked') return { shape: 'tall', small };
+    const r = height > 0 ? width / height : 1.6;
+    return {
+      shape: r > 2.7 ? 'wide' : r >= 1.55 ? 'standard' : r >= 0.95 ? 'square' : 'tall',
+      small: small && (r <= 2.7 || arrangement === 'compact')
+    };
+  }
+  // One shared bounded fitter: it sets the shape and one factor for every size of the card (--aio-k: 1 is the design's own size), the largest
+  // that fits, without transforming or hiding selected fields; no text goes under the Minimum text size (--aio-fl for the values,
+  // --aio-sfl for the small text), so Frame reports genuinely undersized cards. A manual text size sets the lap time's size (and the
+  // support and label sizes) in pixels at the widget's scale.
+  const fitCache = new WeakMap<Element, { key: string; factor: number; wanted: number }>();
   let fontEpoch = 0;
+  // (a theme's fonts load when first used: once they have, the cards fitted before are fitted again, through the editor's refit (the live
+  // screens fit again on their next paint, as the font epoch is in the key))
+  const fitted = new Set<HTMLElement>();
+  // (how many fits had to measure the card again: a timer that only changes its digits reuses the last one; for the QA probes)
+  const fitStats = { measured: 0 };
   root.document?.fonts?.addEventListener('loadingdone', () => {
     fontEpoch++;
+    const elements = [...fitted].filter(el => el.isConnected);
+    fitted.clear();
+    if (elements.length && root.CustomEvent) root.dispatchEvent(new root.CustomEvent('widget-fonts-ready', { detail: { elements } }));
   });
+  // Frame.textFits, except for text its own element cuts short on purpose (a label or a name that ends in an ellipsis): that is drawn
+  // inside its element, whatever its full length
+  function textInside(node: HTMLElement, box: HTMLElement) {
+    const b = box.getBoundingClientRect();
+    if (b.right <= b.left || b.bottom <= b.top) return false;
+    const walk = node.ownerDocument.createTreeWalker(node, 4);
+    let n;
+    while ((n = walk.nextNode())) {
+      const parent = n.parentElement;
+      if (!n.textContent?.trim() || !parent?.getClientRects().length || parent.closest('svg')) continue;
+      if (root.getComputedStyle(parent).textOverflow === 'ellipsis') continue;
+      const range = node.ownerDocument.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects())
+        if (r.left < b.left - 0.75 || r.right > b.right + 0.75 || r.top < b.top - 0.75 || r.bottom > b.bottom + 0.75) return false;
+    }
+    return true;
+  }
   function fit(
     rootEl: HTMLElement | null | undefined,
     w: Partial<SF.Widget> = {},
@@ -339,66 +400,124 @@ const AllInOneLib = (function (root: any) {
     if (!rootEl?.querySelectorAll || !root.Frame) return false;
     const { t = root.Frame.typography(w), scale = 1, valueMin = t.minSize, supportMin = Math.min(11, t.minSize) } = context;
     let ok = true;
+    const widget = rootEl.closest?.('.lw') as HTMLElement | null;
+    if (widget) fitted.add(widget);
+    // (cards of a page that has gone are let go)
+    if (fitted.size > 64) for (const el of fitted) if (!el.isConnected) fitted.delete(el);
     for (const el of rootEl.querySelectorAll('.aio-box')) {
       const content = el.querySelector('.aio-content');
       if (!content) continue;
-      const manual = t.mode === 'manual',
-        base = manual ? t.valueSize * scale : 36;
-      const apply = (factor: number) => {
-        const set = (name: string, value: number) => el.style.setProperty('--aio-' + name, value + 'px');
-        set('primary', Math.max(valueMin, base * factor));
-        set('value', Math.max(valueMin, base * 0.72 * factor));
-        set('name', Math.max(valueMin, base * 0.72 * factor));
-        set('support', Math.max(supportMin, (manual ? t.supportSize * scale : 12) * factor));
-        set('label', Math.max(supportMin, (manual ? t.labelSize * scale : 11) * factor));
-        set('gap', Math.max(2, (el.classList.contains('aio-compact') ? 5 : 8) * factor));
-        set('avatar', Math.max(14, 36 * factor));
+      const arrangement = ['wide', 'stacked', 'compact'].find(a => el.classList.contains('aio-' + a)) || 'auto',
+        f = shapeOf(rootEl.clientWidth, rootEl.clientHeight, arrangement, Number(w.h));
+      el.style.setProperty('--aio-fl', Math.max(0, Number(valueMin) || 0) + 'px');
+      el.style.setProperty('--aio-sfl', Math.max(0, Number(supportMin) || 0) + 'px');
+      if (el.dataset.shape !== f.shape) el.dataset.shape = f.shape;
+      if (f.small) el.dataset.small = '1';
+      else delete el.dataset.small;
+      const manual = t.mode === 'manual';
+      const apply = (factor: number) => el.style.setProperty('--aio-k', String(Math.round(factor * 100000) / 100000));
+      // (no two rows of the card may run into each other: a row that ran out of room spills over its neighbours, inside the card, where
+      // neither the card's edge nor its own size shows it)
+      const overlaps = () => {
+        const boxes = [...content.children].filter(n => n.getClientRects().length).map(n => n.getBoundingClientRect());
+        for (let a = 0; a < boxes.length; a++)
+          for (let b = a + 1; b < boxes.length; b++) {
+            const x = Math.min(boxes[a].right, boxes[b].right) - Math.max(boxes[a].left, boxes[b].left),
+              y = Math.min(boxes[a].bottom, boxes[b].bottom) - Math.max(boxes[a].top, boxes[b].top);
+            if (x > 1 && y > 2) return true;
+          }
+        return false;
       };
       const fits = () =>
-        root.Frame.textFits(content, rootEl) &&
+        textInside(content, rootEl) &&
+        content.scrollHeight <= content.clientHeight + 1 &&
+        !overlaps() &&
         content.getBoundingClientRect().bottom <= rootEl.getBoundingClientRect().bottom + 0.5 &&
-        [...content.querySelectorAll('.aio-fact b,.aio-system strong')].every(n => root.Frame.textFits(n, n, false));
-      if (manual && !t.shrink) {
-        apply(1);
-        ok = fits() && ok;
-      } else {
-        // Timer digits change often. Reuse a verified size for equal-shaped text;
-        // still measure it once, so proportional/custom fonts cannot overflow.
-        const style = root.getComputedStyle(rootEl),
-          key = JSON.stringify([
-            rootEl.clientWidth,
-            rootEl.clientHeight,
-            w.type,
-            w.opt,
-            w.appearance,
-            w.fonts,
-            w.numberFormat,
-            t,
-            scale,
-            valueMin,
-            supportMin,
-            content.textContent.replace(/\d/g, '0'),
-            style.fontFamily,
-            style.fontWeight,
-            style.fontStyle,
-            style.letterSpacing,
-            rootEl.closest('.lw')?.getAttribute('style'),
-            fontEpoch
-          ]);
-        const cached = fitCache.get(rootEl);
-        if (cached?.key === key) {
-          apply(cached.factor);
-          if (fits()) continue;
+        [...content.querySelectorAll('.aio-fact b,.aio-system strong,.aio-who>strong')].every(n => n.scrollWidth <= n.clientWidth + 1);
+      // (a manual text size: the support and label sizes as chosen at the chosen lap time size, shrinking with it when Shrink is on)
+      const smallText = (wanted: number) => {
+        if (!manual) {
+          el.style.removeProperty('--aio-support');
+          el.style.removeProperty('--aio-label');
+          return;
         }
-        const result = root.Frame.fitSize(1, manual ? 100 : 300, (p: number) => apply(p / 100), fits);
-        if (result.fits) fitCache.set(rootEl, { key, factor: result.size / 100 });
-        else fitCache.delete(rootEl);
-        ok = result.fits && ok;
+        const at = (px: number) => `max(var(--aio-sfl,0px),calc(${Math.max(1, px * scale)}px * var(--aio-k) / ${wanted}))`;
+        el.style.setProperty('--aio-support', at(t.supportSize));
+        el.style.setProperty('--aio-label', at(t.labelSize));
+      };
+      // Timer digits change often. Reuse a verified factor for equal-shaped text; still measure it once, so proportional or custom fonts
+      // cannot overflow.
+      const style = root.getComputedStyle(rootEl),
+        key = JSON.stringify([
+          rootEl.clientWidth,
+          rootEl.clientHeight,
+          w.type,
+          w.opt,
+          w.appearance,
+          w.fonts,
+          w.numberFormat,
+          t,
+          scale,
+          f,
+          content.textContent.replace(/\d/g, '0'),
+          style.fontFamily,
+          style.fontWeight,
+          style.fontStyle,
+          style.letterSpacing,
+          (rootEl.closest('.lw')?.className || '').split(' ').filter((c: string) => /^(wt|wfx|wg|aio|lcstripe)/.test(c)), // (the classes that change the look, not a selection)
+          rootEl.closest('.lw')?.getAttribute('style'),
+          fontEpoch
+        ]);
+      const cached = fitCache.get(rootEl);
+      if (cached?.key === key) {
+        smallText(cached.wanted);
+        apply(cached.factor);
+        if (manual && !t.shrink) {
+          ok = fits() && ok;
+          continue;
+        }
+        if (fits()) continue;
       }
+      fitStats.measured++;
+      // (a manual text size: the factor that puts the lap time (the card's largest value) at that size, in pixels at the widget's scale,
+      // measured without the floor)
+      let wanted = 1;
+      if (manual) {
+        el.style.setProperty('--aio-fl', '0px');
+        apply(1);
+        const main =
+            content.querySelector('.aio-fact.aio-primary b') ||
+            content.querySelector('.aio-fact b') ||
+            content.querySelector('.aio-who>strong'),
+          at1 = main ? parseFloat(root.getComputedStyle(main).fontSize) : 0;
+        wanted = at1 > 0 ? Math.max(0.05, Math.min(6, (t.valueSize * scale) / at1)) : 1;
+        el.style.setProperty('--aio-fl', Math.max(0, Number(valueMin) || 0) + 'px');
+      }
+      smallText(wanted);
+      apply(wanted);
+      if (manual && !t.shrink) {
+        fitCache.set(rootEl, { key, factor: wanted, wanted });
+        ok = fits() && ok;
+        continue;
+      }
+      // (the design's own size first: most cards fit it)
+      if (fits()) {
+        fitCache.set(rootEl, { key, factor: wanted, wanted });
+        continue;
+      }
+      const result = root.Frame.fitSize(
+        Math.min(25, Math.round(wanted * 100)),
+        Math.round(wanted * 100),
+        (p: number) => apply(p / 100),
+        fits
+      );
+      if (result.fits) fitCache.set(rootEl, { key, factor: result.size / 100, wanted });
+      else fitCache.delete(rootEl);
+      ok = result.fits && ok;
     }
     return ok;
   }
-  const api = { TYPES, DEFINITIONS, options, clean, applyPreset, read, html, sample, fit };
+  const api = { TYPES, DEFINITIONS, options, clean, applyPreset, read, html, sample, fit, shapeOf, fitStats };
   root.AllInOne = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

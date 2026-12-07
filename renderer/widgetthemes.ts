@@ -272,16 +272,17 @@ const WidgetThemesLib = (function (root: any) {
     const f = effectsOf(w, l);
     return f.trail || f.wash || f.outline;
   };
-  // the lane colour the effects use: a themed widget has it already (attrs); a Classic one with an effect gets it here
+  // the lane colour the effects use: a themed widget has it already (attrs); a Classic one with an effect, or an All-in-One card (its lane
+  // edge), gets it here
   const fxLane = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    if (of(w, l) || !fxOn(w, l) || laneOf(w) === null) return '';
+    if (of(w, l) || laneOf(w) === null || !(fxOn(w, l) || root.AllInOne?.TYPES?.has?.(w.type))) return '';
     const c = root.Frame?.laneColour?.(w, l) || '';
     return /^#[0-9a-f]{3,8}$/i.test(c) ? c : '';
   };
   // the colour of the effects, when it is not the lane colour: a widget filled with its lane colour (Classic's lane rows) has them in its text
-  // colour, so an outline or a trail does not vanish into the surface
+  // colour, so an outline or a trail does not vanish into the surface (an All-in-One card's lane touches the same)
   const fxColour = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    if (!fxOn(w, l) || laneOf(w) === null) return '';
+    if (laneOf(w) === null || !(fxOn(w, l) || root.AllInOne?.TYPES?.has?.(w.type))) return '';
     const lane = String(root.Frame?.laneColour?.(w, l) || ''),
       c = root.Widgets?.colorsOf?.(w, l) || {};
     if (!lane || String(c.bg || '').toLowerCase() !== lane.toLowerCase()) return '';

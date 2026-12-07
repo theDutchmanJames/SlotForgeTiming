@@ -95,12 +95,14 @@ for(const style of ['original','digital','scale'])for(const dir of ['horizontal'
  assert(n.el.dataset.fitStatus==='too-small','manual no-shrink reports insufficient space');n.el.remove();
 }
 {
- const w=widget('aiodriver',{w:400,h:300}),n=revisionDraw(w,400,300),search=Frame.fitSize;let calls=0;
+ // (2026-12: a card is measured again only on a miss of its cache; AllInOne.fitStats counts those)
+ const w=widget('aiodriver',{w:400,h:300}),n=revisionDraw(w,400,300),search=Frame.fitSize;let calls=0;const measured=()=>AllInOne.fitStats.measured;
  Frame.fitSize=(...args)=>{calls++;return search(...args);};
  try{
+  const before=measured();
   n.val.querySelector('.aio-primary b').textContent='33.001';WidgetView.fit(n,n.out);valid(n,'cached timer update');
-  assert(calls===0,'same-width timer update avoids a full fit search');
-  resize(n,260,210);assert(calls>0,'resizing invalidates cached card fit');
+  assert(calls===0&&measured()===before,'same-width timer update avoids a full fit search');
+  resize(n,260,210);assert(measured()>before,'resizing invalidates cached card fit');
  }finally{Frame.fitSize=search;n.el.remove();}
 }
 window.revisionGallery=()=>{
