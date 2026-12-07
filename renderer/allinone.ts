@@ -542,6 +542,18 @@ const AllInOneLib = (function (root: any) {
       if (!content) continue;
       const arrangement = ['wide', 'stacked', 'compact'].find(a => el.classList.contains('aio-' + a)) || 'auto',
         f = shapeOf(rootEl.clientWidth, rootEl.clientHeight, arrangement, Number(w.h));
+      // (how far the card sits in from the widget's own edges (its padding, the title above it): the wash behind it reaches them)
+      // (Frame places the card with left, top, right and bottom in pixels, fractions too: those first, whole pixels from the layout else)
+      if (widget && rootEl.offsetParent === widget) {
+        const side = (k: 'left' | 'top' | 'right' | 'bottom', measured: number) => {
+          const v = parseFloat(rootEl.style[k]);
+          return Math.max(0, Number.isFinite(v) ? v : measured);
+        };
+        el.style.setProperty('--aio-bl', side('left', rootEl.offsetLeft) + 'px');
+        el.style.setProperty('--aio-bt', side('top', rootEl.offsetTop) + 'px');
+        el.style.setProperty('--aio-br', side('right', widget.clientWidth - rootEl.offsetLeft - rootEl.offsetWidth) + 'px');
+        el.style.setProperty('--aio-bb', side('bottom', widget.clientHeight - rootEl.offsetTop - rootEl.offsetHeight) + 'px');
+      }
       el.style.setProperty('--aio-fl', Math.max(0, Number(valueMin) || 0) + 'px');
       el.style.setProperty('--aio-sfl', Math.max(0, Number(supportMin) || 0) + 'px');
       if (el.dataset.shape !== f.shape) el.dataset.shape = f.shape;

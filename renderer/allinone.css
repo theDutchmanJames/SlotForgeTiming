@@ -10,7 +10,12 @@
   --aio-primary:max(var(--aio-fl,0px),calc(var(--u) * 15.5 * var(--aio-k)));--aio-value:max(var(--aio-fl,0px),calc(var(--u) * 6.4 * var(--aio-k)));--aio-name:max(var(--aio-fl,0px),calc(var(--u) * 7.6 * var(--aio-k)));--aio-pos:max(var(--aio-fl,0px),calc(var(--u) * 9.5 * var(--aio-k)));
   --aio-support:max(var(--aio-sfl,10px),calc(var(--u) * 2.6 * var(--aio-k)));--aio-label:max(var(--aio-sfl,9px),calc(var(--u) * 2.2 * var(--aio-k)));--aio-gap:calc(var(--u) * 1.6 * var(--aio-k));--aio-avatar:calc(var(--u) * 11 * var(--aio-k));
   --aio-lane:var(--wfx-c,var(--lanec,var(--accent,#8f98a3)));--aio-muted:color-mix(in srgb,currentColor 62%,transparent);--aio-rule:color-mix(in srgb,currentColor 14%,transparent);--aio-track:color-mix(in srgb,currentColor 12%,transparent)}
-.aio-content{position:relative;z-index:1;width:100%;height:100%;min-width:0;min-height:0;padding:0;display:grid;gap:var(--aio-gap);grid-template-columns:minmax(0,1fr);align-content:stretch}
+/* (the wash reaches past the card's own box: the widget, which clips at its edge, keeps it in) */
+.lw.aio-widget.wf-fitted>.lw-val{overflow:visible}
+/* the theme's wash (--aio-wash) and Classic's lane edge (--aio-edge) are drawn behind the card out to the widget's own edges (AllInOne.fit
+   sets how far the card sits in from them: --aio-bl, --aio-bt, --aio-br, --aio-bb), so they start at the edge, not at the card's padding */
+.aio-box::before{content:'';position:absolute;z-index:0;pointer-events:none;inset:calc(-1 * var(--aio-bt,0px)) calc(-1 * var(--aio-br,0px)) calc(-1 * var(--aio-bb,0px)) calc(-1 * var(--aio-bl,0px));background:var(--aio-edge,none),var(--aio-wash,none)}
+.aio-content{position:relative;z-index:1;width:100%;height:100%;min-width:0;min-height:0;padding:clamp(4px,calc(var(--u) * 1.8),20px);box-sizing:border-box;display:grid;gap:var(--aio-gap);grid-template-columns:minmax(0,1fr);align-content:stretch}
 
 /* ---------------------------------------------------------------- the parts every card shares */
 .aio-heading{display:flex;align-items:center;gap:var(--aio-gap);min-width:0;font-size:var(--aio-label);line-height:1.35;text-transform:uppercase;letter-spacing:.12em;font-weight:700;color:var(--aio-muted)}
@@ -58,7 +63,7 @@
 .aio-session{display:grid;gap:calc(var(--u) * .8 * var(--aio-k));min-width:0;align-content:center}
 .aio-session strong{font-size:var(--aio-name);line-height:.95;font-weight:900;overflow-wrap:anywhere}
 .aio-session span{font-size:var(--aio-support);color:var(--aio-muted);overflow-wrap:anywhere}
-.aio-box[data-medal]{background:linear-gradient(120deg,color-mix(in srgb,var(--aio-medal) 22%,transparent),transparent 78%)}
+.aio-box[data-medal]{--aio-wash:linear-gradient(120deg,color-mix(in srgb,var(--aio-medal) 22%,transparent),transparent 78%)}
 .aio-box[data-medal=gold]{--aio-medal:#e4b636}.aio-box[data-medal=silver]{--aio-medal:#aab8cb}.aio-box[data-medal=bronze]{--aio-medal:#c98851}
 /* the leader's gap and the fastest lap of the race */
 .aio-lead b{font-style:italic;font-weight:900;color:var(--aio-lead,var(--wfx-c,#ffc23d))}
@@ -202,17 +207,18 @@
    below widgetfonts.css) */
 /* --- Classic (no theme): the lane colour along the left edge and washing in; the place in the lane colour; names in Barlow italic capitals;
    numbers in Roboto Mono */
-.lw.aio-widget:not(.wt) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){background:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 24%,transparent),transparent 38%)}
-.lw.aio-widget:not(.wt):not(.lcstripe-side,.lcstripe-top,.lcstripe-right) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults])::before{content:'';position:absolute;left:0;top:0;bottom:0;width:max(3px,calc(var(--u) * .9));background:var(--aio-lane);border-radius:2px}
-.lw.aio-widget:not(.wt):not(.lcstripe-side,.lcstripe-top,.lcstripe-right) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]) .aio-content{padding-left:calc(var(--u) * 2.4)}
+.lw.aio-widget:not(.wt) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){--aio-wash:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 24%,transparent),transparent 38%)}
+.lw.aio-widget:not(.wt):not(.lcstripe-side,.lcstripe-top,.lcstripe-right) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]){--aio-edge:linear-gradient(var(--aio-lane),var(--aio-lane)) 0 0/max(4px,calc(var(--u) * .9)) 100% no-repeat}
+/* (the fields keep clear of the edge, whatever padding the widget has of its own) */
+.lw.aio-widget:not(.wt):not(.lcstripe-side,.lcstripe-top,.lcstripe-right) .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]) .aio-content{padding-left:max(10px,calc(var(--u) * 1.8))}
 :where(.lw.aio-widget:not(.wt)) :is(.aio-who>strong,.aio-session strong,.aio-position,.aio-fact.aio-lead b,.aio-pace>strong){font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-style:italic;text-transform:uppercase}
 :where(.lw.aio-widget:not(.wt)) :is(.aio-fact b,.aio-laprow strong,.aio-system strong){font-family:'SF Roboto Mono',Consolas,monospace;font-weight:600}
 :where(.lw.aio-widget:not(.wt)) :is(.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small){font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.1em}
 .lw.aio-widget:not(.wt) .aio-position{color:var(--aio-lane);transform:skewX(-8deg)}
-.lw.aio-widget:not(.wt) .aio-box[data-aio=aiorace]{background:linear-gradient(100deg,color-mix(in srgb,var(--accent,#ff4655) 20%,transparent),transparent 40%)}
+.lw.aio-widget:not(.wt) .aio-box[data-aio=aiorace]{--aio-wash:linear-gradient(100deg,color-mix(in srgb,var(--accent,#ff4655) 20%,transparent),transparent 40%)}
 
 /* (Head to Head in Classic: both lane colours wash in from their sides) */
-.lw.aio-widget:not(.wt) .aio-box[data-aio=aiohead]{background:linear-gradient(90deg,color-mix(in srgb,var(--aio-l1,#e5484d) 22%,transparent),transparent 35% 65%,color-mix(in srgb,var(--aio-l2,#3b82f6) 22%,transparent))}
+.lw.aio-widget:not(.wt) .aio-box[data-aio=aiohead]{--aio-wash:linear-gradient(90deg,color-mix(in srgb,var(--aio-l1,#e5484d) 22%,transparent),transparent 35% 65%,color-mix(in srgb,var(--aio-l2,#3b82f6) 22%,transparent))}
 
 /* --- Endurance: a navy header with the car-number plate; the place on a navy plate (gold for the leader); Inter Black italic names; numbers
    in Roboto Mono; the gap in red; the fastest lap on purple */
@@ -233,11 +239,11 @@
 /* --- Night Race: the lane colour washing in from the left and a light trail under the name; the place as a glowing outline; the lap time in
    thin light; gaps glowing cyan, the leader gold, the fastest lap violet */
 .lw.wt-nightrace .aio-box{--aio-lead:var(--wfx-c,#ffd36b);--aio-close:var(--wfx-c,#8ee8ff)}
-.lw.wt-nightrace .aio-box[data-aio=aiohead]{background:linear-gradient(90deg,color-mix(in srgb,var(--aio-l1,#e5484d) 40%,transparent),transparent 30% 70%,color-mix(in srgb,var(--aio-l2,#3b82f6) 40%,transparent));border-radius:inherit}
+.lw.wt-nightrace .aio-box[data-aio=aiohead]{--aio-wash:linear-gradient(90deg,color-mix(in srgb,var(--aio-l1,#e5484d) 40%,transparent),transparent 30% 70%,color-mix(in srgb,var(--aio-l2,#3b82f6) 40%,transparent));}
 .lw.wt-nightrace .aio-rope{box-shadow:0 0 calc(var(--u) * 2) rgba(255,255,255,.25)}
 .lw.wt-nightrace .aio-box[data-aio=aiohead] .aio-mid .aio-fact b{font-weight:200;background:linear-gradient(180deg,#fff 35%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lw.wt-nightrace .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){background:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 40%,transparent),color-mix(in srgb,var(--aio-lane) 12%,transparent) 36%,transparent 70%);border-radius:inherit}
-.lw.wt-nightrace .aio-box[data-aio=aiorace]{background:linear-gradient(90deg,rgba(124,77,255,.32),transparent 45%)}
+.lw.wt-nightrace .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){--aio-wash:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 40%,transparent),color-mix(in srgb,var(--aio-lane) 12%,transparent) 36%,transparent 70%);border-radius:inherit}
+.lw.wt-nightrace .aio-box[data-aio=aiorace]{--aio-wash:linear-gradient(90deg,rgba(124,77,255,.32),transparent 45%)}
 :where(.lw.wt-nightrace) :is(.aio-who>strong,.aio-session strong){font-family:'SF Inter','Segoe UI',sans-serif;font-weight:800;letter-spacing:-.02em}
 :where(.lw.wt-nightrace) :is(.aio-fact b,.aio-laprow strong){font-family:'SF Inter','Segoe UI',sans-serif;font-weight:300}
 :where(.lw.wt-nightrace) .aio-fact.aio-gap b{font-weight:500}

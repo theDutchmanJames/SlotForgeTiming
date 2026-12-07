@@ -3094,3 +3094,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Cards | New: the All-in-One widgets redesigned in each widget theme, laid out by shape and sized from the widget |
 | 2026-12 | Race Cards | New: Head to Head, two drivers, the gap between them, who is closing and a bar in both lane colours |
 | 2026-12 | Race Cards | New: built-in two-lane and four-lane layouts of race cards in Night Race, used when a race setup has no layout |
+| 2026-12 | Race Cards | Changed: the theme's wash and Classic's lane edge reach the widget's own edges; the cards' fields and the start lights (a little smaller) keep more room from the edges |

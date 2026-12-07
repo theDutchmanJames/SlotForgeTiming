@@ -188,6 +188,7 @@ const WidgetsLib = (function (root: any) {
   // The start lights: five circles drawn as one picture that scales to the widget, so they stay round at any size or shape.
   // pics: { on, off } pictures from a picture set (a light without a picture is drawn as a plain circle)
   // pics: { on, off } (one lit and one unlit picture for all five lights), or { pick(i, lit) } that gives the picture of light i (0 to 4), as the picture grid of a set does
+  // (2026-12: room around the five lights, so they keep clear of the widget's edges)
   const lightsHtml = (on: number, pics: SF.StartLightPictures | null | undefined, color?: string) => {
     const lit = (i: number) => i < on,
       srcs = [0, 1, 2, 3, 4].map(i =>
@@ -197,7 +198,9 @@ const WidgetsLib = (function (root: any) {
       SITE_LIGHTS,
       [on, cssVal(color), ...srcs.map(x => x || '')],
       () =>
-        `<svg class="slsvg" viewBox="0 0 500 100" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[0, 1, 2, 3, 4]
+        `<svg class="slsvg" viewBox="-18 -16 536 132" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
+          0, 1, 2, 3, 4
+        ]
           .map(i => {
             const src = srcs[i],
               cls = 'sl' + (lit(i) ? ' on' : '');

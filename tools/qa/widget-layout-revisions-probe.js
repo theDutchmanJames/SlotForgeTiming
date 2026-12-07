@@ -62,7 +62,7 @@ for(const type of ['laptime','aiodriver']){
 for(const opt of [{fuel:true,tyres:false,pace:false},{fuel:true,tyres:true,pace:false},{fuel:false,tyres:false,pace:false}]){
  const n=revisionDraw(widget('aiodriver',{w:400,h:300,opt}),400,300);valid(n,'dashboard optional systems');
  assert(n.val.querySelectorAll('.aio-system').length===[opt.fuel,opt.tyres,opt.pace].filter(Boolean).length,'dashboard contains only selected systems');
- if(opt.fuel&&!opt.tyres)assert(n.val.querySelector('.aio-system').getBoundingClientRect().width>=n.val.clientWidth-1,'single system uses available width');n.el.remove();
+ if(opt.fuel&&!opt.tyres){const c=n.val.querySelector('.aio-content'),cs=getComputedStyle(c);assert(n.val.querySelector('.aio-system').getBoundingClientRect().width>=c.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-1,'single system uses available width');}n.el.remove();
 }
 {
  const n=revisionDraw(widget('aiolane',{appearance:{source:'theme',accent:'none'}}),340,175);valid(n,'lane card without accent');
