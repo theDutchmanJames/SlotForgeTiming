@@ -7,8 +7,8 @@ const context=(eng: SF.Race,now: string | number | boolean=55000,more: Record<st
 const view=(e: SF.Race,t: number,more?: Record<string, unknown>)=>Share.makeShared(context(e,t,more));
 const draw=(e: SF.Race,type: string,opt={},now=55000,more={},lane=0)=>T.content({...W.newWidget(type,lane,0,0),opt},view(e,now,more)).html;
 let count=0;const test=(name: string,fn: () => void)=>{fn();count++;console.log('ok   '+name);};
-test('seven registered cards, sensible samples, presets and no outer title by default',()=>{
- assert.equal(A.DEFINITIONS.length,7);assert.equal(new Set(W.REGISTRY.map((x: SF.WidgetKind)=>x.type)).size,W.REGISTRY.length);
+test('eight registered cards, sensible samples, presets and no outer title by default',()=>{
+ assert.equal(A.DEFINITIONS.length,8);assert.equal(new Set(W.REGISTRY.map((x: SF.WidgetKind)=>x.type)).size,W.REGISTRY.length);
  for(const [type,label] of A.DEFINITIONS){const d=W.def(type),w=W.newWidget(type,0,0,0);assert.equal(d.label,label);assert.equal(d.group,'All-in-One');assert.equal(w.showTitle,false);assert(W.sampleOf(d,0,w).includes('aio-content'));assert(draw(race(),type).includes('aio-content'));if(d.perLane)assert.equal(draw(race(),type,{},55000,{},7),'');}
  assert.equal(A.clean({preset:'compact'}).avatar,false);assert.equal(A.clean({preset:'detailed'}).last,true);assert.equal(A.clean({preset:'compact',avatar:true}).avatar,true);assert.equal(A.applyPreset({avatar:false},'standard').avatar,true);assert.equal(A.clean({arrangement:'bad'}).arrangement,'auto');
 });
@@ -60,7 +60,7 @@ test('championship and heat points use their respective shared context and missi
  assert(draw(e,'aioresults',{points:true},55000,{champ:{on:true,list:[10,6],done:[['a',7]]},phase:'running'}).includes('<b>17</b>'));
  assert(draw(e,'aioresults',{points:true}).includes('points <b>—</b>'));
 });
-test('main and serialized shared screens agree for all seven cards, with no race mutation',()=>{
+test('main and serialized shared screens agree for all eight cards, with no race mutation',()=>{
  const e=race({fuel,tyrewear:Tw.clean({}),pushsave:Ps.clean({}),pitControl:{mode:'manual',seconds:30}}),ctx=context(e),v=Share.viewer();
  v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),ctx.now);
  const before=JSON.stringify(e.cars);
@@ -79,5 +79,31 @@ test('driver release state reaches Pit Card and Builder on both screens',()=>{
   assert.equal(T.composeValues(main,e.cars[0],at).service,want);
   assert.equal(T.composeValues(shared,shared.carByLane(0),at).service,want);
  }
+});
+test('Head to Head: the fight for a place or two lanes, the gap between them and who is closing',()=>{
+ const four=[...entries,{lane:2,driverName:'Maria',driverId:'c',carName:'Audi'}];
+ const e=E.createRace({type:'race',laps:65,minLap:100,entries:four});e.start(0);
+ // James laps 10.0 s, Bjornie 10.3 s and Maria 10.6 s: James pulls away from Bjornie
+ for(let lap=1;lap<=5;lap++){e.cross(0,lap*10000);e.cross(1,lap*10300);e.cross(2,lap*10600);}
+ assert.equal(W.def('aiohead').perLane,false,'a card of the race, not of a lane');
+ const p1=draw(e,'aiohead',{},55000);
+ assert(p1.includes('Head to head · for P1'));assert(p1.includes('>James<'));assert(p1.includes('>Bjornie<'));
+ assert(p1.includes('<b>1.500</b>'),'the gap between them: '+p1.match(/<b>[^<]*<\/b>/));
+ assert(p1.includes('James pulling away, 0.30 s a lap'));assert(!p1.includes('aio-closing'));
+ const p2=draw(e,'aiohead',{pair:'p2'},55000);assert(p2.includes('for P2'));assert(p2.includes('>Bjornie<'));assert(p2.includes('>Maria<'));assert(!p2.includes('>James<'));
+ // two lanes of your own: the one ahead on the left, whatever the order chosen
+ const lanes=draw(e,'aiohead',{pair:'lanes',laneA:3,laneB:1},55000);assert(lanes.includes('Lane 3 v lane 1'));assert(lanes.indexOf('>James<')<lanes.indexOf('>Maria<'));
+ assert(draw(e,'aiohead',{trend:false},55000).indexOf('aio-trend')<0,'the trend can be switched off');
+ // fewer than two cars: no gap, nothing breaks
+ const one=E.createRace({type:'race',laps:65,minLap:100,entries:[entries[0]]});one.start(0);assert(draw(one,'aiohead',{},1000).includes('<b>—</b>'));
+ // a car laps down: the gap in laps; the same lane twice: no fight; before the first lap: no gap and the bar in the middle
+ const lapped=E.createRace({type:'race',laps:65,minLap:100,entries});lapped.start(0);for(let lap=1;lap<=6;lap++)lapped.cross(0,lap*10000);for(let lap=1;lap<=4;lap++)lapped.cross(1,lap*14000);
+ assert(draw(lapped,'aiohead',{},61000).includes('<b>2 laps</b>'),'a car two laps down');
+ assert(draw(e,'aiohead',{pair:'lanes',laneA:2,laneB:2},55000).includes('<b>—</b>'),'one driver is no fight');
+ const fresh=E.createRace({type:'race',laps:65,minLap:100,entries});fresh.start(0);const f=draw(fresh,'aiohead',{},500);assert(f.includes('<b>—</b>'));assert(f.includes('--aio-at:50%'));
+ // a gap over a minute is read as minutes and seconds
+ assert.equal(A.read('aiohead',null,{eng:e,now:55000,rowOf:(c: SF.Car)=>c===e.cars[0]?{pos:1,gap:''}:{pos:2,gap:'+1:02.345'}},{pair:[e.cars[0],e.cars[1]]}).gap,'62.345');
+ assert(!/[\u0000-\u0008\u000e-\u001f]/.test(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','renderer','allinone.css'),'utf8')),'no control characters in the style sheet');
+ assert(A.sample('aiohead',0,{}).includes('aio-rope'));assert.equal(A.clean({pair:'x',laneA:9}).pair,'p1');assert.equal(A.clean({laneA:9}).laneA,1);
 });
 console.log(`ALL-IN-ONE TESTS PASSED (${count} groups)`);

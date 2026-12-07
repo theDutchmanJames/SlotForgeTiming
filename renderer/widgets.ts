@@ -1751,7 +1751,7 @@ const WidgetsLib = (function (root: any) {
   REGISTRY.unshift(
     ...Aio.DEFINITIONS.map(([type, label, w, h]: [string, string, number, number]) =>
       T(type, label, 'All-in-One', {
-        perLane: type !== 'aiorace',
+        perLane: type !== 'aiorace' && type !== 'aiohead',
         layoutOnly: true,
         w,
         h,

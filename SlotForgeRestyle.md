@@ -2872,7 +2872,7 @@ Sessions are left out (Token Records keeps them).
 ## Race Cards
 
 The All-in-One widgets (`renderer/allinone.ts`, `allinone.css`): Driver Dashboard, Lane Card, Timing Bar, Race Overview, Pit & Service,
-Strategy and Driver Results, each a broadcast card in its widget theme.
+Strategy, Driver Results and Head to Head, each a broadcast card in its widget theme.
 
 - **By shape, from its size:** `AllInOne.fit` sets `data-shape` from the widget's width ÷ height: *wide* (over 2.7, a strip: identity, the
   lap time with the gap and best lap, the systems beside), *standard*, *square* (0.95–1.55: the lap time takes the room, gap and best under
@@ -2891,6 +2891,9 @@ Strategy and Driver Results, each a broadcast card in its widget theme.
   thin light fading to ice blue; gaps cyan, the leader gold in spaced capitals, the fastest lap violet; glowing bars and an outlined chip.
 - **Heritage:** a rule under the heading, the place in a white roundel ringed in the lane colour, a lane mark after the name, condensed
   capitals, the gap red, the fastest lap underlined in purple ink.
+- **Head to Head:** two drivers (the fight for P1, P2 or P3, or two lanes), the one ahead on the left, each with the place, the avatar and the
+  best lap; the gap large in the middle with who is closing (▼, the theme's warning colour) over their last three clean laps; under them a
+  bar in both lane colours that meets where the gap puts it (`--aio-at`). Classic and Night Race wash both lane colours in from their sides.
 - A card filled with its lane colour has its lane touches in its text colour (`--wfx-c`). Fonts chosen under *Fonts* win (`:where`).
 
 ## Widget Themes
@@ -3085,3 +3088,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Widget Themes | Changed: merged into main, so every layout can use them |
 | 2026-12 | Widget Themes | New: Effects for any widget (Light trail, Lane wash, Outlined text, each with a strength); Night Race's trail and outlined position are these Effects |
 | 2026-12 | Race Cards | New: the All-in-One widgets redesigned in each widget theme, laid out by shape and sized from the widget |
+| 2026-12 | Race Cards | New: Head to Head, two drivers, the gap between them, who is closing and a bar in both lane colours |

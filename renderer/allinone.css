@@ -173,6 +173,28 @@
 .aio-box[data-aio=aioresults][data-shape=wide] .aio-content{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "id facts" "id foot"}
 .aio-box[data-aio=aioresults][data-shape=wide] .aio-identity{grid-area:id}.aio-box[data-aio=aioresults][data-shape=wide] .aio-facts{grid-area:facts;align-self:center}.aio-box[data-aio=aioresults][data-shape=wide] .aio-foot{grid-area:foot}
 
+/* ---------------------------------------------------------------- Head to Head: two drivers, the gap between them, a tug-of-war bar */
+.aio-box[data-aio=aiohead]{--u:min(.62cqw,3.1cqh)}
+.aio-box[data-aio=aiohead] .aio-content{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head head" "a mid b" "rope rope rope";align-items:center;column-gap:calc(var(--u) * 3 * var(--aio-k))}
+.aio-box[data-aio=aiohead] .aio-heading{grid-area:head}
+.aio-side{display:flex;align-items:center;gap:calc(var(--u) * 2.4 * var(--aio-k));min-width:0}
+.aio-side-a{grid-area:a}.aio-side-b{grid-area:b;flex-direction:row-reverse;text-align:right}
+.aio-box[data-aio=aiohead] .aio-position{font-size:max(var(--aio-fl,0px),calc(var(--u) * 10 * var(--aio-k)))}
+.aio-box[data-aio=aiohead] .aio-avatar{width:calc(var(--u) * 13 * var(--aio-k));height:calc(var(--u) * 13 * var(--aio-k))}
+.aio-box[data-aio=aiohead] .aio-who>strong{font-size:max(var(--aio-fl,0px),calc(var(--u) * 8 * var(--aio-k)))}
+.aio-mid{grid-area:mid;display:flex;flex-direction:column;align-items:center;text-align:center;gap:calc(var(--u) * .8 * var(--aio-k));min-width:0}
+.aio-mid .aio-fact{align-items:center}
+.aio-box[data-aio=aiohead] .aio-mid .aio-fact b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 13 * var(--aio-k)))}
+.aio-trend{font-size:var(--aio-support);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--aio-close,var(--wfx-c,#ffc23d));white-space:nowrap}
+.aio-trend.aio-closing::before{content:'▼  '}
+.aio-rope{grid-area:rope;position:relative;height:max(6px,calc(var(--u) * 2 * var(--aio-k)));border-radius:99px;background:linear-gradient(90deg,var(--aio-l1,#e5484d) 0 var(--aio-at,50%),var(--aio-l2,#3b82f6) var(--aio-at,50%) 100%)}
+/* (the marker stands out of the bar as a shadow, which the card's room does not count) */
+.aio-rope::after{content:'';position:absolute;left:var(--aio-at,50%);top:0;bottom:0;width:3px;margin-left:-1.5px;background:currentColor;border-radius:2px;box-shadow:0 calc(var(--u) * -.8) 0 currentColor,0 calc(var(--u) * .8) 0 currentColor}
+/* (square or tall: the two drivers above and below the gap) */
+.aio-box[data-aio=aiohead]:is([data-shape=square],[data-shape=tall]){--u:min(1.15cqw,1.3cqh)}
+.aio-box[data-aio=aiohead]:is([data-shape=square],[data-shape=tall]) .aio-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"head" "a" "mid" "b" "rope"}
+.aio-box[data-aio=aiohead]:is([data-shape=square],[data-shape=tall]) .aio-side-b{flex-direction:row;text-align:left}
+
 /* the Arrangement of before (Stacked: two columns of facts) and an avatar above the name */
 .aio-icon-above{flex-wrap:wrap}
 
@@ -189,10 +211,13 @@
 .lw.aio-widget:not(.wt) .aio-position{color:var(--aio-lane);transform:skewX(-8deg)}
 .lw.aio-widget:not(.wt) .aio-box[data-aio=aiorace]{background:linear-gradient(100deg,color-mix(in srgb,var(--accent,#ff4655) 20%,transparent),transparent 40%)}
 
+/* (Head to Head in Classic: both lane colours wash in from their sides) */
+.lw.aio-widget:not(.wt) .aio-box[data-aio=aiohead]{background:linear-gradient(90deg,color-mix(in srgb,var(--aio-l1,#e5484d) 22%,transparent),transparent 35% 65%,color-mix(in srgb,var(--aio-l2,#3b82f6) 22%,transparent))}
+
 /* --- Endurance: a navy header with the car-number plate; the place on a navy plate (gold for the leader); Inter Black italic names; numbers
    in Roboto Mono; the gap in red; the fastest lap on purple */
-.lw.wt-endurance .aio-box{--aio-lead:var(--wfx-c,#d8a21a)}
-.lw.wt-endurance .aio-box[data-aio]:not([data-aio=aiorace]) .aio-heading{background:#16304f;color:#c9d6e8;margin:0;padding:calc(var(--u) * 1.2 * var(--aio-k)) calc(var(--u) * 1.6 * var(--aio-k));border-radius:2px;overflow:hidden}
+.lw.wt-endurance .aio-box{--aio-lead:var(--wfx-c,#d8a21a);--aio-close:var(--wfx-c,#c0262d)}
+.lw.wt-endurance .aio-box[data-aio]:not([data-aio=aiorace],[data-aio=aiohead]) .aio-heading{background:#16304f;color:#c9d6e8;margin:0;padding:calc(var(--u) * 1.2 * var(--aio-k)) calc(var(--u) * 1.6 * var(--aio-k));border-radius:2px;overflow:hidden}
 .lw.wt-endurance .aio-heading .aio-pill{background:rgba(255,255,255,.1);color:#fff}
 .lw.wt-endurance .aio-plate{display:inline-grid;place-items:center;align-self:stretch;margin:calc(var(--u) * -1.2 * var(--aio-k)) 0 calc(var(--u) * -1.2 * var(--aio-k)) calc(var(--u) * -1.6 * var(--aio-k));padding:0 .9em 0 .7em;
   font:italic 900 max(10px,calc(var(--u) * 2.8 * var(--aio-k)))/1 'SF Inter','Segoe UI',sans-serif;color:#fff;background:linear-gradient(105deg,transparent 74%,rgba(255,255,255,.4) 74% 80%,transparent 80%),var(--lanec,#8f98a3);clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
@@ -207,7 +232,10 @@
 
 /* --- Night Race: the lane colour washing in from the left and a light trail under the name; the place as a glowing outline; the lap time in
    thin light; gaps glowing cyan, the leader gold, the fastest lap violet */
-.lw.wt-nightrace .aio-box{--aio-lead:var(--wfx-c,#ffd36b)}
+.lw.wt-nightrace .aio-box{--aio-lead:var(--wfx-c,#ffd36b);--aio-close:var(--wfx-c,#8ee8ff)}
+.lw.wt-nightrace .aio-box[data-aio=aiohead]{background:linear-gradient(90deg,color-mix(in srgb,var(--aio-l1,#e5484d) 40%,transparent),transparent 30% 70%,color-mix(in srgb,var(--aio-l2,#3b82f6) 40%,transparent));border-radius:inherit}
+.lw.wt-nightrace .aio-rope{box-shadow:0 0 calc(var(--u) * 2) rgba(255,255,255,.25)}
+.lw.wt-nightrace .aio-box[data-aio=aiohead] .aio-mid .aio-fact b{font-weight:200;background:linear-gradient(180deg,#fff 35%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lw.wt-nightrace .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){background:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 40%,transparent),color-mix(in srgb,var(--aio-lane) 12%,transparent) 36%,transparent 70%);border-radius:inherit}
 .lw.wt-nightrace .aio-box[data-aio=aiorace]{background:linear-gradient(90deg,rgba(124,77,255,.32),transparent 45%)}
 :where(.lw.wt-nightrace) :is(.aio-who>strong,.aio-session strong){font-family:'SF Inter','Segoe UI',sans-serif;font-weight:800;letter-spacing:-.02em}
@@ -228,7 +256,8 @@
 
 /* --- Heritage: the place in a white roundel ringed in the lane colour; a lane mark after the name; condensed capitals; the leader in red; the
    fastest lap underlined in purple ink */
-.lw.wt-heritage .aio-box{--aio-lead:var(--wfx-c,#c8322b)}
+.lw.wt-heritage .aio-box{--aio-lead:var(--wfx-c,#c8322b);--aio-close:var(--wfx-c,#c8322b)}
+.lw.wt-heritage .aio-rope{border-radius:0}
 :where(.lw.wt-heritage) :is(.aio-who>strong,.aio-session strong,.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small,.aio-who>span,.aio-line,.aio-note,.aio-foot,.aio-lead b,.aio-pace>strong){font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.05em}
 :where(.lw.wt-heritage) :is(.aio-who>strong,.aio-session strong){font-weight:700}
 :where(.lw.wt-heritage) :is(.aio-fact b,.aio-laprow strong,.aio-system strong){font-family:'SF Roboto Mono',Consolas,monospace;font-weight:600}

@@ -18,7 +18,9 @@ const AllInOneLib = (function (root: any) {
     ['aiopit', 'Pit & Service Card', 360, 310, ['repairs', 'penalties', 'mandatory']],
     ['aiorace', 'Race Overview', 620, 185, ['track', 'weather', 'leader']],
     ['aiostrategy', 'Strategy Card', 380, 260, ['multipliers']],
-    ['aioresults', 'Driver Results Card', 400, 285, ['avatar', 'car', 'total', 'points']]
+    ['aioresults', 'Driver Results Card', 400, 285, ['avatar', 'car', 'total', 'points']],
+    // (2026-12) two drivers and the gap between them: who is closing, a tug-of-war bar in their lane colours
+    ['aiohead', 'Head to Head', 620, 130, ['avatar', 'trend']]
   ];
   const TYPES = new Set(DEFINITIONS.map(x => x[0]));
   const LABELS = {
@@ -37,7 +39,8 @@ const AllInOneLib = (function (root: any) {
     leader: 'Race leader',
     multipliers: 'Consumption multipliers',
     total: 'Total time (including penalties)',
-    points: 'Championship / heat points'
+    points: 'Championship / heat points',
+    trend: 'Who is closing, and how fast'
   };
   function defaults(preset: string) {
     const compact = preset === 'compact',
@@ -45,7 +48,7 @@ const AllInOneLib = (function (root: any) {
     return Object.fromEntries(
       Object.keys(LABELS).map(k => [
         k,
-        ['last', 'points'].includes(k) ? detailed : k === 'penalties' || k === 'gap' || k === 'leader' ? true : !compact
+        ['last', 'points'].includes(k) ? detailed : k === 'penalties' || k === 'gap' || k === 'leader' || k === 'trend' ? true : !compact
       ])
     );
   }
@@ -64,9 +67,17 @@ const AllInOneLib = (function (root: any) {
       preset,
       iconLayout: ['left', 'above', 'none'].includes(opt.iconLayout) ? opt.iconLayout : 'left',
       arrangement: ['auto', 'wide', 'stacked', 'compact'].includes(opt.arrangement) ? opt.arrangement : 'auto',
-      gapTo: opt.gapTo === 'ahead' ? 'ahead' : 'leader'
+      gapTo: opt.gapTo === 'ahead' ? 'ahead' : 'leader',
+      // (Head to Head: the fight for P1, P2 or P3 (that place and the one behind), or two lanes of your own)
+      pair: ['p1', 'p2', 'p3', 'lanes'].includes(opt.pair) ? opt.pair : 'p1',
+      laneA: lane(opt.laneA, 1),
+      laneB: lane(opt.laneB, 2)
     };
   }
+  const lane = (v: unknown, fallback: number) => {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 && n <= 8 ? n : fallback;
+  };
   function options(type: string) {
     const d = DEFINITIONS.find(x => x[0] === type);
     return [
@@ -111,6 +122,25 @@ const AllInOneLib = (function (root: any) {
             }
           ]
         : []),
+      ...(type === 'aiohead'
+        ? [
+            {
+              key: 'pair',
+              label: 'Who',
+              type: 'select',
+              default: 'p1',
+              choices: [
+                ['p1', 'The fight for P1 (the leader and second)'],
+                ['p2', 'The fight for P2'],
+                ['p3', 'The fight for P3'],
+                ['lanes', 'Two lanes']
+              ],
+              rerender: true
+            },
+            { key: 'laneA', label: 'First lane (Two lanes)', type: 'number', default: 1, min: 1, max: 8, step: 1 },
+            { key: 'laneB', label: 'Second lane (Two lanes)', type: 'number', default: 2, min: 1, max: 8, step: 1 }
+          ]
+        : []),
       ...(['aiotiming', 'aiodriver'].includes(type)
         ? [
             {
@@ -149,6 +179,7 @@ const AllInOneLib = (function (root: any) {
     // any: the widgets' drawing state (widgets.ts S: the race and when it is); any: the values the widget worked out already, which the card's values are built on field by field
     const e = S.eng,
       t = e.status === 'paused' ? e.pausedAt : e.status === 'finished' ? e.endAt : S.now;
+    if (type === 'aiohead') return head(e, S, helpers || {});
     const m = {
       ...helpers,
       lane: c ? c.lane + 1 : null,
@@ -230,6 +261,81 @@ const AllInOneLib = (function (root: any) {
     }
     return m;
   }
+  // Head to Head: the two cars (helpers.pair, chosen by the timing screen), their places, the gap between them (in time, or in laps when one
+  // is laps behind) and the trend over their last three clean laps
+  function head(e: SF.Race, S: any, h: any) {
+    // any: the widgets' drawing state, as read(); any: what the timing screen worked out (pair, avatars, colours, label, limit)
+    const pair: (SF.Car | null)[] = Array.isArray(h.pair) ? h.pair : [];
+    // (a car's gap to the leader in seconds: '+9.123' or '+1:02.345'; the leader 0; 'Out', 'DQ' as they are; nothing before its first lap)
+    const gapOf = (c: SF.Car) => {
+      const row = S.rowOf?.(c) || {};
+      if (row.pos === 1) return 0;
+      const g = String(row.gap || ''),
+        t = /^\+(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(g);
+      return t ? Number(t[1] || 0) * 60 + Number(t[2]) : g || null;
+    };
+    const lapsOf = (c: SF.Car) => (e.lapsOf ? e.lapsOf(c) : c.laps.length);
+    const avg = (c: SF.Car) => {
+      const a = E.averageLaps(c).slice(-3);
+      return a.length ? a.reduce((n: number, x: number) => n + x, 0) / a.length : NaN;
+    };
+    const side = (c: SF.Car | null, i: number) =>
+      c
+        ? {
+            lane: c.lane + 1,
+            name: c.driverName || '—',
+            position: S.rowOf?.(c)?.pos ?? null,
+            best: fmt(c.best),
+            avatarHtml: h.avatars?.[i] || '',
+            colour: h.colours?.[i] || ''
+          }
+        : { lane: null, name: '—', position: null, best: '—', avatarHtml: '', colour: h.colours?.[i] || '' };
+    let [a, b] = pair;
+    if (a && b && a === b) b = null; // (the same lane twice: one driver, no fight)
+    // (the one ahead on the left)
+    if (a && b && (S.rowOf?.(b)?.pos ?? 99) < (S.rowOf?.(a)?.pos ?? 99)) [a, b] = [b, a];
+    const m: any = {
+      head: true,
+      label: h.label || 'Head to head',
+      limit: h.limit || 0,
+      laps: a ? lapsOf(a) : null
+    };
+    // any: the card's values, read field by field by html()
+    m.sides = [side(a ?? null, 0), side(b ?? null, 1)];
+    m.gap = '—';
+    m.at = 50;
+    m.trend = '';
+    if (a && b) {
+      const ga = gapOf(a),
+        gb = gapOf(b),
+        down = e.type === 'race' ? lapsOf(a) - lapsOf(b) : 0;
+      if (down > 0) {
+        // (in a race, a car laps behind: the gap in laps)
+        m.gap = `${down} ${down === 1 ? 'lap' : 'laps'}`;
+        m.at = 90;
+      } else if (typeof ga === 'number' && typeof gb === 'number') {
+        const d = Math.max(0, gb - ga);
+        m.gap = d.toFixed(3);
+        m.at = 50 + Math.min(40, d * 8);
+      } else if (typeof gb === 'string' && /^(Out|DQ)$/.test(gb)) {
+        m.gap = gb;
+        m.at = 90;
+      }
+      const pa = avg(a),
+        pb = avg(b);
+      if (Number.isFinite(pa) && Number.isFinite(pb)) {
+        const d = (pb - pa) / 1000;
+        m.trend =
+          Math.abs(d) < 0.005
+            ? 'Holding station'
+            : d < 0
+              ? `${b.driverName || 'The car behind'} closing, ${Math.abs(d).toFixed(2)} s a lap`
+              : `${a.driverName || 'The car ahead'} pulling away, ${d.toFixed(2)} s a lap`;
+        m.closing = d < 0;
+      }
+    }
+    return m;
+  }
   // (mark: 'lead' for the leader's gap, 'fast' for the fastest lap of the race; a theme shows them)
   const fact = (label: string, value: string | number | null | undefined, primary = false, raw = false, mark = '') =>
     `<div class="aio-fact${primary ? ' aio-primary' : ''}${mark ? ' aio-' + mark : ''}"><small>${esc(label)}</small><b>${raw ? value : esc(value ?? '—')}</b></div>`;
@@ -254,6 +360,15 @@ const AllInOneLib = (function (root: any) {
     const sys = (label: string, v: string, pct: number | null, note: string, kind = '', color = '') =>
       `<div class="aio-system ${kind}"${/^#[0-9a-f]{3,8}$/i.test(color) ? ` style="--aio-meter:${color}"` : ''}><small>${esc(label)}</small><strong>${esc(v)}</strong>${meter(pct)}${note ? `<span>${esc(note)}</span>` : ''}</div>`;
     let body = '';
+    if (type === 'aiohead') {
+      const colour = (c: string) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '');
+      const side = (x: any, i: number) =>
+        // any: one side of the card (head())
+        `<div class="aio-side aio-side-${i ? 'b' : 'a'}"${colour(x.colour) ? ` style="--aio-lane:${x.colour}"` : ''}><span class="aio-position" aria-label="Position">${esc(x.position ?? '—')}</span>${o.avatar ? `<span class="aio-avatar">${x.avatarHtml || esc((x.name || '?')[0])}</span>` : ''}<div class="aio-who"><strong>${esc(x.name)}</strong><span>Best ${esc(x.best)}</span></div></div>`;
+      const [a, b] = m.sides;
+      const lap = m.laps != null ? `Lap ${esc(m.laps)}${m.limit > 0 ? ` / ${esc(m.limit)}` : ''}` : '';
+      return `<div class="aio-box aio-${o.arrangement}" data-aio="aiohead" style="--aio-at:${Math.max(10, Math.min(90, Number(m.at) || 50))}%${colour(a.colour) ? `;--aio-l1:${a.colour}` : ''}${colour(b.colour) ? `;--aio-l2:${b.colour}` : ''}"><div class="aio-content"><div class="aio-heading"><span class="aio-label">${esc(m.label)}</span>${lap ? `<span class="aio-pill">${lap}</span>` : ''}</div>${side(a, 0)}<div class="aio-mid"><div class="aio-fact aio-primary aio-gap"><small>Gap</small><b>${esc(m.gap)}</b></div>${o.trend && m.trend ? `<span class="aio-trend${m.closing ? ' aio-closing' : ''}">${esc(m.trend)}</span>` : ''}</div>${side(b, 1)}<div class="aio-rope" aria-hidden="true"></div></div></div>`;
+    }
     if (type === 'aiolane')
       body =
         identity() +
@@ -301,6 +416,24 @@ const AllInOneLib = (function (root: any) {
   }
   function sample(type: string, lane: number, opt: SF.WidgetOptions, avatarHtml = '') {
     const n = lane % 8;
+    if (type === 'aiohead')
+      return html(
+        type,
+        {
+          label: 'Head to head · for P1',
+          laps: 24,
+          limit: 65,
+          sides: [
+            { lane: 1, name: 'James', position: 1, best: '8.402', avatarHtml, colour: '' },
+            { lane: 2, name: 'Bjornie', position: 2, best: '8.511', avatarHtml, colour: '' }
+          ],
+          gap: '0.642',
+          at: 55,
+          trend: 'Bjornie closing, 0.08 s a lap',
+          closing: true
+        },
+        opt
+      );
     return html(
       type,
       {

@@ -45,7 +45,8 @@ const WidgetDesignLib = (function (root: any) {
     'aiopit',
     'aiorace',
     'aiostrategy',
-    'aioresults'
+    'aioresults',
+    'aiohead'
   ]);
   function formatOptions(raw: any = {}) {
     // any: a number format as stored or as the form gives it (each field is checked here)

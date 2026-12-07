@@ -724,6 +724,25 @@ const TimingLib = (function (root: any) {
     const max = timeLimitOf(S.setup),
       laps = raceLaps(S),
       finished = S.phase === 'finished';
+    if (w.type === 'aiohead') {
+      // (the two cars: those in a place and the one behind it, or two lanes; their pictures and lane colours)
+      const ranked = S.eng.cars
+        .filter((x: SF.Car) => !x.virtual && S.rowOf(x))
+        .sort((x: SF.Car, y: SF.Car) => (S.rowOf(x)!.pos || 99) - (S.rowOf(y)!.pos || 99));
+      const at = { p1: 0, p2: 1, p3: 2 }[o.pair as 'p1' | 'p2' | 'p3'];
+      const pair =
+        o.pair === 'lanes'
+          ? [S.carByLane(o.laneA - 1) || null, S.carByLane(o.laneB - 1) || null]
+          : [ranked[at!] || null, ranked[at! + 1] || null];
+      const model = Aio.read(w.type, null, S, {
+        pair,
+        label: o.pair === 'lanes' ? `Lane ${o.laneA} v lane ${o.laneB}` : `Head to head · for P${at! + 1}`,
+        limit: pair[0] ? limitFor(S, pair[0]) : 0,
+        avatars: pair.map(x => (x && o.avatar ? widgetContent({ ...w, type: 'avatar', lane: x.lane, opt: {} }, S).html : '')),
+        colours: pair.map(x => (x ? root.Frame?.laneColour?.({ lane: x.lane }, S.layout) || '' : ''))
+      });
+      return { html: Aio.html(w.type, model, opt) };
+    }
     const model = Aio.read(w.type, c, S, {
       position: row?.pos,
       limit: c ? limitFor(S, c) : 0,
