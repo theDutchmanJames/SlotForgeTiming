@@ -185,15 +185,128 @@ const WidgetsLib = (function (root: any) {
     { key: 'vars', label: 'Variables: ' + vars.map((v: string[]) => '{' + v[0] + '} ' + v[1]).join(', '), type: 'note' }
   ];
 
+  // (2026-12) The Light style of the Start Lights: Original (the round lights, coloured by the theme's accent in the countdown), or a picture
+  // of its own drawn in the colour of the race state: Gantry (two lamps per light in housings on a beam), LED cluster, Light bar, Neon rings,
+  // Classic bulbs and Tower (the five lights one above the other). Each is one picture that scales to the widget; a picture set wins.
+  const LIGHT_STYLES: [string, string][] = [
+    ['classic', 'Original'],
+    ['gantry', 'Gantry'],
+    ['led', 'LED cluster'],
+    ['bar', 'Light bar'],
+    ['neon', 'Neon rings'],
+    ['bulbs', 'Classic bulbs'],
+    ['tower', 'Tower']
+  ];
+  const lightStyleOf = (opt: SF.WidgetOptions | null | undefined) =>
+    LIGHT_STYLES.some(x => x[0] === opt?.lightStyle) ? (opt!.lightStyle as string) : 'classic';
+  // (a colour as it may sit in an id: the definitions of a picture are named after their style and colour, so two widgets that share a
+  // name share the same definitions)
+  const idOf = (style: string, c: string) => 'sl-' + style + '-' + c.replace(/[^0-9a-z]/gi, '');
+  const LIGHT_DRAW: Record<string, (on: number, c: string) => string> = {
+    gantry: (n, c) => {
+      const id = idOf('gantry', c);
+      return `<svg class="slsvg slsvg-gantry" viewBox="-6 0 532 176" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><radialGradient id="${id}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient><filter id="${id}-f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs><rect x="0" y="6" width="520" height="16" rx="3" fill="#3a414b"/><rect x="0" y="6" width="520" height="5" rx="2" fill="#565f6b"/>${[
+        0, 1, 2, 3, 4
+      ]
+        .map(i => {
+          const x = 14 + i * 101,
+            on = i < n;
+          return `<rect x="${x + 34}" y="20" width="14" height="12" fill="#2a2f36"/><rect x="${x}" y="30" width="84" height="134" rx="14" fill="#0b0d10" stroke="#30363f" stroke-width="3"/>${[
+            67, 127
+          ]
+            .map(
+              cy =>
+                `${on ? `<circle cx="${x + 42}" cy="${cy}" r="30" fill="${c}" filter="url(#${id}-f)" opacity=".9"/>` : ''}<circle class="sl${on ? ' on' : ''}" cx="${x + 42}" cy="${cy}" r="24" style="fill:${on ? `url(#${id})` : `color-mix(in srgb,${c} 18%,#0b0d10)`}" stroke="#05060a" stroke-width="3"/>`
+            )
+            .join('')}`;
+        })
+        .join('')}</svg>`;
+    },
+    led: (n, c) => {
+      const id = idOf('led', c),
+        pts: [number, number][] = [];
+      for (let r = -3; r <= 3; r++)
+        for (let q = -3; q <= 3; q++) {
+          const x = q * 11 + (r & 1 ? 5.5 : 0),
+            y = r * 9.6;
+          if (x * x + y * y <= 33 * 33) pts.push([x, y]);
+        }
+      return `<svg class="slsvg slsvg-led" viewBox="-6 -6 532 122" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>${[
+        0, 1, 2, 3, 4
+      ]
+        .map(i => {
+          const cx = 52 + i * 104,
+            on = i < n;
+          return `<circle class="sl${on ? ' on' : ''}" cx="${cx}" cy="55" r="47" style="fill:#07080b" stroke="#2d333c" stroke-width="3"/>${on ? `<g filter="url(#${id})">${pts.map(([x, y]) => `<circle cx="${cx + x}" cy="${55 + y}" r="4.6" fill="${c}"/>`).join('')}</g>` : ''}${pts.map(([x, y]) => `<circle cx="${cx + x}" cy="${55 + y}" r="3.6" style="fill:${on ? `color-mix(in srgb,${c} 70%,#fff)` : '#1c2027'}"/>`).join('')}`;
+        })
+        .join('')}</svg>`;
+    },
+    bar: (n, c) => {
+      const id = idOf('bar', c);
+      return `<svg class="slsvg slsvg-bar" viewBox="-6 0 532 90" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,${c} 55%,#fff)"/><stop offset=".45" stop-color="${c}"/><stop offset="1" style="stop-color:color-mix(in srgb,${c} 70%,#000)"/></linearGradient><filter id="${id}-f" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6"/></filter></defs><rect x="2" y="12" width="516" height="66" rx="14" fill="#07080b" stroke="#2d333c" stroke-width="3"/>${[
+        0, 1, 2, 3, 4
+      ]
+        .map(i => {
+          const x = 14 + i * 100,
+            on = i < n;
+          return `${on ? `<rect x="${x}" y="24" width="92" height="42" rx="7" fill="${c}" filter="url(#${id}-f)" opacity=".85"/>` : ''}<rect class="sl${on ? ' on' : ''}" x="${x}" y="24" width="92" height="42" rx="7" style="fill:${on ? `url(#${id})` : `color-mix(in srgb,${c} 18%,#0b0d10)`}"/>${on ? `<rect x="${x + 6}" y="28" width="80" height="7" rx="3.5" fill="#fff" opacity=".35"/>` : ''}`;
+        })
+        .join('')}</svg>`;
+    },
+    neon: (n, c) => {
+      const id = idOf('neon', c);
+      return `<svg class="slsvg slsvg-neon" viewBox="-6 -6 532 122" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs>${[
+        0, 1, 2, 3, 4
+      ]
+        .map(i => {
+          const cx = 52 + i * 104;
+          return i < n
+            ? `<circle cx="${cx}" cy="55" r="40" fill="none" stroke="${c}" stroke-width="9" filter="url(#${id})"/><circle cx="${cx}" cy="55" r="30" fill="${c}" opacity=".28" filter="url(#${id})"/><circle class="sl on" cx="${cx}" cy="55" r="40" style="fill:none;stroke:color-mix(in srgb,${c} 55%,#fff)" stroke-width="4"/><circle cx="${cx}" cy="55" r="22" fill="${c}" opacity=".9" filter="url(#${id})"/><circle cx="${cx}" cy="55" r="12" style="fill:color-mix(in srgb,${c} 40%,#fff)"/>`
+            : `<circle class="sl" cx="${cx}" cy="55" r="40" style="fill:none;stroke:color-mix(in srgb,${c} 30%,#2a2f38)" stroke-width="4"/>`;
+        })
+        .join('')}</svg>`;
+    },
+    bulbs: (n, c) => {
+      const id = idOf('bulbs', c);
+      return `<svg class="slsvg slsvg-bulbs" viewBox="-6 -6 532 122" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".45" stop-color="#8d949c"/><stop offset=".7" stop-color="#d9dde1"/><stop offset="1" stop-color="#5d646c"/></linearGradient><radialGradient id="${id}-o" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fffbe8"/><stop offset=".3" style="stop-color:color-mix(in srgb,${c} 75%,#fff6c8)"/><stop offset="1" style="stop-color:color-mix(in srgb,${c} 80%,#000)"/></radialGradient><radialGradient id="${id}-x" cx=".38" cy=".32" r=".8"><stop offset="0" style="stop-color:color-mix(in srgb,${c} 35%,#555)"/><stop offset="1" style="stop-color:color-mix(in srgb,${c} 20%,#0b0b0b)"/></radialGradient><filter id="${id}-f" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8"/></filter></defs>${[
+        0, 1, 2, 3, 4
+      ]
+        .map(i => {
+          const cx = 52 + i * 104,
+            on = i < n;
+          return `${on ? `<circle cx="${cx}" cy="55" r="44" fill="${c}" opacity=".55" filter="url(#${id}-f)"/>` : ''}<circle cx="${cx}" cy="55" r="44" fill="url(#${id}-c)"/><circle cx="${cx}" cy="55" r="36" fill="#101214"/><circle class="sl${on ? ' on' : ''}" cx="${cx}" cy="55" r="33" style="fill:url(#${id}-${on ? 'o' : 'x'})"/><ellipse cx="${cx - 11}" cy="42" rx="10" ry="6" fill="#fff" opacity="${on ? 0.7 : 0.25}" transform="rotate(-30 ${cx - 11} 42)"/>`;
+        })
+        .join('')}</svg>`;
+    },
+    tower: (n, c) => {
+      const id = idOf('tower', c);
+      return `<svg class="slsvg slsvg-tower" viewBox="0 -6 120 532" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><filter id="${id}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter></defs><rect x="14" y="4" width="92" height="512" rx="20" fill="#07080b" stroke="#2d333c" stroke-width="3"/>${[
+        0, 1, 2, 3, 4
+      ]
+        .map(i => {
+          const cy = 56 + i * 102,
+            on = i < n;
+          return `${on ? `<circle cx="60" cy="${cy}" r="38" fill="${c}" filter="url(#${id})" opacity=".85"/>` : ''}<circle class="sl${on ? ' on' : ''}" cx="60" cy="${cy}" r="34" style="fill:${on ? c : `color-mix(in srgb,${c} 18%,#0b0d10)`}" stroke="#05060a" stroke-width="3"/>${on ? `<circle cx="50" cy="${cy - 10}" r="9" fill="#fff" opacity=".45"/>` : ''}`;
+        })
+        .join('')}</svg>`;
+    }
+  };
   // The start lights: five circles drawn as one picture that scales to the widget, so they stay round at any size or shape.
   // pics: { on, off } pictures from a picture set (a light without a picture is drawn as a plain circle)
   // pics: { on, off } (one lit and one unlit picture for all five lights), or { pick(i, lit) } that gives the picture of light i (0 to 4), as the picture grid of a set does
   // (2026-12: room around the five lights, so they keep clear of the widget's edges)
-  const lightsHtml = (on: number, pics: SF.StartLightPictures | null | undefined, color?: string) => {
+  // style: a Light style (LIGHT_STYLES); a style of its own is drawn in the colour (the countdown's red without one), unless a picture set has
+  // pictures for the lights
+  const lightsHtml = (on: number, pics: SF.StartLightPictures | null | undefined, color?: string, style = 'classic') => {
     const lit = (i: number) => i < on,
       srcs = [0, 1, 2, 3, 4].map(i =>
         pics ? (typeof pics.pick === 'function' ? pics.pick(i, lit(i)) : lit(i) ? pics.on : pics.off) : undefined
       ); // (what picture each light has, looked at before the text is made: 1.60.2)
+    const draw = LIGHT_DRAW[style];
+    if (draw && !srcs.some(Boolean)) {
+      const c = /^#[0-9a-f]{3,8}$/i.test(String(cssVal(color) || '')) ? String(cssVal(color)) : '#d62828';
+      return PM.once(SITE_LIGHTS, [on, c, style], () => draw(Math.max(0, Math.min(5, Number(on) || 0)), c));
+    }
     return PM.once(
       SITE_LIGHTS,
       [on, cssVal(color), ...srcs.map(x => x || '')],
@@ -492,6 +605,14 @@ const WidgetsLib = (function (root: any) {
     (opt && opt['lightcol_' + st]) || (LIGHT_COLORS as Record<string, string>)[st] || '#4c9aff';
   const lightCount = (opt: SF.WidgetOptions | null | undefined, st: string) => clampInt(opt && opt['lights_' + st], 0, 5, 0);
   const LIGHTS_OPTIONS = [
+    {
+      key: 'lightStyle',
+      label: 'Light style',
+      type: 'select',
+      default: 'classic',
+      choices: LIGHT_STYLES,
+      hint: 'Original draws the round lights of before. Gantry, LED cluster, Light bar, Neon rings, Classic bulbs and Tower each draw the lights their own way, in the colour of the race state. A picture set wins over the style.'
+    },
     SET_OPTION('lights'),
     {
       key: 'lightsnote',
@@ -2375,6 +2496,8 @@ const WidgetsLib = (function (root: any) {
     FLAG_STYLES,
     FLAG_COLORS,
     lightColor,
+    LIGHT_STYLES,
+    lightStyleOf,
     lightCount,
     LIGHT_ROWS,
     LIGHT_COLS,

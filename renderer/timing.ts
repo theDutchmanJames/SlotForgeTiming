@@ -1474,11 +1474,13 @@ const TimingLib = (function (root: any) {
         const st = stateOf(S),
           imgs = opt.lightImages || {},
           pics = { pick: (i: number, lit: boolean) => Wd.lightPic(imgs, st, i, lit) };
-        if (st === 'countdown') return { html: Wd.lightsHtml(S.lights, pics) };
+        // (a Light style of its own counts down in red, as the start lights of a grid do)
+        const style = Wd.lightStyleOf(opt);
+        if (st === 'countdown') return { html: Wd.lightsHtml(S.lights, pics, style === 'classic' ? undefined : '#d62828', style) };
         // the widget's own choice for this state wins; the standard Race Settings behaviour is to follow the racing flags after the start.
         const own = opt['lights_' + st] !== undefined && opt['lights_' + st] !== '',
           follow = ['running', 'yellow', 'red'].includes(st);
-        return { html: Wd.lightsHtml(own ? Wd.lightCount(opt, st) : follow ? 5 : 0, pics, Wd.lightColor(opt, st)) };
+        return { html: Wd.lightsHtml(own ? Wd.lightCount(opt, st) : follow ? 5 : 0, pics, Wd.lightColor(opt, st), style) };
       }
       case 'info': {
         const parts = [];

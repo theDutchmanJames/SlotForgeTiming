@@ -29,6 +29,7 @@
 /* the leader's gap says so (a touch of the theme: wt-x-leader) */
 .lw.wt.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{content:var(--wt-leader,'LEADER')}
 
+/* (a theme's lights: the round lights of the Original Light style; the other styles have their own look) */
 /* the page behind a themed layout: on the live screens the whole look; in the Layout Editor only its colour, so the grid stays */
 .canvas:not(.live).wt-canvas-endurance{background-color:#0c1a2e}
 .canvas:not(.live).wt-canvas-nightrace{background-color:#0b0c18}
@@ -84,7 +85,7 @@
 .lw.wt-endurance[data-wt-k=info]:not(.rcell):not(.flat):not(.btnw){--wt-shadow:0 0 #0000;box-shadow:none}
 .lw.wt-endurance.wt-x-italic[data-wt-k=info]{--wt-style:italic}
 .lw.wt-endurance[data-wt-k=info]>.lw-val{text-transform:uppercase}
-.lw.wt-endurance[data-wt-k=lights] circle{fill:#0e2240;stroke:#2b5c94}
+.lw.wt-endurance[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle{fill:#0e2240;stroke:#2b5c94}
 /* a lane row: numbers in Roboto Mono; the position and the name in Inter Black italic */
 .lw.wt-endurance[data-wt-lane]{--wt-font:'SF Roboto Mono',Consolas,monospace;--wt-weight:600}
 .lw.wt-endurance:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname]){--wt-font:'SF Inter','Segoe UI',sans-serif;--wt-weight:900}
@@ -112,7 +113,7 @@
 .lw.wt-nightrace>.lw-val{font-variant-numeric:tabular-nums}
 .lw.wt-nightrace[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led){--wt-weight:200}
 .lw.wt-nightrace[data-wt-k=info]{--wt-weight:800}
-.lw.wt-nightrace[data-wt-k=lights] circle{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.18)}
+.lw.wt-nightrace[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.18)}
 .lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:0 0 #0000;box-shadow:none}
 .lw.wt-nightrace:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname]){--wt-weight:800}
 .lw.wt-nightrace[data-wt-k=position]{--wt-weight:900}
@@ -139,7 +140,7 @@
 .lw.wt-heritage[data-wt-k=info]{--wt-weight:900}
 .lw.wt-heritage.wt-x-italic[data-wt-k=info]{--wt-style:italic}
 .lw.wt-heritage[data-wt-k=info]>.lw-val{text-transform:uppercase;letter-spacing:.03em;text-shadow:.15cqw .15cqw 0 rgba(0,0,0,.25)}
-.lw.wt-heritage[data-wt-k=lights] circle{fill:#2c3c5c;stroke:#f3e9d2;stroke-width:3px}
+.lw.wt-heritage[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle{fill:#2c3c5c;stroke:#f3e9d2;stroke-width:3px}
 .lw.wt-heritage[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.24em}
 /* a lane row: a printed line of the results sheet, numbers in Roboto Mono, names in tall condensed capitals */
 .lw.wt-heritage[data-wt-lane]{--wt-font:'SF Roboto Mono',Consolas,monospace;--wt-weight:600}

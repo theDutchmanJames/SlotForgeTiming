@@ -1677,6 +1677,7 @@ function sideHtml() {
             (o: any) =>
               // any: an option spec of the kind, or of a plugin's view (PluginDisplayClient.options)
               !(d0.type === 'clock' && o.key === 'style' && typeof WidgetSettings !== 'undefined') &&
+              !(d0.type === 'lights' && o.key === 'lightStyle' && typeof WidgetSettings !== 'undefined') &&
               !(
                 o.liveTrackOnly &&
                 !sel.every(
@@ -1699,7 +1700,7 @@ function sideHtml() {
                   : (common((w: SF.Widget) => (w.opt || {})[o.key]) ?? (o.defaultOf ? o.defaultOf(w0.opt || {}) : o.default)),
               id = `o-${o.key}`;
             if (o.type === 'imageset')
-              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">${ownPictures(w0) ? 'None: pictures of this widget' : d0.type === 'flag' ? 'None (shows the flag name as text)' : d0.type === 'lights' ? 'None (plain round lights)' : d0.type === 'avatar' ? 'Standard avatars (built in)' : o.noneLabel || 'None'}</option>${d0.type === 'avatar' ? `<option value="none"${v === 'none' ? ' selected' : ''}>No avatars (the first letter of the name)</option>` : ''}${(
+              return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">${ownPictures(w0) ? 'None: pictures of this widget' : d0.type === 'flag' ? 'None (shows the flag name as text)' : d0.type === 'lights' ? 'None (the Light style)' : d0.type === 'avatar' ? 'Standard avatars (built in)' : o.noneLabel || 'None'}</option>${d0.type === 'avatar' ? `<option value="none"${v === 'none' ? ' selected' : ''}>No avatars (the first letter of the name)</option>` : ''}${(
                 state.editing!.imageSets || []
               )
                 .filter((r: SF.ImageSet) => r.kind === o.kind)
@@ -1936,6 +1937,11 @@ function sideHtml() {
     sameType && d0.type === 'clock'
       ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background (an LED board has its own black board).</p></div>`
       : '';
+  // (the Start Lights' Light style, beside the clock's)
+  const lightStyleBox =
+    sameType && d0.type === 'lights'
+      ? `<div class="field"><label for="o-lightStyle">Light style</label><select id="o-lightStyle" data-opt="lightStyle">${Widgets.LIGHT_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.lightStyleOf(w0.opt) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Each style draws the five lights in the colour of the race state (set per state under Content). Tower stacks them, for a tall widget. A picture set wins over the style.</p></div>`
+      : '';
   const abtn = (k: string, t: string, tip?: string) =>
       (ARR_ICON as Record<string, string>)[k]
         ? `<button type="button" class="arr-i" data-arr="${k}" title="${esc(tip || t)}" aria-label="${esc(t)}">${(ARR_ICON as Record<string, string>)[k]}</button>`
@@ -2004,7 +2010,7 @@ function sideHtml() {
           )
         : ''
     }
-    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('fx', 'Effects', fxBox, 'sliders') + WidgetSettings.section('glow', 'Neon glow', glowBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
+    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('fx', 'Effects', fxBox, 'sliders') + WidgetSettings.section('glow', 'Neon glow', glowBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + WidgetSettings.section('lightstyle', 'Light style', lightStyleBox, 'lights') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
     <div class="row"><button class="btn" id="s-dup">Duplicate${allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 

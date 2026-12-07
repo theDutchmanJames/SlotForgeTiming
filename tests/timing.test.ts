@@ -275,6 +275,23 @@ ok('a logo widget without a picture shows the club logo from App Settings', C('l
 ok('...a picture of its own wins over it, and the fit setting still applies', (() => { const h = C('logo', null, 16000, { clubLogo: 'data:CLUB' }, { image: 'data:OWN', fit: 'cover' }).html; return h.includes('src="data:OWN"') && !h.includes('CLUB') && h.includes('object-fit:cover'); })());
 ok('...and with no club logo and no picture it shows nothing', C('logo', null, 16000, { clubLogo: '' }, {}).html === '');
 ok('start lights are drawn as circles in one scaling picture with room round it (2026-12), lit one by one', (() => { const W = require('../renderer/widgets.js'), h = W.lightsHtml(3); return (h.match(/<circle/g) || []).length === 5 && (h.match(/class="sl on"/g) || []).length === 3 && h.includes('viewBox="-18 -16 536 132"') && h.includes('r="42"') && W.lightsHtml(0).indexOf(' on') < 0; })());
+ok('2026-12: a Light style draws the five lights its own way, in the colour of the race state; a picture set wins; odd styles are Original', (() => {
+  const W = require('../renderer/widgets.js');
+  const on = (h: string) => (h.match(/class="sl on"/g) || []).length;
+  const g = W.lightsHtml(3, null, '#2ecc40', 'gantry');
+  return W.LIGHT_STYLES.map((x: [string, string]) => x[0]).join() === 'classic,gantry,led,bar,neon,bulbs,tower' &&
+    g.includes('slsvg-gantry') && on(g) === 6 && g.includes('#2ecc40') &&
+    ['led', 'bar', 'neon', 'bulbs', 'tower'].every(st => { const h = W.lightsHtml(2, null, '#ffd400', st); return h.includes('slsvg-' + st) && on(h) === 2 && (h.match(/class="sl( on)?"/g) || []).length === 5; }) &&
+    W.lightsHtml(5, null, 'javascript:x', 'bar').includes('#d62828') && !W.lightsHtml(5, null, 'javascript:x', 'bar').includes('javascript') &&
+    W.lightsHtml(3, { on: 'a.png', off: 'b.png' }, '#2ecc40', 'gantry').includes('<image') &&
+    W.lightStyleOf({ lightStyle: 'tower' }) === 'tower' && W.lightStyleOf({ lightStyle: 'x' }) === 'classic' && W.lightStyleOf(null) === 'classic' &&
+    W.lightsHtml(3, null, '#2ecc40', 'classic') === W.lightsHtml(3, null, '#2ecc40');
+})());
+ok('2026-12: on the race screen a Light style counts down in red, one light after the other, and keeps the colour of each race state', (() => {
+  const cd = C('lights', null, 16000, { phase: 'countdown', lights: 2 }, { lightStyle: 'bar', lightcol_red: '#7700ff' }).html,
+    run = C('lights', null, 16000, { phase: 'running' }, { lightStyle: 'neon' }).html;
+  return cd.includes('slsvg-bar') && cd.includes('#d62828') && !cd.includes('#7700ff') && (cd.match(/class="sl on"/g) || []).length === 2 && run.includes('slsvg-neon') && run.includes('#2ecc40');
+})());
 ok('start lights with a picture set: its pictures replace the circles, a light without a picture stays a circle', (() => { const W = require('../renderer/widgets.js'), h = W.lightsHtml(2, { on: 'data:on', off: '' }), r = W.resolveOpt({ type: 'lights', opt: { imageSet: 'S1' } }, [{ id: 'S1', kind: 'lights', images: { on: 'data:ON', off: 'data:OFF' } }]);
   return (h.match(/<image/g) || []).length === 2 && (h.match(/<circle/g) || []).length === 3 && h.includes('href="data:on"') && r.lightOn === 'data:ON' && r.lightOff === 'data:OFF'; })());
 ok('the Start Lights widget uses the pictures of the chosen set', (() => { const imgs = [{ id: 'S1', kind: 'lights', images: { on: 'data:ON', off: 'data:OFF' } }]; return C('lights', null, 16000, { imageSets: imgs, phase: 'countdown', lights: 1 }, { imageSet: 'S1' }).html.includes('href="data:ON"') && C('lights', null, 16000, { imageSets: imgs, phase: 'ready' }, { imageSet: 'S1' }).html.includes('href="data:OFF"'); })());

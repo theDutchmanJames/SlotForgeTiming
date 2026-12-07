@@ -88,6 +88,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Widget Workshop](#widget-workshop) | The Widget Builder: widgets as cards on a race screen, Used in, Add to a layout, Simple / Canvas, eight lanes, Play a race; the Fuel Strip | Customization › Widget Builder |
 | [Race Control](#race-control) | The race window while a race is on: a bar with the state in words and the colour of its flag, the clock and the controls; a track call as a decision; the order as a timing tower; the race screen as a monitor | Race tab |
 | [LED Board](#led-board) | A clock as glowing dots on a black board, like a scoreboard beside the track; red, green or yellow with the flag | Race Clock widget, Clock style *LED board* |
+| [Light Styles](#light-styles) | The Start Lights drawn seven ways: Original, Gantry, LED cluster, Light bar, Neon rings, Classic bulbs, Tower | Start Lights widget, Appearance › *Light style* |
 | [Widget Themes](#widget-themes) | A whole look for the widgets of a layout (or one widget): Endurance, Night Race, Heritage | Layout Editor › Widget appearance › Widget theme; a widget's Appearance › Widget theme, Effects and Slant |
 | [Race Cards](#race-cards) | The All-in-One widgets as broadcast cards in their theme, laid out by shape (strip, standard, square, tall) and sized from the widget | Layout Editor › All-in-One |
 | [Chequered Flag](#chequered-flag) | The screens after a race as broadcast graphics: the winner big with the lane's helmet, a timing tower, the race story, the title fight as big as the race, the break between heats | Race tab, after Finalize |
@@ -2813,6 +2814,20 @@ For a Claude session restyling another SlotForge app:
 
 ---
 
+## Light Styles
+
+The Start Lights widget's *Light style* (`Widgets.LIGHT_STYLES`, `opt.lightStyle`, Appearance › Light style, beside Clock style). Each
+style is one picture (`.slsvg-<style>`) that scales to the widget, drawn in the colour of the race state (the widget's colour for that
+state; the countdown in red), with the lights coming on one by one in the countdown as before. A picture set wins over the style.
+
+- **Original:** the round lights of before (the themes colour them).
+- **Gantry:** two lamps per light in black housings hung from a grey beam; a lit lamp glows with a highlight.
+- **LED cluster:** every light a black pod filled with small LEDs in a honeycomb; lit LEDs glow.
+- **Light bar:** five rounded segments in one black strip; a lit segment glows with a sheen along its top.
+- **Neon rings:** a dim ring when off; lit, a bright ring with a glowing core.
+- **Classic bulbs:** chrome bezels around glass bulbs with a highlight; lit, the bulb glows warm in its colour.
+- **Tower:** the five lights one above the other in a black housing, for a tall, narrow widget.
+
 ## LED Board
 
 A Race Clock widget style (*Clock style › LED board*, `opt.style: 'led'`): the time as glowing dot-matrix figures on a black board, like the big
@@ -3104,3 +3119,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Cards | New: built-in two-lane and four-lane layouts of race cards in Night Race, used when a race setup has no layout |
 | 2026-12 | Race Cards | Changed: the theme's wash and Classic's lane edge reach the widget's own edges; the cards' fields and the start lights (a little smaller) keep more room from the edges |
 | 2026-12 | Race Cards | Remade: Race Overview as the race board (flag block with the race's moments, countdown, leader, fastest lap, progress line) |
+| 2026-12 | Light Styles | New: six Light styles for the Start Lights (Gantry, LED cluster, Light bar, Neon rings, Classic bulbs, Tower) |
