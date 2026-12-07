@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.6.1 — 2026-12-07
+
+- **Fixed, race screen:**
+  - Night Race: the Race Clock shows its flag colour again (green, yellow, red); the theme's white-to-blue text hid it.
+  - Head to Head no longer shows "1 lap" for a moment every time the car ahead crosses the line; a car is laps down only when it has really been lapped.
+  - Race Overview: no "leads by Out" or "leads by DQ"; the lead over a car a lap or more down is in laps.
+  - Race Overview in practice and qualifying: a car with more laps than the fastest one is no longer drawn on the finish line.
+- **Fixed, Database › Statistics:**
+  - A track with a very long history (more than about 120,000 laps) no longer shows an empty page.
+  - Heat races (which have no lane) are no longer counted as wins from Lane 1 in the lane comparison.
+  - The lists of cars and tracks, and their search, are much faster with a large history.
+  - Back goes to the page you came from (a car's driver, a track's car…), not to the list.
+- **Fixed, Leaderboard Editor:** an effect switched on while previewing another theme is saved as on, whatever the leaderboard's theme.
+- **Endurance:** the number on the car-number plate is dark on a light lane colour, such as yellow, so it can be read.
+
 ## 2.6.0 — 2026-12-07
 
 - **Widget themes: Endurance, Night Race and Heritage.** A whole look for the widgets of a layout (Background › Widgets › Widget theme), or for one widget of its own. A theme is a starting look: a widget's own background, border, colours and fonts still win, and each theme's touches (car-number plate, light trail, roundel, LEADER…) can be switched off. The leader, the leader's gap and the fastest lap are marked.
