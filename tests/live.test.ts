@@ -220,6 +220,15 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
 
 (async () => {
   await wait(50); run('state.autoFinalize = true'); // the race review is tested at the end
+  // ---------- (2026-12) a race setup without a layout on a two-lane track: the built-in two-lane layout of race cards ----------
+  await openRace({ name: 'Cards', sessionType: 'race', laps: 3, endRule: 'all', layout: '' }, store.tracks[0], rows(1, 2));
+  say('a two-lane track without a layout of its own: the Race Overview, a Driver Dashboard per lane and Head to Head', (() => {
+    const t = run<LiveTestNode[]>('live.nodes').map(n => n.w.type);
+    return t.includes('aiorace') && t.filter(x => x === 'aiodriver').length === 2 && t.includes('aiohead');
+  })());
+  await run('live.actions.stop(true)');
+  // (the races below run on the timing rows, the built-in layout of five to eight lanes, which these tests were written for)
+  run('if (!Widgets._rowsOnly) { const rowsOf = Widgets.defaultLayout; Widgets.defaultLayout = () => rowsOf(); Widgets._rowsOnly = true; }');
   // ---------- a race by laps on the default layout ----------
   await openRace({ name: 'Sprint', sessionType: 'race', laps: 3, endRule: 'all', layout: '' }, store.tracks[0], rows(1, 2));
   say('default layout: 32 widgets for a 2-lane track (lanes 3-8 left out; 2.4.0: a header row and a lane colour)', run('live.nodes.length') === 32 && run<LiveTestNode[]>('live.nodes').every((n) => n.w.lane === null || n.w.lane < 2));

@@ -412,4 +412,20 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('number mode retains existing warning styling and invalid tank data stays unavailable', !Wd.fuelHtml(100, 100, { mode: 'number' }).includes('style=') && /color:#ffd400/.test(Wd.fuelHtml(20, 100, { mode: 'number' })) && Wd.fuelHtml(null, 100) === '–' && Wd.fuelHtml(10, 0) === '–');
 }
 
+// (2026-12) the built-in layouts by the lanes of the track
+{
+  const two = Wd.defaultLayout(2), four = Wd.defaultLayout(4), rows = Wd.defaultLayout(), six = Wd.defaultLayout(6);
+  const kinds = (L: SF.WidgetLayout) => L.widgets.map((w: SF.Widget) => w.type + (Number.isInteger(w.lane) ? w.lane : ''));
+  const inside = (L: SF.WidgetLayout) => L.widgets.every((w: SF.Widget) => w.x! >= 0 && w.y! >= 0 && w.x! + w.w <= W && w.y! + w.h <= H);
+  const apart = (L: SF.WidgetLayout) => L.widgets.every((a: SF.Widget, i: number) => L.widgets.every((b: SF.Widget, j: number) => i === j || a.x! + a.w <= b.x! || b.x! + b.w <= a.x! || a.y! + a.h <= b.y! || b.y! + b.h <= a.y!));
+  ok('two lanes: the Race Overview, the lights, a Driver Dashboard per lane and Head to Head, in Night Race', two.id === 'default-2' && two.widgetTheme === 'nightrace' && kinds(two).join() === 'aiorace,lights,aiodriver0,aiodriver1,aiohead');
+  ok('four lanes: four Driver Dashboards', four.id === 'default-4' && four.widgetTheme === 'nightrace' && kinds(four).filter((k: string) => k.startsWith('aiodriver')).join() === 'aiodriver0,aiodriver1,aiodriver2,aiodriver3' && !kinds(four).includes('aiohead'));
+  ok('one lane takes the two-lane layout, three lanes the four-lane one', Wd.defaultLayout(1).id === 'default-2' && Wd.defaultLayout(3).id === 'default-4');
+  ok('five to eight lanes, or none known, keep the rows of before', rows.id === 'default' && six.id === 'default' && Wd.defaultLayout(8).id === 'default' && !rows.widgetTheme);
+  ok('the built-in lane layouts sit on the page, no widget on another', [two, four].every(L => inside(L) && apart(L)));
+  ok('the lanes of a track: a number, or an older list', Wd.trackLanes({ lanes: 4 }) === 4 && Wd.trackLanes({ lanes: [{}, {}] }) === 2 && Wd.trackLanes({ laneCount: 3 }) === 3 && Wd.trackLanes(null) === 0);
+  const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'race.ts'), 'utf8');
+  ok('a race setup without a layout takes the built-in one for the lanes of the track', /: Widgets\.defaultLayout\(lanes\)\)/.test(race));
+}
+
 console.log(fails ? fails + ' WIDGET TESTS FAILED' : 'ALL WIDGET TESTS PASSED'); process.exit(fails ? 1 : 0);

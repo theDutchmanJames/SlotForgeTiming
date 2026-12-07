@@ -2218,9 +2218,44 @@ const WidgetsLib = (function (root: any) {
     return { x: b.x - srcBox.x, y: b.y - srcBox.y };
   };
 
+  // (2026-12) The built-in layouts for a track of two and of three or four lanes, in the Night Race theme: the Race Overview and the start
+  // lights across the top, a Driver Dashboard per lane, for two lanes Head to Head under them. No race controls: the race window and the
+  // second screen leave them out (the Race Control bar has them), so the cards have the room.
+  function laneLayout(lanes: 2 | 4) {
+    const L: SF.WidgetLayout = {
+      id: 'default-' + lanes,
+      name: `Default layout, ${lanes === 2 ? 'two' : 'four'} lanes`,
+      ratioW: 16,
+      ratioH: 9,
+      widgets: [],
+      guides: { v: [], h: [] },
+      laneColors: [],
+      widgetTheme: 'nightrace'
+    };
+    const add = (type: string, x: number, y: number, w: number, h: number, lane?: number) => {
+      const g = newWidget(type, lane, x, y);
+      g.w = w;
+      g.h = h;
+      L.widgets.push(g);
+    };
+    add('aiorace', 10, 10, 770, lanes === 2 ? 100 : 90);
+    add('lights', 790, 10, 200, lanes === 2 ? 100 : 90);
+    if (lanes === 2) {
+      add('aiodriver', 10, 120, 485, 300, 0);
+      add('aiodriver', 505, 120, 485, 300, 1);
+      add('aiohead', 10, 430, 980, 122);
+    } else for (let lane = 0; lane < 4; lane++) add('aiodriver', lane % 2 ? 505 : 10, lane < 2 ? 108 : 334, 485, 218, lane);
+    return L;
+  }
+  // the lanes of a track: a number, or (an older track) a list of its lanes
+  const trackLanes = (track: { lanes?: unknown; laneCount?: unknown } | null | undefined) =>
+    Array.isArray(track?.lanes) ? track!.lanes.length : Math.floor(Number(track?.lanes) || Number(track?.laneCount) || 0);
   // The built-in layout: a header, one row per lane (up to eight) under a row with the names of the columns, and the race controls (which the race
-  // window and the second screen leave out: the Race Control bar has them, 2.4.0).
-  function defaultLayout() {
+  // window and the second screen leave out: the Race Control bar has them, 2.4.0). With the lanes of the track (2026-12): a track of two lanes
+  // has the two-lane layout, of three or four the four-lane one; more lanes (or none known) the rows.
+  function defaultLayout(lanes?: number) {
+    if (lanes === 1 || lanes === 2) return laneLayout(2);
+    if (lanes === 3 || lanes === 4) return laneLayout(4);
     const L: SF.WidgetLayout = {
       id: 'default',
       name: 'Default layout',
@@ -2327,6 +2362,8 @@ const WidgetsLib = (function (root: any) {
     ttScope,
     ttPenalties,
     tokenLayout,
+    laneLayout,
+    trackLanes,
     cssVal,
     lightsHtml,
     flagHtml,

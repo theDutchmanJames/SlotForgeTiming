@@ -1336,9 +1336,27 @@ async function renderLayoutList(box: any) {
       )
       .join('') +
     card(
+      'builtin:default2',
+      'Default layout, two lanes',
+      'Used when a race setup has none, on a track of two lanes',
+      '16:9',
+      Widgets.laneLayout(2).widgets.length,
+      '<button class="btn" data-copylanes="2">Copy to edit</button>',
+      true
+    ) +
+    card(
+      'builtin:default4',
+      'Default layout, four lanes',
+      'Used when a race setup has none, on a track of three or four lanes',
+      '16:9',
+      Widgets.laneLayout(4).widgets.length,
+      '<button class="btn" data-copylanes="4">Copy to edit</button>',
+      true
+    ) +
+    card(
       'builtin:default',
       'Default layout',
-      'Used when a race setup has none',
+      'Used when a race setup has none, on a track of five to eight lanes',
       '16:9',
       Widgets.defaultLayout().widgets.length,
       '<button class="btn" id="copydef">Copy to edit</button>',
@@ -1374,6 +1392,8 @@ async function renderLayoutList(box: any) {
       .join('')}</svg>`;
   };
   if (typeof document !== 'undefined' && box.querySelector) {
+    sketch(box.querySelector('[data-sketch="builtin:default2"]'), Widgets.laneLayout(2));
+    sketch(box.querySelector('[data-sketch="builtin:default4"]'), Widgets.laneLayout(4));
     sketch(box.querySelector('[data-sketch="builtin:default"]'), Widgets.defaultLayout());
     sketch(box.querySelector('[data-sketch="builtin:token"]'), Widgets.tokenLayout());
     if (api.getRecord)
@@ -1411,6 +1431,21 @@ async function renderLayoutList(box: any) {
       const d = Widgets.tokenLayout();
       return open(
         { name: 'My token layout', ratioW: d.ratioW, ratioH: d.ratioH, widgets: d.widgets, guides: { v: [], h: [] }, laneColors: [] },
+        null
+      );
+    }
+    if (b.dataset.copylanes) {
+      const d = Widgets.laneLayout(b.dataset.copylanes === '2' ? 2 : 4);
+      return open(
+        {
+          name: b.dataset.copylanes === '2' ? 'My two-lane layout' : 'My four-lane layout',
+          ratioW: d.ratioW,
+          ratioH: d.ratioH,
+          widgets: d.widgets,
+          guides: { v: [], h: [] },
+          laneColors: [],
+          widgetTheme: d.widgetTheme
+        },
         null
       );
     }

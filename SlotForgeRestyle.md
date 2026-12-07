@@ -2895,6 +2895,10 @@ Strategy, Driver Results and Head to Head, each a broadcast card in its widget t
   best lap; the gap large in the middle with who is closing (▼, the theme's warning colour) over their last three clean laps; under them a
   bar in both lane colours that meets where the gap puts it (`--aio-at`). Classic and Night Race wash both lane colours in from their sides.
 - A card filled with its lane colour has its lane touches in its text colour (`--wfx-c`). Fonts chosen under *Fonts* win (`:where`).
+- **The built-in layouts** (`Widgets.laneLayout`, chosen by `Widgets.defaultLayout(lanes)` for a race setup without a layout): two lanes, the
+  Race Overview and the start lights across the top, a Driver Dashboard per lane, Head to Head under them; three or four lanes, four Driver
+  Dashboards in a two-by-two grid; both in Night Race, without race controls (the race window and the second screen leave them out). Five
+  to eight lanes keep the timing rows.
 
 ## Widget Themes
 
@@ -3089,3 +3093,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Widget Themes | New: Effects for any widget (Light trail, Lane wash, Outlined text, each with a strength); Night Race's trail and outlined position are these Effects |
 | 2026-12 | Race Cards | New: the All-in-One widgets redesigned in each widget theme, laid out by shape and sized from the widget |
 | 2026-12 | Race Cards | New: Head to Head, two drivers, the gap between them, who is closing and a bar in both lane colours |
+| 2026-12 | Race Cards | New: built-in two-lane and four-lane layouts of race cards in Night Race, used when a race setup has no layout |

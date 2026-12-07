@@ -1165,7 +1165,8 @@ async function renderRace() {
         carName: c.carName || ''
       })
     );
-  const layout = find(layouts, setup.layout) || (tokenSession ? Widgets.tokenLayout() : Widgets.defaultLayout());
+  // (no layout of its own: the built-in one for the lanes of the track, the same count the race screen draws its lanes with)
+  const layout = find(layouts, setup.layout) || (tokenSession ? Widgets.tokenLayout() : Widgets.defaultLayout(lanes));
 
   const brk = heats ? Heats.breakOf(setup) : { seconds: 0, auto: false }; // the break between two heats
   const finalsOn = heats && heat.total > heat.count,

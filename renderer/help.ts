@@ -971,8 +971,7 @@ const Help = (() => {
           <li>Open <b>Customization → Layout Editor → All-in-One</b>. Lane Card combines driver, position and completed laps. Timing Bar combines current lap, gap and best legal lap. Driver Dashboard combines both, with optional fuel, tyres and Push &amp; Save.</li>
           <li>Pit &amp; Service Card follows the actual stop timer, sensor/release state, repairs, pit penalties and mandatory stops. Its countdown already includes penalties when the engine includes them; do not add the penalty line to it again. Without a held Service Stop, it shows elapsed pit time instead.</li>
           <li>Race Overview is shared across lanes and shows elapsed race time, the session limit and flag. Strategy Card shows estimated fuel/tyre range and pace multipliers. Driver Results Card follows the current race or heat, including review changes; championship/heat points are optional and unavailable points stay blank. Results remain provisional until finalized.</li>
-          <li><b>Head to Head</b> shows two drivers and the gap between them, with who is closing and by how much a lap (their last three clean laps) and a bar in both lane colours. Choose the fight for P1, P2 or P3, or two lanes of your own.</li>
-          <li>Every card takes on the layout's widget theme (Classic, Endurance, Night Race, Heritage).</li>
+          <li><b>Head to Head</b>: two drivers, the gap and who is closing. Cards follow the widget theme. Without a layout, a 2- or 4-lane track uses a built-in card layout.</li>
         </ul>`
         },
         {
@@ -981,7 +980,7 @@ const Help = (() => {
           note: 'Readable sizes, optional fields and system availability',
           body: `<ul>
           <li>Choose <b>Compact, Standard or Detailed</b>, then adjust optional fields individually. Selecting a preset resets those field choices. Avatar uses the driver's picture or the lane's standard avatar; car description comes from the car raced.</li>
-          <li><b>Automatic</b> arrangement follows the card's shape: a wide strip puts everything side by side, a square or tall card stacks it, and the lap time grows into the room. Wide, Stacked and Compact are optional. Text and spacing grow and shrink together with the card, preserving the hierarchy and selected fields. The card requests more room only when it cannot fit at your minimum size. These cards use the existing lane colours, stripes, rounded corners and border settings.</li>
+          <li><b>Automatic</b> arrangement follows the card's shape: side by side in a strip, stacked when square or tall. Wide, Stacked and Compact are optional. Text and spacing fit together as the card resizes, preserving the hierarchy and selected fields. The card requests more room only when it cannot fit at your minimum size. These cards use the existing lane colours, stripes, rounded corners and border settings.</li>
           <li>Fuel, tyres and pace can be shown separately. A disabled system displays <b>Off</b> in its existing place. Estimates need usable lap history; they do not predict future weather or strategy. The cards are read-only and do not change race rules or hardware behavior.</li>
         </ul>`
         },
