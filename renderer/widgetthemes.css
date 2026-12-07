@@ -160,3 +160,17 @@
 /* touch: the lane mark, a small double stripe in the lane colour after the name (a Light trail takes its place) */
 .lw.wt-heritage.wt-x-mark:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right,.wfx-trail)::after{content:'';position:absolute;right:1cqw;top:50%;width:2.4cqw;height:.9cqw;transform:translateY(-50%) skewX(-20deg);
   background:linear-gradient(90deg,var(--lanec,#8f98a3) 0 40%,transparent 40% 60%,var(--lanec,#8f98a3) 60%)}
+
+/* ---------------------------------------------------------------- (2026-12) leaderboard rows in a widget theme (rows.ts): every cell on the
+   theme's surface, as the lane widgets are; the row's own colour layer stands back. A state: out of the race faded, in the pits a little,
+   a penalty as an orange edge under the position. The header in the leaderboard's quiet colour. */
+.rrow.rrow-wt>.rrow-bg{background:transparent!important}
+.rrow .lw.rcell.wt{background:var(--panel);border-radius:.5cqw;overflow:hidden}
+.rrow .lw.rcell.wt-nightrace{box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.rrow .lw.rcell.wt-heritage{border-radius:.2cqw}
+.rrow .lw.rcell.wt-endurance[data-wt-k=position]{border-radius:.3cqw}
+.rrow.rrow-wt.rrow-out{opacity:.45;filter:grayscale(.6)}
+.rrow.rrow-wt.rrow-pit{opacity:.7}
+.rrow.rrow-wt.rrow-pen>.lw.rcell.wt[data-wt-k=position]{box-shadow:inset 0 -.35cqw 0 #e8590c}
+.rrow-head.rrow-wt>.rcell{color:var(--muted,#8a8c99);text-transform:uppercase;letter-spacing:.08em}
+.rrow-head.rrow-wt-heritage>.rcell{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif}

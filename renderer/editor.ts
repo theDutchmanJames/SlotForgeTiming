@@ -1520,6 +1520,14 @@ async function renderLayoutList(box: any) {
 // ed.sel holds the selected widgets themselves (one or several); everything below works on that list.
 // What a widget shows in the editor. A Leaderboard that uses a row design shows that design (eight made-up drivers, the most a race has), drawn as in a race:
 // the rows shrink as a whole until all of them are inside the frame.
+// (2026-12) The layout the theme module reads: a layout as it is; a row design (Leaderboard Editor) with the theme it is previewed in, which
+// is not saved (a leaderboard gives its rows its own theme)
+function themedDraft(ed: SF.LayoutEditing): SF.WidgetLayout {
+  // ("Always Classic": the cells stay Classic in every preview, as on a themed leaderboard)
+  return ed.draft.kind === 'row'
+    ? ({ ...ed.draft, widgetTheme: ed.draft.rowTheme === 'classic' ? '' : ed.rowPreviewTheme || '' } as SF.WidgetLayout)
+    : ed.draft;
+}
 function editorPreviewContext(ed: SF.LayoutEditing) {
   return {
     chartPreviewTrack: (ed.previewTracks || []).find((t: SF.Track) => t.id === ed.previewTrackId),
@@ -1545,7 +1553,7 @@ function widgetHtml(w: SF.Widget, sel: boolean, single: boolean, d: SF.WidgetLay
     : '';
   // (2.4.0, "Try It") a lane the sample race does not have is faded; a custom text with a word it does not know is ringed
   const tried = typeof LayoutTry !== 'undefined' && !row;
-  return WidgetView.html(w, d, previewOf(def, w), {
+  return WidgetView.html(w, row ? themedDraft(state.editing!) : d, previewOf(def, w), {
     row,
     extraClass:
       (sel ? ' sel' : '') +
@@ -1932,8 +1940,9 @@ function sideHtml() {
   // Arrange (1.47.0): line up, spread out, one size, mirror. Several widgets line up with the box that holds them; one widget with the page.
   const settings = !row && typeof WidgetSettings !== 'undefined' ? WidgetSettings.panel(w0, state.editing!.draft, sel) : null;
   // (Neon glow, any widget: the parts that glow in their own colour, and how strongly)
+  const TD = themedDraft(state.editing!);
   const glowBox = (() => {
-    if (row || typeof WidgetThemes === 'undefined') return '';
+    if (typeof WidgetThemes === 'undefined') return '';
     // a switch and its own strength for each part (the strength shows while the part glows)
     const of = (w: SF.Widget) => WidgetThemes.glowOf(w) as unknown as Record<string, number | boolean>;
     return (
@@ -1950,8 +1959,8 @@ function sideHtml() {
   // (Effects, any widget: the Light trail, the Lane wash and Outlined text, each a switch with its own strength; a switch shows the theme's
   // choice until it is set; the trail's length and the wash's side and reach show while they are on)
   const fxBox = (() => {
-    if (row || typeof WidgetThemes === 'undefined') return '';
-    const of = (w: SF.Widget) => WidgetThemes.effectsOf(w, state.editing!.draft) as unknown as Record<string, number | string | boolean>;
+    if (typeof WidgetThemes === 'undefined') return '';
+    const of = (w: SF.Widget) => WidgetThemes.effectsOf(w, TD) as unknown as Record<string, number | string | boolean>;
     const choice = (k: string, label: string, list: [string, string][]) => {
       const v = of(w0)[k] as string,
         same = sel.every((w: SF.Widget) => of(w)[k] === v);
@@ -1982,18 +1991,18 @@ function sideHtml() {
   })();
   // (the theme's own touches for this kind of widget, each a switch: on unless it is switched off)
   const extrasBox = (() => {
-    if (row || typeof WidgetThemes === 'undefined') return '';
-    const list = WidgetThemes.extrasOf(w0, state.editing!.draft);
+    if (typeof WidgetThemes === 'undefined') return '';
+    const list = WidgetThemes.extrasOf(w0, TD);
     return list.length
       ? `<div class="field"><span class="lbl">Theme touches</span>${list.map(x => `<label class="inline"><input type="checkbox" id="s-wtx-${esc(x.key)}" data-wtx="${esc(x.key)}"${sel.every((w: SF.Widget) => !(w.themeExtras && w.themeExtras[x.key] === false)) ? ' checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>`
       : '';
   })();
   // (a slanted side and its angle, for any widget: the widget's own choice, or empty for the theme's)
   const slantBox = (() => {
-    if (row || typeof WidgetThemes === 'undefined') return '';
+    if (typeof WidgetThemes === 'undefined') return '';
     const same = (k: 'slant' | 'slantAngle') => sel.every((w: SF.Widget) => (w[k] ?? '') === (w0[k] ?? ''));
     const own = same('slant') ? WidgetThemes.ownSlant(w0) : null,
-      kinds = new Set(sel.map((w: SF.Widget) => WidgetThemes.themeSlant(w, state.editing!.draft) || 'none')),
+      kinds = new Set(sel.map((w: SF.Widget) => WidgetThemes.themeSlant(w, TD) || 'none')),
       theirs = kinds.size > 1 ? 'different' : WidgetThemes.SLANTS.find(x => x[0] === [...kinds][0])![1];
     return `<div class="field"><label for="s-slant">Slant</label><select id="s-slant">${own === null ? '<option value="" selected>(different)</option>' : ''}<option value=""${own === '' ? ' selected' : ''}>As the theme (${esc(theirs)})</option>${WidgetThemes.SLANTS.map(([k, t]) => `<option value="${k}"${own === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label for="s-slantangle">Slant angle (degrees)</label><input id="s-slantangle" type="number" min="${WidgetThemes.ANGLE.min}" max="${WidgetThemes.ANGLE.max}" step="1" value="${same('slantAngle') ? esc(w0.slantAngle ?? '') : ''}" placeholder="${same('slantAngle') ? WidgetThemes.ANGLE.standard : 'different'}"><span class="muted hint">A slanted side, like a broadcast name plate (it cuts off a side stripe and an outer shadow on that side). Empty is ${WidgetThemes.ANGLE.standard}°.</span></div>`;
   })();
@@ -2106,6 +2115,36 @@ function sideHtml() {
       )
     );
   };
+  // (2026-12) A cell of a leaderboard row: the same folders by task, with what a cell has (its header text, its text, its colours, the
+  // theme's touches and slant, Effects and Neon glow), summaries and Find
+  const rowFolders = () => {
+    const S = WidgetSettings,
+      sum = (name: string) => S.folderSummary(name, sel, TD);
+    return (
+      (opts ? group('opts', 'Content', S.section('content', 'What to show', opts, 'lines'), sum('opts')) : '') +
+      group(
+        'title',
+        'Text',
+        S.section('title', 'Header', titleBox, 'text') +
+          S.section('alignment', 'Text', textBox, 'alignleft') +
+          (typeof WidgetFonts !== 'undefined' ? S.section('fonts', 'Fonts', WidgetFonts.panel(w0, state.editing!.draft, sel), 'text') : ''),
+        sum('title')
+      ) +
+      group(
+        'frame',
+        'Look',
+        S.section('background', 'Colour', frameBox, 'paint') +
+          (extrasBox || slantBox ? S.section('theme', 'Theme touches and slant', extrasBox + slantBox, 'sliders') : ''),
+        sum('frame')
+      ) +
+      group(
+        'effects',
+        'Effects',
+        S.section('fx', 'Lane light', fxBox, 'sliders') + S.section('glow', 'Neon glow', glowBox, 'sliders'),
+        sum('effects')
+      )
+    );
+  };
   // (the Start Lights' Light style, beside the clock's)
   const lightStyleBox =
     sameType && d0.type === 'lights'
@@ -2159,7 +2198,7 @@ function sideHtml() {
     : '';
   return `<header class="ed-insp"><span class="insp-k">${kindLine}</span><h3>${single ? esc(d0.label) : sel.length + ' widgets selected'}</h3>${laneBtns}</header>
     ${allLane ? `<div class="field insp-lanefield" hidden><label for="s-lane">Lane</label><select id="s-lane">${lane === undefined || follow === undefined ? '<option value="" selected>(different)</option>' : ''}${Array.from({ length: Widgets.LANES }, (_, l) => `<option value="${l}"${l === lane && follow === false ? ' selected' : ''}>Lane ${l + 1}</option>`).join('')}<option value="follow"${follow === true ? ' selected' : ''}>Followed (Solo)</option></select></div>` : ''}
-    ${typeof WidgetSettings !== 'undefined' && !row ? '<div class="side-find"><input type="search" id="s-find" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off"></div>' : ''}
+    ${typeof WidgetSettings !== 'undefined' ? '<div class="side-find"><input type="search" id="s-find" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off"></div>' : ''}
     ${group('arrange', 'Arrange', `${arrangeTools}${snapHint}<div class="row"><button class="btn" id="s-tidy">Tidy to grid</button></div>${tidyHint}`, typeof WidgetSettings !== 'undefined' ? WidgetSettings.folderSummary('arrange', sel, state.editing!.draft) : '')}
     ${
       row && single
@@ -2180,7 +2219,7 @@ function sideHtml() {
           )
         : ''
     }
-    ${settings ? taskFolders() : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
+    ${settings ? taskFolders() : row && typeof WidgetSettings !== 'undefined' ? rowFolders() : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
     <div class="row"><button class="btn" id="s-dup">Duplicate${allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
@@ -2221,10 +2260,16 @@ function edDrawing({
       .forEach((el: Element) => el.remove());
     $('canvas').insertAdjacentHTML('beforeend', drawDecorations());
   };
+  let paintedTheme = ed.rowPreviewTheme || '';
   const drawRows = () => {
     if (row) {
       const components: SF.WidgetComponentDescriptor[] = [];
-      $('e-preview').innerHTML = Rows.sampleHtml(d, 5, ed.imageSets, { components, chartDesigns: ed.chartDesigns || [] });
+      const theme = typeof WidgetThemes !== 'undefined' ? WidgetThemes.clean(ed.rowPreviewTheme) || '' : '',
+        tk = theme ? WidgetThemes.TOKENS[theme] : null;
+      // (2026-12: the preview in the theme it is previewed in, on the theme's page; the header in the theme's quiet colour)
+      $('e-preview').style.background = tk && d.rowTheme !== 'classic' ? tk.page : '';
+      $('e-preview').style.setProperty?.('--muted', tk?.parts.base.muted || ''); // (?.: a stand-in page in the tests may lack it)
+      $('e-preview').innerHTML = Rows.sampleHtml(d, 5, ed.imageSets, { components, chartDesigns: ed.chartDesigns || [], theme });
       Rows.fitText($('e-preview'));
       WidgetView.updateComponents({ val: $('e-preview') }, { components });
     }
@@ -2241,6 +2286,11 @@ function edDrawing({
     const H = Hh();
     $('canvas').style.aspectRatio = `${d.ratioW} / ${d.ratioH}`;
     $('canvas').style.backgroundSize = `${(10 / U) * 100}% ${(10 / H) * 100}%`;
+    // (the theme a row design is previewed in is not part of the design: a new one paints every cell again)
+    if (row && paintedTheme !== (ed.rowPreviewTheme || '')) {
+      paintedTheme = ed.rowPreviewTheme || '';
+      mounted?.invalidate();
+    }
     if (mounted) {
       mounted.sync(ed.sel, changed);
       refreshDecorations();
@@ -2265,7 +2315,7 @@ function edDrawing({
       ed.bgKey = null;
       ed.bgNode = null;
     }
-    if (!row && typeof WidgetThemes !== 'undefined') WidgetThemes.canvas($('canvas'), d); // (the page of a themed layout: its colour, glow or paper)
+    if (typeof WidgetThemes !== 'undefined') WidgetThemes.canvas($('canvas'), row ? themedDraft(ed) : d); // (the page of a themed layout: its colour, glow or paper; a row design: the theme it is previewed in)
     if ($('e-background')) $('e-background').setAttribute('aria-pressed', String(Backdrop.has(d)));
     if (!row && typeof LayoutTry !== 'undefined') LayoutTry.refreshWarn(ed, $('side')); // (2.4.0: the words a widget does not know)
     if ($('e-guides')) $('e-guides').setAttribute('aria-pressed', String(hasGuides()));
@@ -2636,6 +2686,18 @@ function edCanvasSize({
       mark();
       redraw();
     };
+    if ($('e-rowtheme'))
+      $('e-rowtheme').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
+        if (e.target.value === 'classic') d.rowTheme = 'classic';
+        else delete d.rowTheme;
+        mark();
+        drawCanvas();
+      };
+    if ($('e-rowpreview'))
+      $('e-rowpreview').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
+        ed.rowPreviewTheme = WidgetThemes.clean(e.target.value) || '';
+        redraw();
+      };
     $('e-gap').oninput = (e: SF.DomEventOn<HTMLInputElement>) => {
       d.gap = Math.max(0, Math.min(100, Number(e.target.value) || 0));
       mark();
@@ -3457,7 +3519,7 @@ function edSideInput({
           if ((t as HTMLInputElement).type === 'checkbox') {
             const on = !!(t as HTMLInputElement).checked;
             // (the theme's own choice needs no setting of its own)
-            if (on === WidgetThemes.themeEffect(w, d, key)) delete e[key];
+            if (on === WidgetThemes.themeEffect(w, themedDraft(ed), key)) delete e[key];
             else e[key] = on;
           } else e[key] = strength ? Number(t.value) : t.value;
           if (Object.keys(e).length) w.effects = e as SF.Widget['effects'];
@@ -3469,7 +3531,7 @@ function edSideInput({
       const key = t.dataset.wtx,
         on = !!(t as HTMLInputElement).checked;
       sel.forEach((w: SF.Widget) => {
-        if (!WidgetThemes.extrasOf(w, d).some(e => e.key === key)) return; // (only the widgets this touch is for)
+        if (!WidgetThemes.extrasOf(w, themedDraft(ed)).some(e => e.key === key)) return; // (only the widgets this touch is for)
         const x = { ...(w.themeExtras || {}) };
         if (on) delete x[key];
         else x[key] = false;
@@ -4058,6 +4120,21 @@ function renderEditor() {
     ? field('Row height', `<input type="number" id="e-rowh" min="20" max="400" value="${esc(S!.rowH)}">`) +
       field('Space between rows', `<input type="number" id="e-gap" min="0" max="100" value="${esc(S!.gap)}">`) +
       field('Rounded corners (0 = square)', `<input type="number" id="e-radius" min="0" max="50" value="${esc(S!.radius)}">`) +
+      // (2026-12) the rows take the leaderboard's widget theme, or keep to Classic; and the theme they are previewed in here (not saved)
+      (typeof WidgetThemes !== 'undefined'
+        ? field(
+            'Widget theme',
+            `<select id="e-rowtheme"><option value="">The leaderboard's theme</option><option value="classic"${d.rowTheme === 'classic' ? ' selected' : ''}>Always Classic</option></select>`,
+            'In a themed layout (or a leaderboard with a theme of its own) every cell takes the theme, as the lane widgets do'
+          ) +
+          field(
+            'Preview in',
+            `<select id="e-rowpreview">${[['', 'Classic'], ...WidgetThemes.THEMES.filter(t => t[0])]
+              .map(([k, n]) => `<option value="${k}"${(ed.rowPreviewTheme || '') === k ? ' selected' : ''}>${esc(n)}</option>`)
+              .join('')}</select>`,
+            'How the rows look in each widget theme; only for this editor, not saved'
+          )
+        : '') +
       field(
         'Classification',
         `<select id="e-classview">${[
@@ -4164,7 +4241,8 @@ function renderEditor() {
           canvas: $('canvas'),
           layout: d,
           html: (w: SF.Widget) => widgetHtml(w, false, false, d),
-          fit: fitEditorWidgets
+          fit: fitEditorWidgets,
+          themeLayout: () => themedDraft(ed)
         })
       : null;
   const { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshAssets } = edDrawing({

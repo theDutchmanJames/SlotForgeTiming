@@ -53,8 +53,9 @@ const WidgetViewLib = (function (root: any) {
     const W = get('Widgets'),
       F = get('Frame'),
       stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
-    const T = row ? null : get('WidgetThemes'); // (a row cell is not themed: the live rows are not)
-    return `<div class="lw${extraClass}${classes(w, row ? null : l)}${stripe?.cls || ''}" ${attributes}${T ? T.attrText(w, l) : ''} style="${style(w, l, { row })}${T ? T.styleText(w, l) : ''}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
+    // (2026-12) a row cell takes the theme the Leaderboard Editor previews it in (l.widgetTheme) and its own Effects, glow and slant, as the live rows do
+    const T = get('WidgetThemes');
+    return `<div class="lw${extraClass}${classes(w, l)}${stripe?.cls || ''}" ${attributes}${T ? T.attrText(w, l) : ''} style="${style(w, l, { row })}${T ? T.styleText(w, l) : ''}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
   }
   function mount(canvas: HTMLElement, w: SF.Widget, l: SF.WidgetLayout, o: { onButton?: (type: string) => void } = {}) {
     const W = get('Widgets'),

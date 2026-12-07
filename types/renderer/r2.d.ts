@@ -151,6 +151,8 @@ declare namespace SF {
     gap?: number;
     header?: boolean;
     states?: boolean;
+    /** (2026-12) a row design: 'classic' keeps its rows Classic in a themed leaderboard */
+    rowTheme?: string;
     /** a layout: the lane colour style of its widgets */
     laneColorStyle?: string;
   }

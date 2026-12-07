@@ -205,4 +205,19 @@ ok('...more drivers than there are sample names still show something in every ce
   })());
 }
 
+// (2026-12) a leaderboard in a widget theme: every cell takes the theme as the lane widgets do; the row's own colours stand back
+{
+  const th = Rows.html({ ...D, header: true }, S(), undefined, { theme: 'nightrace' });
+  ok('themed rows: the rows and the header are marked with the theme', (th.match(/rrow-wt rrow-wt-nightrace/g) || []).length === 4);
+  ok('...every cell has the theme and its kind and lane', (th.match(/class="lw live rcell[^"]* wt wt-nightrace/g) || []).length === 18 && th.includes('data-wt-k="name" data-wt-lane="1"'));
+  ok('...Night Race names have their trail and wash, positions their outline', /wt-nightrace[^"]*wfx-trail wfx-wash[^>]*data-wt-k="name"/.test(th) && /wfx-outline[^>]*data-wt-k="position"/.test(th));
+  ok('...the place, the gap of the leader and one fastest best lap are marked', th.includes('data-wt-p="1"') && (th.match(/data-wt-lead="1"/g) || []).length === 1 && (th.match(/data-wt-fast="1"/g) || []).length === 1 && !th.includes('data-wt-best'));
+  ok('...the state colours give way to the theme', !th.includes('background:#b8860b'));
+  const classic = Rows.html({ ...D, rowTheme: 'classic' }, S(), undefined, { theme: 'nightrace' });
+  ok('a design that keeps to Classic is not themed', !/ wt-nightrace|rrow-wt|data-wt-k/.test(classic));
+  ok('no theme: the rows are as before', !/ wt |rrow-wt|data-wt-/.test(Rows.html(D, S())));
+  const fx = Rows.html({ ...D, widgets: D.widgets.map((w: SF.Widget) => (w.type === 'name' ? { ...w, effects: { trail: true } } : w)) }, S());
+  ok('the own Effects of a cell show in Classic too', (fx.match(/rcell[^"]*wfx-trail/g) || []).length === 3 && !fx.includes(' wt wt-'));
+}
+
 console.log(fails ? fails + ' ROW TESTS FAILED' : 'ALL ROW TESTS PASSED'); process.exit(fails ? 1 : 0);

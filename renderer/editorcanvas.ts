@@ -37,7 +37,7 @@ const EditorCanvasLib = (function (root: any) {
   }
   const signature = (w: SF.Widget) =>
     JSON.stringify(Object.fromEntries(Object.entries(w).filter(([k]) => !['x', 'y', 'w', 'h'].includes(k)))); // (follow-up audit: written out in full again; samples could miss an edit)
-  function create({ canvas, layout, html, fit }: SF.EditorCanvasOptions) {
+  function create({ canvas, layout, html, fit, themeLayout }: SF.EditorCanvasOptions) {
     const records = new Map<SF.Widget, SF.EditorCanvasRecord>();
     let layoutKey: string | undefined,
       canvasHeight: number | null = null; // (read once per sync or move: reading it after each widget's style change made the browser lay out the page again for every widget)
@@ -62,7 +62,7 @@ const EditorCanvasLib = (function (root: any) {
           const stripe = root.Frame.laneStripe(w, layout, root.Widgets.laneBackgroundOf(w, layout), root.Widgets.U);
           r.el.style.setProperty('--lane-size', stripe.size || '0px');
           root.WidgetThemes?.apply?.(r.el, w, layout); // (the slant's share of the width changes with the size)
-        }
+        } else root.WidgetThemes?.apply?.(r.el, w, themeLayout ? themeLayout() : layout); // (a row cell: in the theme it is previewed in)
         // Preserve font bindings and presentation variables installed by fit.
         r.width = w.w;
         r.height = w.h;

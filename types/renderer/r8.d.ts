@@ -1155,6 +1155,8 @@ declare namespace SF {
   }
   /** (merged) what Layout Try keeps on the layout being edited (layouttry.ts): the sample race, its timer, and how a warning selects a widget */
   interface LayoutEditing {
+    /** (2026-12, Leaderboard Editor) the widget theme the rows are previewed in (not saved) */
+    rowPreviewTheme?: string;
     play?: LayoutTryPlay | null;
     playTimer?: ReturnType<typeof setInterval> | null;
     ltSelect?: (i: number) => void;

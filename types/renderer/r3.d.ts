@@ -359,6 +359,8 @@ declare namespace SF {
     components?: unknown[];
     layout?: unknown;
     chartDesigns?: unknown[];
+    /** (2026-12) the leaderboard's widget theme, for the rows */
+    theme?: string;
     [option: string]: unknown;
   }
 
@@ -650,6 +652,8 @@ declare namespace SF {
     layout: WidgetLayout;
     html: (w: Widget) => string;
     fit: (els: HTMLElement[]) => void;
+    /** (2026-12) the layout the theme module reads (a row design: with the theme it is previewed in) */
+    themeLayout?: () => WidgetLayout;
   }
   /** a widget mounted on the editor's canvas (editorcanvas.ts create): its element, its lane badge, and what it was drawn from */
   interface EditorCanvasRecord {

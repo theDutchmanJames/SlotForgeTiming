@@ -76,10 +76,15 @@ test('the widget HTML of WidgetView carries the theme', () => {
   assert.match(style, /(^|;)--lanec:#[0-9a-f]{6};/i, style);
   assert.match(style, /--lane-size:[\d.]+cqw;/, 'the stripe is there and ends before the lane colour');
   assert.doesNotMatch(style, /cqw--lanec/);
-  assert.doesNotMatch(
+  // (2026-12) a row cell takes the theme the Leaderboard Editor previews it in, as the live rows take the leaderboard's; none without one
+  assert.match(
     WV.html({ id: 'd', type: 'name', lane: 0, x: 0, y: 0, w: 100, h: 40 }, l, 'Kim', { row: true }),
+    /class="lw[^"]* wt wt-nightrace/
+  );
+  assert.doesNotMatch(
+    WV.html({ id: 'e', type: 'name', lane: 0, x: 0, y: 0, w: 100, h: 40 }, { ...l, widgetTheme: '' }, 'Kim', { row: true }),
     /class="[^"]*wt|data-wt|--panel:/,
-    'a row cell is not themed'
+    'a row cell without a theme is not themed'
   );
 });
 

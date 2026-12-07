@@ -11,6 +11,7 @@ const TimingLib = (function (root: any) {
   const Sp = typeof module !== 'undefined' ? require!('./speed.js') : root.Speed;
   const Wd = typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets;
   const F = typeof module !== 'undefined' ? require!('./frame.js') : root.Frame;
+  const themesModule = () => root.WidgetThemes || (typeof module !== 'undefined' ? require!('./widgetthemes.js') : null); // (2026-12: the leaderboard's theme, for its rows)
   const Tk = typeof module !== 'undefined' ? require!('./tokens.js') : root.Tokens;
   const Dl = typeof module !== 'undefined' ? require!('./delta.js') : root.Delta; // the Delta Timers (delta.js)
   const Av = typeof module !== 'undefined' ? require!('./avatars.js') : root.Avatars; // the standard avatars of the lanes (avatars.js)
@@ -1228,7 +1229,8 @@ const TimingLib = (function (root: any) {
               orderDir: opt.orderDir,
               countOver: opt.countOver,
               laneColorStyle: laneMode,
-              laneTransparency
+              laneTransparency,
+              theme: themesModule()?.of(w, S.layout) || '' // (2026-12: the rows take the leaderboard's widget theme)
             }),
             components
           };

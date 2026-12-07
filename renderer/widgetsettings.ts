@@ -114,12 +114,22 @@ const WidgetSettings = (() => {
           x => G.AllInOne.clean(x.opt).preset
         );
     }
+    // (a cell of a leaderboard row: it has a header text, not a title, and a text size; its theme is the one it is previewed in, not its own)
+    const row = layout?.kind === 'row';
     if (name === 'title') {
-      add(w.showTitle ? 'Title' : 'No title', false, x => !!x.showTitle);
-      add(Frame.typography(w).mode === 'manual' ? 'Manual size' : 'Automatic size', !!w.typography?.mode, x => Frame.typography(x).mode);
+      if (row) add(`Text size ${w.textSize || W?.def(w.type)?.textSize || ''}`, false, x => x.textSize);
+      else {
+        add(w.showTitle ? 'Title' : 'No title', false, x => !!x.showTitle);
+        add(Frame.typography(w).mode === 'manual' ? 'Manual size' : 'Automatic size', !!w.typography?.mode, x => Frame.typography(x).mode);
+      }
       if (w.fonts && Object.keys(w.fonts).length) add('Own fonts', true, x => x.fonts);
     }
-    if (name === 'frame' && T) {
+    if (name === 'frame' && row) {
+      if (w.bgColor) add('Own colour', true, x => x.bgColor);
+      const slant = T?.slantOf(w, layout);
+      if (slant) add('Slant ' + slant, !!w.slant, x => T.slantOf(x, layout));
+    }
+    if (name === 'frame' && T && !row) {
       const theme = T.of(w, layout);
       add(T.THEMES.find((x: string[]) => x[0] === theme)?.[1] || 'Classic', !!w.theme, x => T.of(x, layout));
       if (Frame.modern?.(w, layout)) {

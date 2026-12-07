@@ -189,6 +189,24 @@ const RowsLib = (function (root: any) {
   }
 
   const fontModule = () => root.WidgetFonts || (typeof require !== 'undefined' ? require('./widgetfonts.js') : null);
+  const themeModule = () => root.WidgetThemes || (typeof module !== 'undefined' ? require!('./widgetthemes.js') : null);
+  // (2026-12) The widget theme of the rows: the leaderboard's (o.theme, its own theme or its layout's), unless the design keeps to Classic
+  // (rowTheme 'classic'). TL is what the theme module reads: the theme and the lane colours.
+  function themeOf(d: Partial<SF.RowsDesign> | null | undefined, o: SF.RowsOptions | null | undefined, layout: unknown) {
+    const T = themeModule(),
+      theme = T && d?.rowTheme !== 'classic' && o?.theme ? T.clean(o.theme) || '' : '';
+    return {
+      T,
+      theme,
+      TL: { widgetTheme: theme, laneColors: (layout as { laneColors?: unknown[] } | null)?.laneColors || [] } as unknown as SF.WidgetLayout
+    };
+  }
+  // the attributes, classes and style of a cell from the theme and the cell's own Effects, Neon glow and slant (also in Classic)
+  function cellTheme(th: ReturnType<typeof themeOf>, w: SF.Widget, lane: number | null | undefined) {
+    if (!th.T) return { cls: '', attr: '', style: '' };
+    const cw = { ...w, lane: Number.isInteger(lane) ? lane : null } as SF.Widget;
+    return { cls: th.T.classOf(cw, th.TL), attr: th.T.attrText(cw, th.TL), style: th.T.styleText(cw, th.TL) };
+  }
   const fontStyle = (w: SF.Widget, d: Partial<SF.RowsDesign>, header = false) => fontModule()?.rowStyle(w, d, header) || '';
   let fontFitPending = false;
   const fontFit = () => {
@@ -237,13 +255,13 @@ const RowsLib = (function (root: any) {
       : null;
   };
 
-  function headerHtml(d: SF.RowsDesignWithWidgets, s: ReturnType<typeof settings>, L: ReturnType<typeof layoutOf>) {
+  function headerHtml(d: SF.RowsDesignWithWidgets, s: ReturnType<typeof settings>, L: ReturnType<typeof layoutOf>, theme = '') {
     const hs = { ...s, rowH: s.headerH };
     return rowWrap(
       hs,
-      'rrow-head',
-      s.headerText,
-      s.headerBg,
+      'rrow-head' + (theme ? ` rrow-wt rrow-wt-${theme}` : ''),
+      theme ? '' : s.headerText,
+      theme ? '' : s.headerBg,
       d.widgets
         .filter((w: SF.Widget) => Wd.def(w.type))
         .map((w: SF.Widget) => {
@@ -264,6 +282,13 @@ const RowsLib = (function (root: any) {
     return from <= 1 && to <= 0 ? list : list.slice(Math.max(0, from - 1), to > 0 ? to : undefined);
   }
 
+  // the fastest best lap of the board is marked (data-wt-fast), as on the theme's Best lap widgets; the times are only needed for this
+  function fastest(rows: string) {
+    const times = [...rows.matchAll(/ data-wt-best="([\d.]+)"/g)].map(m => Number(m[1])).filter(n => n > 0);
+    const min = times.length ? Math.min(...times) : NaN;
+    return rows.replace(/ data-wt-best="([^"]*)"/g, (_: string, v: string) => (Number(v) === min ? ' data-wt-fast="1"' : ''));
+  }
+
   // The rows of a leaderboard. S = shared race state (needs standings() and what Timing.content reads). rows can be limited with max.
   // o.scale: the "Size of the rows" setting of the widget, o.gaps: its "Space between the columns", o.fill: its "Fill the frame".
   function html(d: SF.RowsDesignWithWidgets, S0: any, max: number | undefined, o: SF.RowsOptions | null | undefined) {
@@ -279,14 +304,18 @@ const RowsLib = (function (root: any) {
       0,
       max || 99
     ); // (a board that is ordered by a value: that order, then the places from .. to)
+    const th = themeOf(d, o, S.layout);
     const rows = list
       .map((x: any, i: number) => {
         // any: a row of the standings (or of a class view): its car is read as it is
         const car = x.car,
           st = s.states ? stateOf(car, x.pos) : '';
-        const base = st
-          ? { color: (s as any)[st + 'Text'], bg: (s as any)[st + 'Bg'] } // any: dynamic key (a state's text colour, by name); any: dynamic key (its background)
-          : { color: s.rowText, bg: i % 2 && s.altBg ? s.altBg : s.rowBg };
+        const tl = car.virtual ? car.real?.lane : car.lane;
+        const base = th.theme
+          ? { color: '', bg: '' } // (a themed row: the cells have the theme's surfaces; a state shows as the theme's touch or a fade)
+          : st
+            ? { color: (s as any)[st + 'Text'], bg: (s as any)[st + 'Bg'] } // any: dynamic key (a state's text colour, by name); any: dynamic key (its background)
+            : { color: s.rowText, bg: i % 2 && s.altBg ? s.altBg : s.rowBg };
         const cells = d.widgets
           .filter((w: SF.Widget) => Wd.def(w.type) && Wd.def(w.type).perLane)
           .map((w: SF.Widget, cellIndex: number) => {
@@ -307,9 +336,17 @@ const RowsLib = (function (root: any) {
               out.html = out.html.replace(/data-wc-component="([^"]*)"/g, (_: string, id: string) => `data-wc-component="${prefix}${id}"`);
               o?.components?.push(...out.components.map((c: { id: string }) => ({ ...c, id: prefix + c.id })));
             }
-            const color = w.textColor || out.color || '',
+            // (in a theme the value's own colour gives way to the theme's ink; a colour of the cell's own still wins)
+            const color = w.textColor || (th.theme ? '' : out.color) || '',
               bg = w.bgColor || out.bg || '';
-            return `<div class="lw live rcell${Wd.alignClassOf(w)}" ${root.WidgetView ? root.WidgetView.attributes(w) : ''}${fontModule()?.attributes(w, d) || ''} style="${cellStyle(w, s, L)}${fontStyle(w, d)};${colourStyle(color, bg)}"><span class="lw-val"${Wd.valueStyleOf ? ` style="${Wd.valueStyleOf(w)}"` : ''}>${out.html}</span></div>`;
+            const c = cellTheme(th, w, tl);
+            // the theme's marks: the place (P1 can look different), the leader's gap and, once all rows are drawn, the fastest best lap
+            const marks = th.theme
+              ? (w.type === 'position' && /^\d{1,2}$/.test(String(x.pos)) ? ` data-wt-p="${x.pos}"` : '') +
+                (w.type === 'gap' && x.pos === 1 && car.laps?.length ? ' data-wt-lead="1"' : '') +
+                (w.type === 'bestlap' && th.T.seconds ? ` data-wt-best="${th.T.seconds(String(out.html).replace(/<[^>]*>/g, ''))}"` : '')
+              : '';
+            return `<div class="lw live rcell${Wd.alignClassOf(w)}${c.cls}" ${root.WidgetView ? root.WidgetView.attributes(w) : ''}${c.attr}${marks}${fontModule()?.attributes(w, d) || ''} style="${cellStyle(w, s, L)}${fontStyle(w, d)};${colourStyle(color, bg)}${c.style}"><span class="lw-val"${Wd.valueStyleOf ? ` style="${Wd.valueStyleOf(w)}"` : ''}>${out.html}</span></div>`;
           })
           .join('');
         return (
@@ -318,7 +355,7 @@ const RowsLib = (function (root: any) {
             : '') +
           rowWrap(
             s,
-            'rrow-' + (st || 'plain'),
+            'rrow-' + (st || 'plain') + (th.theme ? ` rrow-wt rrow-wt-${th.theme}` : ''),
             base.color,
             base.bg,
             cells,
@@ -329,7 +366,7 @@ const RowsLib = (function (root: any) {
         );
       })
       .join('');
-    return `<div class="rrows"${fillAttr(o)} style="${fitStyle(d, list.length + (mode === 'grouped' ? new Set(list.map((x: { className?: string }) => x.className)).size : 0), o)}">${s.header ? headerHtml(d, s, L) : ''}${rows}</div>`;
+    return `<div class="rrows"${fillAttr(o)} style="${fitStyle(d, list.length + (mode === 'grouped' ? new Set(list.map((x: { className?: string }) => x.className)).size : 0), o)}">${s.header ? headerHtml(d, s, L, th.theme) : ''}${th.theme ? fastest(rows) : rows}</div>`;
   }
 
   // The row designer uses the same ordering, ranges, states and cell formatter
