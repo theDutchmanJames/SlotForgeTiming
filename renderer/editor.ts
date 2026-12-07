@@ -1609,6 +1609,77 @@ const ARR_ICON = {
   'dist-y': ARR_SVG('<path d="M2 2h12M2 14h12"/><rect x="5" y="6" width="6" height="4" rx=".8"/>')
 };
 // (2.4.0, "Editor Panels") an explanation in the settings shows one line; More opens the rest, when there is more
+// (2026-12) Find a setting: only the sections (and their folders) whose words (and tooltips) hold what was typed; empty shows every folder
+// as it was. The search stays while the panel is drawn again (sideFind), and the folders it opens are not remembered as opened.
+let sideFind = '';
+function findSetting(side: HTMLElement, query: string) {
+  sideFind = String(query || '');
+  const words = (el: Element) =>
+    ((el.textContent || '') + ' ' + [...el.querySelectorAll('[title]')].map(t => t.getAttribute('title')).join(' ')).toLowerCase();
+  const q = String(query || '')
+    .trim()
+    .toLowerCase();
+  side.querySelectorAll('details.sidegroup').forEach(gEl => {
+    const g = gEl as HTMLDetailsElement,
+      sections = [...g.querySelectorAll('.ws-section')] as HTMLElement[];
+    if (!q) {
+      g.hidden = false;
+      sections.forEach(x => (x.hidden = false));
+      g.open = !!state.sideOpen?.has(g.dataset.side || '');
+      return;
+    }
+    let any = false;
+    if (sections.length)
+      sections.forEach(x => {
+        const hit = words(x).includes(q);
+        x.hidden = !hit;
+        any = any || hit;
+      });
+    else any = words(g).includes(q);
+    g.hidden = !any;
+    if (any) g.open = true;
+  });
+}
+// (2026-12) A short choice (up to four, each a word or two) as a row of buttons in place of its drop-down; the drop-down stays (hidden), so
+// every handler works as before
+function segmentSelects(root: ParentNode | null) {
+  root?.querySelectorAll?.('select:not([data-seg])').forEach(selEl => {
+    const sel = selEl as HTMLSelectElement,
+      opts = [...sel.options].filter(o => !o.disabled && !/^\(/.test(o.text.trim())); // (not the "(different)" of a mixed selection)
+    if (opts.length < 2 || opts.length > 4 || opts.some(o => o.text.trim().length > 12) || sel.multiple) return;
+    sel.dataset.seg = '1';
+    const box = document.createElement('div');
+    box.className = 'seg-btns';
+    box.setAttribute('role', 'group');
+    // (the name of the choice: its label's own words, not the options a label around the drop-down also holds)
+    const lab = sel.labels?.[0],
+      name = lab
+        ? lab.querySelector(':scope > span')?.textContent ||
+          [...lab.childNodes]
+            .filter(n => n.nodeType === 3)
+            .map(n => n.textContent)
+            .join(' ')
+            .trim()
+        : '';
+    if (name) box.setAttribute('aria-label', name);
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = o.text;
+      b.setAttribute('aria-pressed', String(o.value === sel.value && !sel.selectedOptions[0]?.disabled));
+      b.onclick = () => {
+        if (sel.value === o.value) return;
+        box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        sel.value = o.value;
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      box.append(b);
+    }
+    sel.hidden = true;
+    sel.after(box);
+  });
+}
 function foldSideHints(root: ParentNode | null) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('.hint:not([data-fold]),.sidegroup p.muted:not([data-fold])').forEach((h: HTMLElement) => {
@@ -1630,9 +1701,9 @@ function sideHtml() {
   const sel = state.editing!.sel;
   // The settings are grouped like folders (Title, Text, Background and border, the widget's own options); they start closed, and a folder stays as you left it
   const opened = state.sideOpen || (state.sideOpen = new Set()); // (1.29.1: the folders start closed; the ones you open stay open for the next widget)
-  const group = (name: string, label: string, inner: string) =>
+  const group = (name: string, label: string, inner: string, summary = '') =>
     inner.trim()
-      ? `<details class="sidegroup" data-side="${name}"${opened.has(name) ? ' open' : ''}><summary>${typeof WidgetSettings !== 'undefined' ? WidgetSettings.folderHeading(name, label) : esc(label)}</summary>${inner}</details>`
+      ? `<details class="sidegroup" data-side="${name}"${opened.has(name) ? ' open' : ''}><summary>${typeof WidgetSettings !== 'undefined' ? WidgetSettings.folderHeading(name, label) : esc(label)}${summary}</summary>${inner}</details>`
       : '';
   const tidyHint =
     '<span class="muted hint">Moves every edge to the nearest grid line (5 units), so widgets that touch keep touching. Undo puts them back.</span>';
@@ -1871,7 +1942,7 @@ function sideHtml() {
           some = !on && sel.some((w: SF.Widget) => of(w)[k] === true),
           n = of(w0)[k + 'Strength'] as number,
           same = sel.every((w: SF.Widget) => of(w)[k + 'Strength'] === n);
-        return `<div class="field"><label class="inline"><input type="checkbox" id="s-glow-${k}" data-glow="${k}"${on ? ' checked' : ''}${some ? ' data-mixed="1"' : ''}> ${t}</label>${on ? `<label for="s-glow-${k}-strength">${t} strength <output id="s-glow-${k}-strength-v">${same ? n + '%' : 'different'}</output></label><input id="s-glow-${k}-strength" type="range" data-glow="${k}Strength" min="${WidgetThemes.GLOW.min}" max="${WidgetThemes.GLOW.max}" step="5" value="${n}">` : ''}</div>`;
+        return `<div class="field fx-row"><label class="inline fx-on"><input type="checkbox" id="s-glow-${k}" data-glow="${k}"${on ? ' checked' : ''}${some ? ' data-mixed="1"' : ''}> ${k === 'stripe' ? 'Stripe' : t}</label>${on ? `<input id="s-glow-${k}-strength" class="fx-strength" type="range" data-glow="${k}Strength" min="${WidgetThemes.GLOW.min}" max="${WidgetThemes.GLOW.max}" step="5" value="${n}" aria-label="${t} glow strength"><output id="s-glow-${k}-strength-v" class="fx-pct">${same ? n + '%' : '–'}</output><span class="fx-gap" aria-hidden="true"></span>` : ''}</div>`;
       }).join('') +
       '<span class="muted hint">Each part glows in its own colour (the text, the border, the stripe), in every widget theme. A border glow takes the place of the depth shadow; a text glow takes the place of a text shadow; the stripe glows only where the widget has one.</span>'
     );
@@ -1903,7 +1974,8 @@ function sideHtml() {
             : k === 'wash'
               ? choice('washFrom', 'From', WidgetThemes.WASH_FROM) + choice('washReach', 'Reach', WidgetThemes.WASH_REACH)
               : '';
-        return `<div class="field"><label class="inline"><input type="checkbox" id="s-fx-${k}" data-fx="${k}"${on ? ' checked' : ''}${some ? ' data-mixed="1"' : ''}> ${t}</label><span class="muted hint">${HINT[k]}</span>${on ? `<label for="s-fx-${k}-strength">${t} strength <output id="s-fx-${k}-strength-v">${same ? n + '%' : 'different'}</output></label><input id="s-fx-${k}-strength" type="range" data-fx="${k}Strength" min="${WidgetThemes.FX.min}" max="${WidgetThemes.FX.max}" step="5" value="${n}">${more}` : ''}</div>`;
+        // (2026-12: one line each: the switch, its strength and ⋯ for its details; the explanation is the switch's tooltip)
+        return `<div class="field fx-row"><label class="inline fx-on" title="${esc(HINT[k])}"><input type="checkbox" id="s-fx-${k}" data-fx="${k}"${on ? ' checked' : ''}${some ? ' data-mixed="1"' : ''}> ${t}</label>${on ? `<input id="s-fx-${k}-strength" class="fx-strength" type="range" data-fx="${k}Strength" min="${WidgetThemes.FX.min}" max="${WidgetThemes.FX.max}" step="5" value="${n}" aria-label="${t} strength"><output id="s-fx-${k}-strength-v" class="fx-pct">${same ? n + '%' : '–'}</output>${more ? `<details class="fx-more"><summary title="More settings" aria-label="More settings for ${t}">⋯</summary><div class="fx-more-body">${more}</div></details>` : ''}` : ''}</div>`;
       }).join('') +
       '<span class="muted hint">In the lane colour (a widget without a lane: the accent colour), in every widget theme. Night Race has the trail and the wash on names and the outline on positions; switch them off here.</span>'
     );
@@ -1937,6 +2009,103 @@ function sideHtml() {
     sameType && d0.type === 'clock'
       ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background (an LED board has its own black board).</p></div>`
       : '';
+  // (2026-12) The settings in seven folders by task: Content (the widget's own style first, then what it shows), Text, Look, Effects, Race
+  // states and Saved styles, after Arrange. The sections are the same as before (WidgetSettings and the boxes above); only where they sit
+  // changed. A folder's summary says what is set in it (WidgetSettings.folderSummary).
+  const taskFolders = () => {
+    const S = WidgetSettings,
+      st = settings!;
+    // every section of the shared settings by its name (data-ws-group), and what is between them (a hint), kept with the section before it
+    const parts: Record<string, string> = {};
+    let lead = 0;
+    for (const html of [st.text, st.fonts, st.appearance, st.advanced, st.status]) {
+      const re = /<section class="ws-section" data-ws-group="([^"]+)"[\s\S]*?<\/section>/g;
+      let m: RegExpExecArray | null,
+        last = '';
+      let at = 0;
+      while ((m = re.exec(html || ''))) {
+        if (m.index > at && html.slice(at, m.index).trim()) {
+          // (what comes before the first section of a part has no section: it is kept as a part of its own)
+          if (last) parts[last] += html.slice(at, m.index);
+          else parts['lead' + lead++] = html.slice(at, m.index);
+        }
+        parts[m[1]] = (parts[m[1]] || '') + m[0];
+        last = m[1];
+        at = re.lastIndex;
+      }
+      if (last && at < (html || '').length) parts[last] += html.slice(at);
+    }
+    const take = (...names: string[]) => names.map(n => parts[n] || '').join('');
+    const styleBox =
+      S.section('clock', 'Clock style', clockStyleBox, 'clock') + S.section('lightstyle', 'Light style', lightStyleBox, 'lights');
+    const sum = (name: string) => S.folderSummary(name, sel, state.editing!.draft);
+    return (
+      group('opts', 'Content', styleBox + S.section('content', 'What to show', opts, 'lines') + take('pictures'), sum('opts')) +
+      group(
+        'title',
+        'Text',
+        S.section(
+          'title',
+          'Widget title',
+          titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + st.titleSize,
+          'text'
+        ) +
+          take('sizing', 'textcolour', 'fonts') +
+          S.section(
+            'alignment',
+            'Value styling and alignment',
+            textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''),
+            'alignleft'
+          ) +
+          take('format'),
+        sum('title')
+      ) +
+      group(
+        'frame',
+        'Look',
+        S.section('theme', 'Widget theme', themeBox, 'sliders') +
+          take('background', 'border', 'accent', 'shape', 'spacing') +
+          (d0.type === 'leaderboard' ? S.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : ''),
+        sum('frame')
+      ) +
+      group(
+        'effects',
+        'Effects',
+        S.section('fx', 'Lane light', fxBox, 'sliders') + S.section('glow', 'Neon glow', glowBox, 'sliders') + take('effects'),
+        sum('effects')
+      ) +
+      group('status', 'Race states', take('rules', 'lap-highlights', 'warnings'), sum('status')) +
+      group('advanced', 'Saved styles', take('styles', 'reuse'), sum('advanced')) +
+      // (anything a later section adds that has no folder yet: shown, never lost)
+      (rest => (rest ? group('more', 'More', rest) : ''))(
+        Object.keys(parts)
+          .filter(
+            n =>
+              ![
+                'pictures',
+                'sizing',
+                'textcolour',
+                'fonts',
+                'format',
+                'background',
+                'border',
+                'accent',
+                'shape',
+                'spacing',
+                'effects',
+                'warnings',
+                'lap-highlights',
+                'rules',
+                'styles',
+                'reuse',
+                'title'
+              ].includes(n)
+          )
+          .map(n => parts[n])
+          .join('')
+      )
+    );
+  };
   // (the Start Lights' Light style, beside the clock's)
   const lightStyleBox =
     sameType && d0.type === 'lights'
@@ -1990,7 +2159,8 @@ function sideHtml() {
     : '';
   return `<header class="ed-insp"><span class="insp-k">${kindLine}</span><h3>${single ? esc(d0.label) : sel.length + ' widgets selected'}</h3>${laneBtns}</header>
     ${allLane ? `<div class="field insp-lanefield" hidden><label for="s-lane">Lane</label><select id="s-lane">${lane === undefined || follow === undefined ? '<option value="" selected>(different)</option>' : ''}${Array.from({ length: Widgets.LANES }, (_, l) => `<option value="${l}"${l === lane && follow === false ? ' selected' : ''}>Lane ${l + 1}</option>`).join('')}<option value="follow"${follow === true ? ' selected' : ''}>Followed (Solo)</option></select></div>` : ''}
-    ${group('arrange', 'Arrange', `${arrangeTools}${snapHint}<div class="row"><button class="btn" id="s-tidy">Tidy to grid</button></div>${tidyHint}`)}
+    ${typeof WidgetSettings !== 'undefined' && !row ? '<div class="side-find"><input type="search" id="s-find" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off"></div>' : ''}
+    ${group('arrange', 'Arrange', `${arrangeTools}${snapHint}<div class="row"><button class="btn" id="s-tidy">Tidy to grid</button></div>${tidyHint}`, typeof WidgetSettings !== 'undefined' ? WidgetSettings.folderSummary('arrange', sel, state.editing!.draft) : '')}
     ${
       row && single
         ? group(
@@ -2010,7 +2180,7 @@ function sideHtml() {
           )
         : ''
     }
-    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('fx', 'Effects', fxBox, 'sliders') + WidgetSettings.section('glow', 'Neon glow', glowBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + WidgetSettings.section('lightstyle', 'Light style', lightStyleBox, 'lights') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
+    ${settings ? taskFolders() : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
     <div class="row"><button class="btn" id="s-dup">Duplicate${allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
@@ -2107,6 +2277,13 @@ function edDrawing({
       .querySelectorAll('[data-mixed]')
       .forEach((el: HTMLInputElement) => (el.indeterminate = true)); // (on for some of the selected widgets)
     foldSideHints($('side'));
+    segmentSelects($('side'));
+    // (a search typed before the panel was drawn again stays)
+    const find = $('side').querySelector('#s-find') as HTMLInputElement | null;
+    if (find && sideFind) {
+      find.value = sideFind;
+      findSetting($('side'), sideFind);
+    } else sideFind = '';
     if (!row && typeof LayoutTry !== 'undefined') LayoutTry.refreshWarn(ed, $('side'));
     fitPanels();
     if (typeof WidgetFonts !== 'undefined')
@@ -3154,6 +3331,16 @@ function edSideInput({
       (ev: SF.DomEventOn<HTMLDetailsElement>) => {
         const g = ev.target;
         if (g && g.dataset && g.dataset.side) {
+          // (2026-12: one folder open at a time, so the panel stays short; not while Find a setting shows its matches)
+          const finding = !!(side.querySelector('#s-find') as HTMLInputElement | null)?.value.trim();
+          if (finding) return; // (the folders of a search are not the ones you opened)
+          if (g.open)
+            side.querySelectorAll('details.sidegroup[open]').forEach((o: Element) => {
+              if (o !== g) {
+                (o as HTMLDetailsElement).open = false;
+                state.sideOpen!.delete((o as HTMLElement).dataset.side!);
+              }
+            });
           if (g.open) state.sideOpen!.add(g.dataset.side);
           else state.sideOpen!.delete(g.dataset.side);
           if (g.open) foldSideHints(g); // (the hints of a folder are measured when it opens)
@@ -3163,6 +3350,7 @@ function edSideInput({
       true
     );
   side.oninput = (e: SF.DomEventOn<SF.FormControl>) => {
+    if (e.target && e.target.id === 's-find') return findSetting(side, e.target.value);
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;

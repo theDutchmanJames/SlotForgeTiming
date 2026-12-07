@@ -77,11 +77,89 @@ const WidgetSettings = (() => {
     title: 'text',
     text: 'alignleft',
     frame: 'custom',
-    advanced: 'sliders',
-    status: 'flag'
+    advanced: 'layers',
+    status: 'flag',
+    effects: 'bolt',
+    more: 'more'
   };
   const folderHeading = (name: string, label: string) =>
     icon((folderIcons as Record<string, string>)[name] || 'sliders') + `<span>${esc(label)}</span>`;
+  // (2026-12) What is set in a folder, as chips under its heading, so a closed folder tells it; a chip of a setting of the widget's own (not
+  // the layout's) is marked, and so is the folder (a dot). Several widgets: their shared values only.
+  function folderSummary(name: string, sel: SF.Widget[], layout: SF.WidgetLayout) {
+    if (!sel?.length) return '';
+    const G = globalThis as any; // any: the page's modules (Widgets, WidgetThemes, AllInOne), each looked at before it is used
+    const w = sel[0],
+      W = G.Widgets,
+      T = G.WidgetThemes;
+    const same = (f: (x: SF.Widget) => unknown) => sel.every(x => JSON.stringify(f(x)) === JSON.stringify(f(w)));
+    const chips: [string, boolean][] = [];
+    const add = (text: string, own = false, f?: (x: SF.Widget) => unknown) => {
+      if (text && (!f || same(f))) chips.push([text, own]);
+    };
+    if (name === 'arrange' && sel.length === 1) {
+      add(`x ${Math.round(Number(w.x) || 0)} · y ${Math.round(Number(w.y) || 0)}`);
+      add(`${Math.round(Number(w.w) || 0)} × ${Math.round(Number(w.h) || 0)}`);
+    }
+    if (name === 'opts' && W) {
+      if (w.type === 'clock')
+        add(W.CLOCK_STYLES.find((x: string[]) => x[0] === W.clockStyleOf(w))?.[1] || '', false, x => W.clockStyleOf(x));
+      if (w.type === 'lights')
+        add(W.LIGHT_STYLES.find((x: string[]) => x[0] === W.lightStyleOf(w.opt))?.[1] || '', false, x => W.lightStyleOf(x.opt));
+      if (G.AllInOne?.TYPES?.has(w.type))
+        add(
+          ({ compact: 'Compact', standard: 'Standard', detailed: 'Detailed' } as Record<string, string>)[G.AllInOne.clean(w.opt).preset] ||
+            '',
+          false,
+          x => G.AllInOne.clean(x.opt).preset
+        );
+    }
+    if (name === 'title') {
+      add(w.showTitle ? 'Title' : 'No title', false, x => !!x.showTitle);
+      add(Frame.typography(w).mode === 'manual' ? 'Manual size' : 'Automatic size', !!w.typography?.mode, x => Frame.typography(x).mode);
+      if (w.fonts && Object.keys(w.fonts).length) add('Own fonts', true, x => x.fonts);
+    }
+    if (name === 'frame' && T) {
+      const theme = T.of(w, layout);
+      add(T.THEMES.find((x: string[]) => x[0] === theme)?.[1] || 'Classic', !!w.theme, x => T.of(x, layout));
+      if (Frame.modern?.(w, layout)) {
+        const a = Frame.appearance(w, layout);
+        add(
+          ({ theme: 'Theme surface', lane: 'Lane colour', custom: 'Own colour' } as Record<string, string>)[a.source] || '',
+          a.source !== 'theme',
+          x => Frame.appearance(x, layout).source
+        );
+      }
+      const slant = T.slantOf(w, layout);
+      if (slant)
+        add('Slant: ' + (T.SLANTS.find((x: string[]) => x[0] === slant)?.[1] || slant).toLowerCase(), !!w.slant, x => T.slantOf(x, layout));
+    }
+    if (name === 'effects' && T) {
+      const f = T.effectsOf(w, layout),
+        g = T.glowOf(w);
+      const own = (k: string) => typeof (w.effects as Record<string, unknown> | undefined)?.[k] === 'boolean';
+      const fx = (x: SF.Widget) => T.effectsOf(x, layout);
+      if (f.trail) add('Light trail ' + f.trailStrength, own('trail'), x => [fx(x).trail, fx(x).trailStrength]);
+      if (f.wash) add('Lane wash ' + f.washStrength, own('wash'), x => [fx(x).wash, fx(x).washStrength]);
+      if (f.outline) add('Outlined ' + f.outlineStrength, own('outline'), x => [fx(x).outline, fx(x).outlineStrength]);
+      for (const [k, label] of [
+        ['text', 'Text glow'],
+        ['border', 'Border glow'],
+        ['stripe', 'Stripe glow']
+      ] as const)
+        if (g[k]) add(label + ' ' + g[`${k}Strength`], true, x => [T.glowOf(x)[k], T.glowOf(x)[`${k}Strength`]]);
+      if (!chips.length) add(sel.length > 1 && !same(x => [T.effectsOf(x, layout), T.glowOf(x)]) ? 'Different' : 'None');
+    }
+    if (name === 'status')
+      add(
+        Frame.appearance(w, layout).lapEnabled ? 'Lap Highlights on' : 'Lap Highlights off',
+        false,
+        x => Frame.appearance(x, layout).lapEnabled
+      );
+    if (!chips.length) return '';
+    const dot = chips.some(c => c[1]) ? '<span class="sg-dot" title="This widget has settings of its own here"></span>' : '';
+    return `${dot}<span class="sg-sum">${chips.map(([t, own]) => `<span class="sg-chip${own ? ' sg-own' : ''}">${esc(t)}</span>`).join('')}</span>`;
+  }
   function section(name: string, label: string, body: string, iconName = 'sliders', footer = '') {
     return body.trim()
       ? `<section class="ws-section" data-ws-group="${name}" aria-label="${esc(label)}"><h4>${icon(iconName)}<span>${esc(label)}</span></h4><div class="ws-fields">${body}</div>${footer}</section>`
@@ -394,6 +472,6 @@ const WidgetSettings = (() => {
     w.appearance = JSON.parse(JSON.stringify(clipboard.appearance));
     return true;
   }
-  return { panel, change, copy, paste, directions, section, folderHeading, resetGroup };
+  return { panel, change, copy, paste, directions, section, folderHeading, folderSummary, resetGroup };
 })();
 if (typeof module !== 'undefined') module.exports = WidgetSettings;

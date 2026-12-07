@@ -2678,6 +2678,14 @@ html #side .arr{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--l
 html #side .hint{-webkit-line-clamp:1}
 ```
 
+- **Settings by task (2026-12):** after Arrange, seven folders: *Content* (the widget's own style first: Clock style, Light style; then what
+  it shows, pictures), *Text* (title, sizing, colour, fonts, alignment, number format), *Look* (theme with touches and slant, background,
+  border, accent stripe, shape and depth, spacing), *Effects* (Lane light: trail, wash, outline; Neon glow; text outline and shadow), *Race
+  states* (race-state colours, Lap Highlights, rules), *Saved styles* (styles, reuse). A closed folder shows what is set in it as chips
+  (`.sg-chip`; a setting of the widget's own warm, `.sg-own`, and a dot on the folder). One folder open at a time. *Find a setting* at the
+  top shows only the sections that match. A short choice (up to four short words) is a row of buttons (`.seg-btns`) over its hidden
+  drop-down. An effect is one line: the switch, its strength, its percent and ⋯ for its details; its explanation is the switch's tooltip.
+
 ## Choice Rows
 
 In a [Settings Sheet](#settings-sheet), a row that holds **only a radio button** is one big button: the whole row picks it, the chosen row is tinted
@@ -3120,3 +3128,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Cards | Changed: the theme's wash and Classic's lane edge reach the widget's own edges; the cards' fields and the start lights (a little smaller) keep more room from the edges |
 | 2026-12 | Race Cards | Remade: Race Overview as the race board (flag block with the race's moments, countdown, leader, fastest lap, progress line) |
 | 2026-12 | Light Styles | New: six Light styles for the Start Lights (Gantry, LED cluster, Light bar, Neon rings, Classic bulbs, Tower) |
+| 2026-12 | Editor Panels | Changed: the widget settings in seven folders by task, with summaries, one open at a time, Find a setting, buttons for short choices and one-line effects |
