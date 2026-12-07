@@ -413,7 +413,30 @@ const WidgetStudio = (() => {
         ['midnight', 'Midnight']
       ],
       ui.theme || ''
-    )}<button class="btn" id="wc-play">${ui.play ? 'Pause' : 'Play'} samples</button></div><div class="wc-preview-tools">${control('Preview width', `<input id="wc-width" type="number" min="160" max="1000" value="${d.w}">`)}${control('Height', `<input id="wc-height" type="number" min="60" max="1000" value="${d.h}">`)}<button class="btn" data-preview-size="240:280">Compact</button><button class="btn" data-preview-size="620:200">Wide</button><button class="btn" data-preview-size="360:420">Tall</button></div><div class="wc-canvas-tools"><strong>Free Canvas</strong><label><input id="wc-snap" type="checkbox"${ui.snap !== false ? ' checked' : ''}> Snap</label>${choice(
+    )}<button class="btn" id="wc-play">${ui.play ? 'Pause' : 'Play'} samples</button></div><div class="wc-look" role="group" aria-label="Preview look">${choice(
+      'id="wc-wtheme" aria-label="Widget theme of the preview"',
+      typeof WidgetThemes !== 'undefined' ? WidgetThemes.THEMES.map(([k, t]) => [k, t + ' theme']) : [['', 'Classic theme']],
+      ui.look?.theme || ''
+    )}${[
+      ['trail', 'Light trail'],
+      ['wash', 'Lane wash'],
+      ['outline', 'Outlined text'],
+      ['glow', 'Neon glow']
+    ]
+      .map(
+        ([k, t]) =>
+          `<label class="wc-look-fx"><input type="checkbox" data-wc-look="${k}"${(ui.look as Record<string, unknown> | undefined)?.[k] ? ' checked' : ''}> ${t}</label>`
+      )
+      .join('')}${choice(
+      'id="wc-wslant" aria-label="Slant of the preview"',
+      [
+        ['', 'No slant'],
+        ['left', 'Slant left'],
+        ['right', 'Slant right'],
+        ['both', 'Slant both']
+      ],
+      ui.look?.slant || ''
+    )}<span class="muted">Preview only: a placed widget takes these from the Layout Editor.</span></div><div class="wc-preview-tools">${control('Preview width', `<input id="wc-width" type="number" min="160" max="1000" value="${d.w}">`)}${control('Height', `<input id="wc-height" type="number" min="60" max="1000" value="${d.h}">`)}<button class="btn" data-preview-size="240:280">Compact</button><button class="btn" data-preview-size="620:200">Wide</button><button class="btn" data-preview-size="360:420">Tall</button></div><div class="wc-canvas-tools"><strong>Free Canvas</strong><label><input id="wc-snap" type="checkbox"${ui.snap !== false ? ' checked' : ''}> Snap</label>${choice(
       'id="wc-grid"',
       [
         [0, 'Guides only'],
@@ -481,7 +504,19 @@ const WidgetStudio = (() => {
         spacing: 'comfortable'
       };
       w.typography = { mode: 'auto', textSource: 'theme' };
-      target.className = 'lw live wc-preview-widget';
+      // (2026-12) the look of the preview: a widget theme, its effects and a slant, as the Layout Editor gives them to a placed widget
+      const look = ui.look || {},
+        themed = { ...layout, widgetTheme: look.theme || '' } as unknown as SF.WidgetLayout; // (the preview's own small layout: its lane colours and corners)
+      // (every switch is written out, so a theme's own default effect or slant never shows while its box is off)
+      w.effects = { trail: !!look.trail, wash: !!look.wash, outline: !!look.outline };
+      if (look.glow) w.glow = { text: true, border: true };
+      w.slant = look.slant || 'none';
+      target.className = 'lw live wc-preview-widget' + (typeof WidgetThemes !== 'undefined' ? WidgetThemes.classOf(w, themed) : '');
+      if (typeof WidgetThemes !== 'undefined') {
+        WidgetThemes.apply(target, w, themed);
+        const page = look.theme ? WidgetThemes.TOKENS[look.theme]?.page : '';
+        if (target.parentElement) target.parentElement.style.background = page || '';
+      }
       if (ui.theme) target.dataset.theme = ui.theme;
       else delete target.dataset.theme;
       Object.assign(target.style, {
@@ -614,6 +649,16 @@ const WidgetStudio = (() => {
       ui.theme = e.target.value;
       preview();
     };
+    // (the preview's look: theme, effects, slant)
+    const setLook = (k: string, v: unknown) => {
+      ui.look = { ...(ui.look || {}), [k]: v };
+      preview();
+    };
+    if ($('wc-wtheme')) $('wc-wtheme').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => setLook('theme', e.target.value);
+    if ($('wc-wslant')) $('wc-wslant').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => setLook('slant', e.target.value);
+    box.querySelectorAll('[data-wc-look]').forEach((el: Element) => {
+      (el as HTMLInputElement).onchange = () => setLook((el as HTMLInputElement).dataset.wcLook!, (el as HTMLInputElement).checked);
+    });
     $('wc-scenario').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       ui.scenario = e.target.value;
       ui.overrides = {};

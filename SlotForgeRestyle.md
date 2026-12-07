@@ -3129,3 +3129,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Cards | Remade: Race Overview as the race board (flag block with the race's moments, countdown, leader, fastest lap, progress line) |
 | 2026-12 | Light Styles | New: six Light styles for the Start Lights (Gantry, LED cluster, Light bar, Neon rings, Classic bulbs, Tower) |
 | 2026-12 | Editor Panels | Changed: the widget settings in seven folders by task, with summaries, one open at a time, Find a setting, buttons for short choices and one-line effects |
+| 2026-12 | Widget Builder | New: a Look strip over the live preview (widget theme, Light trail, Lane wash, Outlined text, Neon glow, slant) to see a design in each theme; preview only |

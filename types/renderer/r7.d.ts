@@ -560,6 +560,8 @@ declare namespace SF {
     /** when Play was pressed (the samples run from then) */
     started: number;
     theme?: string;
+    /** (2026-12) the look the preview is shown in: a widget theme and its effects, for the preview only (the Layout Editor sets them for a placed widget) */
+    look?: { theme?: string; trail?: boolean; wash?: boolean; outline?: boolean; glow?: boolean; slant?: string };
     overrides?: Record<string, string>;
   }
 }

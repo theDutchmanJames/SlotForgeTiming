@@ -38,3 +38,5 @@
 /* Editing must remain possible even when a box is temporarily too small. */
 .wc-preview-widget.wf-crowded::before{display:none}
 .wc-preview-widget.wf-crowded>.lw-val{visibility:visible}
+/* (2026-12) the look of the preview: a widget theme, its effects and a slant (preview only) */
+.wc-look{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px;margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--ink) 3%,transparent)}.wc-look select{max-width:170px}.wc-look-fx{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.wc-look-fx input{width:auto;margin:0}.wc-look .muted{flex-basis:100%;font-size:11px}
