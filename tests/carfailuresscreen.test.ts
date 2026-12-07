@@ -137,7 +137,7 @@ const view = () => run<CarFailView>('Failures.view(live.engine(), [0, 1], perfor
   // the stop in the pits clears the failure of lane 1
   run('live.pitBtns[0].b.onclick()'); await wait(80);
   say('on the sensor, before the stop has started as a pit stop, nothing is repaired', car(0).fail !== null && events('failurerepaired').length === 0);
-  await wait(600);
+  await until(() => events('failurerepaired').length > 0, 5000); // (the repair takes 300 ms; a slow machine needs longer than a fixed wait)
   say('standing long enough clears the failure: no failure, "repaired" is logged with the seconds, the time in the pits is counted', car(0).fail === null && events('failurerepaired').length === 1 && events('failurerepaired')[0].ms === 300 && car(0).failMs === 300 && view().rows[0].chip === 'No failure');
   run('live.pitBtns[0].b.onclick()'); await wait(40);
   say('...leaving afterwards costs nothing', car(0).points === 0 && events('failureearly').length === 0);
