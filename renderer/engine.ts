@@ -2156,7 +2156,7 @@ const RaceEngineLib = (function (root: any) {
         at = repairAt(c);
       if ((!lv && !fj) || at === null || t < at) return;
       let blocked = false;
-      const ms = Math.max(0, at - c.blockAt);
+      const ms = Math.max(0, Math.round(at - c.blockAt)); // (whole milliseconds: the clock times leave a float error, 300.0000000000002)
       if (lv) {
         const info = { name: lv.name, points: c.dmg, level: Dm.levelAt(DM, c.dmg), ms };
         if (lv.action === 'repair' && R.resourceCost && !R.resourceCost(c, 'damage', t)) {
