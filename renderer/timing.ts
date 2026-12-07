@@ -738,6 +738,15 @@ const TimingLib = (function (root: any) {
         race = S.eng.type === 'race',
         // (a race, also one by time: a winner; practice and qualifying: the fastest)
         competitive = S.eng.type !== 'practice' && S.eng.type !== 'qualifying';
+      // (the lead over P2: the laps when P2 is a lap or more down, else its time gap; nothing when P2 is out or disqualified)
+      const leadByOf = (r: { car: SF.Car; gap?: string }) => {
+        const down = race ? gapsOf(S)[S.eng.cars.indexOf(r.car)]?.down || 0 : 0;
+        if (down > 0) return `${down} ${down === 1 ? 'lap' : 'laps'}`;
+        const g = String(r.gap || '');
+        return /^\+/.test(g) ? g.slice(1) : '';
+      };
+      // (practice and qualifying rank by best lap: the dots go by the most laps driven, not by the leader's)
+      const topLaps = race ? leadLaps : S.eng.cars.reduce((n: number, x: SF.Car) => (x.virtual ? n : Math.max(n, lapsOf(x))), 0);
       const finalLap = race && st === 'running' && laps.total > 0 && leadLaps === laps.total - 1;
       const moment =
         st === 'red'
@@ -763,7 +772,7 @@ const TimingLib = (function (root: any) {
                 colour: root.Frame?.laneColour?.({ lane: x.lane }, S.layout) || '',
                 at: Math.max(
                   0,
-                  Math.min(1, laps.total > 0 ? lapsOf(x) / (limitFor(S, x) || laps.total) : leadLaps ? (share * lapsOf(x)) / leadLaps : 0)
+                  Math.min(1, laps.total > 0 ? lapsOf(x) / (limitFor(S, x) || laps.total) : topLaps ? (share * lapsOf(x)) / topLaps : 0)
                 ), // (a lane's own limit: a Distance Race)
                 lead: x === lead
               }));
@@ -794,7 +803,7 @@ const TimingLib = (function (root: any) {
         leaderLane: lead ? lead.lane + 1 : null,
         leaderColour: lead ? root.Frame?.laneColour?.({ lane: lead.lane }, S.layout) || '' : '',
         leaderAvatar: lead && o.avatar !== false ? widgetContent({ ...w, type: 'avatar', lane: lead.lane, opt: {} }, S).html : '',
-        leadBy: lead && second && leadLaps ? String(second.gap || '').replace(/^\+/, '') : '',
+        leadBy: lead && second && leadLaps ? leadByOf(second) : '',
         fastest: sr && Number.isFinite(sr.time) ? { time: E.fmtTime(sr.time), name: sr.name || '' } : null,
         progress: share === null ? null : { at: Math.max(0, Math.min(1, share)), cars }
       });
@@ -815,7 +824,9 @@ const TimingLib = (function (root: any) {
         label: o.pair === 'lanes' ? `Lane ${o.laneA} v lane ${o.laneB}` : `Head to head · for P${at! + 1}`,
         limit: pair[0] ? limitFor(S, pair[0]) : 0,
         avatars: pair.map(x => (x && o.avatar ? widgetContent({ ...w, type: 'avatar', lane: x.lane, opt: {} }, S).html : '')),
-        colours: pair.map(x => (x ? root.Frame?.laneColour?.({ lane: x.lane }, S.layout) || '' : ''))
+        colours: pair.map(x => (x ? root.Frame?.laneColour?.({ lane: x.lane }, S.layout) || '' : '')),
+        // (the laps a car is down on the leader, as the gaps count them: the leader that has just crossed the line has not lapped the car behind)
+        downOf: (x: SF.Car) => gapsOf(S)[S.eng.cars.indexOf(x)]?.down || 0
       });
       return { html: Aio.html(w.type, model, opt) };
     }

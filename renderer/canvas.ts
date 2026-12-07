@@ -127,6 +127,10 @@ const LiveCanvas = (() => {
     if (out.button) n.val.disabled = !!out.disabled;
     if (appearanceChanged || n.error) {
       n.el.style.color = out.color || n.base.color || 'var(--ink)';
+      // (a colour of the race state, such as the clock's flag colour: a theme's gradient text stands back for it)
+      if (out.color && out.color !== 'var(--ink)')
+        n.el.setAttribute?.('data-wt-tint', '1'); // (not the plain ink of a clock before the start)
+      else n.el.removeAttribute?.('data-wt-tint');
       Object.assign(n.el.style, Frame.style(out.bg || n.base.bg, n.w, 'var(--line)', n.layout, Widgets.U));
       n.el.style.setProperty?.('--wf', String(Frame.solidity(n.w, n.layout)));
     }

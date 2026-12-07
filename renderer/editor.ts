@@ -3518,8 +3518,8 @@ function edSideInput({
           const e: Record<string, unknown> = { ...(w.effects || {}) };
           if ((t as HTMLInputElement).type === 'checkbox') {
             const on = !!(t as HTMLInputElement).checked;
-            // (the theme's own choice needs no setting of its own)
-            if (on === WidgetThemes.themeEffect(w, themedDraft(ed), key)) delete e[key];
+            // (the theme's own choice needs no setting of its own; a leaderboard cell keeps what was chosen: its theme here is only a preview)
+            if (ed.draft.kind !== 'row' && on === WidgetThemes.themeEffect(w, themedDraft(ed), key)) delete e[key];
             else e[key] = on;
           } else e[key] = strength ? Number(t.value) : t.value;
           if (Object.keys(e).length) w.effects = e as SF.Widget['effects'];

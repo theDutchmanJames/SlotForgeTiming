@@ -311,7 +311,7 @@ const AllInOneLib = (function (root: any) {
     if (a && b) {
       const ga = gapOf(a),
         gb = gapOf(b),
-        down = e.type === 'race' ? lapsOf(a) - lapsOf(b) : 0;
+        down = e.type !== 'race' ? 0 : typeof h.downOf === 'function' ? h.downOf(b) - h.downOf(a) : lapsOf(a) - lapsOf(b);
       if (down > 0) {
         // (in a race, a car laps behind: the gap in laps)
         m.gap = `${down} ${down === 1 ? 'lap' : 'laps'}`;

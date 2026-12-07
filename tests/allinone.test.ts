@@ -110,12 +110,31 @@ test('Head to Head: the fight for a place or two lanes, the gap between them and
  const one=E.createRace({type:'race',laps:65,minLap:100,entries:[entries[0]]});one.start(0);assert(draw(one,'aiohead',{},1000).includes('<b>—</b>'));
  // a car laps down: the gap in laps; the same lane twice: no fight; before the first lap: no gap and the bar in the middle
  const lapped=E.createRace({type:'race',laps:65,minLap:100,entries});lapped.start(0);for(let lap=1;lap<=6;lap++)lapped.cross(0,lap*10000);for(let lap=1;lap<=4;lap++)lapped.cross(1,lap*14000);
- assert(draw(lapped,'aiohead',{},61000).includes('<b>2 laps</b>'),'a car two laps down');
+ // (2.6.1) the laps down as the gaps count them: 6 laps against 4, but the leader has passed the other car once (1.7 laps apart), not twice
+ assert(draw(lapped,'aiohead',{},61000).includes('<b>1 lap</b>'),'a car a lap down');
  assert(draw(e,'aiohead',{pair:'lanes',laneA:2,laneB:2},55000).includes('<b>—</b>'),'one driver is no fight');
  const fresh=E.createRace({type:'race',laps:65,minLap:100,entries});fresh.start(0);const f=draw(fresh,'aiohead',{},500);assert(f.includes('<b>—</b>'));assert(f.includes('--aio-at:50%'));
  // a gap over a minute is read as minutes and seconds
  assert.equal(A.read('aiohead',null,{eng:e,now:55000,rowOf:(c: SF.Car)=>c===e.cars[0]?{pos:1,gap:''}:{pos:2,gap:'+1:02.345'}},{pair:[e.cars[0],e.cars[1]]}).gap,'62.345');
  assert(!/[\u0000-\u0008\u000e-\u001f]/.test(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','renderer','allinone.css'),'utf8')),'no control characters in the style sheet');
  assert(A.sample('aiohead',0,{}).includes('aio-rope'));assert.equal(A.clean({pair:'x',laneA:9}).pair,'p1');assert.equal(A.clean({laneA:9}).laneA,1);
+});
+test('(2.6.1 review) the leader that has just crossed the line has not lapped the car behind; the lead over P2 never reads Out or DQ',()=>{
+ // James 10.0 s a lap, Bjornie 10.3 s: after 5 laps 1.500 apart; James crosses for the 6th lap, Bjornie is still on his 5th
+ const e=race();e.cross(0,60000);
+ const h=draw(e,'aiohead',{},60500);assert(!h.includes('1 lap'),'no "1 lap" while the car behind is on the same lap');assert(h.includes('<b>1.500</b>'),'the time gap: '+h.match(/<b>[^<]*<\/b>/));
+ assert(draw(e,'aiorace',{},60500).includes('leads by 1.500'));
+ // P2 retires: no "leads by Out"
+ const r=race();r.retire(1,55000);const ro=draw(r,'aiorace',{},55000);assert(!/leads by (Out|DQ)/.test(ro),'no lead over a car that is out');
+ // P2 a lap down: the lead in laps
+ const L=E.createRace({type:'race',laps:65,minLap:100,entries});L.start(0);for(let lap=1;lap<=6;lap++)L.cross(0,lap*10000);for(let lap=1;lap<=4;lap++)L.cross(1,lap*14000);
+ assert(draw(L,'aiorace',{},61000).includes('leads by 1 lap'),'the lead over a car a lap down');
+ // qualifying: ranked by best lap; a car with more laps than the fastest one is not drawn on the finish line
+ const p=E.createRace({type:'qualifying',minLap:100,entries});p.start(0);
+ // (Bjornie the fastest with 2 laps of 5.0 s, James 8 laps of 6.0 s: half of the 2 minutes gone)
+ for(let lap=1;lap<=8;lap++)p.cross(0,lap*6000);for(let lap=1;lap<=2;lap++)p.cross(1,lap*5000);
+ const pd=draw(p,'aiorace',{},60000,{setup:{sessionType:'qualifying',duration:2}});
+ const at=[...pd.matchAll(/class="aio-rx-car[^"]*" style="--at:([\d.]+)/g)].map(m=>Number(m[1]));
+ assert.equal(at.length,2);assert(at.every(x=>x<=0.5001),'no car past the share of the session gone: '+at);assert(Math.max(...at)>0.49,'the car with most laps at the share: '+at);
 });
 console.log(`ALL-IN-ONE TESTS PASSED (${count} groups)`);

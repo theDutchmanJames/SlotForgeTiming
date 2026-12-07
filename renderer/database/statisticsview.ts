@@ -9,7 +9,9 @@ const stView: {
   q: string;
   sort: string;
   from: string | null;
-} = { kind: 'drivers', id: null, tab: 'overview', q: '', sort: '', from: null };
+  /** (2.6.1) the pages a link was followed from (a car's driver, a track's car…), for Back */
+  trail: { kind: 'drivers' | 'cars' | 'tracks'; id: string; tab: string }[];
+} = { kind: 'drivers', id: null, tab: 'overview', q: '', sort: '', from: null, trail: [] };
 // the saved laps, read once and kept while nothing is written (as the Record Book keeps its races)
 let stLapCache: { epoch: unknown; laps: SF.LapFields[] } | null = null;
 async function stLaps() {
@@ -262,9 +264,11 @@ async function renderStatistics(box: HTMLElement) {
       pad = 26,
       t0 = Date.parse(all[0].date || '') || 0,
       t1 = Date.parse(all[all.length - 1].date || '') || t0,
-      times = all.map(l => l.time),
-      lo = Math.min(...times) * 0.98,
-      hi = Math.min(Math.max(...times), Math.min(...times) * 1.35),
+      // (a loop: Math.min(...times) throws on a track with more than about 120,000 laps)
+      fastest = all.reduce((m, l) => (l.time < m ? l.time : m), Infinity),
+      slowest = all.reduce((m, l) => (l.time > m ? l.time : m), -Infinity),
+      lo = fastest * 0.98,
+      hi = Math.min(slowest, fastest * 1.35),
       x = (d: string | undefined) => pad + (((Date.parse(d || '') || t0) - t0) / Math.max(1, t1 - t0)) * (W - 2 * pad),
       y = (t: number) => pad + ((Math.min(t, hi) - lo) / Math.max(1, hi - lo)) * (H - 2 * pad);
     let path = '';
@@ -306,6 +310,8 @@ async function renderStatistics(box: HTMLElement) {
           `<button type="button" role="tab" aria-selected="${stView.tab === k}" class="${stView.tab === k ? 'on' : ''}" data-st-tab="${k}">${t}${n === null ? '' : ` <i>${n}</i>`}</button>`
       )
       .join('')}</div>`;
+  // (what Back goes to: the page a link was followed from, the Record Book, or the list)
+  const backText = (list: string) => (stView.trail.length ? 'Back' : stView.from === 'results' ? 'Record book' : list);
   const backBar = (label: string) =>
     `<div class="rb-back"><button type="button" class="btn ghost" data-st-back>${ST_ICON.back}${esc(label)}</button></div>`;
 
@@ -393,7 +399,7 @@ async function renderStatistics(box: HTMLElement) {
           : stView.tab === 'races'
             ? `<section class="st-box">${head('Every race', 'newest first')}${racesList(x.rows, 'driver')}</section>`
             : tiles + `<div class="st-two">${form}${highlights}</div><div class="st-two">${drv}${trk}</div>`;
-    box.innerHTML = `<div class="st">${backBar(stView.from === 'results' ? 'Record book' : 'Statistics · Cars')}${hero}${tabs}${body}</div>`;
+    box.innerHTML = `<div class="st">${backBar(backText('Statistics · Cars'))}${hero}${tabs}${body}</div>`;
     rbDriverPics(box, garage.revision);
   }
 
@@ -432,9 +438,7 @@ async function renderStatistics(box: HTMLElement) {
       x.beaten + '×',
       'since the first race'
     )}</div>`;
-    const ordered = laps
-      .filter(l => ClubStats.clean(l) && (l.sessionId ? x.sessions.some(s => s.id === l.sessionId) : l.trackId === id))
-      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const ordered = x.cleanLaps.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
     const hist = `<section class="st-box">${head('The record', 'every lap (grey) and the record as it fell (gold)')}${recordChart(x.history, ordered)}<div class="st-steps">${x.history
       .slice(-4)
       .reverse()
@@ -506,7 +510,7 @@ async function renderStatistics(box: HTMLElement) {
             : stView.tab === 'races'
               ? `<section class="st-box">${head('Every race', 'newest first')}${racesList(x.rows, 'both')}</section>`
               : tiles + `<div class="st-two">${hist}${lanes}</div><div class="st-two">${fastest}${carsBox}</div>`;
-    box.innerHTML = `<div class="st">${backBar(stView.from === 'results' ? 'Record book' : 'Statistics · Tracks')}${hero}${tabs}${body}</div>`;
+    box.innerHTML = `<div class="st">${backBar(backText('Statistics · Tracks'))}${hero}${tabs}${body}</div>`;
     rbDriverPics(box, garage.revision);
   }
 
@@ -523,10 +527,12 @@ async function renderStatistics(box: HTMLElement) {
       helmet,
       nameOfDriver,
       refs,
-      backLabel: stView.from === 'results' ? 'Record book' : 'Statistics · Drivers',
+      backLabel: backText('Statistics · Drivers'),
       back: () => void goBack(),
       // (a rival opened from Head to head is the page now: a race's Back or a personal best taken out comes back to them)
       reload: (rid: string) => {
+        if (rid && stView.id && rid !== stView.id)
+          stView.trail.push({ kind: 'drivers', id: stView.id, tab: rbDriverView.tab || 'overview' }); // (a rival: Back comes to this driver)
         if (rid) stView.id = rid;
         void renderStatistics(box);
       },
@@ -535,6 +541,15 @@ async function renderStatistics(box: HTMLElement) {
 
   // ---------------------------------------------------------------- moving about
   function goBack(): unknown {
+    // (a page opened by a link: back to the page it was opened from)
+    const prev = stView.trail.pop();
+    if (prev) {
+      Object.assign(stView, { kind: prev.kind, id: prev.id, tab: prev.tab });
+      if (prev.kind === 'drivers') Object.assign(rbDriverView, { id: prev.id, tab: prev.tab, car: null });
+      draw();
+      if (window.scrollTo) window.scrollTo(0, 0);
+      return;
+    }
     const from = stView.from;
     Object.assign(stView, { id: null, tab: 'overview', from: null });
     rbDriverView.id = null;
@@ -544,8 +559,11 @@ async function renderStatistics(box: HTMLElement) {
     }
     return draw();
   }
-  function open(kind: SF.StatisticsKind, id: string, from: string | null = stView.from) {
-    Object.assign(stView, { kind, id, tab: 'overview', from });
+  function open(kind: SF.StatisticsKind, id: string, from: string | null = stView.from, link = false) {
+    if (link && stView.id)
+      stView.trail.push({ kind: stView.kind, id: stView.id, tab: stView.kind === 'drivers' ? rbDriverView.tab || stView.tab : stView.tab });
+    else if (!link) stView.trail = [];
+    Object.assign(stView, { kind, id, tab: 'overview', from: link ? stView.from : from });
     if (kind === 'drivers') Object.assign(rbDriverView, { id, tab: 'overview', car: null });
     draw();
     if (window.scrollTo) window.scrollTo(0, 0);
@@ -563,7 +581,15 @@ async function renderStatistics(box: HTMLElement) {
     const b = (ev.target as Element).closest('button');
     if (!b || !box.contains(b)) return;
     if (b.dataset.stKind) {
-      Object.assign(stView, { kind: b.dataset.stKind as SF.StatisticsKind, id: null, q: '', sort: '', tab: 'overview', from: null });
+      Object.assign(stView, {
+        kind: b.dataset.stKind as SF.StatisticsKind,
+        id: null,
+        q: '',
+        sort: '',
+        tab: 'overview',
+        from: null,
+        trail: []
+      });
       return draw();
     }
     if (b.dataset.stSort) {
@@ -571,9 +597,9 @@ async function renderStatistics(box: HTMLElement) {
       return draw();
     }
     if (b.dataset.stOpen) return open(stView.kind, b.dataset.stOpen);
-    if (b.dataset.stDriver) return open('drivers', b.dataset.stDriver, null);
-    if (b.dataset.stCar) return open('cars', b.dataset.stCar, null);
-    if (b.dataset.stTrack) return open('tracks', b.dataset.stTrack, null);
+    if (b.dataset.stDriver) return open('drivers', b.dataset.stDriver, null, true);
+    if (b.dataset.stCar) return open('cars', b.dataset.stCar, null, true);
+    if (b.dataset.stTrack) return open('tracks', b.dataset.stTrack, null, true);
     if (b.hasAttribute('data-st-back')) return goBack();
     if (b.dataset.stTab) {
       stView.tab = b.dataset.stTab;
@@ -614,7 +640,7 @@ async function renderStatistics(box: HTMLElement) {
 }
 // another page opens a driver's, a car's or a track's statistics (the Record Book, the lists of the Database)
 function openStatistics(kind: SF.StatisticsKind, id: string, from: string | null = null) {
-  Object.assign(stView, { kind, id, tab: 'overview', q: '', from });
+  Object.assign(stView, { kind, id, tab: 'overview', q: '', from, trail: [] });
   if (kind === 'drivers') Object.assign(rbDriverView, { id, tab: 'overview', car: null });
   state.tab = 'database';
   state.sub = 'statistics';

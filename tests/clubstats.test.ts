@@ -217,11 +217,69 @@ test('the section: Statistics under Racing in the Database, its pages, its links
     'the view uses the driver page of the Record Book'
   );
   assert.ok(has(html, '<link rel="stylesheet" href="statistics.css">'));
-  assert.ok(has(view, "backLabel: stView.from === 'results' ? 'Record book' : 'Statistics · Drivers',"));
+  assert.ok(has(view, "backLabel: backText('Statistics · Drivers'),"));
+  assert.ok(has(view, 'const prev = stView.trail.pop();'), '(2.6.1) Back goes to the page a link was followed from');
   assert.ok(has(view, 'box.onclick = onClick;'), 'the driver page sets its own clicks: the other pages put theirs back');
   assert.ok(has(view, 'Time Token Sessions keep their own records'));
   assert.ok(has(book, "openStatistics('drivers', id, 'results')"), 'a driver in the Record Book opens their statistics');
   assert.ok(has(book, "${esc(o.backLabel || 'Record book')}"));
   assert.ok(has(viewer, 'return openStatistics(statsKind, item.id);'));
   assert.ok(has(code('renderer/database/manager.js'), "if (e === 'tracks' && state.focusTrack) {"));
+});
+
+test('(2.6.1 review) a heat race (no lane) is not a win from Lane 1; a track with 200,000 laps; the same lists are prepared once', () => {
+  const ss = [
+    {
+      id: 'h1',
+      trackId: 'tH',
+      sessionType: 'race',
+      date: '2026-11-01T20:00:00Z',
+      standings: [{ pos: 1, driverId: 'a', carId: 'c1', lane: null }]
+    },
+    {
+      id: 'h2',
+      trackId: 'tH',
+      sessionType: 'race',
+      date: '2026-11-02T20:00:00Z',
+      standings: [{ pos: 1, driverId: 'a', carId: 'c1', lane: 1 }]
+    }
+  ] as unknown as SF.Session[];
+  const many: SF.LapFields[] = [];
+  for (let i = 0; i < 200000; i++)
+    many.push({
+      sessionId: 'h2',
+      trackId: 'tH',
+      driverId: 'a',
+      carId: 'c1',
+      lane: 1 + (i % 2),
+      lapNumber: i + 1,
+      time: 5000 + (i % 97),
+      date: '2026-11-02T20:00:00Z'
+    } as SF.LapFields);
+  const x = C.track(ss, many, { id: 'tH', lanes: 2 }, {});
+  assert.deepEqual(
+    x.lanes.map((l: ClubTestLane) => [l.lane, l.races, l.wins]),
+    [
+      [1, 0, 0],
+      [2, 1, 1]
+    ],
+    'the heat race has no lane: no win for Lane 1'
+  );
+  assert.equal(x.lanes[0].best, 5000, 'the best of 100,000 laps, without Math.min(...)');
+  assert.equal(x.cleanLaps.length, 200000);
+  // the same lists: prepared once (the car of every card); a list that grew: prepared again
+  const a1 = C.car(ss, many, 'c1', {}),
+    a2 = C.car(ss, many, 'c1', {});
+  assert.equal(a1.laps, a2.laps);
+  many.push({
+    sessionId: 'h2',
+    trackId: 'tH',
+    driverId: 'a',
+    carId: 'c1',
+    lane: 1,
+    lapNumber: 200001,
+    time: 4000,
+    date: '2026-11-02T20:00:00Z'
+  } as SF.LapFields);
+  assert.equal(C.car(ss, many, 'c1', {}).laps, a1.laps + 1, 'a lap added: the lists are read again');
 });

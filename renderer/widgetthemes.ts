@@ -357,11 +357,20 @@ const WidgetThemesLib = (function (root: any) {
     const a = attrs(w, l);
     return `${a.data.wtK ? ` data-wt-k="${esc(a.data.wtK)}"` : ''}${a.data.wtLane ? ` data-wt-lane="${esc(a.data.wtLane)}"` : ''}${a.data.wtOwn ? ' data-wt-own="1"' : ''}`;
   }
+  // (2.6.1) the text on a lane colour (the Endurance car-number plate): dark on a light lane (yellow, white), else white
+  function laneInk(hex: string) {
+    let h = hex.slice(1);
+    if (h.length === 3 || h.length === 4) h = [...h.slice(0, 3)].map(x => x + x).join('');
+    const [r, g, b] = [0, 2, 4]
+      .map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#111' : '#fff';
+  }
   // (the leading ; ends a declaration before it that has none)
   const styleText = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
     const c = attrs(w, l).lane || fxLane(w, l);
     return (
-      (c && /^#[0-9a-f]{3,8}$/i.test(c) ? `;--lanec:${c};` : '') +
+      (c && /^#[0-9a-f]{3,8}$/i.test(c) ? `;--lanec:${c};--lanei:${laneInk(c)};` : '') +
       fxVars(w, l)
         .map(([k, v]) => `;${k}:${v};`)
         .join('') +
@@ -386,8 +395,13 @@ const WidgetThemesLib = (function (root: any) {
     Object.assign(el.dataset, a.data);
     // (?.: a stand-in page in the tests may lack them)
     const lane = a.lane || fxLane(w, l);
-    if (lane && /^#[0-9a-f]{3,8}$/i.test(lane)) el.style?.setProperty?.('--lanec', lane);
-    else el.style?.removeProperty?.('--lanec');
+    if (lane && /^#[0-9a-f]{3,8}$/i.test(lane)) {
+      el.style?.setProperty?.('--lanec', lane);
+      el.style?.setProperty?.('--lanei', laneInk(lane));
+    } else {
+      el.style?.removeProperty?.('--lanec');
+      el.style?.removeProperty?.('--lanei');
+    }
     const fc = fxColour(w, l);
     if (fc) el.style?.setProperty?.('--wfx-c', fc);
     else el.style?.removeProperty?.('--wfx-c');

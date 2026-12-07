@@ -98,7 +98,7 @@
 .lw.wt-endurance.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:italic 900 1.9cqw/1 'SF Inter','Segoe UI',sans-serif;color:#d8a21a}
 /* touch: the car-number plate, the lane number on its lane colour before the name */
 .lw.wt-endurance.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname]):not(.widget-error,.wf-crowded)::before{content:attr(data-wt-lane);position:absolute;left:0;width:4.2cqw;top:0;bottom:0;display:flex;align-items:center;justify-content:center;
-  font:italic 900 2.4cqw/1 'SF Inter','Segoe UI',sans-serif;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35);z-index:1;
+  font:italic 900 2.4cqw/1 'SF Inter','Segoe UI',sans-serif;color:var(--lanei,#fff);text-shadow:0 1px 0 color-mix(in srgb,var(--lanec,#8f98a3) 60%,transparent);z-index:1;
   background:linear-gradient(105deg,transparent 78%,rgba(255,255,255,.35) 78% 84%,transparent 84%),var(--lanec,#8f98a3);border-radius:inherit}
 .lw.wt-endurance.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{padding-left:calc(var(--ws-padding,0px) + 5.4cqw)!important}
 .lw.wt-endurance:is([data-wt-k=name],[data-wt-k=nickname]):not(.wt-x-plate,.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.4cqw)!important}
@@ -127,8 +127,8 @@
 .lw.wt-nightrace.wt-x-glow[data-wt-k=gap]>.lw-val{text-shadow:0 0 .8cqw color-mix(in srgb,currentColor 60%,transparent)}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=bestlap][data-wt-fast]>.lw-val{text-shadow:0 0 .8cqw #a66bff,0 0 1.8cqw #7c4dff}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{text-shadow:0 0 .8cqw rgba(255,190,60,.7)}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{--wg-text-c:#9fe9ff;background:linear-gradient(180deg,#fff 30%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=info]>.lw-val{--wg-text-c:#c9b6ff;background:linear-gradient(90deg,#c9b6ff,#fff 45%,#8ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led,[data-wt-tint])>.lw-val{--wg-text-c:#9fe9ff;background:linear-gradient(180deg,#fff 30%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=info]:not([data-wt-tint])>.lw-val{--wg-text-c:#c9b6ff;background:linear-gradient(90deg,#c9b6ff,#fff 45%,#8ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=flag] svg{filter:drop-shadow(0 0 .5cqw rgba(255,255,255,.6))}
 /* ---------------------------------------------------------------- Heritage: a race programme from the sixties */
 .canvas.live.wt-canvas-heritage{background:#efe5cf;background-image:radial-gradient(rgba(60,40,10,.07) 1px,transparent 1.2px),

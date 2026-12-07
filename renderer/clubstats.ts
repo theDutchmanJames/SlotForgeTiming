@@ -22,11 +22,54 @@ const ClubStatsLib = (function (root: any) {
   const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   const best = (x: SF.Standing) => (Number(x.best) > 0 ? Number(x.best) : 0);
   // the sessions that count, oldest first, and the laps that count, with the sessions they belong to
-  function prepare(sessions: SF.Session[] | null | undefined, laps: SF.LapFields[] | null | undefined) {
-    const list = (Array.isArray(sessions) ? sessions : []).filter(counted).sort(byDate),
+  // (2.6.1) worked out once for the same two lists (while their lengths are the same), with the laps by car, by race and (without a race) by
+  // track: a picker of 800 cars no longer filters every lap 800 times
+  type Prepared = {
+    sessions: SF.Session[];
+    laps: SF.LapFields[];
+    byCar: Map<string, SF.LapFields[]>;
+    bySession: Map<string, SF.LapFields[]>;
+    byTrack: Map<string, SF.LapFields[]>;
+    n: number;
+    m: number;
+  };
+  const prepared = new WeakMap<object, WeakMap<object, Prepared>>();
+  const push = (m: Map<string, SF.LapFields[]>, k: string, l: SF.LapFields) => {
+    const a = m.get(k);
+    if (a) a.push(l);
+    else m.set(k, [l]);
+  };
+  function prepare(sessions: SF.Session[] | null | undefined, laps: SF.LapFields[] | null | undefined): Prepared {
+    const S = Array.isArray(sessions) ? sessions : null,
+      L = Array.isArray(laps) ? laps : null,
+      hit = S && L ? prepared.get(S)?.get(L) : undefined;
+    if (hit && hit.n === S!.length && hit.m === L!.length) return hit;
+    const list = (S || []).filter(counted).sort(byDate),
       ids = new Set(list.map(s => s.id));
-    return { sessions: list, laps: (Array.isArray(laps) ? laps : []).filter(l => lapOk(l) && (!l.sessionId || ids.has(l.sessionId))) };
+    const p: Prepared = {
+      sessions: list,
+      laps: (L || []).filter(l => lapOk(l) && (!l.sessionId || ids.has(l.sessionId))),
+      byCar: new Map(),
+      bySession: new Map(),
+      byTrack: new Map(),
+      n: S ? S.length : 0,
+      m: L ? L.length : 0
+    };
+    p.laps.forEach(l => {
+      if (l.carId) push(p.byCar, l.carId, l);
+      if (l.sessionId) push(p.bySession, l.sessionId, l);
+      else if (l.trackId) push(p.byTrack, l.trackId, l);
+    });
+    if (S && L) {
+      let m = prepared.get(S);
+      if (!m) prepared.set(S, (m = new WeakMap()));
+      m.set(L, p);
+    }
+    return p;
   }
+  // the fewest and the most of a long list (Math.min(...list) throws past about 120,000 values)
+  const lowest = (a: number[]) => a.reduce((x, y) => (y < x ? y : x), Infinity);
+  const highest = (a: number[]) => a.reduce((x, y) => (y > x ? y : x), -Infinity);
   const rowsOf = (sessions: SF.Session[], pick: (x: SF.Standing, s: SF.Session) => boolean): Row[] =>
     sessions.flatMap(s => (s.standings || []).filter(x => x && pick(x, s)).map(x => ({ s, x })));
   // the metres of a lap: lenOf(trackId, lane from 0 or null) (Speed.laneLength through the page), else nothing
@@ -84,7 +127,7 @@ const ClubStatsLib = (function (root: any) {
       rows = rowsOf(p.sessions, x => x.carId === id),
       racing = rows.filter(r => isRace(r.s)),
       placed = racing.filter(r => place(r.x) > 0),
-      mine = p.laps.filter(l => l.carId === id),
+      mine = p.byCar.get(id) || [],
       fast = mine.filter(clean).reduce<SF.LapFields | null>((b, l) => (!b || l.time < b.time ? l : b), null),
       records = (o.records || []).filter(l => l && l.trackId);
     const drivers = new Map<string, { driverId: string; races: number; wins: number; podiums: number; places: number[]; best: number }>();
@@ -145,8 +188,7 @@ const ClubStatsLib = (function (root: any) {
   ) {
     const p = prepare(sessions, laps),
       ss = p.sessions.filter(s => s.trackId === t.id),
-      ids = new Set(ss.map(s => s.id)),
-      mine = p.laps.filter(l => (l.sessionId ? ids.has(l.sessionId) : l.trackId === t.id)),
+      mine = ss.flatMap(s => p.bySession.get(s.id) || []).concat(p.byTrack.get(t.id) || []),
       fair = mine.filter(clean),
       rows = rowsOf(ss, () => true);
     // the record as it fell: the clean laps in the order they were driven, each one kept when it beat the one before
@@ -168,17 +210,17 @@ const ClubStatsLib = (function (root: any) {
         if (!b || l.time < b.time) pb.set(l.driverId!, l);
       });
     // the lanes: the clean laps of each, their average and best, and the races won from it (standings count lanes from 0, laps from 1)
-    const n = Math.max(1, Math.min(8, Math.round(Number(t.lanes)) || Math.max(0, ...mine.map(l => Number(l.lane) || 0)) || 1));
+    const n = Math.max(1, Math.min(8, Math.round(Number(t.lanes)) || Math.max(0, highest(mine.map(l => Number(l.lane) || 0))) || 1));
     const lanes = Array.from({ length: n }, (_, i) => {
       const ll = fair.filter(l => Number(l.lane) === i + 1),
-        rr = rows.filter(r => Number(r.x.lane) === i && isRace(r.s));
+        rr = rows.filter(r => Number.isInteger(r.x.lane) && r.x.lane === i && isRace(r.s)); // (a heat race and Solo save no lane)
       return {
         lane: i + 1,
         laps: ll.length,
         races: rr.length,
         wins: rr.filter(r => place(r.x) === 1).length,
         avg: avg(ll.map(l => l.time)),
-        best: ll.length ? Math.min(...ll.map(l => l.time)) : 0
+        best: ll.length ? lowest(ll.map(l => l.time)) : 0
       };
     });
     const cars = new Map<string, { carId: string; races: number; wins: number; best: number }>();
@@ -207,7 +249,9 @@ const ClubStatsLib = (function (root: any) {
       cars: [...cars.values()].sort((a, b) => (a.best || 1e12) - (b.best || 1e12)),
       drivers: new Set(rows.map(r => r.x.driverId).filter(Boolean)).size,
       rows: rows.slice().reverse(),
-      sessions: ss.slice().reverse()
+      sessions: ss.slice().reverse(),
+      // (the clean laps here, for the chart of the record)
+      cleanLaps: fair
     };
   }
   // Is every lane as quick? Each lane's average lap against the average of the lanes that have laps (a share, -0.039 is 3.9 % quicker), the quickest and
