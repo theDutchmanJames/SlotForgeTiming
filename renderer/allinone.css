@@ -138,21 +138,74 @@
 .aio-box[data-aio=aiotiming]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(3){grid-area:b}
 .aio-box[data-aio=aiotiming]:is([data-shape=square],[data-shape=tall]) .aio-fact.aio-primary b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 17 * var(--aio-k)))}
 
-/* ---------------------------------------------------------------- Race Overview: the broadcast banner */
-.aio-box[data-aio=aiorace]{--u:min(.62cqw,2.4cqh);--aio-name:max(var(--aio-fl,0px),calc(var(--u) * 9.5 * var(--aio-k)));--aio-label:max(var(--aio-sfl,10px),calc(var(--u) * 3 * var(--aio-k)));--aio-support:max(var(--aio-sfl,11px),calc(var(--u) * 3.4 * var(--aio-k)))}
-.aio-box[data-aio=aiorace] .aio-content{grid-template-columns:minmax(0,1.3fr) minmax(0,3fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head facts" "sess facts" "sess foot";column-gap:calc(var(--u) * 4 * var(--aio-k))}
-.aio-box[data-aio=aiorace] .aio-session{grid-area:sess;padding-right:calc(var(--u) * 3 * var(--aio-k));border-right:1px solid var(--aio-rule);align-content:start}
-.aio-box[data-aio=aiorace] .aio-facts{grid-area:facts;align-self:center;align-items:end}
-.aio-box[data-aio=aiorace] .aio-fact b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 12.5 * var(--aio-k)))}
-.aio-box[data-aio=aiorace] .aio-fact:nth-child(3) b{font-style:italic;font-weight:900;text-transform:uppercase;font-size:max(var(--aio-fl,0px),calc(var(--u) * 8 * var(--aio-k)))}
-.aio-box[data-aio=aiorace] .aio-foot{grid-area:foot;justify-content:flex-start;gap:calc(var(--u) * 5 * var(--aio-k))}
-.aio-box[data-aio=aiorace]:not([data-shape=wide]){--u:min(1cqw,1.9cqh)}
-.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "sess" "facts" "foot"}
-.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-session{border-right:0;padding-right:0}
-.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"p p" "g b"}
-.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(1){grid-area:p}
-.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(2){grid-area:g}
-.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-facts>:nth-child(3){grid-area:b}
+/* ---------------------------------------------------------------- Race Overview (2026-12 remake): the race board
+   The flag block (the race's moment in its colour: green, yellow or Safety Car, red, the final lap white, on the grid blue, paused grey, the
+   finish chequered with the winner), the race (its name, the session type, the heat and the weather as tags, the track), the countdown with
+   the race clock, the leader (avatar, name, the lead over P2) and the fastest lap, and a progress line with every car in its lane colour.
+   The card fills the widget out to its edges (--aio-b*); every size is --u, a container unit of the card times --aio-k. */
+.aio-box[data-aio=aiorace]{--u:calc(min(.62cqw,2.5cqh) * var(--aio-k));--aio-rx-muted:color-mix(in srgb,currentColor 62%,transparent);--aio-rx-rule:color-mix(in srgb,currentColor 14%,transparent);
+  --aio-rx-name:'SF Barlow Condensed','Bahnschrift',sans-serif;--aio-rx-num:'SF Roboto Mono',Consolas,monospace;--aio-rx-text:'SF Inter','Segoe UI',sans-serif}
+.aio-box[data-aio=aiorace] .aio-content{position:absolute;inset:calc(-1 * var(--aio-bt,0px)) calc(-1 * var(--aio-br,0px)) calc(-1 * var(--aio-bb,0px)) calc(-1 * var(--aio-bl,0px));width:auto;height:auto;padding:0 calc(var(--u) * 3) 0 0;
+  grid-template-columns:minmax(calc(var(--u) * 31),min-content) minmax(0,1.25fr) auto minmax(calc(var(--u) * 34),1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"flag race count people" "flag line line line";column-gap:calc(var(--u) * 4.5);row-gap:0;border-radius:inherit;overflow:hidden}
+.aio-box[data-aio=aiorace]:is([data-shape=standard]){--u:calc(min(1cqw,1.55cqh) * var(--aio-k))}
+.aio-box[data-aio=aiorace]:is([data-shape=standard]) .aio-content{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"flag flag" "race race" "count people" "line line";row-gap:calc(var(--u) * 2);padding:0 calc(var(--u) * 3.5) calc(var(--u) * 1.5)}
+.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]){--u:calc(min(1.2cqw,1.15cqh) * var(--aio-k))}
+.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"flag" "race" "count" "people" "line";row-gap:calc(var(--u) * 2);padding:0 calc(var(--u) * 4) calc(var(--u) * 2)}
+.aio-rx-flag{grid-area:flag;position:relative;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u) * .8);padding:0 calc(var(--u) * 5) 0 calc(var(--u) * 3);background:var(--aio-rx-f);color:var(--aio-rx-fi);clip-path:polygon(0 0,100% 0,82% 100%,0 100%);min-width:0}
+.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-rx-flag{flex-direction:row;align-items:center;gap:calc(var(--u) * 2);padding:calc(var(--u) * 1.6) calc(var(--u) * 3.5);margin:0 calc(var(--u) * -3.5);clip-path:none}
+.aio-box[data-aio=aiorace]:is([data-shape=square],[data-shape=tall]) .aio-rx-flag{margin:0 calc(var(--u) * -4);padding:calc(var(--u) * 1.6) calc(var(--u) * 4)}
+.aio-rx-flag svg{width:calc(var(--u) * 7.5);height:calc(var(--u) * 7.5);flex:none}
+.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-rx-flag svg{width:calc(var(--u) * 5);height:calc(var(--u) * 5)}
+.aio-rx-flag b{font:900 italic max(var(--aio-fl,0px),calc(var(--u) * 5.6))/.9 var(--aio-rx-name);text-transform:uppercase;letter-spacing:.01em;white-space:nowrap}
+.aio-box[data-aio=aiorace][data-shape=wide] .aio-rx-flag b{white-space:normal;overflow-wrap:normal}
+.aio-box[data-aio=aiorace][data-shape=wide] .aio-rx-flag small{max-width:calc(var(--u) * 26)}
+.aio-rx-flag small{font:700 max(var(--aio-sfl,10px),calc(var(--u) * 2.9))/1 var(--aio-rx-text);letter-spacing:.14em;text-transform:uppercase;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-rx-flag small{margin-left:auto}
+.aio-rx-race{grid-area:race;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u) * 1.2);min-width:0;padding-top:calc(var(--u) * 1.5)}
+.aio-rx-tags{display:flex;gap:calc(var(--u) * 1.2);align-items:center;flex-wrap:wrap;max-height:calc(max(var(--aio-sfl,10px),calc(var(--u) * 2.8)) * 1.9);overflow:hidden}
+.aio-rx-tag{font:800 max(var(--aio-sfl,10px),calc(var(--u) * 2.8))/1 var(--aio-rx-text);letter-spacing:.14em;text-transform:uppercase;padding:.4em .6em;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);white-space:nowrap}
+.aio-rx-tag.aio-rx-type{background:var(--aio-rx-accent,#ff4655);color:#fff}
+.aio-rx-title{font:900 italic max(var(--aio-fl,0px),calc(var(--u) * 8.4))/.92 var(--aio-rx-name);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-rx-sub{font:500 max(var(--aio-sfl,10px),calc(var(--u) * 3.4))/1.2 var(--aio-rx-text);color:var(--aio-rx-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-rx-count{grid-area:count;display:flex;align-items:center;gap:calc(var(--u) * 3);padding-top:calc(var(--u) * 1.5);min-width:0}
+.aio-rx-big{display:flex;flex-direction:column;align-items:center;line-height:.85}
+.aio-rx-big b{font:700 max(var(--aio-fl,0px),calc(var(--u) * 16))/.85 var(--aio-rx-num);letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* (a time, 18:42, is longer than a lap count: a little smaller) */
+.aio-rx-big.aio-rx-long b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 12))}
+.aio-rx-big small{font:800 max(var(--aio-sfl,10px),calc(var(--u) * 3))/1.4 var(--aio-rx-text);letter-spacing:.16em;text-transform:uppercase;color:var(--aio-rx-muted);white-space:nowrap}
+.aio-rx-clock{display:flex;flex-direction:column;gap:calc(var(--u) * .6);border-left:1px solid var(--aio-rx-rule);padding-left:calc(var(--u) * 3)}
+.aio-rx-clock small{font:800 max(var(--aio-sfl,10px),calc(var(--u) * 2.9))/1 var(--aio-rx-text);letter-spacing:.16em;text-transform:uppercase;color:var(--aio-rx-muted);white-space:nowrap}
+.aio-rx-clock b{font:600 max(var(--aio-fl,0px),calc(var(--u) * 6))/1 var(--aio-rx-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.aio-rx-people{grid-area:people;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u) * 1.6);min-width:0;padding-top:calc(var(--u) * 1.5)}
+.aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-rx-people{justify-content:flex-end}
+.aio-rx-lead{display:flex;align-items:center;gap:calc(var(--u) * 1.8);min-width:0}
+.aio-rx-lead .aio-avatar{width:calc(var(--u) * 10);height:calc(var(--u) * 10)}
+.aio-rx-lead>div{min-width:0}
+.aio-rx-lead small{display:block;font:800 max(var(--aio-sfl,10px),calc(var(--u) * 2.9))/1 var(--aio-rx-text);letter-spacing:.16em;text-transform:uppercase;color:var(--aio-rx-muted)}
+.aio-rx-lead strong{display:block;font:900 italic max(var(--aio-fl,0px),calc(var(--u) * 6.6))/1 var(--aio-rx-name);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-rx-lead span{display:block;font:700 max(var(--aio-sfl,10px),calc(var(--u) * 3.2))/1.2 var(--aio-rx-num);color:var(--aio-rx-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aio-rx-fast{display:inline-flex;align-items:baseline;gap:calc(var(--u) * 1.2);align-self:flex-start;padding:.35em .7em;border-radius:6px;background:color-mix(in srgb,#7c4dff 22%,transparent);font:700 max(var(--aio-sfl,10px),calc(var(--u) * 3.2))/1 var(--aio-rx-text);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.aio-rx-fast>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.aio-rx-fast>b{flex:none}
+.aio-rx-fast i{font-style:normal;letter-spacing:.14em;text-transform:uppercase;font-size:max(var(--aio-sfl,10px),.8em);color:#b69aff}
+.aio-rx-fast b{font:700 max(var(--aio-sfl,10px),calc(var(--u) * 4))/1 var(--aio-rx-num);color:#d9c8ff}
+.aio-rx-line{grid-area:line;position:relative;height:calc(var(--u) * 5);margin-bottom:calc(var(--u) * 2)}
+.aio-rx-line::before{content:'';position:absolute;left:0;right:calc(var(--u) * 3);top:50%;height:max(2px,calc(var(--u) * .6));transform:translateY(-50%);border-radius:9px;background:linear-gradient(90deg,var(--aio-rx-done) 0 var(--aio-rx-p),var(--aio-rx-track) var(--aio-rx-p))}
+.aio-rx-fin{position:absolute;right:0;top:15%;bottom:15%;width:calc(var(--u) * 2.4);background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/calc(var(--u) * 1.2) calc(var(--u) * 1.2);border-radius:2px}
+.aio-rx-tick{position:absolute;top:50%;left:calc(var(--at) * (100% - var(--u) * 3));width:1px;height:calc(var(--u) * 2);transform:translateY(-50%);background:var(--aio-rx-rule)}
+.aio-rx-car{position:absolute;top:50%;left:calc(var(--at) * (100% - var(--u) * 3));width:calc(var(--u) * 3);height:calc(var(--u) * 3);border-radius:50%;background:var(--c,#8f98a3);transform:translate(-50%,-50%);box-shadow:0 0 0 max(1.5px,calc(var(--u) * .45)) var(--aio-rx-ring)}
+.aio-rx-car.aio-rx-p1{width:calc(var(--u) * 4.2);height:calc(var(--u) * 4.2);z-index:2}
+.aio-rx-car.aio-rx-p1::after{content:'1';position:absolute;inset:0;display:grid;place-items:center;font:900 max(9px,calc(var(--u) * 2.6))/1 var(--aio-rx-text);color:#fff}
+/* the moments */
+.aio-box[data-aio=aiorace][data-flag=green]{--aio-rx-f:#1fbf63;--aio-rx-fi:#062b16}
+.aio-box[data-aio=aiorace][data-flag=yellow]{--aio-rx-f:#ffd400;--aio-rx-fi:#2a2300}
+.aio-box[data-aio=aiorace][data-flag=red]{--aio-rx-f:#e5323c;--aio-rx-fi:#fff}
+.aio-box[data-aio=aiorace][data-flag=final]{--aio-rx-f:#ffffff;--aio-rx-fi:#111}
+.aio-box[data-aio=aiorace][data-flag=ready]{--aio-rx-f:#4c9aff;--aio-rx-fi:#fff}
+.aio-box[data-aio=aiorace][data-flag=paused]{--aio-rx-f:#8a93a0;--aio-rx-fi:#14161c}
+.aio-box[data-aio=aiorace][data-flag=chequered]{--aio-rx-f:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/calc(var(--u) * 3.2) calc(var(--u) * 3.2);--aio-rx-fi:#fff}
+.aio-box[data-aio=aiorace][data-flag=chequered] .aio-rx-flag :is(b,small){background:#111;padding:.1em .3em;align-self:flex-start}
+.aio-box[data-aio=aiorace][data-flag=final] .aio-rx-big b{color:var(--aio-rx-accent,#ff4655)}
 
 /* ---------------------------------------------------------------- Pit & Service: the stop, and the lines beside it */
 .aio-box[data-aio=aiopit]{--u:min(1cqw,1.8cqh)}
@@ -215,7 +268,6 @@
 :where(.lw.aio-widget:not(.wt)) :is(.aio-fact b,.aio-laprow strong,.aio-system strong){font-family:'SF Roboto Mono',Consolas,monospace;font-weight:600}
 :where(.lw.aio-widget:not(.wt)) :is(.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small){font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.1em}
 .lw.aio-widget:not(.wt) .aio-position{color:var(--aio-lane);transform:skewX(-8deg)}
-.lw.aio-widget:not(.wt) .aio-box[data-aio=aiorace]{--aio-wash:linear-gradient(100deg,color-mix(in srgb,var(--accent,#ff4655) 20%,transparent),transparent 40%)}
 
 /* (Head to Head in Classic: both lane colours wash in from their sides) */
 .lw.aio-widget:not(.wt) .aio-box[data-aio=aiohead]{--aio-wash:linear-gradient(90deg,color-mix(in srgb,var(--aio-l1,#e5484d) 22%,transparent),transparent 35% 65%,color-mix(in srgb,var(--aio-l2,#3b82f6) 22%,transparent))}
@@ -234,7 +286,6 @@
 .lw.wt-endurance .aio-box[data-aio-p="1"] .aio-position{background:#d8a21a;color:#0c1a2e}
 .lw.wt-endurance .aio-fact.aio-gap b,.lw.wt-endurance .aio-box[data-aio=aiolane] .aio-foot:not(.aio-lead) b{color:var(--wfx-c,#c0262d)}
 .lw.wt-endurance .aio-fast b{background:#7b3fe4;border-radius:0}
-.lw.wt-endurance .aio-box[data-aio=aiorace]{box-shadow:inset 0 calc(var(--u) * -.6) 0 #2b5c94}
 
 /* --- Night Race: the lane colour washing in from the left and a light trail under the name; the place as a glowing outline; the lap time in
    thin light; gaps glowing cyan, the leader gold, the fastest lap violet */
@@ -243,7 +294,6 @@
 .lw.wt-nightrace .aio-rope{box-shadow:0 0 calc(var(--u) * 2) rgba(255,255,255,.25)}
 .lw.wt-nightrace .aio-box[data-aio=aiohead] .aio-mid .aio-fact b{font-weight:200;background:linear-gradient(180deg,#fff 35%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lw.wt-nightrace .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]):not([data-medal]){--aio-wash:linear-gradient(90deg,color-mix(in srgb,var(--aio-lane) 40%,transparent),color-mix(in srgb,var(--aio-lane) 12%,transparent) 36%,transparent 70%);border-radius:inherit}
-.lw.wt-nightrace .aio-box[data-aio=aiorace]{--aio-wash:linear-gradient(90deg,rgba(124,77,255,.32),transparent 45%)}
 :where(.lw.wt-nightrace) :is(.aio-who>strong,.aio-session strong){font-family:'SF Inter','Segoe UI',sans-serif;font-weight:800;letter-spacing:-.02em}
 :where(.lw.wt-nightrace) :is(.aio-fact b,.aio-laprow strong){font-family:'SF Inter','Segoe UI',sans-serif;font-weight:300}
 :where(.lw.wt-nightrace) .aio-fact.aio-gap b{font-weight:500}
@@ -251,8 +301,8 @@
 .lw.wt-nightrace .aio-who>strong{padding-bottom:calc(var(--u) * 1.1 * var(--aio-k));background:linear-gradient(90deg,var(--aio-lane),transparent 85%) left bottom/100% max(2px,calc(var(--u) * .38 * var(--aio-k))) no-repeat;
   filter:drop-shadow(0 calc(var(--u) * .25) calc(var(--u) * .9) color-mix(in srgb,var(--aio-lane) 75%,transparent));text-shadow:0 0 calc(var(--u) * 2) color-mix(in srgb,var(--aio-lane) 70%,transparent)}
 .lw.wt-nightrace .aio-position{color:transparent;-webkit-text-stroke:max(1px,calc(var(--u) * .32 * var(--aio-k))) var(--aio-lane);filter:drop-shadow(0 0 calc(var(--u) * 1.2) var(--aio-lane));font-family:'SF Inter','Segoe UI',sans-serif;font-weight:900}
-:where(.lw.wt-nightrace .aio-fact.aio-primary b,.lw.wt-nightrace .aio-box[data-aio=aiorace] .aio-fact:first-child b){font-weight:200}
-.lw.wt-nightrace .aio-fact.aio-primary b,.lw.wt-nightrace .aio-box[data-aio=aiorace] .aio-fact:first-child b{background:linear-gradient(180deg,#fff 35%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(var(--u) * 1.4) rgba(120,220,255,.45))}
+:where(.lw.wt-nightrace .aio-fact.aio-primary b){font-weight:200}
+.lw.wt-nightrace .aio-fact.aio-primary b{background:linear-gradient(180deg,#fff 35%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(var(--u) * 1.4) rgba(120,220,255,.45))}
 .lw.wt-nightrace .aio-fact.aio-gap b,.lw.wt-nightrace .aio-box[data-aio=aiolane] .aio-foot:not(.aio-lead) b{color:var(--wfx-c,#8ee8ff);text-shadow:0 0 calc(var(--u) * 1.4) rgba(142,232,255,.6)}
 .lw.wt-nightrace .aio-lead b{font-family:'SF Inter','Segoe UI',sans-serif;font-style:normal;font-weight:700;letter-spacing:.22em;text-transform:uppercase;font-size:max(var(--aio-fl,0px),calc(var(--u) * 4 * var(--aio-k)));text-shadow:0 0 calc(var(--u) * 1.4) rgba(255,190,60,.7)}
 .lw.wt-nightrace .aio-fast b{background:none;color:#e3cbff;text-shadow:0 0 calc(var(--u) * 1) #a66bff,0 0 calc(var(--u) * 2.4) #7c4dff}
@@ -276,4 +326,44 @@
 .lw.wt-heritage .aio-lead b{font-style:normal}
 .lw.wt-heritage .aio-fast b{background:none;color:#5b2a9e;text-decoration:underline 2px #8a55d6;text-underline-offset:.15em}
 .lw.wt-heritage .aio-pace:is(.aio-push,.aio-normal,.aio-save)>strong{background:#c8322b;color:#f7eedb}
-.lw.wt-heritage .aio-box[data-aio=aiorace] .aio-session strong{text-shadow:.06em .06em 0 #c8322b}
+
+/* ================================================================ Race Overview in each theme */
+/* Classic: graphite, the accent red, Barlow italic and Roboto Mono */
+.lw.aio-widget:not(.wt) .aio-box[data-aio=aiorace]{--aio-rx-accent:#ff4655;--aio-rx-done:color-mix(in srgb,currentColor 55%,transparent);--aio-rx-track:color-mix(in srgb,currentColor 12%,transparent);--aio-rx-ring:var(--wt-solid,#1b2129)}
+/* Endurance: the countdown on a white scoring tile with a gold edge; Inter Black italic */
+.lw.wt-endurance .aio-box[data-aio=aiorace]{--aio-rx-name:'SF Inter','Segoe UI',sans-serif;--aio-rx-accent:#c0262d;--aio-rx-done:#9fb3cf;--aio-rx-track:#24476f;--aio-rx-ring:#16304f}
+.lw.wt-endurance .aio-box[data-aio=aiorace] :is(.aio-rx-title,.aio-rx-flag b,.aio-rx-lead strong){letter-spacing:-.02em}
+.lw.wt-endurance .aio-rx-big{background:#f3f5f8;color:#0c1a2e;padding:calc(var(--u) * 1.4) calc(var(--u) * 2.6) calc(var(--u) * .8);clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);box-shadow:inset 0 calc(var(--u) * -.6) 0 #d8a21a}
+.lw.wt-endurance .aio-rx-big small{color:#5b6b82}
+.lw.wt-endurance .aio-rx-tag.aio-rx-type{background:#d8a21a;color:#0c1a2e}
+.lw.wt-endurance .aio-rx-fast{background:#7b3fe4;border-radius:0}.lw.wt-endurance .aio-rx-fast :is(i,b){color:#fff}
+/* Night Race: the flag as light along the left edge; thin light figures; the cars as glowing points with trails */
+.lw.wt-nightrace .aio-box[data-aio=aiorace]{--aio-rx-name:'SF Inter','Segoe UI',sans-serif;--aio-rx-accent:#7c4dff;--aio-rx-done:rgba(255,255,255,.55);--aio-rx-track:rgba(255,255,255,.1);--aio-rx-ring:transparent}
+.lw.wt-nightrace .aio-rx-flag{background:linear-gradient(90deg,color-mix(in srgb,var(--aio-rx-f) 55%,transparent),transparent);color:#fff;clip-path:none!important;border-left:max(3px,calc(var(--u) * .8)) solid var(--aio-rx-f);box-shadow:inset calc(var(--u) * 3) 0 calc(var(--u) * 4) calc(var(--u) * -2) var(--aio-rx-f)}
+.lw.wt-nightrace .aio-box[data-aio=aiorace][data-flag=chequered] .aio-rx-flag{background:linear-gradient(90deg,rgba(255,255,255,.25),transparent);border-left-color:#fff}
+.lw.wt-nightrace .aio-rx-flag b{font-style:normal;font-weight:800;letter-spacing:.06em;text-shadow:0 0 calc(var(--u) * 2) var(--aio-rx-f)}
+.lw.wt-nightrace .aio-box[data-aio=aiorace]:not([data-flag=chequered]) .aio-rx-flag svg{filter:drop-shadow(0 0 calc(var(--u) * 1.2) var(--aio-rx-f))}
+.lw.wt-nightrace .aio-rx-title{font-style:normal;font-weight:800;text-transform:none;letter-spacing:-.02em;background:linear-gradient(90deg,#c9b6ff,#fff 45%,#8ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lw.wt-nightrace .aio-rx-big b{font-family:'SF Inter','Segoe UI',sans-serif;font-weight:200;background:linear-gradient(180deg,#fff 35%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(var(--u) * 1.4) rgba(120,220,255,.45))}
+.lw.wt-nightrace .aio-box[data-aio=aiorace][data-flag=final] .aio-rx-big b{background-image:linear-gradient(180deg,#fff 35%,#ffd36b)}
+.lw.wt-nightrace .aio-rx-clock b{font-family:'SF Inter','Segoe UI',sans-serif;font-weight:300}
+.lw.wt-nightrace .aio-rx-lead strong{font-style:normal;font-weight:800;text-transform:none;text-shadow:0 0 calc(var(--u) * 2) color-mix(in srgb,var(--aio-lane) 70%,transparent)}
+.lw.wt-nightrace .aio-rx-tag.aio-rx-type{background:transparent;box-shadow:inset 0 0 0 1px #a98bff,0 0 calc(var(--u) * 1.2) #7c4dff;color:#d9c8ff}
+.lw.wt-nightrace .aio-rx-fast{background:transparent;box-shadow:inset 0 0 0 1px rgba(166,107,255,.6)}.lw.wt-nightrace .aio-rx-fast b{text-shadow:0 0 calc(var(--u) * 1) #a66bff}
+.lw.wt-nightrace .aio-rx-car{box-shadow:0 0 calc(var(--u) * 1.4) var(--c,#8f98a3),0 0 calc(var(--u) * 3) var(--c,#8f98a3)}
+.lw.wt-nightrace .aio-rx-car::before{content:'';position:absolute;right:50%;top:50%;width:calc(var(--u) * 12);height:max(1.5px,calc(var(--u) * .4));transform:translateY(-50%);background:linear-gradient(90deg,transparent,var(--c,#8f98a3));border-radius:9px}
+.lw.wt-nightrace .aio-rx-car.aio-rx-p1::after{color:#05060d}
+/* Heritage: a painted flag with a pinked edge, the countdown in a red roundel, a lap-chart ruler */
+.lw.wt-heritage .aio-box[data-aio=aiorace]{--aio-rx-accent:#c8322b;--aio-rx-done:#f3e9d2;--aio-rx-track:rgba(243,233,210,.25);--aio-rx-ring:#1d2a44}
+.lw.wt-heritage .aio-box[data-aio=aiorace][data-shape=wide] .aio-rx-flag{clip-path:polygon(0 0,100% 0,94% 8%,100% 16%,94% 24%,100% 32%,94% 40%,100% 48%,94% 56%,100% 64%,94% 72%,100% 80%,94% 88%,100% 96%,96% 100%,0 100%)}
+.lw.wt-heritage .aio-box[data-aio=aiorace]:not([data-shape=wide]) .aio-rx-flag{border-bottom:3px double currentColor}
+.lw.wt-heritage .aio-box[data-aio=aiorace] :is(.aio-rx-title,.aio-rx-flag b,.aio-rx-lead strong){font-style:normal;font-weight:700;letter-spacing:.05em}
+.lw.wt-heritage .aio-rx-title{text-shadow:.06em .06em 0 #c8322b}
+.lw.wt-heritage .aio-rx-big{width:calc(var(--u) * 20);height:calc(var(--u) * 20);border-radius:50%;justify-content:center;background:#c8322b;color:#f7eedb;box-shadow:0 0 0 calc(var(--u) * .6) #1d2a44,0 0 0 calc(var(--u) * 1) #f3e9d2}
+.lw.wt-heritage .aio-rx-big b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 9.5))}
+.lw.wt-heritage .aio-rx-big.aio-rx-long b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 5.6));letter-spacing:-.06em}
+.lw.wt-heritage .aio-rx-big small{color:#f7eedb;font-size:max(var(--aio-sfl,10px),calc(var(--u) * 1.8))}
+.lw.wt-heritage .aio-rx-tag.aio-rx-type{background:#c8322b;border-radius:2px}
+.lw.wt-heritage .aio-rx-fast{background:none;box-shadow:inset 0 0 0 1px currentColor;border-radius:2px}.lw.wt-heritage .aio-rx-fast b{color:#d7c2ff}
+.lw.wt-heritage .aio-rx-tick{height:calc(var(--u) * 3);background:currentColor;opacity:.5}
+.lw.wt-heritage .aio-rx-car{box-shadow:0 0 0 max(1.5px,calc(var(--u) * .45)) #1d2a44,0 0 0 max(2.5px,calc(var(--u) * .7)) #f3e9d2}

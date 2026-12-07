@@ -724,6 +724,81 @@ const TimingLib = (function (root: any) {
     const max = timeLimitOf(S.setup),
       laps = raceLaps(S),
       finished = S.phase === 'finished';
+    if (w.type === 'aiorace') {
+      // (2026-12) the race board: the flag (and the race's moments), the countdown, the leader and the gap to P2, the fastest lap, every car on
+      // the progress line
+      const st = flagStateOf(S),
+        rows = S.standings(),
+        lead = rows[0]?.car || null,
+        second = rows[1] || null,
+        lapsOf = (x: SF.Car) => (S.eng.lapsOf ? S.eng.lapsOf(x) : x.laps.length),
+        leadLaps = lead ? lapsOf(lead) : 0,
+        elapsed = S.eng.elapsed(t),
+        race = S.eng.type === 'race',
+        // (a race, also one by time: a winner; practice and qualifying: the fastest)
+        competitive = S.eng.type !== 'practice' && S.eng.type !== 'qualifying';
+      const finalLap = race && st === 'running' && laps.total > 0 && leadLaps === laps.total - 1;
+      const moment =
+        st === 'red'
+          ? 'red'
+          : st === 'yellow'
+            ? 'yellow'
+            : st === 'finished' || st === 'between' || (competitive && !!lead?.done)
+              ? 'chequered'
+              : st === 'ready' || st === 'countdown'
+                ? 'ready'
+                : st === 'paused'
+                  ? 'paused'
+                  : finalLap
+                    ? 'final'
+                    : 'green';
+      const share = laps.total > 0 ? leadLaps / laps.total : max ? Math.min(1, elapsed / max) : null; // (timeLimitOf: milliseconds)
+      const cars =
+        share === null
+          ? []
+          : S.eng.cars
+              .filter((x: SF.Car) => !x.virtual)
+              .map((x: SF.Car) => ({
+                colour: root.Frame?.laneColour?.({ lane: x.lane }, S.layout) || '',
+                at: Math.max(
+                  0,
+                  Math.min(1, laps.total > 0 ? lapsOf(x) / (limitFor(S, x) || laps.total) : leadLaps ? (share * lapsOf(x)) / leadLaps : 0)
+                ), // (a lane's own limit: a Distance Race)
+                lead: x === lead
+              }));
+      const sr = S.sessionRecord ? S.sessionRecord() : null;
+      const model = Aio.read(w.type, null, S, {
+        moment,
+        safetyCar: !!S.eng.safetyCar,
+        finished: moment === 'chequered',
+        competitive,
+        session: vars.session,
+        track: vars.track,
+        type: vars.type,
+        heat: vars.heat,
+        weather: S.eng.systemEnabled?.('weather') ? vars.weather : '',
+        clock: vars.clock,
+        countdown: !race
+          ? max
+            ? { value: vars.timeleft, label: 'time left' }
+            : { value: vars.clock, label: 'session time', clock: false }
+          : moment === 'chequered' && competitive
+            ? { value: laps.total ? String(laps.total) : String(leadLaps), label: 'laps raced' }
+            : laps.total
+              ? { value: String(vars.lapsleft), label: Number(vars.lapsleft) === 1 ? 'lap to go' : 'laps to go' }
+              : max
+                ? { value: vars.timeleft, label: 'time left' }
+                : { value: vars.clock, label: 'race time', clock: false },
+        leader: lead ? lead.driverName || '—' : '',
+        leaderLane: lead ? lead.lane + 1 : null,
+        leaderColour: lead ? root.Frame?.laneColour?.({ lane: lead.lane }, S.layout) || '' : '',
+        leaderAvatar: lead && o.avatar !== false ? widgetContent({ ...w, type: 'avatar', lane: lead.lane, opt: {} }, S).html : '',
+        leadBy: lead && second && leadLaps ? String(second.gap || '').replace(/^\+/, '') : '',
+        fastest: sr && Number.isFinite(sr.time) ? { time: E.fmtTime(sr.time), name: sr.name || '' } : null,
+        progress: share === null ? null : { at: Math.max(0, Math.min(1, share)), cars }
+      });
+      return { html: Aio.html(w.type, model, opt) };
+    }
     if (w.type === 'aiohead') {
       // (the two cars: those in a place and the one behind it, or two lanes; their pictures and lane colours)
       const ranked = S.eng.cars

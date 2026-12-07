@@ -970,7 +970,7 @@ const Help = (() => {
         <ul>
           <li>Open <b>Customization → Layout Editor → All-in-One</b>. Lane Card combines driver, position and completed laps. Timing Bar combines current lap, gap and best legal lap. Driver Dashboard combines both, with optional fuel, tyres and Push &amp; Save.</li>
           <li>Pit &amp; Service Card follows the actual stop timer, sensor/release state, repairs, pit penalties and mandatory stops. Its countdown already includes penalties when the engine includes them; do not add the penalty line to it again. Without a held Service Stop, it shows elapsed pit time instead.</li>
-          <li>Race Overview is shared across lanes and shows elapsed race time, the session limit and flag. Strategy Card shows estimated fuel/tyre range and pace multipliers. Driver Results Card follows the current race or heat, including review changes; championship/heat points are optional and unavailable points stay blank. Results remain provisional until finalized.</li>
+          <li>Race Overview is the race board: the flag (and the final lap and the finish), the laps or time to go, the leader and the fastest lap, every car on a progress line. Strategy Card shows estimated fuel/tyre range and pace multipliers. Driver Results Card follows the current race or heat, including review changes; championship/heat points are optional and unavailable points stay blank. Results remain provisional until finalized.</li>
           <li><b>Head to Head</b>: two drivers, the gap and who is closing. Cards follow the widget theme. Without a layout, a 2- or 4-lane track uses a built-in card layout.</li>
         </ul>`
         },

@@ -16,7 +16,7 @@ const AllInOneLib = (function (root: any) {
     ['aiotiming', 'Timing Bar', 440, 145, ['last']],
     ['aiodriver', 'Driver Dashboard', 450, 360, ['avatar', 'car', 'fuel', 'tyres', 'pace', 'last']],
     ['aiopit', 'Pit & Service Card', 360, 310, ['repairs', 'penalties', 'mandatory']],
-    ['aiorace', 'Race Overview', 620, 185, ['track', 'weather', 'leader']],
+    ['aiorace', 'Race Overview', 620, 185, ['tags', 'track', 'weather', 'leader', 'fastest', 'progress']],
     ['aiostrategy', 'Strategy Card', 380, 260, ['multipliers']],
     ['aioresults', 'Driver Results Card', 400, 285, ['avatar', 'car', 'total', 'points']],
     // (2026-12) two drivers and the gap between them: who is closing, a tug-of-war bar in their lane colours
@@ -40,7 +40,10 @@ const AllInOneLib = (function (root: any) {
     multipliers: 'Consumption multipliers',
     total: 'Total time (including penalties)',
     points: 'Championship / heat points',
-    trend: 'Who is closing, and how fast'
+    trend: 'Who is closing, and how fast',
+    tags: 'Session type and heat',
+    fastest: 'Fastest lap of the race',
+    progress: 'Race progress (every car)'
   };
   function defaults(preset: string) {
     const compact = preset === 'compact',
@@ -48,7 +51,7 @@ const AllInOneLib = (function (root: any) {
     return Object.fromEntries(
       Object.keys(LABELS).map(k => [
         k,
-        ['last', 'points'].includes(k) ? detailed : k === 'penalties' || k === 'gap' || k === 'leader' || k === 'trend' ? true : !compact
+        ['last', 'points'].includes(k) ? detailed : ['penalties', 'gap', 'leader', 'trend', 'progress'].includes(k) ? true : !compact
       ])
     );
   }
@@ -388,8 +391,60 @@ const AllInOneLib = (function (root: any) {
           : '');
     if (type === 'aiopit')
       body = `<div class="aio-service">${fact(m.serviceLabel, m.service.value, true)}<p>${esc(m.service.note)}</p>${Number.isFinite(m.service.progress) ? meter(m.service.progress * 100) : ''}</div><div class="aio-lines">${line('Fuel', m.fuel.value, true)}${line('Tyres', m.tyres.note || m.tyres.value)}${o.repairs ? `<div class="aio-line"><span>Repairs</span><strong>${m.repairs || 'Off'}</strong></div>` : ''}${o.penalties ? line('Pit penalties', m.penalty.value, true) + `<p class="aio-note">${esc(m.penalty.note)}</p>` : ''}${o.mandatory ? line('Mandatory stops', m.mandatory) : ''}</div>`;
-    if (type === 'aiorace')
-      body = `<div class="aio-session"><strong>${m.session || 'Race Overview'}</strong>${o.track ? `<span>${m.track || '—'}</span>` : ''}</div><div class="aio-facts">${fact('Elapsed race time', m.clock, true, true)}${fact(m.remainingLabel, m.remaining, false, true)}${fact('Flag', m.flag, false, true)}</div><div class="aio-foot">${o.weather ? `<span>Weather <b>${m.weather || 'Off'}</b></span>` : ''}${o.leader ? `<span>Leader <b data-wd-identity>${m.leader || '—'}</b></span>` : ''}</div>`;
+    if (type === 'aiorace') {
+      // (2026-12) the race board: the flag block (the race's moment), the race, the countdown and the clock, the leader and the fastest lap,
+      // every car on the progress line. session, track, type, heat, weather and clock come escaped from the timing screen (raceVars).
+      const FLAGS: Record<string, [string, string]> = {
+        green: ['Green flag', 'Racing'],
+        yellow: m.safetyCar ? ['Safety car', 'No overtaking'] : ['Yellow flag', 'Caution'],
+        red: ['Red flag', 'Stopped'],
+        final: ['Final lap', 'Bell lap'],
+        ready: ['On the grid', 'Lights next'],
+        paused: ['Paused', 'Race on hold'],
+        chequered: m.competitive === false ? ['Finish', 'Session over'] : ['Finish', m.leader ? `${m.leader} wins` : 'Chequered flag']
+      };
+      const moment = FLAGS[m.moment] ? m.moment : 'green',
+        [word, note] = FLAGS[moment];
+      const flagSvg =
+        moment === 'chequered'
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 4h14v9H5z" fill="#fff"/><path d="M5 4h3.5v3H5zM12 4h3.5v3H12zM8.5 7H12v3H8.5zM15.5 7H19v3h-3.5zM5 10h3.5v3H5zM12 10h3.5v3H12z" fill="#111"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4c4-2 7 2 11 0v9c-4 2-7-2-11 0" fill="currentColor" fill-opacity=".9"/></svg>';
+      const hex = (c: unknown) => (/^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? String(c) : '');
+      const cd = m.countdown || { value: m.remaining ?? '—', label: m.remainingLabel || '' };
+      const tags = o.tags
+        ? [m.type, m.heat, o.weather && m.weather ? m.weather : ''].filter(Boolean)
+        : o.weather && m.weather
+          ? [m.weather]
+          : [];
+      const p = m.progress;
+      const line =
+        o.progress && p
+          ? `<div class="aio-rx-line" style="--aio-rx-p:${Math.round(p.at * 1000) / 10}%">${[0.25, 0.5, 0.75].map(t => `<span class="aio-rx-tick" style="--at:${t}"></span>`).join('')}${(
+              p.cars || []
+            )
+              .slice()
+              .sort((x: any, y: any) => Number(x.lead) - Number(y.lead)) // any: a car of the line (timing.ts)
+              .map(
+                (x: any) =>
+                  `<span class="aio-rx-car${x.lead ? ' aio-rx-p1' : ''}" style="--at:${Math.round(x.at * 1000) / 1000}${hex(x.colour) ? `;--c:${hex(x.colour)}` : ''}"></span>`
+              ) // any: a car of the line
+              .join('')}<span class="aio-rx-fin"></span></div>`
+          : '';
+      const leader =
+        o.leader && m.leader
+          ? `<div class="aio-rx-lead"${hex(m.leaderColour) ? ` style="--aio-lane:${hex(m.leaderColour)}"` : ''}>${m.leaderAvatar ? `<span class="aio-avatar">${m.leaderAvatar}</span>` : ''}<div><small>${m.competitive === false ? 'Fastest' : m.finished ? 'Winner' : 'Leader'}</small><strong data-wd-identity>${esc(m.leader)}</strong>${m.leadBy ? `<span>${m.competitive === false ? '' : m.finished ? 'by ' : 'leads by '}${m.competitive === false ? '+' : ''}${esc(m.leadBy)}${m.competitive === false ? ' on P2' : ''}</span>` : ''}</div></div>`
+          : '';
+      const fastest =
+        o.fastest && m.fastest
+          ? `<div class="aio-rx-fast"><i>Fastest lap</i><b>${esc(m.fastest.time)}</b>${m.fastest.name ? `<span>${esc(m.fastest.name)}</span>` : ''}</div>`
+          : '';
+      return `<div class="aio-box aio-${o.arrangement}" data-aio="aiorace" data-flag="${moment}"><div class="aio-content">
+        <div class="aio-rx-flag">${flagSvg}<b>${esc(word)}</b><small>${esc(note)}</small></div>
+        <div class="aio-rx-race">${tags.length ? `<div class="aio-rx-tags">${tags.map((x: string, i: number) => `<span class="aio-rx-tag${i === 0 && o.tags && m.type ? ' aio-rx-type' : ''}">${x}</span>`).join('')}</div>` : ''}<strong class="aio-rx-title">${m.session || 'Race Overview'}</strong>${o.track && m.track ? `<span class="aio-rx-sub">${m.track}</span>` : ''}</div>
+        <div class="aio-rx-count"><div class="aio-rx-big${String(cd.value).length > 3 ? ' aio-rx-long' : ''}"><b>${esc(cd.value)}</b><small>${esc(cd.label)}</small></div>${cd.clock !== false && m.clock ? `<div class="aio-rx-clock"><small>${m.competitive === false ? 'Session time' : 'Race time'}</small><b>${m.clock}</b></div>` : ''}</div>
+        ${leader || fastest ? `<div class="aio-rx-people">${leader}${fastest}</div>` : ''}${line}
+      </div></div>`;
+    }
     if (type === 'aiostrategy')
       body = `<div class="aio-facts aio-range">${fact('Fuel range', m.range.value, true)}${fact('Tyre life', m.tyres.left)}</div><p class="aio-note">${esc(m.range.note)} · ${esc(m.tyres.name)}</p><div class="aio-rule"></div>${line('Push & Save', m.pace.value)}<p class="aio-note">${esc(m.pace.note)}</p>${o.multipliers ? `<div class="aio-foot">${line('Fuel use', Number.isFinite(m.pace.fuel) ? '×' + m.pace.fuel.toFixed(2) : 'Off')}${line('Tyre wear', Number.isFinite(m.pace.tyres) ? '×' + m.pace.tyres.toFixed(2) : 'Off')}</div>` : ''}`;
     if (type === 'aioresults')
@@ -470,6 +525,21 @@ const AllInOneLib = (function (root: any) {
         flag: 'Green flag',
         weather: 'Dry',
         leader: 'James',
+        moment: 'green',
+        type: 'Race',
+        heat: 'Heat 2 of 3',
+        countdown: { value: '41', label: 'laps to go' },
+        leadBy: '0.642',
+        leaderAvatar: avatarHtml,
+        fastest: { time: '8.402', name: 'Bjornie' },
+        progress: {
+          at: 0.37,
+          cars: [
+            { colour: '', at: 0.355, lead: false },
+            { colour: '', at: 0.362, lead: false },
+            { colour: '', at: 0.37, lead: true }
+          ]
+        },
         total: '10:08.660',
         points: 25
       },
@@ -544,7 +614,11 @@ const AllInOneLib = (function (root: any) {
         f = shapeOf(rootEl.clientWidth, rootEl.clientHeight, arrangement, Number(w.h));
       // (how far the card sits in from the widget's own edges (its padding, the title above it): the wash behind it reaches them)
       // (Frame places the card with left, top, right and bottom in pixels, fractions too: those first, whole pixels from the layout else)
-      if (widget && rootEl.offsetParent === widget) {
+      // (not with padding of the widget's own, nor over a title: then the card keeps to its box)
+      const ownRoom =
+        !!widget &&
+        (widget.classList.contains('ws-spacing') || widget.hasAttribute('data-wd-padding') || !!widget.querySelector(':scope > .lw-title'));
+      if (widget && rootEl.offsetParent === widget && !ownRoom) {
         const side = (k: 'left' | 'top' | 'right' | 'bottom', measured: number) => {
           const v = parseFloat(rootEl.style[k]);
           return Math.max(0, Number.isFinite(v) ? v : measured);
@@ -553,7 +627,7 @@ const AllInOneLib = (function (root: any) {
         el.style.setProperty('--aio-bt', side('top', rootEl.offsetTop) + 'px');
         el.style.setProperty('--aio-br', side('right', widget.clientWidth - rootEl.offsetLeft - rootEl.offsetWidth) + 'px');
         el.style.setProperty('--aio-bb', side('bottom', widget.clientHeight - rootEl.offsetTop - rootEl.offsetHeight) + 'px');
-      }
+      } else for (const k of ['--aio-bl', '--aio-bt', '--aio-br', '--aio-bb']) el.style.removeProperty(k);
       el.style.setProperty('--aio-fl', Math.max(0, Number(valueMin) || 0) + 'px');
       el.style.setProperty('--aio-sfl', Math.max(0, Number(supportMin) || 0) + 'px');
       if (el.dataset.shape !== f.shape) el.dataset.shape = f.shape;
@@ -573,12 +647,16 @@ const AllInOneLib = (function (root: any) {
           }
         return false;
       };
+      // (the Race Overview fills the widget out to its edges: it is measured against the widget)
+      const bounds = el.dataset.aio === 'aiorace' && widget ? widget : rootEl;
       const fits = () =>
-        textInside(content, rootEl) &&
+        textInside(content, bounds) &&
         content.scrollHeight <= content.clientHeight + 1 &&
         !overlaps() &&
-        content.getBoundingClientRect().bottom <= rootEl.getBoundingClientRect().bottom + 0.5 &&
-        [...content.querySelectorAll('.aio-fact b,.aio-system strong,.aio-who>strong')].every(n => n.scrollWidth <= n.clientWidth + 1);
+        content.getBoundingClientRect().bottom <= bounds.getBoundingClientRect().bottom + 0.5 &&
+        [...content.querySelectorAll('.aio-fact b,.aio-system strong,.aio-who>strong,.aio-rx-flag b,.aio-rx-big b,.aio-rx-clock b')].every(
+          n => n.scrollWidth <= n.clientWidth + 1
+        );
       // (a manual text size: the support and label sizes as chosen at the chosen lap time size, shrinking with it when Shrink is on)
       const smallText = (wanted: number) => {
         if (!manual) {
@@ -631,6 +709,7 @@ const AllInOneLib = (function (root: any) {
         el.style.setProperty('--aio-fl', '0px');
         apply(1);
         const main =
+            content.querySelector('.aio-rx-big b') ||
             content.querySelector('.aio-fact.aio-primary b') ||
             content.querySelector('.aio-fact b') ||
             content.querySelector('.aio-who>strong'),
@@ -662,7 +741,7 @@ const AllInOneLib = (function (root: any) {
     }
     return ok;
   }
-  const api = { TYPES, DEFINITIONS, options, clean, applyPreset, read, html, sample, fit, shapeOf, fitStats };
+  const api = { TYPES, DEFINITIONS, options, clean, applyPreset, read, html, sample, fit, shapeOf, fitStats, textInside };
   root.AllInOne = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

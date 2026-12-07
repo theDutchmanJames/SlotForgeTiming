@@ -14,7 +14,8 @@ const valid=(n,label)=>{
  if(n.el.dataset.fitStatus!=='fits'){n.el.classList.remove('wf-crowded');throw Error(label+' '+JSON.stringify({html:n.val.innerHTML,box:n.val.getBoundingClientRect().toJSON(),textFits:Frame.textFits(n.val),parts:[...n.val.querySelectorAll('.fg-values,.fg-value,.fg-detail,.fg-meter,.fg-meter-space')].map(e=>({cls:e.className,font:getComputedStyle(e).fontSize,rect:e.getBoundingClientRect().toJSON(),fits:Frame.textFits(e)}))}));}
  assert(n.el.dataset.fitStatus==='fits',label+' fits');
  assert(getComputedStyle(n.val).visibility!=='hidden',label+' is visible');
- assert(Frame.textFits(n.val),label+' text stays inside the content area');
+ // (2026-12: the Race Overview board fills the widget out to its edges: its text stays inside the widget, a cut-short label aside)
+ assert(n.val.querySelector('.aio-box[data-aio=aiorace]')?AllInOne.textInside(n.val,n.el):Frame.textFits(n.val),label+' text stays inside the content area');
 };
 const resize=(n,width,height)=>{Object.assign(n.el.style,{width:width+'px',height:height+'px'});WidgetView.fit(n,n.out);};
 for(const columns of [2,3]){

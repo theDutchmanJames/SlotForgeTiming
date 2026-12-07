@@ -43,11 +43,23 @@ test('pit hold, additive penalties and paused clocks use authoritative stop stat
  e.pause(64000);assert.equal(draw(e,'aiopit',{},65000),draw(e,'aiopit',{},95000));
  assert(draw(race({fuel}),'aiopit').includes('Pit time elapsed'));
 });
-test('Race Overview uses elapsed time and the actual time/lap/no-limit session',()=>{
- const e=race();assert(draw(e,'aiorace').includes('Laps remaining'));assert(draw(e,'aiorace').includes('00:55.0'));
- const timed=draw(e,'aiorace',{},55000,{setup:{sessionType:'race',raceBy:'time',duration:2}});assert(timed.includes('Time remaining'));assert(timed.includes('1:05'));
- const practice=draw(e,'aiorace',{},55000,{setup:{sessionType:'practice'}});assert(practice.includes('Free practice'));assert(!practice.includes('Laps remaining'));
- e.pause(55000);assert.equal(draw(e,'aiorace',{},55000),draw(e,'aiorace',{},85000));
+test('Race Overview (2026-12): the flag block, the countdown and clock, the race, the leader with the gap, the fastest lap, every car on the line',()=>{
+ const e=race(),h=draw(e,'aiorace',{},55000,{bestAll:10000,bestAllName:'James'});
+ assert(!draw(e,'aiorace').includes('Fastest lap'),'no fastest lap before the race has one');
+ assert(h.includes('data-flag="green"')&&h.includes('Green flag'),'the moment of the race');
+ assert(h.includes('<b>60</b>')&&h.includes('laps to go'),'the laps to go of 65');assert(h.includes('00:55.0'),'the race clock');
+ assert(h.includes('>Club night<'),'the race');assert(h.includes('Club track'),'the track');
+ assert(h.includes('>James<')&&h.includes('leads by 1.500'),'the leader and the lead over P2');
+ assert(h.includes('Fastest lap')&&h.includes('<b>10.000</b>'),'the fastest lap of the race');
+ assert.equal((h.match(/class="aio-rx-car/g)||[]).length,2,'every car on the progress line');assert(h.includes('aio-rx-p1'),'the leader marked');
+ const timed=draw(e,'aiorace',{},55000,{setup:{sessionType:'race',raceBy:'time',duration:2}});assert(timed.includes('time left'));assert(timed.includes('1:05'));assert(timed.includes('--aio-rx-p:45.8%'),'the progress of a race by time: 55 s of 2 minutes');
+ const practice=draw(e,'aiorace',{},55000,{setup:{sessionType:'practice'}});assert(practice.includes('Free practice'));assert(!practice.includes('laps to go'));
+ const q=E.createRace({type:'qualifying',minLap:100,entries});q.start(0);q.cross(0,10000);q.cross(1,10300);q.stop(20000);const qd=draw(q,'aiorace',{},20000,{phase:'finished'});assert(qd.includes('Session over')&&!qd.includes('wins')&&!qd.includes('Winner'),'qualifying has no winner');
+ const last=draw(e,'aiorace',{},55000,{setup:{name:'Club night',sessionType:'race',laps:6}});assert(last.includes('data-flag="final"')&&last.includes('Final lap')&&last.includes('lap to go'),'the final lap');
+ const off=draw(e,'aiorace',{tags:false,leader:false,fastest:false,progress:false});assert(!off.includes('aio-rx-tag')&&!off.includes('aio-rx-lead')&&!off.includes('aio-rx-fast')&&!off.includes('aio-rx-line'),'every part can be switched off');
+ e.stop(55000);const done=draw(e,'aiorace',{},55000,{phase:'finished'});assert(done.includes('data-flag="chequered"')&&done.includes('James wins')&&done.includes('Winner')&&done.includes('laps raced'),'the finish');
+ const p=race();p.pause(55000);assert(draw(p,'aiorace',{},55000,{phase:'paused'}).includes('data-flag="paused"'));assert.equal(draw(p,'aiorace',{},55000),draw(p,'aiorace',{},85000),'a paused race stands still');
+ assert(!/<script/i.test(draw(race({entries:[{...entries[0],driverName:'<script>x</script>'},entries[1]]}),'aiorace')),'the leader is escaped');
 });
 test('results stay provisional through review, then distinguish final and disqualified drivers',()=>{
  const e=race();e.stop(55000);assert(draw(e,'aioresults',{},55000,{phase:'review'}).includes('Provisional results'));

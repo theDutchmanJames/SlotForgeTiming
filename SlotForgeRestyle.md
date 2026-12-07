@@ -2891,6 +2891,14 @@ Strategy, Driver Results and Head to Head, each a broadcast card in its widget t
   thin light fading to ice blue; gaps cyan, the leader gold in spaced capitals, the fastest lap violet; glowing bars and an outlined chip.
 - **Heritage:** a rule under the heading, the place in a white roundel ringed in the lane colour, a lane mark after the name, condensed
   capitals, the gap red, the fastest lap underlined in purple ink.
+- **Race Overview** (remade): the race board. A flag block in the flag's colour (green; yellow or *Safety car*; red; *Final lap* white;
+  *On the grid* blue; *Paused* grey; *Finish* chequered with the winner): slanted on the left of a strip, a band across a stacked card.
+  The race (its name large, tags for the session type, the heat and the weather, the track), the countdown large (laps to go, time left,
+  laps raced) with the race clock, the leader (avatar, name, the lead over P2) and the fastest lap of the race in purple, and a progress
+  line with every car as a dot in its lane colour (the leader marked 1) and a chequered finish. Each part has a switch under Content.
+  Classic: a slanted flag, Barlow italic, red; Endurance: the countdown on a white scoring tile with a gold edge; Night Race: the flag as
+  light along the left edge, thin light figures, glowing cars with trails; Heritage: a painted flag with a pinked edge, the countdown in a
+  red roundel, a lap-chart ruler. The board fills the widget out to its edges.
 - **Head to Head:** two drivers (the fight for P1, P2 or P3, or two lanes), the one ahead on the left, each with the place, the avatar and the
   best lap; the gap large in the middle with who is closing (▼, the theme's warning colour) over their last three clean laps; under them a
   bar in both lane colours that meets where the gap puts it (`--aio-at`). Classic and Night Race wash both lane colours in from their sides.
@@ -3095,3 +3103,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Cards | New: Head to Head, two drivers, the gap between them, who is closing and a bar in both lane colours |
 | 2026-12 | Race Cards | New: built-in two-lane and four-lane layouts of race cards in Night Race, used when a race setup has no layout |
 | 2026-12 | Race Cards | Changed: the theme's wash and Classic's lane edge reach the widget's own edges; the cards' fields and the start lights (a little smaller) keep more room from the edges |
+| 2026-12 | Race Cards | Remade: Race Overview as the race board (flag block with the race's moments, countdown, leader, fastest lap, progress line) |
