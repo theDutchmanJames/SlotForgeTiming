@@ -226,6 +226,7 @@ const HardwareLib = (function (root: any) {
     ['none', 'None (keys or simulated cars)'],
     ['trackmate', 'Trackmate Interface'],
     ['arduino', 'Arduino Sketch'],
+    ['mega', 'SlotForge Mega'],
     ['parallel', 'Parallel Port'],
     ['ds', 'DS Electronics (DS-200 / DS-300)'],
     ['plugin', 'Plugin interface']

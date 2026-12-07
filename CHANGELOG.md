@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **SlotForge Mega:** new timing hardware: an Arduino Mega wired as in the Slotcar Timing Setup Guide, with its own sketch (download it from its page). Start from the guide (the lanes and the parts you have fill in every pin), Find a wire (trip a sensor or press a button and its pin lights up), a Test for every lamp and relay, and Save to the Mega. In a race the Mega times the laps to 0.001 s, and its central call, lane calls and yellow button cut or slow the track at once and raise the race's flags; the start light counts down and the flag lights follow the race. A virtual Mega to try it without a board. Not yet tested on a real board.
+
 ## 2.6.1 — 2026-12-07
 
 - **Fixed, race screen:**

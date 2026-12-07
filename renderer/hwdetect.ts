@@ -17,9 +17,9 @@ const HwDetectLib = (function (root: any) {
     0x067b: ['Prolific USB serial', null, ''],
     0x10c4: ['Silicon Labs USB serial', null, '']
   };
-  const NAMES = { trackmate: 'Trackmate Interface', arduino: 'Arduino Sketch', ds: 'DS Electronics' };
-  const SHORT = { trackmate: 'Trackmate', arduino: 'Arduino (SlotForge sketch)', ds: 'DS-200 / DS-300' }; // (the answers to "what is it?")
-  const KEYS = { trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice' };
+  const NAMES = { trackmate: 'Trackmate Interface', arduino: 'Arduino Sketch', mega: 'SlotForge Mega', ds: 'DS Electronics' };
+  const SHORT = { trackmate: 'Trackmate', arduino: 'Arduino (SlotForge sketch)', mega: 'SlotForge Mega', ds: 'DS-200 / DS-300' }; // (the answers to "what is it?")
+  const KEYS = { trackmate: 'tmDevice', arduino: 'abDevice', mega: 'mgDevice', ds: 'dsDevice' };
   const idOf = (info: SF.UsbInfo | null | undefined) =>
     info && info.usbVendorId !== undefined ? hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) : '';
   function describe(info: SF.UsbInfo | null | undefined) {
@@ -39,7 +39,9 @@ const HwDetectLib = (function (root: any) {
     if (!info || info.usbVendorId === undefined || info.virtual) return { action: 'none' };
     const known = rememberedFor(settings, info, ctx.chosen);
     // (2.4.0 review) "connect automatically" switched off on its page: the device is left alone
-    const auto = ({ trackmate: settings.tmAuto, arduino: settings.abAuto } as Record<string, unknown>)[known as string] !== false;
+    const auto =
+      ({ trackmate: settings.tmAuto, arduino: settings.abAuto, mega: settings.mgAuto } as Record<string, unknown>)[known as string] !==
+      false;
     // (audit 2026-11) ctx.faulted: the race lost exactly this device: plugging it back in connects it again (the restart stays manual)
     if (known && known === ctx.chosen)
       return ctx.open || (ctx.racing && !ctx.faulted) || !auto ? { action: 'none' } : { action: 'connect', hw: known };
@@ -109,9 +111,10 @@ const HwDetectLib = (function (root: any) {
   const SUB = {
     trackmate: 'The Trackmate interface (USB)',
     arduino: 'The SlotForge sketch on an Arduino Nano or Mega',
+    mega: 'An Arduino Mega wired as in the setup guide',
     ds: 'A DS lap counter on a serial cable'
   };
-  const CARD_NAME = { trackmate: 'Trackmate', arduino: 'Arduino box', ds: 'DS Electronics' };
+  const CARD_NAME = { trackmate: 'Trackmate', arduino: 'Arduino box', mega: 'SlotForge Mega', ds: 'DS Electronics' };
   const nameOfHw = (id: string | null | undefined) =>
     (CARD_NAME as Record<string, string>)[id as string] || (NAMES as Record<string, string>)[id as string] || id;
   // why the card asks, in words: { kicker, chips }

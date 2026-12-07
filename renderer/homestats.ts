@@ -473,7 +473,9 @@ const HomeStatsLib = (function (root: any) {
                 ? ctx.virtual
                   ? 'Virtual Arduino Sketch'
                   : 'Arduino Sketch'
-                : 'Trackmate',
+                : hw === 'mega'
+                  ? 'SlotForge Mega'
+                  : 'Trackmate',
       on =
         hw === 'ds'
           ? !!ctx.ds
@@ -483,7 +485,10 @@ const HomeStatsLib = (function (root: any) {
               ? !!ctx.parallel
               : hw === 'arduino'
                 ? !!ctx.arduino
-                : !!ctx.trackmate;
+                : hw === 'mega'
+                  ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
+                    !!(ctx.mega ?? root.SlotMega?.link?.connected)
+                  : !!ctx.trackmate;
     return { key: 'tm', text: name + (on ? ' connected' : ' not connected'), state: on ? 'on' : 'warn' };
   }
   function chips(ctx: SF.HomeChipsContext) {

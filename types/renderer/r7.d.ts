@@ -87,6 +87,8 @@ declare namespace SF {
     /** (false or null: no plugin, or one that has not said its name) */
     pluginName?: string | false | null;
     virtual?: boolean;
+    /** (2026-12) the SlotForge Mega is connected */
+    mega?: boolean;
     ds?: unknown;
     plugin?: unknown;
     parallel?: unknown;
