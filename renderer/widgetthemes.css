@@ -6,8 +6,8 @@
    - the value's weight, italic and alignment are --wt-weight, --wt-style, --wt-justify and --wt-align, used only when the widget has no
      choice of its own (Widgets.valueStyleOf); the fonts only when Fonts has none (data-wf-*);
    - corners are always the layout's and the widget's Rounded corners;
-   - the theme's own touches (a car-number plate, a light trail, a roundel...) are switches of the widget: the class wt-x-<touch> is there
-     while it is on.
+   - the theme's own touches (a car-number plate, a roundel...) are switches of the widget: the class wt-x-<touch> is there while it is on;
+     the Effects (Light trail, Lane wash, Outlined text) are the widget's own, for any widget: wfx-<effect>.
    A themed widget has the classes wt and wt-<theme>, data-wt-k (its kind), data-wt-lane (1 to 8) and --lanec (its lane colour); a Position
    widget gets data-wt-p (its place), the fastest Best lap data-wt-fast and the leader's Gap data-wt-lead. The page behind the widgets has
    wt-canvas-<theme>. Clocks with their own display (Digital, Pit Wall, LED board) keep it. */
@@ -58,6 +58,22 @@
 .lw.wg-border.wt-slant-both{--g:calc(var(--wg-border-s,.6) * 2.2cqw);clip-path:polygon(var(--wt-slant,10%) calc(-1 * var(--g)),100% calc(-1 * var(--g)),100% 0,calc(100% - var(--wt-slant,10%)) 100%,calc(100% - var(--wt-slant,10%)) calc(100% + var(--g)),0 calc(100% + var(--g)),0 100%,var(--wt-slant,10%) 0)}
 .lw.wg-stripe:is(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{filter:drop-shadow(0 0 calc(var(--wg-stripe-s,.6) * .45cqw) var(--lane-stripe,transparent)) drop-shadow(0 0 calc(var(--wg-stripe-s,.6) * 1.2cqw) var(--lane-stripe,transparent))}
 
+/* any widget, any theme: Effects (widgetthemes.ts sets the switches as wfx-trail, wfx-wash and wfx-outline, and --wfx-*: the strengths 0.1 to 1,
+   where the trail ends, the wash's direction and reach). In the lane colour, else the accent; a widget filled with its lane colour has them in its text colour (--wfx-c). Night Race has them on its names and positions.
+   (the standard strength, 60, is the Night Race look of before) */
+/* the Lane wash: the lane colour bleeding in from a side; it fades with the widget (Endurance's car-number plate takes its place) */
+.lw.wfx-wash:not(.widget-error,.wf-crowded):not(.wt-endurance.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname]))::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:var(--wf,1);
+  background:linear-gradient(var(--wfx-wash-dir,90deg),color-mix(in srgb,var(--wfx-c,var(--lanec,var(--accent,#8f98a3))) calc(var(--wfx-wash-s,.6) * 92%),transparent) 0%,color-mix(in srgb,var(--wfx-c,var(--lanec,var(--accent,#8f98a3))) calc(var(--wfx-wash-s,.6) * 30%),transparent) calc(var(--wfx-wash-reach,75%) * .5),transparent var(--wfx-wash-reach,75%))}
+/* the Light trail: a glowing line under the text (not with a lane stripe, which uses the same place) */
+.lw.wfx-trail:not(.lcstripe-top,.lcstripe-side,.lcstripe-right,.widget-error,.wf-crowded)::after{content:'';position:absolute;left:0;right:var(--wfx-trail-end,22%);bottom:7%;height:calc((.1 + var(--wfx-trail-s,.6) * .2) * 1cqw);min-height:1px;border-radius:9px;pointer-events:none;
+  background:linear-gradient(90deg,var(--wfx-c,var(--lanec,var(--accent,#8f98a3))),transparent);box-shadow:0 0 calc(var(--wfx-trail-s,.6) * 1.5cqw) var(--wfx-c,var(--lanec,var(--accent,#8f98a3)))}
+.lw.wfx-trail>.lw-val,.lw.wfx-wash>.lw-val{z-index:1}
+.lw.wfx-trail:not(.wg-text,.lcstripe-top,.lcstripe-side,.lcstripe-right)>.lw-val{text-shadow:0 0 calc(var(--wfx-trail-s,.6) * 2cqw) color-mix(in srgb,var(--wfx-c,var(--lanec,var(--accent,#8f98a3))) 70%,transparent)}
+/* Outlined text: the value as a glowing outline */
+.lw.wfx-outline>.lw-val{--wg-text-c:var(--wfx-c,var(--lanec,var(--accent,#fff)));color:transparent!important;-webkit-text-stroke:calc((.06 + var(--wfx-outline-s,.6) * .13) * 1cqw) var(--wfx-c,var(--lanec,var(--accent,#fff)));filter:drop-shadow(0 0 calc(var(--wfx-outline-s,.6) * 1cqw) var(--wfx-c,var(--lanec,var(--accent,#fff))))}
+/* (a picture drawn in the text colour, as a flag or a weather icon, keeps showing: in the outline's colour) */
+.lw.wfx-outline>.lw-val svg{color:var(--wfx-c,var(--lanec,var(--accent,#fff)))}
+
 /* ---------------------------------------------------------------- Endurance: daylight rows on a deep navy board (GT3 / IMSA) */
 .canvas.live.wt-canvas-endurance{background:#0c1a2e linear-gradient(180deg,#132743 0%,#0c1a2e 55%,#0a1626 100%)}
 .lw.wt-endurance{--wt-font:'SF Inter','Segoe UI',system-ui,sans-serif;--wt-title-font:'SF Inter','Segoe UI',sans-serif;--wt-weight:800;--wt-leader:'LEADER'}
@@ -106,21 +122,13 @@
 .lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname]):not(.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.6cqw)!important}
 .lw.wt-nightrace[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]){--ink:#e3cbff!important}
 .lw.wt-nightrace.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:700 1.15cqw/1 'SF Inter','Segoe UI',sans-serif;letter-spacing:.2em;color:#ffd36b}
-/* touch: the glow (outlined positions in the lane colour, glowing gaps and fastest lap, the clock and race info in light) */
-.lw.wt-nightrace.wt-x-glow[data-wt-k=position]>.lw-val{--wg-text-c:var(--lanec,#fff);color:transparent!important;-webkit-text-stroke:.14cqw var(--lanec,#fff);filter:drop-shadow(0 0 .6cqw var(--lanec,#fff))}
+/* touch: the glow (glowing gaps and fastest lap, the clock and race info in light; the outlined position is an Effect) */
 .lw.wt-nightrace.wt-x-glow[data-wt-k=gap]>.lw-val{text-shadow:0 0 .8cqw color-mix(in srgb,currentColor 60%,transparent)}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=bestlap][data-wt-fast]>.lw-val{text-shadow:0 0 .8cqw #a66bff,0 0 1.8cqw #7c4dff}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{text-shadow:0 0 .8cqw rgba(255,190,60,.7)}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{--wg-text-c:#9fe9ff;background:linear-gradient(180deg,#fff 30%,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=info]>.lw-val{--wg-text-c:#c9b6ff;background:linear-gradient(90deg,#c9b6ff,#fff 45%,#8ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lw.wt-nightrace.wt-x-glow[data-wt-k=flag] svg{filter:drop-shadow(0 0 .5cqw rgba(255,255,255,.6))}
-/* touch: the light trail, the lane colour streaming out behind the name, and a glowing line under it (it fades with the widget) */
-.lw.wt-nightrace.wt-x-trail:is([data-wt-k=name],[data-wt-k=nickname]):not(.widget-error,.wf-crowded)::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:var(--wf,1);
-  background:linear-gradient(90deg,color-mix(in srgb,var(--lanec,#8f98a3) 55%,transparent) 0%,color-mix(in srgb,var(--lanec,#8f98a3) 18%,transparent) 38%,transparent 75%)}
-.lw.wt-nightrace.wt-x-trail:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{content:'';position:absolute;left:0;right:22%;bottom:7%;height:.22cqw;border-radius:9px;
-  background:linear-gradient(90deg,var(--lanec,#8f98a3),transparent);box-shadow:0 0 .9cqw var(--lanec,#8f98a3)}
-.lw.wt-nightrace.wt-x-trail:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{z-index:1;text-shadow:0 0 1.2cqw color-mix(in srgb,var(--lanec,#8f98a3) 70%,transparent)}
-
 /* ---------------------------------------------------------------- Heritage: a race programme from the sixties */
 .canvas.live.wt-canvas-heritage{background:#efe5cf;background-image:radial-gradient(rgba(60,40,10,.07) 1px,transparent 1.2px),
   linear-gradient(180deg,transparent 0 97.2%,#c8322b 97.2% 98.2%,transparent 98.2% 98.6%,#1d2a44 98.6% 99.6%,transparent 99.6%),
@@ -148,6 +156,6 @@
 .lw.wt-heritage.wt-x-roundel[data-wt-k=position]{overflow:visible}
 .lw.wt-heritage.wt-x-roundel[data-wt-k=position]>.lw-val{color:#111!important;background:#fbf7ee;border-radius:50%;aspect-ratio:1;height:78%!important;width:auto!important;inset:11% auto auto 50%!important;transform:translateX(-50%)!important;
   box-shadow:0 0 0 .38cqw var(--lanec,#8f98a3),0 0 0 .5cqw #1d2a44,.2cqw .3cqw .5cqw rgba(60,40,10,.3);justify-content:center!important}
-/* touch: the lane mark, a small double stripe in the lane colour after the name */
-.lw.wt-heritage.wt-x-mark:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right)::after{content:'';position:absolute;right:1cqw;top:50%;width:2.4cqw;height:.9cqw;transform:translateY(-50%) skewX(-20deg);
+/* touch: the lane mark, a small double stripe in the lane colour after the name (a Light trail takes its place) */
+.lw.wt-heritage.wt-x-mark:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right,.wfx-trail)::after{content:'';position:absolute;right:1cqw;top:50%;width:2.4cqw;height:.9cqw;transform:translateY(-50%) skewX(-20deg);
   background:linear-gradient(90deg,var(--lanec,#8f98a3) 0 40%,transparent 40% 60%,var(--lanec,#8f98a3) 60%)}

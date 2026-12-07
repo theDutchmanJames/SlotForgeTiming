@@ -16,6 +16,21 @@ declare namespace SF {
       stripeStrength?: number | string;
       strength?: number | string;
     };
+    /** Effects (widgetthemes.ts effectsOf): a switch left out takes the theme's; strengths 10 to 100 (standard 60) */
+    effects?: {
+      trail?: boolean;
+      trailStrength?: number | string;
+      /** 'short', 'long' (standard) or 'full' */
+      trailLength?: string;
+      wash?: boolean;
+      washStrength?: number | string;
+      /** 'left' (standard), 'right', 'top' or 'bottom' */
+      washFrom?: string;
+      /** 'third', 'half' (standard) or 'full' */
+      washReach?: string;
+      outline?: boolean;
+      outlineStrength?: number | string;
+    };
     /** the theme's own touches that are switched off (widgetthemes.ts EXTRAS: { plate: false }); missing is on */
     themeExtras?: Record<string, boolean>;
     /** a slanted side (widgetthemes.ts): 'left', 'right', 'both', 'none'; empty takes the theme's */

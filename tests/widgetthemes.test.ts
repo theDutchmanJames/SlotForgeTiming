@@ -198,10 +198,71 @@ test("a theme's colours are tokens per part, and the Lane Colour widget is its l
     WT.extrasOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, { widgetTheme: 'nightrace' }).map(
       (x: { key: string; on: boolean }) => [x.key, x.on]
     ),
-    [
-      ['trail', false],
-      ['glow', true]
-    ]
+    [['glow', true]],
+    'the light trail is an Effect now'
+  );
+});
+
+test('Effects: any widget, in any theme, can have a Light trail, a Lane wash and Outlined text, each at its own strength', () => {
+  const night = { widgetTheme: 'nightrace' };
+  // Night Race: the trail and the wash on names, the outline on positions (its touches of before)
+  assert.match(WT.classOf({ type: 'name', lane: 0 }, night), / wfx-trail wfx-wash$/);
+  assert.match(WT.classOf({ type: 'position', lane: 0 }, night), / wfx-outline$/);
+  assert.doesNotMatch(WT.classOf({ type: 'laptime', lane: 0 }, night), /wfx/);
+  // a Night Race trail switched off before this was an Effect stays off, with its wash; a glow switched off takes the outline
+  assert.doesNotMatch(WT.classOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, night), /wfx/);
+  assert.doesNotMatch(WT.classOf({ type: 'position', lane: 0, themeExtras: { glow: false } }, night), /wfx/);
+  // the widget's own switch wins, both ways
+  assert.match(WT.classOf({ type: 'name', lane: 0, effects: { wash: false } }, night), / wfx-trail$/);
+  const w = {
+    type: 'laptime',
+    lane: 1,
+    effects: {
+      trail: true,
+      trailStrength: 90,
+      trailLength: 'short',
+      wash: true,
+      washFrom: 'right',
+      washReach: 'full',
+      outline: true,
+      outlineStrength: 5
+    }
+  };
+  assert.equal(WT.classOf(w, {}), ' wfx-trail wfx-wash wfx-outline', 'also on a Classic widget');
+  assert.deepEqual(WT.effectsOf(w, {}), {
+    trail: true,
+    trailStrength: 90,
+    trailLength: 'short',
+    wash: true,
+    washStrength: 60,
+    washFrom: 'right',
+    washReach: 'full',
+    outline: true,
+    outlineStrength: 10
+  });
+  const style = WT.styleText(w, { laneColors: [{ bg: '#ff0000' }, { bg: '#00ff00' }] });
+  assert.match(style, /;--lanec:#00ff00;/, 'a Classic widget with an effect gets its lane colour');
+  assert.match(
+    style,
+    /;--wfx-trail-s:0\.9;;--wfx-trail-end:55%;;--wfx-wash-s:0\.6;;--wfx-wash-dir:270deg;;--wfx-wash-reach:100%;;--wfx-outline-s:0\.1;/
+  );
+  assert.doesNotMatch(
+    WT.styleText({ type: 'laptime', lane: 1 }, { laneColors: [{}, { bg: '#00ff00' }] }),
+    /--lanec|--wfx/,
+    'nothing without an effect'
+  );
+  // odd values fall back
+  assert.deepEqual(
+    (({ trailLength, washFrom, washReach }) => [trailLength, washFrom, washReach])(
+      WT.effectsOf({ type: 'name', effects: { trailLength: 'x', washFrom: 1, washReach: null } }, {})
+    ),
+    ['long', 'left', 'half']
+  );
+  assert.equal(WT.classOf({ type: 'name', effects: { trail: 'yes' } }, {}), '', 'only true switches an effect on');
+  assert.deepEqual(
+    WT.extrasOf({ type: 'position', lane: 0 }, night).map((x: { key: string }) => x.key),
+    [],
+    "a position's glow is its Outlined text, an Effect"
   );
 });
 

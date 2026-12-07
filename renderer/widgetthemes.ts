@@ -143,8 +143,8 @@ const WidgetThemesLib = (function (root: any) {
       ['leader', 'LEADER in the gap of the leader', ['gap']]
     ],
     nightrace: [
-      ['trail', 'Light trail behind the name', ['name', 'nickname']],
-      ['glow', 'Glow (positions, gaps, the fastest lap, the clock)', []],
+      // (the light trail and the outlined position became Effects for every widget: effectsOf)
+      ['glow', 'Glow (gaps, the fastest lap, the clock, the race info)', []],
       ['leader', 'LEADER in the gap of the leader', ['gap']]
     ],
     heritage: [
@@ -158,7 +158,7 @@ const WidgetThemesLib = (function (root: any) {
   // the touches that apply to this widget (its theme's, for its kind or for every kind), with whether they are on
   const extrasOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) =>
     (EXTRAS[of(w, l)] || [])
-      .filter(([, , kinds]) => !kinds.length || kinds.includes(w.type))
+      .filter(([key, , kinds]) => (!kinds.length || kinds.includes(w.type)) && !(key === 'glow' && w.type === 'position')) // (a position's glow is the Outlined text Effect)
       .map(([key, label]) => ({ key, label, on: !(w.themeExtras && w.themeExtras[key] === false) }));
   // Neon glow, for any widget (also Classic): the text, the border and the lane or accent stripe glow in their own colour, at a strength of
   // 10 to 100 (standard 60). widget.glow = { text, border, stripe, strength }.
@@ -194,6 +194,100 @@ const WidgetThemesLib = (function (root: any) {
     const g = glowOf(w);
     return g.text || g.border || g.stripe;
   };
+  // Effects, for any widget (also Classic), each on its own and at its own strength (10 to 100, standard 60), in the lane colour (else the
+  // accent): the Light trail (a glowing line under the text, short, long or full), the Lane wash (the lane colour bleeding in from a side, a
+  // third, half or the whole way) and Outlined text (the value drawn as a glowing outline). widget.effects = { trail, trailStrength,
+  // trailLength, wash, washStrength, washFrom, washReach, outline, outlineStrength }; a switch left out takes the theme's: Night Race has the
+  // trail and the wash on names and the outline on positions (as its touches of before; a trail switched off then stays off).
+  const FX = { min: 10, max: 100, standard: 60 };
+  const FX_PARTS: [string, string][] = [
+    ['trail', 'Light trail'],
+    ['wash', 'Lane wash'],
+    ['outline', 'Outlined text']
+  ];
+  const TRAIL_LENGTHS: [string, string][] = [
+    ['short', 'Short'],
+    ['long', 'Long'],
+    ['full', 'Full width']
+  ];
+  const WASH_FROM: [string, string][] = [
+    ['left', 'Left'],
+    ['right', 'Right'],
+    ['top', 'Top'],
+    ['bottom', 'Bottom']
+  ];
+  const WASH_REACH: [string, string][] = [
+    ['third', 'A third'],
+    ['half', 'Half'],
+    ['full', 'The whole widget']
+  ];
+  // the theme's effects for a kind of widget
+  const THEME_FX: Record<string, Record<string, string[]>> = {
+    nightrace: { trail: ['name', 'nickname'], wash: ['name', 'nickname'], outline: ['position'] }
+  };
+  const themeEffect = (w: SF.Widget, l: SF.WidgetLayout | null | undefined, part: string) => {
+    if (!(THEME_FX[of(w, l)]?.[part] || []).includes(w.type)) return false;
+    // (a Night Race touch switched off before this was an Effect: the trail took the wash with it, the glow the outline)
+    const x = w.themeExtras || {};
+    return !(part === 'outline' ? x.glow === false : x.trail === false);
+  };
+  const pick = (v: unknown, list: [string, string][], fallback: string) => (list.some(x => x[0] === v) ? (v as string) : fallback);
+  function effectsOf(w: SF.Widget, l: SF.WidgetLayout | null | undefined) {
+    const e = (w && w.effects && typeof w.effects === 'object' ? w.effects : {}) as Record<string, unknown>;
+    const on = (part: string) => (typeof e[part] === 'boolean' ? (e[part] as boolean) : themeEffect(w, l, part));
+    const strength = (part: string) => clampStrength(e[part + 'Strength'], FX.standard);
+    return {
+      trail: on('trail'),
+      trailStrength: strength('trail'),
+      trailLength: pick(e.trailLength, TRAIL_LENGTHS, 'long'),
+      wash: on('wash'),
+      washStrength: strength('wash'),
+      washFrom: pick(e.washFrom, WASH_FROM, 'left'),
+      washReach: pick(e.washReach, WASH_REACH, 'half'),
+      outline: on('outline'),
+      outlineStrength: strength('outline')
+    };
+  }
+  // the effects as CSS custom properties: the strengths 0.1 to 1, where the trail ends (the room it leaves on the right), the wash's angle and
+  // reach
+  const fxVars = (w: SF.Widget, l: SF.WidgetLayout | null | undefined): [string, string][] => {
+    const f = effectsOf(w, l),
+      out: [string, string][] = [];
+    if (f.trail)
+      out.push(
+        ['--wfx-trail-s', String(f.trailStrength / 100)],
+        ['--wfx-trail-end', { short: '55%', long: '22%', full: '0%' }[f.trailLength]!]
+      );
+    if (f.wash)
+      out.push(
+        ['--wfx-wash-s', String(f.washStrength / 100)],
+        ['--wfx-wash-dir', { left: '90deg', right: '270deg', top: '180deg', bottom: '0deg' }[f.washFrom]!],
+        ['--wfx-wash-reach', { third: '40%', half: '75%', full: '100%' }[f.washReach]!]
+      );
+    if (f.outline) out.push(['--wfx-outline-s', String(f.outlineStrength / 100)]);
+    return out;
+  };
+  const FX_VARS = ['--wfx-trail-s', '--wfx-trail-end', '--wfx-wash-s', '--wfx-wash-dir', '--wfx-wash-reach', '--wfx-outline-s'];
+  const fxOn = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
+    const f = effectsOf(w, l);
+    return f.trail || f.wash || f.outline;
+  };
+  // the lane colour the effects use: a themed widget has it already (attrs); a Classic one with an effect gets it here
+  const fxLane = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
+    if (of(w, l) || !fxOn(w, l) || laneOf(w) === null) return '';
+    const c = root.Frame?.laneColour?.(w, l) || '';
+    return /^#[0-9a-f]{3,8}$/i.test(c) ? c : '';
+  };
+  // the colour of the effects, when it is not the lane colour: a widget filled with its lane colour (Classic's lane rows) has them in its text
+  // colour, so an outline or a trail does not vanish into the surface
+  const fxColour = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
+    if (!fxOn(w, l) || laneOf(w) === null) return '';
+    const lane = String(root.Frame?.laneColour?.(w, l) || ''),
+      c = root.Widgets?.colorsOf?.(w, l) || {};
+    if (!lane || String(c.bg || '').toLowerCase() !== lane.toLowerCase()) return '';
+    const ink = String(c.color || '');
+    return /^#[0-9a-f]{3,8}$/i.test(ink) ? ink : '#ffffff';
+  };
   // the colour of the border that glows: the widget's own border colour (Frame), else the line of its theme (the paint keeps it up to date,
   // as a race-state colour can change it)
   const glowBorder = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
@@ -203,7 +297,8 @@ const WidgetThemesLib = (function (root: any) {
     const c = String(root.Frame?.style?.(bg, w, 'var(--line)', l || {}, 1000)?.borderColor || '');
     return c && !/[;{}<>"']/.test(c) ? c : '';
   };
-  // the class of a themed widget (' wt wt-endurance'), its touches that are on (' wt-x-plate'), its glow (' wg-text') and of a slant
+  // the class of a themed widget (' wt wt-endurance'), its touches that are on (' wt-x-plate'), its glow (' wg-text'), its effects
+  // (' wfx-trail') and of a slant
   // (' wt-slant-left'); nothing for a plain Classic widget
   const classOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
     const t = of(w, l),
@@ -215,6 +310,7 @@ const WidgetThemesLib = (function (root: any) {
         .map(x => ` wt-x-${x.key}`)
         .join('') +
       GLOW_PARTS.map(([k]) => ((glowOf(w) as Record<string, unknown>)[k] ? ` wg-${k}` : '')).join('') +
+      (f => FX_PARTS.map(([k]) => ((f as Record<string, unknown>)[k] ? ` wfx-${k}` : '')).join(''))(effectsOf(w, l)) +
       (s ? ` wt-slant-${s}` : '')
     );
   };
@@ -262,9 +358,13 @@ const WidgetThemesLib = (function (root: any) {
   }
   // (the leading ; ends a declaration before it that has none)
   const styleText = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    const c = attrs(w, l).lane;
+    const c = attrs(w, l).lane || fxLane(w, l);
     return (
       (c && /^#[0-9a-f]{3,8}$/i.test(c) ? `;--lanec:${c};` : '') +
+      fxVars(w, l)
+        .map(([k, v]) => `;${k}:${v};`)
+        .join('') +
+      (fc => (fc ? `;--wfx-c:${fc};` : ''))(fxColour(w, l)) +
       (slantOf(w, l) ? `;--wt-slant:${slantShare(w)}%;` : '') +
       glowVars(w)
         .map(([k, v]) => `;${k}:${v};`)
@@ -284,8 +384,18 @@ const WidgetThemesLib = (function (root: any) {
     delete el.dataset.wtOwn;
     Object.assign(el.dataset, a.data);
     // (?.: a stand-in page in the tests may lack them)
-    if (a.lane && /^#[0-9a-f]{3,8}$/i.test(a.lane)) el.style?.setProperty?.('--lanec', a.lane);
+    const lane = a.lane || fxLane(w, l);
+    if (lane && /^#[0-9a-f]{3,8}$/i.test(lane)) el.style?.setProperty?.('--lanec', lane);
     else el.style?.removeProperty?.('--lanec');
+    const fc = fxColour(w, l);
+    if (fc) el.style?.setProperty?.('--wfx-c', fc);
+    else el.style?.removeProperty?.('--wfx-c');
+    const fv = fxVars(w, l);
+    for (const k of FX_VARS) {
+      const v = fv.find(x => x[0] === k);
+      if (v) el.style?.setProperty?.(k, v[1]);
+      else el.style?.removeProperty?.(k);
+    }
     if (slantOf(w, l)) el.style?.setProperty?.('--wt-slant', slantShare(w) + '%');
     else el.style?.removeProperty?.('--wt-slant');
     const gv = glowVars(w);
@@ -355,6 +465,13 @@ const WidgetThemesLib = (function (root: any) {
     GLOW,
     GLOW_PARTS,
     glowOf,
+    FX,
+    FX_PARTS,
+    TRAIL_LENGTHS,
+    WASH_FROM,
+    WASH_REACH,
+    effectsOf,
+    themeEffect,
     glowOn,
     EXTRAS,
     tokens,

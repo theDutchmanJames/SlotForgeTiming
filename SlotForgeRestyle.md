@@ -2889,8 +2889,17 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
   glows in its own colour: the text in its colour (`text-shadow` in `currentColor`), the border in its colour as it is now (`--wg-border`, kept
   up to date by Frame, also a race-state colour; the glow takes the place of the depth shadow), the stripe in the stripe's colour (a
   `drop-shadow` on the stripe).
+- **Effects** (any widget, every theme, also Classic): *Appearance › Effects*, three switches each with a strength (10–100 %, standard 60;
+  `widget.effects`, classes `wfx-trail|wash|outline`, `--wfx-*`), in the lane colour (no lane: the accent; a widget filled with its lane
+  colour: its text colour, `--wfx-c`):
+  - *Light trail*: a glowing line under the text, fading to the right (`::after`); *Length* short, long or full width.
+  - *Lane wash*: the lane colour bleeding in (`::before`, fades with the widget); *From* left, right, top or bottom; *Reach* a third, half or
+    the whole widget. A car-number plate takes its place.
+  - *Outlined text*: the value as a glowing outline (`-webkit-text-stroke` and a `drop-shadow`).
+  A switch left out is the theme's: Night Race has the trail and the wash on names and the outline on positions (the standard strength is
+  its look of before; a Night Race *Light trail* or *Glow* touch switched off before keeps them off).
 - **Theme touches:** what is the theme's own is a switch of the widget (*Appearance › Theme touches*, `widget.themeExtras`, on unless set
-  to false; class `wt-x-<touch>`): Endurance *Italic*, *Car-number plate*, *LEADER*; Night Race *Light trail*, *Glow*, *LEADER*; Heritage
+  to false; class `wt-x-<touch>`): Endurance *Italic*, *Car-number plate*, *LEADER*; Night Race *Glow*, *LEADER*; Heritage
   *Italic race info*, *Number roundel*, *Lane mark*, *Pin-stripe frame*, *WINNING*.
 - **Slant** (any widget, also Classic): *Appearance › Slant* (`widget.slant`: `left`, `right`, `both`, `none`; empty takes the theme's) and
   *Slant angle* (3–40°, standard 12). The side is cut with `clip-path` (classes `wt-slant-left|right|both`, `--wt-slant` = tan(angle) × h / w
@@ -2903,7 +2912,8 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
   slanted at the end); the position on a navy plate (the leader on gold); the lane number on its lane colour as a car-number plate before the
   name; names in Inter Black italic capitals; times in dark Roboto Mono; the fastest lap on purple; the race info as a white slanted band.
 - **Night Race:** frosted glass (`backdrop-filter`) over a dark page lit by violet, cyan and pink glows; the lane colour streams out behind the
-  name as a light trail with a glowing line; positions as glowing outlines in the lane colour; the clock in thin figures fading to ice blue;
+  name as a light trail with a glowing line (the Effects *Lane wash* and *Light trail*); positions as glowing outlines in the lane colour
+  (*Outlined text*); the clock in thin figures fading to ice blue;
   gaps glowing cyan, the fastest lap violet.
 - **Heritage:** a sixties race programme: cream paper with a printed dot and red and navy stripes along the bottom; enamel header plates with a
   pin-stripe frame (the race info on red); the rows a printed results sheet (a rule under every line, the column names over a double rule);
@@ -3048,3 +3058,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Widget Themes | Changed: a theme is a starting look (colour tokens on the widget), so every appearance setting works on it; its own touches are switches |
 | 2026-12 | Widget Themes | New: Neon glow (text, border, stripe, strength) for any widget in every theme |
 | 2026-12 | Widget Themes | Changed: merged into main, so every layout can use them |
+| 2026-12 | Widget Themes | New: Effects for any widget (Light trail, Lane wash, Outlined text, each with a strength); Night Race's trail and outlined position are these Effects |

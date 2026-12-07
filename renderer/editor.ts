@@ -1840,6 +1840,38 @@ function sideHtml() {
       '<span class="muted hint">Each part glows in its own colour (the text, the border, the stripe), in every widget theme. A border glow takes the place of the depth shadow; a text glow takes the place of a text shadow; the stripe glows only where the widget has one.</span>'
     );
   })();
+  // (Effects, any widget: the Light trail, the Lane wash and Outlined text, each a switch with its own strength; a switch shows the theme's
+  // choice until it is set; the trail's length and the wash's side and reach show while they are on)
+  const fxBox = (() => {
+    if (row || typeof WidgetThemes === 'undefined') return '';
+    const of = (w: SF.Widget) => WidgetThemes.effectsOf(w, state.editing!.draft) as unknown as Record<string, number | string | boolean>;
+    const choice = (k: string, label: string, list: [string, string][]) => {
+      const v = of(w0)[k] as string,
+        same = sel.every((w: SF.Widget) => of(w)[k] === v);
+      return `<label for="s-fx-${k}">${label}</label><select id="s-fx-${k}" data-fx="${k}">${same ? '' : '<option value="" selected>(different)</option>'}${list.map(([key, t]) => `<option value="${key}"${same && key === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+    };
+    const HINT: Record<string, string> = {
+      trail: 'A glowing line in the lane colour under the text.',
+      wash: 'The lane colour bleeding in from one side.',
+      outline: 'The text drawn as a glowing outline in the lane colour.'
+    };
+    return (
+      WidgetThemes.FX_PARTS.map(([k, t]) => {
+        const on = sel.every((w: SF.Widget) => of(w)[k] === true),
+          some = !on && sel.some((w: SF.Widget) => of(w)[k] === true),
+          n = of(w0)[k + 'Strength'] as number,
+          same = sel.every((w: SF.Widget) => of(w)[k + 'Strength'] === n);
+        const more =
+          k === 'trail'
+            ? choice('trailLength', 'Length', WidgetThemes.TRAIL_LENGTHS)
+            : k === 'wash'
+              ? choice('washFrom', 'From', WidgetThemes.WASH_FROM) + choice('washReach', 'Reach', WidgetThemes.WASH_REACH)
+              : '';
+        return `<div class="field"><label class="inline"><input type="checkbox" id="s-fx-${k}" data-fx="${k}"${on ? ' checked' : ''}${some ? ' data-mixed="1"' : ''}> ${t}</label><span class="muted hint">${HINT[k]}</span>${on ? `<label for="s-fx-${k}-strength">${t} strength <output id="s-fx-${k}-strength-v">${same ? n + '%' : 'different'}</output></label><input id="s-fx-${k}-strength" type="range" data-fx="${k}Strength" min="${WidgetThemes.FX.min}" max="${WidgetThemes.FX.max}" step="5" value="${n}">${more}` : ''}</div>`;
+      }).join('') +
+      '<span class="muted hint">In the lane colour (a widget without a lane: the accent colour), in every widget theme. Night Race has the trail and the wash on names and the outline on positions; switch them off here.</span>'
+    );
+  })();
   // (the theme's own touches for this kind of widget, each a switch: on unless it is switched off)
   const extrasBox = (() => {
     if (row || typeof WidgetThemes === 'undefined') return '';
@@ -1937,7 +1969,7 @@ function sideHtml() {
           )
         : ''
     }
-    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('glow', 'Neon glow', glowBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
+    ${settings ? group('opts', 'Content', WidgetSettings.section('content', 'What to show', opts, 'lines')) + group('title', 'Title & text', WidgetSettings.section('title', 'Widget title', titleBox.replace(/<div class="field"><label for="s-tsize">[\s\S]*?<\/div>/, '') + settings.titleSize, 'text') + settings.text + settings.fonts) + group('text', 'Text alignment', WidgetSettings.section('alignment', 'Value styling and alignment', textBox.replace(/<div class="field"><label for="s-size">[\s\S]*$/, ''), 'alignleft')) + group('frame', 'Appearance', WidgetSettings.section('theme', 'Widget theme', themeBox, 'sliders') + WidgetSettings.section('fx', 'Effects', fxBox, 'sliders') + WidgetSettings.section('glow', 'Neon glow', glowBox, 'sliders') + WidgetSettings.section('clock', 'Clock style', clockStyleBox, 'clock') + settings.appearance + (d0.type === 'leaderboard' ? WidgetSettings.section('rows', 'Leaderboard row lane colours', laneStyleBox, 'lines') : '')) + group('advanced', 'Advanced', settings.advanced) + group('status', 'Race states & Lap Highlights', settings.status) : group('title', row ? 'Header' : 'Title', titleBox) + group('text', 'Text', textBox + (typeof WidgetFonts !== 'undefined' ? WidgetFonts.panel(w0, state.editing!.draft, sel) : '')) + group('frame', row ? 'Colour' : 'Background and border', frameBox) + group('opts', d0.optsLabel || d0.label + ' settings', opts)}
     <div class="row"><button class="btn" id="s-dup">Duplicate${allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
@@ -3186,6 +3218,24 @@ function edSideInput({
       });
       const out = $(t.id + '-v');
       if (out && strength) out.textContent = `${t.value}%`;
+    } else if (t.dataset.fx && typeof WidgetThemes !== 'undefined') {
+      // an Effect's switch is written as it is set (also off: a theme can have it on); its strength, length, side and reach as chosen
+      const key = t.dataset.fx;
+      const strength = key.endsWith('Strength');
+      if (key.endsWith('Strength') || t.value !== '' || (t as HTMLInputElement).type === 'checkbox')
+        sel.forEach((w: SF.Widget) => {
+          const e: Record<string, unknown> = { ...(w.effects || {}) };
+          if ((t as HTMLInputElement).type === 'checkbox') {
+            const on = !!(t as HTMLInputElement).checked;
+            // (the theme's own choice needs no setting of its own)
+            if (on === WidgetThemes.themeEffect(w, d, key)) delete e[key];
+            else e[key] = on;
+          } else e[key] = strength ? Number(t.value) : t.value;
+          if (Object.keys(e).length) w.effects = e as SF.Widget['effects'];
+          else delete w.effects;
+        });
+      const out = $(t.id + '-v');
+      if (out && strength) out.textContent = `${t.value}%`;
     } else if (t.dataset.wtx) {
       const key = t.dataset.wtx,
         on = !!(t as HTMLInputElement).checked;
@@ -3262,8 +3312,14 @@ function edSideChange({
     const sel = ed.sel,
       t = e.target;
     if (!sel.length) return;
-    // (the theme or the slant changed: the Slant field names the theme's own slant; a glow switched on shows its strength: the panel is drawn again)
-    if (t.id === 's-wtheme' || t.id === 's-slant' || /^s-glow-(text|border|stripe)$/.test(t.id)) {
+    // (the theme or the slant changed: the Slant field names the theme's own slant; a glow or an effect switched on shows its strength: the
+    // panel is drawn again)
+    if (
+      t.id === 's-wtheme' ||
+      t.id === 's-slant' ||
+      /^s-glow-(text|border|stripe)$/.test(t.id) ||
+      /^s-fx-(trail|wash|outline)$/.test(t.id)
+    ) {
       redraw();
       return;
     }
