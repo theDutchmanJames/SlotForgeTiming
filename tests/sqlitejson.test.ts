@@ -13,7 +13,7 @@ const files = () =>
   ROOTS.flatMap(dir =>
     fs
       .readdirSync(dir)
-      .filter((f: string) => /\.c?js$/.test(f))
+      .filter((f: string) => /\.c?[jt]s$/.test(f) && !/\.d\.c?ts$/.test(f)) // (the root files became .ts/.cts: TypeScript)
       .map((f: string) => path.join(dir, f))
   );
 

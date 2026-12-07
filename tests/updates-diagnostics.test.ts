@@ -44,6 +44,10 @@ test('the app wires the update check: one channel for its own page, the preload,
   assert(has(main, "appName: 'Timing'") && has(main, "artifactPrefix: 'SlotForgeTiming'") && has(main, "userAgent: 'SlotForge-Timing'"), 'the names of this app');
   assert(has(main, 'e.sender !== mainWin.webContents'), 'only the own page may ask');
   assert(has(main, 'updateCheck?.stop()'), 'a check or a download is abandoned when the app quits');
+  assert(
+    has(main, "if (updateCheck.status().download.state !== 'downloading') await run;"),
+    'a Download that is refused before it starts (no file, folder or repository) answers the window with the reason'
+  );
   assert(has(main, 'lifecycle.settings().updateCheck === false'), 'a switch that was off before 2.4.0 stays off');
   assert(has(pre, "updateCheck: (action, payload) => call('update:action', String(action), payload)") && has(pre, "ipcRenderer.on('update:changed'"));
   assert(!/updateStatus|updateOpen|onUpdateStatus/.test(pre), 'the old preload calls are gone');

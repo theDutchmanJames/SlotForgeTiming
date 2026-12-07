@@ -2023,8 +2023,11 @@ function startUpdateCheck() {
         if (action === 'enable') return { ok: true, value: updateCheck!.setEnabled(payload?.enabled) };
         if (action === 'skip') return { ok: true, value: updateCheck!.skip(payload?.version) };
         if (action === 'download') {
-          // not awaited: the progress and the result reach the window through update:changed
-          updateCheck!.startDownload().catch(() => {});
+          // not awaited: the progress and the result reach the window through update:changed. A refusal before the download starts (no file,
+          // no Downloads folder, no repository) is answered here, so the window says why nothing happened.
+          const run = updateCheck!.startDownload();
+          run.catch(() => {});
+          if (updateCheck!.status().download.state !== 'downloading') await run;
           return { ok: true, value: updateCheck!.status() };
         }
         if (action === 'cancel') return { ok: true, value: updateCheck!.cancelDownload() };
