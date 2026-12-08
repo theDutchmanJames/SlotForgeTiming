@@ -54,6 +54,7 @@ const ST_ICON = {
 
 async function renderStatistics(box: HTMLElement) {
   manager = null;
+  rbWatchPictures(box);
   const run = ++subRun;
   box.onclick = box.onchange = box.oninput = box.onkeydown = null;
   box.innerHTML = '<p role="status" aria-live="polite">Working out the statistics…</p>';

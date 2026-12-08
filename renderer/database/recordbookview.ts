@@ -30,12 +30,16 @@ async function rbLoad() {
 // (2.5.2) when the book read what it shows (it keeps that for a while, to be quick), as 20:14
 const rbAsOf = () => new Date(rbReadAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 async function rbRead() {
-  const [sessions, tracks, drivers, champs] = await Promise.all([
+  const [sessions, tracks, driverSet, champs] = await Promise.all([
     api.list('sessions'),
     referenceList('tracks'),
-    referenceList('drivers'),
+    readReferenceSet('drivers'),
     api.list('championships').catch(() => [])
   ]);
+  const drivers: SF.Driver[] = driverSet.items;
+  const rev = driverSet.revision ?? null;
+  if (rev !== rbPicRev) rbPics.clear(); // (the pictures of an older revision are not needed again)
+  rbPicRev = rev; // (the drivers' own pictures are read with it, as the Drivers list does)
   const records: SF.RecordBookLap[] = [],
     personal: SF.RecordBookLap[] = [],
     refs: SF.RecordBookRefs = { drivers: [], slotcars: [], tracks: [], sessions: [] };
@@ -66,16 +70,58 @@ async function rbRead() {
   };
 }
 const rbName = (list: any, id: unknown) => (list.find((x: SF.RecordBase) => x.id === id) || {}).name || ''; // any: records of any kind, read for their name (a missing one reads {})
+// a driver's picture: their own (the Avatar of the driver form), else the lane helmet that goes with their colour. The lists of names carry no
+// pictures (to stay light with a big club): the helmet is drawn first and the driver's own picture put in when it has been read (rbDriverPictures)
+let rbPicRev: unknown = null;
+const rbPics = new Map<string, Promise<string | null>>();
 const rbHelmet = (drivers: SF.Driver[]) => (id: string | undefined) => {
   const d = drivers.find((x: SF.Driver) => x.id === id) || { id };
-  return typeof Garage !== 'undefined' ? `<img class="rb-helm" src="avatars/Lane${Garage.helmetOf(d)}.png" alt="">` : '';
+  const own = typeof (d as SF.Driver).avatar === 'string' ? String((d as SF.Driver).avatar) : '';
+  if (own) return `<img class="rb-helm rb-own" src="${esc(own)}" alt="">`;
+  return typeof Garage !== 'undefined'
+    ? `<img class="rb-helm" src="avatars/Lane${Garage.helmetOf(d)}.png" alt=""${id && rbPicRev !== null ? ` data-rb-drv="${esc(id)}"` : ''}>`
+    : '';
 };
+// put the drivers' own pictures into the helmets of a part of the page (once per driver and revision; a driver without one keeps the helmet)
+function rbDriverPictures(root: ParentNode | null) {
+  if (!root || !api.cataloguePicture || rbPicRev === null) return;
+  root.querySelectorAll('img[data-rb-drv]').forEach(n => {
+    const img = n as HTMLImageElement,
+      id = img.dataset.rbDrv || '';
+    img.removeAttribute('data-rb-drv');
+    const k = JSON.stringify([rbPicRev, id]);
+    if (!rbPics.has(k))
+      rbPics.set(
+        k,
+        Promise.resolve(api.cataloguePicture!('drivers', id, rbPicRev)).catch(() => {
+          // (the data changed since the names were read: forget this answer and read the book again next time, with the new revision)
+          rbPics.delete(k);
+          rbCache = null;
+          return null;
+        })
+      );
+    rbPics.get(k)!.then(src => {
+      if (src && typeof src === 'string' && img.isConnected) {
+        img.src = src;
+        img.classList.add('rb-own');
+      }
+    });
+  });
+}
+// the pages that show drivers (the record book, Statistics) watch their box: whatever they draw gets the pictures
+const rbPicWatch = new WeakSet<HTMLElement>();
+function rbWatchPictures(box: HTMLElement) {
+  if (rbPicWatch.has(box) || typeof MutationObserver === 'undefined') return rbDriverPictures(box);
+  rbPicWatch.add(box);
+  new MutationObserver(() => rbDriverPictures(box)).observe(box, { childList: true, subtree: true });
+}
 // a window of the book: a picture, a kicker and a title on top, the body, a foot
 function rbWindow({ pic = '', kicker = '', title = '', body = '', foot = '' }) {
   const d = document.createElement('dialog');
   d.className = 'rb-win';
   d.innerHTML = `<div class="rb-whd"><span class="rb-wpic">${pic}</span><div><small>${esc(kicker)}</small><h2>${esc(title)}</h2></div><button type="button" class="btn ghost icon rb-x" data-close aria-label="Close" title="Close">${RB_ICON.x}</button></div><div class="rb-wbody">${body}</div>${foot ? `<div class="rb-wft">${foot}</div>` : ''}`;
   document.body.appendChild(d);
+  rbDriverPictures(d);
   d.querySelector('[data-close]').onclick = () => d.close();
   d.onclose = () => d.remove();
   d.showModal();
@@ -93,6 +139,7 @@ async function rbSaveCsv(text: string, name: string, msgEl?: HTMLElement | null)
 
 async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): Promise<void> {
   manager = null;
+  rbWatchPictures(box);
   const run = ++subRun;
   box.innerHTML = '<p role="status" aria-live="polite">Opening the record book…</p>';
   let data;
