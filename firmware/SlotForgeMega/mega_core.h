@@ -181,7 +181,7 @@ static const uint16_t SFM_TEST_MIN_MS = 20, SFM_TEST_MAX_MS = 3000;
 static const uint32_t SFM_TICK_US = 250000, SFM_FLASH_US = 250000;
 
 // ---- the hardware, as the core sees it ----
-enum { MODE_IN = 0, MODE_IN_PULLUP = 1, MODE_OUT = 2 };
+const uint8_t MODE_IN = 0, MODE_IN_PULLUP = 1, MODE_OUT = 2; // (plain numbers, not an enum: they mix with uint8_t in ?: without a warning)
 struct Hw {
   uint8_t (*readPin)(uint8_t pin);                               // 0 = low, 1 = high
   void (*writePin)(uint8_t pin, uint8_t level);                  // (also before setMode(MODE_OUT): the level the pin starts with)
