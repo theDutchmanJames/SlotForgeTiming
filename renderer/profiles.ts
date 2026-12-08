@@ -162,7 +162,7 @@ const ProfilesLib = (function (root: any) {
       kind === 'bop'
         ? 'A race setup with Balance of Power on chooses one; the Club default is used when it chooses none.'
         : 'A Time Token Session chooses one; the Club default is used when it chooses none.';
-    box.innerHTML = `<div class="pf"><div class="pf-bar"><button type="button" class="btn primary" data-pf-new>＋ New ${esc(K.one)}</button><span>${esc(explainer)}</span></div>${note ? `<p class="pf-note" role="status">${esc(note)}</p>` : ''}<div class="pf-grid">${card(null, state.settings)}${list
+    box.innerHTML = `<div class="pf"><div class="pf-bar"><button type="button" class="btn primary" data-pf-new>＋ New profile</button><span>${esc(explainer)}</span></div>${note ? `<p class="pf-note" role="status">${esc(note)}</p>` : ''}<div class="pf-grid">${card(null, state.settings)}${list
       .map(r => card(r, r))
       .join('')}</div><div class="pf-ed" hidden></div></div>`;
     box.onclick = async (ev): Promise<any> => {

@@ -895,7 +895,7 @@ async function renderImageSets(box: HTMLElement) {
   const pics = (r: { images?: unknown }) =>
     (Array.isArray(r.images) ? r.images : Object.values(r.images || {})).filter((x: string) => typeof x === 'string' && x).slice(0, 6);
   box.innerHTML =
-    `<div class="row"><button class="btn primary" id="newset">New picture set</button></div>` +
+    `<div class="row"><button class="btn primary" id="newset"${sets.length ? '' : ' hidden'}>＋ New picture set</button></div>` +
     (sets.length
       ? `<div class="lgrid">${sets
           .map((r: SF.ImageSet) => {
@@ -905,7 +905,9 @@ async function renderImageSets(box: HTMLElement) {
             return `<div class="card lcard"><div class="lsketch lpics">${p.length ? p.map((src: string) => `<img src="${esc(src)}" alt="" loading="lazy">`).join('') : '<span class="muted">No pictures yet</span>'}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc((SET_KINDS.find(k => k[0] === r.kind) || [0, r.kind])[1])}</p><div class="lprog${all && have >= all ? ' full' : ''}"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></div><div class="lmeta"><span>${have} of ${all}</span>${all && have >= all ? '<span>complete</span>' : ''}</div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button> <button class="btn" data-dup="${esc(r.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
           })
           .join('')}</div>`
-      : '<p class="muted">No picture sets yet.</p>');
+      : typeof EmptyCard !== 'undefined'
+        ? EmptyCard.html('pictures', { proxy: 'newset' })
+        : '<p class="muted">No picture sets yet.</p>');
 
   if (typeof LayoutTry !== 'undefined') LayoutTry.uses(box).catch(() => {}); // (2.4.0: the layouts that use each set)
   const onSetClick = (box.onclick = async (ev: MouseEvent) => {
@@ -1216,7 +1218,7 @@ async function renderRowList(box: any) {
   const designs = await api.list('rowdesigns');
   // (2.4.0) every design is a card: a preview of three sample drivers in it (the real rows, as in the editor), its note, its height and widgets
   box.innerHTML =
-    `<div class="row"><button class="btn primary" id="newr">New row design</button></div>` +
+    `<div class="row"><button class="btn primary" id="newr"${designs.length ? '' : ' hidden'}>＋ New row design</button></div>` +
     (designs.length
       ? `<div class="lgrid">${designs
           .map(
@@ -1225,7 +1227,9 @@ async function renderRowList(box: any) {
               `<div class="card lcard"><div class="lsketch lrows" data-rows="${esc(l.id)}"></div><div class="lbody"><h3>${esc(l.name)}</h3>${l.note ? `<p class="muted">${esc(l.note)}</p>` : ''}<div class="lmeta"><span>Row height ${esc(l.ratioH)}</span><span>${(l.widgets || []).length} widgets</span></div></div><div class="lactions"><button class="btn" data-edit="${esc(l.id)}">Edit</button> <button class="btn" data-dup="${esc(l.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(l.id)}">Delete</button></div></div>`
           )
           .join('')}</div>`
-      : '<div class="lempty"><p class="muted">No row designs yet. Make one, and every leaderboard that uses it shows your rows.</p></div>');
+      : typeof EmptyCard !== 'undefined'
+        ? EmptyCard.html('rows', { proxy: 'newr' })
+        : '<div class="lempty"><p class="muted">No row designs yet. Make one, and every leaderboard that uses it shows your rows.</p></div>');
   if (typeof document !== 'undefined' && box.querySelectorAll)
     designs.forEach(l => {
       const el = box.querySelector(`[data-rows="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(l.id) : l.id}"]`);
@@ -1319,7 +1323,7 @@ async function renderLayoutList(box: any) {
   const card = (key: string, name: string, note: string, ratio: string, count: number, actions: string, builtIn = false, usedId = '') =>
     `<div class="card lcard"><div class="lsketch" style="aspect-ratio:${ratio.replace(':', ' / ')}" data-sketch="${esc(key)}"></div><div class="lbody"><h3>${esc(name)}${builtIn ? ' <span class="ltag">Built in</span>' : ''}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="lmeta"><span>${esc(ratio)}</span><span>${count} widgets</span></div>${usedId ? `<div class="lt-usedline" data-lt-used="${esc(usedId)}"></div>` : ''}</div><div class="lactions">${actions}</div></div>`;
   box.innerHTML =
-    `<div class="row"><button class="btn primary" id="newl">New layout</button></div>
+    `<div class="row"><button class="btn primary" id="newl">＋ New layout</button></div>
     <div class="lgrid">` +
     layouts
       .map((l: SF.LayoutListItem) =>

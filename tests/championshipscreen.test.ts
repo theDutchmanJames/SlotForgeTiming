@@ -374,7 +374,7 @@ const setup = async () => { run("state.tab = 'setup'; state.setupSub = 'champion
     // saving: a championship that is not saved yet says that it shows on Home once it is
     await E('ch-back').onclick(); await wait(30);
     await setup(); await click({ id: 'newch' });
-    say('a new championship: Add championship, "No sessions yet" in the box under the rail, the sections for the extras are shut, and the first pill is the rounds', mgr().innerHTML.includes('>Add championship</h3>') && E('rs-used').innerHTML.includes('No sessions yet') && E('rs-used').innerHTML.includes('Add a session to a round.') && !open('ch-bonusbox') && !open('ch-dropsbox') && !open('ch-teamsbox') && E('rspills').innerHTML.includes('rspill hi">1 round<'));
+    say('a new championship: New championship, "No sessions yet" in the box under the rail, the sections for the extras are shut, and the first pill is the rounds', mgr().innerHTML.includes('>New championship</h3>') && E('rs-used').innerHTML.includes('No sessions yet') && E('rs-used').innerHTML.includes('Add a session to a round.') && !open('ch-bonusbox') && !open('ch-dropsbox') && !open('ch-teamsbox') && E('rspills').innerHTML.includes('rspill hi">1 round<'));
     await click({ sadd: '0' }); await change({ sf: '0:0:setup' }, 's-race');
     say('...with a session in the round it says that the round shows on Home once it is saved', E('rs-used').innerHTML.includes('0 of 1 sessions') && E('rs-used').innerHTML.includes('Round 1 is next. Save the championship and it shows on the Home tab.'));
     await E('ch-save').onclick(); await wait(30);

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Empty pages say what you'd get:** an empty Race Setup system page, Rotation Setups, Championships, Audio sets, Chart Editor, Leaderboard Editor and Picture sets show one card: what the thing adds to a race, a small picture of how it shows on the race screen, and the New button. The seven race systems (Fuel, Penalty, Damage, Safety Car, Tyre Wear, Weather, Push & Save) also offer three ready-made starts each; *Use and edit* opens the New form filled in, and nothing is saved until you save it.
+- **Race page:**
+  - At S and M the race screen is the real one, shrunk: its text no longer runs over itself.
+  - Stop has its own place after the flags, and says *Stop…* because it asks first.
+  - The timing hardware is a pill, like Simulated and Saved.
+  - On a lane card the race time and lap correctors fold away behind **Adjust**; a lane that was corrected keeps them in sight.
+- **One name for making something:** every button that makes something new says *＋ New …* (New fuel system, New slotcar, New profile…), and so does the window it opens.
+- **App Settings:** Home and club, Performance and Updates and help open straight on their page, without a second side list that only repeated the title.
 - **SlotForge Mega:** new timing hardware: an Arduino Mega wired as in the Slotcar Timing Setup Guide, with its own sketch (download it from its page). Start from the guide (the lanes and the parts you have fill in every pin), Find a wire (trip a sensor or press a button and its pin lights up), a Test for every lamp and relay, and Save to the Mega. In a race the Mega times the laps to 0.001 s, and its central call, lane calls and yellow button cut or slow the track at once and raise the race's flags; the start light counts down and the flag lights follow the race. A virtual Mega to try it without a board. Not yet tested on a real board.
 
 ## 2.6.1 — 2026-12-07

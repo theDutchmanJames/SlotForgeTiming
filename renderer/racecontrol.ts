@@ -72,7 +72,7 @@ const RaceControlLib = (function (root: any) {
       b('yellow', 'Yellow', 'Y', 'rc-yellow' + (on === 'yellow' ? ' on' : ''), !['green', 'yellow'].includes(k)),
       b('red', 'Red', 'R', 'rc-redf' + (on === 'red' ? ' on' : ''), !['green', 'yellow', 'red', 'paused'].includes(k))
     ];
-    const stop = b('stop', 'Stop', 'S', 'rc-stop', !['green', 'yellow', 'red', 'paused', 'between'].includes(k));
+    const stop = b('stop', 'Stop…', 'S', 'rc-stop', !['green', 'yellow', 'red', 'paused', 'between'].includes(k));
     if (k === 'ready') return [b('start', 'Start', 'Space', 'primary'), ...flags(''), b('home', 'Back to Home', '', 'rc-quiet')];
     if (k === 'countdown') return [b('start', 'Start', 'Space', '', true), ...flags(''), stop];
     if (k === 'red') return [b('red', 'Resume', 'R', 'primary'), ...flags('red'), stop];

@@ -39,7 +39,7 @@ async function renderVirtualRivals(box: any) {
     used = (id: string | null | undefined) => drivers.filter((d: SF.Driver) => d.driverType === 'virtual' && d.virtualRivalSystem === id);
   if (!rivalEditor) {
     // (2.4.0) cards, as on the other system pages; the words about it are in the note above (editor.js, SETUP_NOTES)
-    box.innerHTML = `<div class="row"><button class="btn primary" data-rival-new>Add virtual rival system</button></div>${
+    box.innerHTML = `<div class="row"><button class="btn primary" id="rival-new" data-rival-new${profiles.length ? '' : ' hidden'}>＋ New virtual rival system</button></div>${
       profiles.length
         ? `<div class="rscards syscards">${profiles
             .map(p =>
@@ -59,7 +59,9 @@ async function renderVirtualRivals(box: any) {
               })
             )
             .join('')}</div>`
-        : '<p class="muted">No virtual rival systems yet. Start with a saved race or practice recording.</p>'
+        : typeof EmptyCard !== 'undefined'
+          ? EmptyCard.html('virtualrival', { proxy: 'rival-new' })
+          : '<p class="muted">No virtual rival systems yet. Start with a saved race or practice recording.</p>'
     }`;
     box.onchange = box.oninput = null;
     box.onclick = async (e: SF.DomEventOn<HTMLElement, MouseEvent>) => {

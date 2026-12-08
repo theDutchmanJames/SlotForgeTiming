@@ -70,6 +70,8 @@ const GeneralPage = (() => {
         .join('')}`
     );
     rail.setAttribute('aria-label', 'General topics');
+    // (2026-12 design review) a page with one topic has no second rail: it would only repeat the title; the canvas takes its place
+    if (shownTopics.length < 2) page.classList.add('gs-solo');
     const canvas = el('div', 'gs-canvas');
     page.append(rail, canvas);
     const sections: Record<string, HTMLElement> = {};

@@ -448,15 +448,18 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       sort: gxSort,
       mode
     })}${bar}${gxBody}</div>`;
-  else
+  else {
+    // (2026-12 design review) an empty system page shows the Empty Card: what the system adds, a picture, the one red button and ready-made starts
+    const ecShow =
+      !items.length && !(paged && paging.search) && e !== 'racesetups' && typeof EmptyCard !== 'undefined' && !!EmptyCard.KINDS[e];
     box.innerHTML =
       (e === 'slotcars'
         ? '<div class="pb-toolbar"><div class="seg" role="group" aria-label="Car database"><button class="btn on" aria-pressed="true">' +
           (direct ? 'Slotcar library' : 'Local Database') +
           '</button><button class="btn" id="paddock-view" aria-pressed="false">Dealership Cars</button></div></div>'
         : '') +
-      `<div class="row${e === 'racesetups' ? ' rstoolbar' : paged ? ' catalogue-toolbar' : ''}"><button class="btn primary" id="add">Add ${esc(s.label.toLowerCase())}</button>
-      ${e === 'tracks' ? '<button class="btn" id="track-import">Import from Circuit</button>' : ''}${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${viewBtn}${paged ? '<div class="catalogue-controls"><div class="catalogue-tools">' : ''}${toggle}${paged ? '</div></div>' : ''}</div>${bar}` +
+      `<div class="row${e === 'racesetups' ? ' rstoolbar' : paged ? ' catalogue-toolbar' : ''}"><button class="btn primary" id="add"${ecShow ? ' hidden' : ''}>＋ New ${esc(s.label.toLowerCase())}</button>
+      ${e === 'tracks' ? '<button class="btn" id="track-import">Import from Circuit</button>' : ''}${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${ecShow ? '' : viewBtn}${paged ? '<div class="catalogue-controls"><div class="catalogue-tools">' : ''}${ecShow ? '' : toggle}${paged ? '</div></div>' : ''}</div>${bar}` +
       (e === 'racesetups'
         ? rsBody
         : items.length && mode === 'grid'
@@ -465,7 +468,10 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             : gridHtml(items)
           : items.length
             ? tableHtml(items, viewCols || cols)
-            : `<p class="muted">${paged && paging.search ? 'No matching ' + esc(s.plural.toLowerCase()) + '.' : `No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.`}</p>`);
+            : ecShow
+              ? EmptyCard.html(e, { proxy: 'add', starts: !direct })
+              : `<p class="muted">${paged && paging.search ? 'No matching ' + esc(s.plural.toLowerCase()) + '.' : `No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.`}</p>`);
+  }
   if (paged) {
     // (2.4.0) the pager: where you are, then small icon buttons with their names as tooltips and for screen readers
     const navigation = `<div class="row catalogue-navigation"><span role="status">Page ${paging.index + 1} · ${items.length} shown</span><button class="btn ghost icon" type="button" data-catalogue-prev aria-label="Previous page" title="Previous page"${paging.index === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-next aria-label="Next page" title="Next page"${!page.next ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-refresh aria-label="Refresh" title="Refresh the list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>`;
@@ -778,6 +784,10 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       return mountManager(box, e);
     } // (Race Setups: the kind to show)
     if (b.dataset.rskind) return openForm(e, null, { sessionType: b.dataset.rskind }); // (Race Setups: Start from a kind)
+    if (b.dataset.ecStart !== undefined && typeof EmptyCard !== 'undefined') {
+      const v = EmptyCard.startOf(e, Number(b.dataset.ecStart)); // (the Empty Card: a ready-made start opens the New form filled in)
+      if (v) return openForm(e, null, v);
+    }
     if (b.dataset.viewbar) {
       if (viewBars.has(b.dataset.viewbar)) viewBars.delete(b.dataset.viewbar);
       else viewBars.add(b.dataset.viewbar);

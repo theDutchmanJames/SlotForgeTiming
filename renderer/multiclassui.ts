@@ -34,7 +34,7 @@ async function renderMultiClass(box: HTMLElement) {
     `<button class="btn danger mc-remove-class" type="button" data-mc-class-delete="${esc(c.id)}" aria-label="Delete Race Class ${esc(c.name)}">Delete class</button>`;
   if (!multiEditor) {
     // (2.4.0) cards, as on the other system pages; the words about it are in the note above (editor.js, SETUP_NOTES)
-    box.innerHTML = `<div class="row"><button type="button" class="btn primary" id="mc-new">Add multi-class system</button></div>${
+    box.innerHTML = `<div class="row"><button type="button" class="btn primary" id="mc-new"${profiles.length ? '' : ' hidden'}>＋ New multi-class system</button></div>${
       profiles.length
         ? `<div class="rscards syscards">${profiles
             .map((p: SF.MultiClassSystem) =>
@@ -57,7 +57,9 @@ async function renderMultiClass(box: HTMLElement) {
               })
             )
             .join('')}</div>`
-        : '<p class="muted">No multi-class systems yet. Use the button above to add one.</p>'
+        : typeof EmptyCard !== 'undefined'
+          ? EmptyCard.html('multiclass', { proxy: 'mc-new' })
+          : '<p class="muted">No multi-class systems yet.</p>'
     }`;
     box.innerHTML += `<details class="mc-info"><summary>Race Class labels · ${defs.length}</summary><p class="muted">All database labels, including labels no longer used by a car. Deleting a label also removes its current assignments; saved race results keep their classes.</p>${defs.map(c => `<div class="mc-label-row"><span><b>${esc(c.name)}</b> · ${cars.filter(car => car.raceClass === c.id).length} slotcars</span>${deleteButton(c)}</div>`).join('') || '<p>No Race Class labels yet. Create them in Database → Slotcars.</p>'}</details>`;
     box.oninput = box.onchange = null;

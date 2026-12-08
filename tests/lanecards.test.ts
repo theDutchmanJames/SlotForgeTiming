@@ -249,6 +249,14 @@ const chipTexts = (w: LaneCardsTestWorld, lane: number) => w.card(lane).querySel
   w = world(); w.phase = 'ready'; w.cards.update(); w.click(w.val(0, 'time')); w.click(w.card(0).querySelector('[data-lc-open="pen"]'));
   say('before the start the numbers and the penalty button do not open a pop-up (they are off)', w.pop(0, 'amt:time').hidden === true && w.pop(0, 'pen').hidden === true && w.cards.memory.pop === null);
   w = world();
+  // (2026-12 design review) the race time, laps and championship pads fold away behind Adjust; a lane that was corrected keeps them in sight
+  const adj0 = w.card(0).querySelector('[data-lc-adjust]');
+  say('the race time and lap pads are folded behind Adjust ▾ while nothing was corrected', w.card(0).querySelector('[data-pad="time"]').hidden === true && w.card(0).querySelector('[data-pad="laps"]').hidden === true && adj0.hidden === false && adj0.getAttribute('aria-expanded') === 'false' && adj0.textContent === 'Adjust ▾');
+  w.click(adj0);
+  say('...Adjust opens them on that lane only, and says ▴', w.card(0).querySelector('[data-pad="time"]').hidden === false && w.card(1).querySelector('[data-pad="time"]').hidden === true && adj0.getAttribute('aria-expanded') === 'true' && adj0.textContent === 'Adjust ▴');
+  const kw = world();
+  kw.click(kw.plus(1, 'time'));
+  say('...and a lane that was corrected keeps its race time in sight with Adjust closed, the others stay folded', kw.card(1).querySelector('[data-pad="time"]').hidden === false && kw.card(1).querySelector('[data-pad="laps"]').hidden === true && kw.card(0).querySelector('[data-pad="time"]').hidden === true);
   w.click(w.val(0, 'time'));
   const popT = w.pop(0, 'amt:time');
   say('the number opens the pop-up of the pad: it shows (the title says whose, and the value now), the others stay closed', popT.hidden === false && popT.visible && w.pop(0, 'amt:points').hidden === true && w.pop(1, 'amt:time').hidden === true && w.val(0, 'time').getAttribute('aria-expanded') === 'true');

@@ -61,6 +61,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Team Sheet](#team-sheet) | The team editor: the drivers as numbered chips, On the record | Database › Teams › Edit |
 | [Backup Vault](#backup-vault) | Import and Export: Backups (how safe, every backup with Restore, the schedule), the Export picker with Your file, the Import preview | App Settings › Import and Export |
 | [Settings Hub](#settings-hub) | App Settings grouped by task, with an Overview of tiles that say how every part stands | App Settings |
+| [Empty Card](#empty-card) | An empty list page: the kind's Paint on a tile, *No … yet*, what it adds in a few ticked lines, a small picture of it on the race screen, the one red button, ready-made starts | Every Race Setup system page, Rotation Setups, Championships, Audio sets, Chart Editor, Leaderboard Editor, Picture sets (when empty) |
 | [Quiet Pages](#quiet-pages) | Page notes folded to one line, explanations on two, one red button per page, dots with words, values under their titles, a designed empty Plugins card, short topics on one page | Every page |
 | [Sensor Bench](#sensor-bench) | The Trackmate's Live monitor (lane lights, the time between passes, Trackcall, what came in) and Track power (the state, a switch, what a race does, the relay) | App Settings › Timing Hardware › Trackmate |
 | [Try It](#try-it) | The Layout Editor with a sample race (moments, lanes, speed), who uses a layout, the words a text widget does not know, Delete with a replacement; Audio sets and Picture sets under Libraries | Customization › Layout Editor |
@@ -1536,6 +1537,31 @@ The look changes of the design pass checked again (`renderer/helpdesk.js` foldNo
 html .sn.sn-fold:not(.sn-open)>:is(.sn-more,.sn-use){display:none}
 .rsready{padding:2px 8px;border-radius:999px;background:color-mix(in srgb,#3ecf8e 14%,transparent);color:#3ecf8e;font-size:11.5px;font-weight:600}
 html :is(.rsactions,.lactions,.gfoot,.wk-foot) .btn.danger:not(:hover):not(:focus-visible){color:var(--muted)}
+```
+
+## Empty Card
+
+What a list page shows while it has nothing in it (2026-12 design review; `renderer/emptycard.js`, styles `.ec`). It replaces the grey line
+*No … yet. Use the button above to add one.* and the dashed boxes, so empty looks the same everywhere.
+
+- **The card** (`.ec-card`): on the left the kind's icon on a soft tile in its Paint (`.ec-tile`, `--c` from the page's `ss-` class; Customization
+  pages are neutral), *NO FUEL SYSTEM YET* in Barlow, one line of what to do with it, **what it adds** as two or three ticked lines (`.ec-adds`, the
+  tick in the Paint), and the page's **one red button** (*＋ New fuel system*). The page's own New button above is hidden while the card shows; the
+  card's button clicks it (`data-ec-proxy`), so every page keeps its own way of making one. List / Grid and the view settings wait until there is
+  something to list.
+- **On the race screen** (`.ec-r`, the race systems): a small picture in the side-list colour of how it shows in a race: bars per lane (fuel, tyres,
+  the low one in the accent), a chip per lane (penalty, damage, safety car, push and save) or the forecast as a strip (weather); a grey line names the
+  widgets that show it.
+- **Ready-made starts** (`.ec-starts`, the seven race systems of the Database form): three dashed tiles with a name, what it does in one line and
+  *Use and edit* in the accent. A tile opens the *New …* form filled in; nothing is saved before *Save*. Their values are fields the form has
+  (tests/emptycard.test.ts checks it).
+- Under 1100 px the picture goes under the words and the starts stack.
+
+```css
+.ec-card{display:grid;grid-template-columns:minmax(0,1fr) 340px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ec-tile{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:color-mix(in srgb,var(--c,var(--muted)) 16%,var(--panel));color:var(--c,var(--muted))}
+.ec-r{display:grid;align-content:center;gap:14px;padding:24px 22px;border-left:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.ec-start{padding:14px 16px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));background:var(--panel)}
 ```
 
 ## Sensor Bench
@@ -3133,3 +3159,8 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Leaderboard Rows | New: row designs take the leaderboard's widget theme (each cell on the theme's surface with its touches; out and pit rows faded, a penalty as an orange edge); Always Classic to opt out; Effects, Neon glow and slant per cell; the Leaderboard Editor previews in any theme and has the settings by task with Find |
 | 2026-12 | Widget Themes | Changed (2.6.1): the Endurance car-number plate's number is dark on a light lane colour (yellow, white, orange, cyan), white on the others; Night Race's gradient on the Race Clock and Race Info stands back when the widget shows a race-state colour (the clock's flag colour) |
 | 2026-12 | SlotForge Mega | New: App Settings › Timing Hardware › SlotForge Mega: the connection, Start from the guide (lanes and part checkboxes, the layout's name in a fixed order and its guide step), the board (a Mega seen from the top, every pin coloured by what is on it: sensors teal, buttons amber, relays coral, lights violet; a yellow dot on the fast pins), Find a wire, the pin editor with Test, the light states and the state chips, What is on which pin, Save to the Mega (megaui.css) |
+| 2026-12 | Empty Card | New: an empty list page shows one card (Paint tile, what it adds, a picture of it on the race screen, the one red button) and, for the seven race systems of the Database form, three ready-made starts that open the New form filled in |
+| 2026-12 | Pit Buttons | Changed: a button that makes something new is always *＋ New …* (Race Setup, Database, Customization), and the window it opens says *New …*; *Add …* stays for putting something into a list |
+| 2026-12 | Race Control | Changed: Stop (*Stop…*, it asks first) has its own place after a divider; the timing hardware is a pill with a light like Simulated and Saved; the race screen at S and M is drawn 1280 px wide and shrunk as one picture, so it looks as on the second screen |
+| 2026-12 | Lane Desk | Changed: the race time, laps and championship pads of a lane card fold away behind *Adjust ▾*; a lane that was corrected keeps them in sight |
+| 2026-12 | Double Rail | Changed: a settings page with one topic (Home and club, Performance, Updates and help) has no second rail; the canvas takes its place |

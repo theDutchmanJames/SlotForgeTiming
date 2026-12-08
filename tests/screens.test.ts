@@ -6209,7 +6209,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await new Promise(r => setTimeout(r, 20));
   say(
     'Start from a kind opens a new race setup with that kind already chosen (and the sentence says so)',
-    E('dlg').innerHTML.includes('Add race setup') &&
+    E('dlg').innerHTML.includes('New race setup') &&
       /<option value="heats" selected>/.test(E('dlg').innerHTML) &&
       E('dlg').innerHTML.includes('id="rssay"')
   );
@@ -8652,8 +8652,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       openF('weathersystems', null);
       await new Promise(r => setTimeout(r, 20));
       say(
-        '...a weather system that is new says Add, is not used yet and is not ready until it has a name',
-        E('dlg').innerHTML.includes('Add weather system') &&
+        '...a weather system that is new says New, is not used yet and is not ready until it has a name',
+        E('dlg').innerHTML.includes('New weather system') &&
           E('dlg').innerHTML.includes('Not used yet.') &&
           (typed('f-name', ''), g('rsready').innerHTML.includes('Give it a name'))
       );
@@ -9207,7 +9207,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await new Promise(r => setTimeout(r, 20));
       say(
         '...a new tyre-wear system starts with the Standard nine-compound system',
-        E('dlg').innerHTML.includes('Add tyre wear system') &&
+        E('dlg').innerHTML.includes('New tyre wear system') &&
           E('dlg').innerHTML.includes('Not used yet.') &&
           (typed('f-name', ''), g('rsready').innerHTML.includes('Give it a name')) &&
           noteT('tyres') === 'Standard · 9 tyres' &&
@@ -9549,8 +9549,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           'off'
         ); /* (the stand-in keeps the values of the form before: the choice is made again, so that the form hides what it hides) */
         say(
-          '...a safety car system that is new says Add, is not used yet, starts with the standard numbers and the random flags off, and is not ready until it has a name',
-          n.includes('Add safety car system') &&
+          '...a safety car system that is new says New, is not used yet, starts with the standard numbers and the random flags off, and is not ready until it has a name',
+          n.includes('New safety car system') &&
             n.includes('Not used yet.') &&
             /id="f-target"[^>]*value="15"/.test(n) &&
             /id="f-points"[^>]*value="1"/.test(n) &&
@@ -9877,8 +9877,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         const n = E('dlg').innerHTML;
         fillP({ name: '' });
         say(
-          '...a push and save system that is new says Add, is not used yet, starts as the Standard system (its card is on), and is not ready until it has a name',
-          n.includes('Add push and save system') &&
+          '...a push and save system that is new says New, is not used yet, starts as the Standard system (its card is on), and is not ready until it has a name',
+          n.includes('New push and save system') &&
             n.includes('Not used yet.') &&
             /id="f-normal"[^>]*value="3"/.test(n) &&
             /id="f-saveAt"[^>]*value="8"/.test(n) &&

@@ -397,6 +397,8 @@ declare namespace SF {
 declare namespace SF {
   /** what a page keeps of the lane cards between builds (lanecards.ts build: o.memory): Undo, the picked lane, the open pop-up, the log, the race */
   interface LaneCardsMemory {
+    /** the lanes whose Adjust (race time, laps, championship points) is open */
+    adj?: Record<number, boolean>;
     /** the presses that can be undone (adjustpad.ts history) */
     hist?: {
       push(x: { lane: number; group: string; amount: number; text: string; before: number; at: number }): void;

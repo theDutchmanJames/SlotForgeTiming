@@ -14,6 +14,8 @@ const LaneCards = (() => {
   const ORDER = ['points', 'time', 'laps', 'damage', 'champ']; // (the order on a card: the same as the drawing)
   const TITLE = { points: 'Penalty points', time: 'Race time', laps: 'Laps', damage: 'Damage points', champ: 'Championship points' };
   const LABEL = { points: 'PENALTY POINTS', time: 'RACE TIME', laps: 'LAPS', damage: 'DAMAGE', champ: 'CHAMPIONSHIP' };
+  // (2026-12 design review) the corrections the Race Director rarely needs fold away behind Adjust; a lane that was corrected keeps them in sight
+  const QUIET = ['time', 'laps', 'champ'];
   const DRAWER_FROM = 3; // (from this many lanes the log is a drawer; with fewer it stands next to the cards)
 
   // the setting: the cards are the standard, 'folders' brings the old folders back
@@ -235,6 +237,7 @@ const LaneCards = (() => {
     if (mem.pick === undefined) mem.pick = null;
     if (mem.pop === undefined) mem.pop = null;
     if (!mem.log) mem.log = false;
+    if (!mem.adj) mem.adj = {}; // (the lanes whose Adjust is open)
     const hist = mem.hist,
       lanes = o.lanes,
       when = () => performance.now(),
@@ -337,7 +340,13 @@ const LaneCards = (() => {
         // (2.5.2) Retire car (DNF), and Undo, where the page can send them (the Race Director page on a phone; the race screen has them on the card)
         cd.retB = btn('lc-act lc-act-ret', 'Retire', { 'data-lc-retire': 1, hidden: true, title: 'Take this car out of the race (DNF)' });
         cd.unretB = btn('lc-act lc-act-ret', 'Undo DNF', { 'data-lc-unretire': 1, hidden: true, title: 'Put this car back in the race' });
-        [cd.penB, cd.dmgB, cd.failB, cd.failClr, cd.retB, cd.unretB].forEach(b => cd.acts.appendChild(b));
+        cd.adjB = btn('lc-act lc-act-adj', 'Adjust ▾', {
+          'data-lc-adjust': 1,
+          'aria-expanded': 'false',
+          hidden: true,
+          title: 'Correct the race time or the laps of this car'
+        });
+        [cd.adjB, cd.penB, cd.dmgB, cd.failB, cd.failClr, cd.retB, cd.unretB].forEach(b => cd.acts.appendChild(b));
         cd.penTitle = h('strong');
         cd.penNow = h('span', 'lc-popnow muted');
         cd.penPend = h('p', 'lc-popnote muted');
@@ -514,6 +523,7 @@ const LaneCards = (() => {
         mem.key = rk;
         mem.pick = null;
         mem.pop = null;
+        mem.adj = {}; // (a new race or heat: Adjust starts closed)
         hist.clear();
       }
       const shown = v.rows.filter((r: { show: boolean }) => r.show);
@@ -572,7 +582,7 @@ const LaneCards = (() => {
         ORDER.forEach(g => {
           const p = cd.pad[g],
             q = r.pads[g];
-          p.cell.hidden = !q;
+          p.cell.hidden = !q || (QUIET.includes(g) && !mem.adj![cd.lane] && Math.abs(q.n) < 0.0005);
           if (!q) return;
           set(p.val, q.text);
           p.minus.disabled = q.minusOff;
@@ -615,7 +625,15 @@ const LaneCards = (() => {
           cd.retB.hidden = !(send.retire && racing && car && !car.done && !car.dq);
           cd.unretB.hidden = !(send.unretire && racing && car && car.retiredBy === 'director');
         }
-        cd.acts.hidden = cd.penB.hidden && cd.dmgB.hidden && cd.failB.hidden && cd.failClr.hidden && cd.retB.hidden && cd.unretB.hidden;
+        const quiet = QUIET.some(g => r.pads[g]),
+          adjOpen = !!mem.adj![cd.lane];
+        cd.adjB.hidden = !quiet;
+        if (quiet) {
+          set(cd.adjB, adjOpen ? 'Adjust ▴' : 'Adjust ▾');
+          cd.adjB.setAttribute('aria-expanded', String(adjOpen));
+        }
+        cd.acts.hidden =
+          cd.adjB.hidden && cd.penB.hidden && cd.dmgB.hidden && cd.failB.hidden && cd.failClr.hidden && cd.retB.hidden && cd.unretB.hidden;
         // Balance of Power
         cd.bop.hidden = !r.bop;
         if (r.bop) {
@@ -704,6 +722,12 @@ const LaneCards = (() => {
           const u = hist.undo();
           if (u && send.pad) send.pad(u.group, u.lane, u.amount);
         }
+        unfocus(b);
+        return refresh();
+      }
+      if ((b = t.closest('[data-lc-adjust]'))) {
+        const lane = laneOf(b);
+        if (lane !== null) mem.adj![lane] = !mem.adj![lane];
         unfocus(b);
         return refresh();
       }

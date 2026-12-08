@@ -75,7 +75,7 @@ async function renderRotations(box: HTMLElement) {
   };
   box.innerHTML =
     `
-    <div class="row"><button class="btn primary" id="newrot">New rotation setup</button></div>
+    <div class="row"><button class="btn primary" id="newrot"${list.length ? '' : ' hidden'}>＋ New rotation setup</button></div>
     ` +
     // (2.4.0) every rotation a card, as the race setups: its size, and the race setups that use it
     (list.length
@@ -93,7 +93,9 @@ async function renderRotations(box: HTMLElement) {
         )}<div class="row rsactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></article>`;
           })
           .join('')}</div>`
-      : '<p class="muted">No rotation setups yet.</p>');
+      : typeof EmptyCard !== 'undefined'
+        ? EmptyCard.html('rotation', { proxy: 'newrot' })
+        : '<p class="muted">No rotation setups yet.</p>');
   box.onpointerdown = box.onpointermove = box.onpointerup = box.onpointercancel = null; // (dragging belongs to the editor: the list has none)
   box.onclick = async (ev: MouseEvent) => {
     const b = (ev.target as HTMLElement).closest('button');
@@ -325,7 +327,7 @@ function renderRotationEditor(box: HTMLElement) {
     page: true,
     tag: 'div',
     formId: 'ro-form',
-    eyebrow: `${rotEd.id ? 'Edit' : 'Add'} rotation setup`,
+    eyebrow: `${rotEd.id ? 'Edit' : 'New'} rotation setup`,
     cls: 'setupform ss-rot',
     icon: (n: string) => Icons.svg(n, { size: 20, stroke: 1.7 }),
     tile: Icons.svg('rotation', { size: 26, stroke: 1.6 }),

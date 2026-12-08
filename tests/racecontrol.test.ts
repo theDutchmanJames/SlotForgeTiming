@@ -88,7 +88,7 @@ test('the bar: a stripe in the colour of the flag, the race, the state, the cloc
   assert.match(html, /<div class="rc-msg" data-rc-msg><\/div>/, 'a place for the status line of the race');
   assert.match(html, /data-rc-part="clock"><b>0:11\.0<\/b><small>44 laps to go<\/small>/);
   assert.match(html, /<button type="button" class="btn " data-rc="pause"><span>Pause<\/span><kbd>Space<\/kbd><\/button>/);
-  assert.match(html, /class="btn rc-stop" data-rc="stop"><span>Stop<\/span><kbd>S<\/kbd>/);
+  assert.match(html, /class="btn rc-stop" data-rc="stop"><span>Stop…<\/span><kbd>S<\/kbd>/);
   assert.match(html, /rc-pill sim"[^>]*><i><\/i>Simulated<\/span>/, 'simulated cars are said in amber');
   assert.match(
     html,

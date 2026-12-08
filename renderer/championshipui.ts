@@ -42,11 +42,11 @@ async function renderChampionships(box: SF.ChampBox) {
   };
   box.innerHTML =
     `
-    <div class="row"><button class="btn primary" id="newch">New championship</button></div>
+    <div class="row"><button class="btn primary" id="newch"${list.length ? '' : ' hidden'}>＋ New championship</button></div>
     ` +
     (list.length
       ? `<div class="rscards champcards" id="chlist">${list.map(row).join('')}</div>`
-      : '<p class="muted" id="chlist">No championships yet.</p>');
+      : `<div id="chlist">${typeof EmptyCard !== 'undefined' ? EmptyCard.html('championship', { proxy: 'newch' }) : '<p class="muted">No championships yet.</p>'}</div>`);
   box.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
     const b = ev.target.closest('button');
     if (!b) return;
@@ -392,7 +392,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
     page: true,
     tag: 'div',
     formId: 'ch-form',
-    eyebrow: `${chEd.id ? 'Edit' : 'Add'} championship`,
+    eyebrow: `${chEd.id ? 'Edit' : 'New'} championship`,
     cls: 'setupform ss-ch',
     icon: (n: string) => Icons.svg(n, { size: 20, stroke: 1.7 }),
     tile: Icons.svg('championship', { size: 26, stroke: 1.6 }),

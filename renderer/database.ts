@@ -307,7 +307,7 @@ function openForm(e: string, item?: any, preset?: any) {
           .join('');
   dlg.innerHTML = sections
     ? RailForm.shell({
-        eyebrow: `${item ? 'Edit' : 'Add'} ${s.label.toLowerCase()}`,
+        eyebrow: `${item ? 'Edit' : 'New'} ${s.label.toLowerCase()}`,
         cls: (setupToneClass(e) + (sheet ? ` ts-sheet ts-${e}` : '')).trim(),
         icon: (n: string) => Icons.svg(n, { size: 20, stroke: 1.7 }),
         used: usedBy,
@@ -325,7 +325,7 @@ function openForm(e: string, item?: any, preset?: any) {
           body: sectionBody(x)
         }))
       })
-    : `<form id="frm"${setupToneClass(e) ? ` class="${setupToneClass(e).trim()}"` : ''}><h3>${item ? 'Edit' : 'Add'} ${esc(s.label.toLowerCase())}</h3>
+    : `<form id="frm"${setupToneClass(e) ? ` class="${setupToneClass(e).trim()}"` : ''}><h3>${item ? 'Edit' : 'New'} ${esc(s.label.toLowerCase())}</h3>
     ${
       groups
         ? `<div class="formgrid grouped"><div class="fgtools"><button type="button" class="btn" data-fgall="1">Open all</button><button type="button" class="btn" data-fgall="0">Close all</button></div>${groups

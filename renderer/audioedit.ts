@@ -49,7 +49,7 @@ async function renderAudioSets(box: HTMLElement) {
   const [sets, setups] = await Promise.all([EditorData.choices(api, 'audiosets', 'media'), api.list('racesetups')]);
   box.innerHTML =
     // (2.4.0) every set is a card, as the race systems are; the words about audio sets are in the note above the list
-    `<div class="row"><button class="btn primary" id="newaud">New audio set</button></div>` +
+    `<div class="row"><button class="btn primary" id="newaud"${sets.length ? '' : ' hidden'}>＋ New audio set</button></div>` +
     (sets.length
       ? `<div class="rscards syscards">${sets
           .map((r: any) => {
@@ -70,7 +70,9 @@ async function renderAudioSets(box: HTMLElement) {
             });
           })
           .join('')}</div>`
-      : '<div class="lempty"><p class="muted">No audio sets yet. Make one, then choose it in a race setup to hear the race.</p></div>');
+      : typeof EmptyCard !== 'undefined'
+        ? EmptyCard.html('audio', { proxy: 'newaud' })
+        : '<div class="lempty"><p class="muted">No audio sets yet. Make one, then choose it in a race setup to hear the race.</p></div>');
   const onSetClick = (box.onclick = async (ev: any) => {
     // any: a click; its target is read as an element
     const b = ev.target.closest('button');

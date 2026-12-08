@@ -597,6 +597,7 @@ function raceShowAndLeave({ syncPerfLine, update }: any) {
   };
   live.leave = () => {
     clearInterval(live.tmWatch); // (audit 2026-11)
+    if (live.rcFitObs) live.rcFitObs.disconnect(); // (2026-12: the S / M race screen fit)
     if (live.awake && api.raceAwake) api.raceAwake(false).catch(() => {}); // (2.5.2: the computer may sleep again)
     live.awake = false;
     LiveCanvas.dispose(live.nodes);
@@ -3274,11 +3275,45 @@ async function renderRace() {
     rcDraw();
   }
   // the monitor: its head (the sizes, full screen) and its size; the size is remembered for the next race
+  // (2026-12 design review) at S and M the race screen is drawn at a full width and shrunk as one picture, so it looks exactly like the second screen
+  // (laid out again in the small box, the widgets' minimum text sizes made the lane cards run over themselves). L draws it at its own size.
+  const RC_FIT_W = 1280;
+  function rcFit() {
+    const mon = ui('rcmon'),
+      mb = mon && mon.querySelector('.rc-mb'),
+      st = mb && mb.querySelector('.rt-stage');
+    if (!st) return;
+    const small = ['s', 'm'].includes(mon.dataset.size);
+    if (!small) {
+      if (mon.dataset.fit) {
+        delete mon.dataset.fit;
+        st.style.width = st.style.transform = mb.style.height = '';
+        if (live.shown) live.shown();
+      }
+      return;
+    }
+    const w = mb.clientWidth - 16; // (the 8 px padding on either side)
+    if (w <= 0) return;
+    const first = !mon.dataset.fit;
+    mon.dataset.fit = '1';
+    st.style.width = RC_FIT_W + 'px';
+    const k = Math.min(1, w / RC_FIT_W);
+    st.style.transform = `scale(${k})`;
+    mb.style.height = Math.ceil(st.offsetHeight * k + 16) + 'px';
+    if (first && live.shown) live.shown(); // (the widgets fit their text to the width they have now)
+  }
   function rcMonitor() {
     const mon = ui('rcmon');
     if (!mon || !live.rc) return;
     mon.dataset.size = live.rc.size;
     ui('rcrow').dataset.size = live.rc.size;
+    if (!live.rcFitObs && typeof ResizeObserver !== 'undefined' && mon.querySelector('.rc-mb')) {
+      live.rcFitObs = new ResizeObserver(() => requestAnimationFrame(rcFit)); // (in the next frame: a size set inside the callback would loop)
+      live.rcFitObs.observe(mon.querySelector('.rc-mb'));
+      const cv = mon.querySelector('.rt-stage');
+      if (cv) live.rcFitObs.observe(cv);
+    }
+    rcFit();
     ui('rcmonhead').innerHTML = RaceControl.monitorHead(live.rc.size, layout.name || '');
     ui('rcmonhead').onclick = async (ev: MouseEvent & { target: Element }) => {
       const s = ev.target.closest && ev.target.closest('[data-rc-size]'),

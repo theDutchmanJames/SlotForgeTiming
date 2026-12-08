@@ -3125,6 +3125,47 @@ body:has(>#view>.setupshell)>#app-footer .app-brand-logo{position:absolute;right
 .pd-empty>h3{margin:6px 0 0;font-size:20px}
 .pd-empty>p{max-width:56ch;margin:0 0 8px;font-size:14px;line-height:1.5}
 .pd-emptyico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--muted)}
+/* ---- Empty Card (2026-12 design review, SlotForgeRestyle.md "Empty Card"): an empty list page says what the thing adds, shows it, and offers ready-made starts ---- */
+.ec{max-width:1060px;margin:6px 0 20px}
+.ec-card{display:grid;grid-template-columns:minmax(0,1fr) 340px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ec.ec-one .ec-card{grid-template-columns:minmax(0,1fr);max-width:720px}
+.ec-l{padding:26px 28px 28px}
+.ec-tile{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:color-mix(in srgb,var(--c,var(--muted)) 16%,var(--panel));color:var(--c,var(--muted))}
+#view .ec-l>h3{margin:14px 0 6px;font-size:26px;line-height:1.05}
+.ec-l>p{margin:0 0 16px;max-width:60ch;color:var(--muted);line-height:1.5}
+.ec-adds{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:9px}
+.ec-adds li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;line-height:1.4}
+.ec-adds svg{margin-top:1px;color:var(--c,var(--good,#3ecf8e))}
+.ec-l>.btn svg{margin-right:2px}
+.ec-r{display:grid;align-content:center;gap:14px;padding:24px 22px;border-left:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.ec-r>small{color:var(--muted);line-height:1.45}
+.ec-eye{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.ec-bars,.ec-chips{display:grid;gap:11px}
+.ec-bar{display:grid;grid-template-columns:62px minmax(0,1fr) 42px;gap:10px;align-items:center;font-size:13px}
+.ec-bar>span,.ec-chiprow>span{display:flex;align-items:center;gap:7px}
+.ec-bar>span::before,.ec-chiprow>span::before{content:'';width:4px;height:14px;border-radius:2px;background:var(--l)}
+.ec-bar>i{height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));overflow:hidden}
+.ec-bar>i>b{display:block;height:100%;border-radius:5px;background:var(--c,var(--muted))}
+.ec-bar>em{font:500 12.5px 'SF Roboto Mono',Consolas,monospace;font-style:normal;text-align:right}
+.ec-bar.low>i>b{background:var(--accent)}
+.ec-bar.low>em{color:var(--accent-text,var(--accent))}
+.ec-chiprow{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.ec-chiprow>em{justify-self:start;font-style:normal;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
+.ec-chiprow>em.amber{border-color:color-mix(in srgb,#f2b705 55%,var(--line));color:#f2b705}
+.ec-chiprow>em.red{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent-text,var(--accent))}
+.ec-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}
+.ec-strip>span{padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+.ec-strip>span.on{border-color:color-mix(in srgb,var(--c,var(--muted)) 60%,var(--line));color:var(--c,var(--ink))}
+.ec-strip>i{font-style:normal;color:var(--muted)}
+.ec-starts{margin-top:18px}
+.ec-srow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
+.ec-start{display:grid;align-content:start;gap:5px;text-align:left;padding:14px 16px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.ec-start:hover{background:color-mix(in srgb,var(--ink) 6%,var(--panel));border-style:solid}
+.ec-start:focus-visible{outline:3px solid #4c9aff;outline-offset:2px}
+.ec-start>b{font-weight:600}
+.ec-start>small{color:var(--muted);line-height:1.45}
+.ec-start>span{margin-top:6px;font-size:13px;font-weight:600;color:var(--accent-text,var(--accent))}
+@media(max-width:1100px){.ec-card{grid-template-columns:minmax(0,1fr)}.ec-r{border-left:0;border-top:1px solid var(--line)}.ec-srow{grid-template-columns:minmax(0,1fr)}}
 .pd-item .pd-label{font-size:13.5px;line-height:1.3}
 .pd-item .pd-label small{font-size:12px}
 .pd-panel{font-size:14px}
@@ -3395,6 +3436,7 @@ html .audio-calllist>.audcall .audio-folder-content>p{font-size:13px;color:var(-
 .custshell.gs-dual>.custpage{display:flex;flex-direction:column;padding:0}
 .custshell.gs-dual>.custpage>#settingsbox{flex:1 1 auto;display:flex;flex-direction:column}
 .gs{flex:1 1 auto;display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100%}
+.gs.gs-solo{grid-template-columns:minmax(0,1fr)}.gs.gs-solo>.gs-rail{display:none}
 .gs-rail{display:flex;flex-direction:column;gap:2px;padding:22px 10px 24px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--bg) 30%,var(--panel))}
 .gs-railtitle{margin:0 10px 14px;font:italic 700 20px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.02em}
 .gs-ri{display:flex;align-items:flex-start;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:color-mix(in srgb,var(--ink) 82%,var(--muted));font:inherit;text-align:left;cursor:pointer}
@@ -4764,6 +4806,9 @@ html .rdeck .lc-padrow>.lc-pm,html .rdeck .lc-padrow>.lc-pp{height:26px;width:26
 html .rdeck .lc-padrow>.lc-val{height:26px;border:0;background:transparent;font:600 14px "Roboto Mono",Consolas,monospace}
 html .rdeck .lc-acts{gap:6px;flex-wrap:wrap}
 html .rdeck .lc-act{flex:1 1 0;height:28px;font-size:12px;font-weight:500;border-bottom-width:2px}
+/* (2026-12 design review) Adjust opens the race time and lap correctors: a quiet button, not a full action */
+html .lc-act.lc-act-adj{flex:0 0 auto;padding:0 12px;background:none;border-bottom-width:1px;color:var(--muted)}
+html .lc-act.lc-act-adj[aria-expanded="true"]{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
 html .rdeck .lc-bop .lc-seg,html .rdeck .lc-bop .lc-segb{height:28px}
 /* 5 lanes and more: compact cards */
 html .rdeck:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"]) .lc-pads{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -6208,6 +6253,17 @@ html .rc-bar .rc-ctl .btn.rc-redf.on{background:#e5484d;border-color:#e5484d;col
 html .rc-bar .rc-ctl .btn.rc-redf.on kbd{color:#ffd9da}
 html .rc-bar .rc-ctl .btn.rc-stop,html .rc-bar .rc-ctl .btn.rc-quiet{background:none;border-color:transparent;min-width:64px}
 html .rc-bar .rc-ctl .btn.rc-stop{color:var(--accent-text,var(--accent))}
+/* (2026-12 design review) Stop has its own place after a divider: the flags stay together, the button that ends the heat is apart */
+html .rc-bar .rc-ctl .btn.rc-stop{position:relative;margin-left:13px}
+html .rc-bar .rc-ctl .btn.rc-stop::before{content:'';position:absolute;left:-11px;top:4px;bottom:4px;width:1px;background:var(--line)}
+/* the timing hardware as a pill with a light, like Simulated and Saved */
+html .rc-bar .rc-more>#tmstatus{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--ink);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+html .rc-bar .rc-more>#tmstatus:empty{display:none}
+html .rc-bar .rc-more>#tmstatus::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:#3ecf8e}
+html .rc-bar .rc-more>#tmstatus[data-state="off"]{color:var(--muted)}
+html .rc-bar .rc-more>#tmstatus[data-state="off"]::before{background:var(--muted)}
+html .rc-bar .rc-more>#tmstatus:is([data-state="warn"],.hwwarn){border-color:color-mix(in srgb,#e5484d 55%,var(--line));color:var(--accent-text,#ff8a8e)}
+html .rc-bar .rc-more>#tmstatus:is([data-state="warn"],.hwwarn)::before{background:#e5484d}
 html .rc-bar .rc-ctl .btn:disabled{opacity:.4}
 html:is([data-theme="light"],[data-theme="ocean"]) .rc-bar .rc-ctl .btn.rc-yellow:not(.on){color:#8a6400}
 html:is([data-theme="light"],[data-theme="ocean"]) .rc-bar .rc-ctl .btn.rc-redf:not(.on){color:#c42b2b}
@@ -6257,6 +6313,10 @@ html .rc-mh .rc-seg button.on{background:color-mix(in srgb,var(--ink) 12%,var(--
 html .rc-mh .rc-fs{height:28px}
 html .rc-mon .rc-mb{padding:8px}
 html .rc-mon .rc-mb .rt-stage{margin:0}
+/* (2026-12 design review) S and M: the race screen at a full width, shrunk as one picture (race.ts rcFit) */
+html .rc-mon[data-fit] .rc-mb{overflow:hidden}
+html .rc-mon[data-fit] .rc-mb .rt-stage{transform-origin:0 0}
+html .rc-mon[data-fit] .rc-mb .canvas.live{width:100%!important}
 html .rc-mon[data-size="hide"] .rc-mb{display:none}
 html .rc-mon[data-size="hide"] :is(.rc-live,small){display:none}
 html .rc-tw{display:flex;flex-direction:column;gap:4px;padding:10px}

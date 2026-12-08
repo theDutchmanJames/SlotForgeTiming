@@ -190,7 +190,7 @@ test('a card: the drawing, badges, the line over the name, three figures, Edit a
     sort: 'laps',
     mode: 'grid'
   });
-  assert.match(strip, /id="add">.*Add slot car/s);
+  assert.match(strip, /id="add">.*New slotcar/s);
   assert.match(strip, /data-catalogue-search/);
   assert.match(strip, /<option value="laps" selected>Most laps<\/option>/);
   assert.match(strip, /id="vgrid" aria-pressed="true"/);

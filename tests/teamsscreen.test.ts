@@ -79,7 +79,7 @@ const phase = () => run<string>('live.phase');
   // ---------- the Teams page ----------
   await sub('teams');
   let h = E('subview').innerHTML;
-  say('the Database orders Slotcars, Drivers, Tracks, Teams and Results, with an Add team button', run('SUBS.map(x => x[0]).join()') === 'slotcars,drivers,tracks,teams,results,statistics' && run("SUBS.find(x => x[0] === 'teams')[1]") === 'Teams' && h.includes('id="add"') && h.includes('Add team'));
+  say('the Database orders Slotcars, Drivers, Tracks, Teams and Results, with a New team button', run('SUBS.map(x => x[0]).join()') === 'slotcars,drivers,tracks,teams,results,statistics' && run("SUBS.find(x => x[0] === 'teams')[1]") === 'Teams' && h.includes('id="add"') && h.includes('New team'));
   store.teams.push({ id: 'T1', name: 'Red Bulls', drivers: ['d2', 'd1', 'gone'], picture: 'data:image/jpeg;base64,TTT' }, { id: 'T2', name: 'Blue Moons', drivers: ['d1', 'd3', 'd4'] }, { id: 'T3', name: 'Empty' });
   await sub('teams'); h = E('subview').innerHTML;
   say('the list shows a row per team with the drivers in their order; a driver that is gone shows as deleted', (h.match(/class="row"|<tr/g) || []).length > 0 && h.includes('Red Bulls') && h.includes('Sam, Alex, <span class="muted">(deleted)</span>') && h.includes('Alex, Kim, Lee') && h.includes('Empty'));
@@ -93,7 +93,7 @@ const phase = () => run<string>('live.phase');
   run("openForm('teams', null)"); await wait(10);
   let f = form();
   // (2.4.0, Team Sheet: a sheet shows every section, one under the other, as the car's Build Sheet)
-  say('a new team: the folders Basics (open) and Picture, the name, the list of drivers and the picture', f.includes('Add team') && f.includes('data-fg="basics" open') && f.includes('data-fg="picture" open') && f.includes('id="f-name"') && f.includes('id="mem-box"') && f.includes('id="f-picture"') && f.includes('Team name'));
+  say('a new team: the folders Basics (open) and Picture, the name, the list of drivers and the picture', f.includes('New team') && f.includes('data-fg="basics" open') && f.includes('data-fg="picture" open') && f.includes('id="f-name"') && f.includes('id="mem-box"') && f.includes('id="f-picture"') && f.includes('Team name'));
   say('...the list starts empty, and every driver can be added', f.includes('No drivers in this team yet.') && ['Alex', 'Sam', 'Kim', 'Lee'].every(n => f.includes(`>${n}</option>`)) && f.includes('Choose a driver'));
   E('mem-pick').value = 'd3'; await click({ memadd: '1' });
   E('mem-pick').value = 'd1'; await click({ memadd: '1' });

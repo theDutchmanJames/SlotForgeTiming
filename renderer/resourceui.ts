@@ -24,7 +24,7 @@ async function renderResources(box: HTMLElement) {
   const catalog = Wx.withTyres(defs).TYRES;
   if (!resourceEditor) {
     // (2.4.0) cards, as on the other system pages; the words about it are in the note above (editor.js, SETUP_NOTES)
-    box.innerHTML = `<div class="row"><button class="btn primary" id="resource-new">Add resource system</button></div>${
+    box.innerHTML = `<div class="row"><button class="btn primary" id="resource-new"${profiles.length ? '' : ' hidden'}>＋ New resource system</button></div>${
       profiles.length
         ? `<div class="rscards syscards">${profiles
             .map(p =>
@@ -42,12 +42,14 @@ async function renderResources(box: HTMLElement) {
               })
             )
             .join('')}</div>`
-        : '<p class="muted">No resource systems yet. Use the button above to add one.</p>'
+        : typeof EmptyCard !== 'undefined'
+          ? EmptyCard.html('resource', { proxy: 'resource-new' })
+          : '<p class="muted">No resource systems yet.</p>'
     }`;
     box.oninput = box.onchange = null;
     box.onclick = async (e: MouseEvent) => {
       const b = (e.target as Element).closest('button');
-      if (!b) return;
+      if (!b || b.hasAttribute('data-ec-proxy')) return; // (the Empty Card's button clicks #resource-new itself)
       try {
         if (b.id === 'resource-new') resourceEditor = { draft: Resources.clean(), dirty: false };
         const p = profiles.find(x => x.id === (b.dataset.resourceEdit || b.dataset.resourceCopy || b.dataset.resourceDelete));
