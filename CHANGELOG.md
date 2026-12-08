@@ -9,6 +9,7 @@
   - The timing hardware is a pill, like Simulated and Saved.
   - On a lane card the race time and lap correctors fold away behind **Adjust**; a lane that was corrected keeps them in sight.
 - **One name for making something:** every button that makes something new says *＋ New …* (New fuel system, New slotcar, New profile…), and so does the window it opens.
+- **Database:** the pictures on the Slotcars, Drivers, Tracks and Teams cards are taller, so a portrait or a car shows more.
 - **App Settings:** Home and club, Performance and Updates and help open straight on their page, without a second side list that only repeated the title.
 - **SlotForge Mega:** new timing hardware: an Arduino Mega wired as in the Slotcar Timing Setup Guide, with its own sketch (download it from its page). Start from the guide (the lanes and the parts you have fill in every pin), Find a wire (trip a sensor or press a button and its pin lights up), a Test for every lamp and relay, and Save to the Mega. In a race the Mega times the laps to 0.001 s, and its central call, lane calls and yellow button cut or slow the track at once and raise the race's flags; the start light counts down and the flag lights follow the race. A virtual Mega to try it without a board. Not yet tested on a real board.
 

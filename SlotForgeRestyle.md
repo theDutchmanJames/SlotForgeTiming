@@ -2269,7 +2269,7 @@ letter tiles. Nothing changed in how a record is stored; the livery colours and 
 ```css
 html .gx-strip{display:flex;gap:8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 html .gx-chip.on{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
-html .gx-pic{aspect-ratio:16/8.4;background:radial-gradient(120% 90% at 50% 100%,color-mix(in srgb,var(--ink) 9%,var(--panel)),color-mix(in srgb,var(--bg) 70%,var(--panel)))}
+html .gx-pic{aspect-ratio:16/11;background:radial-gradient(120% 90% at 50% 100%,color-mix(in srgb,var(--ink) 9%,var(--panel)),color-mix(in srgb,var(--bg) 70%,var(--panel)))}
 html .gx-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
 html .gx-stats b.fl{color:#b48cff}
 html .gx-menu{position:fixed;padding:5px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
@@ -3164,3 +3164,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Control | Changed: Stop (*Stop…*, it asks first) has its own place after a divider; the timing hardware is a pill with a light like Simulated and Saved; the race screen at S and M is drawn 1280 px wide and shrunk as one picture, so it looks as on the second screen |
 | 2026-12 | Lane Desk | Changed: the race time, laps and championship pads of a lane card fold away behind *Adjust ▾*; a lane that was corrected keeps them in sight |
 | 2026-12 | Double Rail | Changed: a settings page with one topic (Home and club, Performance, Updates and help) has no second rail; the canvas takes its place |
+| 2026-12 | Garage | Changed: the picture of a card is taller (16 : 11, was 16 : 8.4) on Slotcars, Drivers, Tracks and Teams, so a portrait or a car shows more; the drawn helmet grows with it (82 % of the picture's height, up to 170 px) |
