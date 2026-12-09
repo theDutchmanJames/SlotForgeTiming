@@ -8198,3 +8198,16 @@ html .dv-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
 html .dv-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:0;flex:none}
 @media (max-width:1300px){html .dv-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}html .dv .rb-tr.dv-rc{grid-template-columns:86px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) 40px 48px 70px 40px}html .dv .rb-tr.dv-rc>span:nth-child(9){display:none}html .dv .nolane .rb-tr.dv-rc{grid-template-columns:86px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) 48px 70px 40px}}
 @media (max-width:1050px){html .dv-two{grid-template-columns:minmax(0,1fr)}html .dv-hero{grid-template-columns:auto minmax(0,1fr)}html .dv-hero>.btn{grid-column:1/-1;justify-self:start}html .dv-hero .rb-helm{width:72px;height:72px}html .dv-hero h2{font-size:36px}}
+/* (2026-12, SlotForgeRestyle.md "Car Make Logo") one logo per car make: the row in the car's form, the widget, the badge in the Garage */
+html .cm-row{display:flex;gap:14px;align-items:center;background:var(--field,var(--panel));border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+html .cm-logo{width:64px;height:64px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,transparent);display:grid;place-items:center;padding:8px;overflow:hidden}
+html .cm-logo img{max-width:100%;max-height:100%;object-fit:contain}
+html .cm-logo.empty{background:transparent;border:1px dashed var(--line);color:var(--muted);font-size:11px;text-align:center;line-height:1.25;padding:4px}
+html .cm-say{min-width:0;flex:1}html .cm-say b{display:block;font-weight:600}html .cm-say small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:2px}html .cm-say em{font-style:normal;color:var(--ink)}
+html .cm-btns{display:flex;gap:6px;flex:none}html .cm-err{display:block;color:var(--accent-text,#f06b6f);margin-top:6px}
+html .cm-badge{height:1.05em;width:auto;max-width:2.4em;object-fit:contain;vertical-align:-.14em;margin-right:.38em}
+html .gx-body>h3 .cm-badge{height:.95em}
+.mklogo{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0}
+.mklogo>.flagimg{max-width:100%;max-height:100%}
+.mklogo.mk-light img{filter:brightness(0) invert(1)}.mklogo.mk-dark img{filter:brightness(0)}
+.mkname{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.03em;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}

@@ -394,6 +394,7 @@ const TimingLib = (function (root: any) {
     'driverflag',
     'carname',
     'carpicture',
+    'makelogo',
     'teamname',
     'teampicture',
     'lanecolor',
@@ -463,6 +464,8 @@ const TimingLib = (function (root: any) {
           avatar: id.avatar || '',
           carName: id.carName || '',
           carPicture: id.carPicture || '',
+          carMake: id.carMake || '',
+          makeLogo: id.makeLogo || '',
           carScale: id.carScale || '',
           teamId: id.teamId || '',
           teamName: id.teamName || '',
@@ -1101,6 +1104,13 @@ const TimingLib = (function (root: any) {
       }
       case 'carpicture':
         return { html: c!.carPicture ? Wd.avatarHtml(c!.carPicture, { frame: opt.frame, avatarMirror: !!opt.carMirror }) : '' }; // (the picture in its frame; 1.30.1: mirror flips it left to right inside the frame, as for the Avatar)
+      case 'makelogo': {
+        // (2026-12) the logo of the car make of the car (one for every car of the make: renderer/carmakers.ts); without one its name, or nothing
+        const logo = c!.makeLogo,
+          tone = opt.tone === 'light' || opt.tone === 'dark' ? ' mk-' + opt.tone : '';
+        if (logo) return { html: `<span class="mklogo${tone}">${Wd.imageHtml(logo, opt.fit)}</span>` };
+        return { html: opt.noLogo === 'none' || !c!.carMake ? '' : `<span class="mkname">${esc(c!.carMake)}</span>` };
+      }
       case 'textlane':
         return { html: Wd.fillText(opt.text ?? Wd.TEXT_LANE_DEFAULT, laneVars(S, c!, t)) };
       case 'imagelane':

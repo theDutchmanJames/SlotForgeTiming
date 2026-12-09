@@ -144,6 +144,9 @@ declare namespace SF {
     carId?: string;
     carName?: string;
     carPicture?: string;
+    /** (2026-12) the car's Car make, and the logo of that make (renderer/carmakers.ts) */
+    carMake?: string;
+    makeLogo?: string;
     carScale?: string;
     teamId?: string;
     teamName?: string;

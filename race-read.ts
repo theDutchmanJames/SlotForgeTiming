@@ -60,17 +60,38 @@ function read(source: any, value: unknown) {
   const teamIds = new Set<unknown>([...o.rows.map(r => r.teamId), ...display.teamIds]);
   collections.teams = teams.map((t: SF.Team) => (teamIds.has(t.id) ? one('teams', t.id) : t));
   for (const entity of ['rowdesigns', 'chartdesigns', 'imagesets']) collections[entity] = display[entity];
+  // (2026-12) the logos of the car makes of the cars in the race (renderer/carmakers.ts): only those, a logo is a picture
+  collections.carmakers =
+    typeof source.ids === 'function'
+      ? makers(collections.slotcars as SF.Slotcar[], (keep: (name: unknown) => boolean) =>
+          source
+            .ids('carmakers')
+            .map((id: string) => one('carmakers', id))
+            .filter((m: SF.CarMaker | null) => m && keep(m.name))
+        )
+      : [];
   collections.laps = []; // Championship history has its own aggregate reader.
   return { collections, chartIds: display.chartIds, records: D.records(source.laps(o.trackId), o.trackId, setup.sessionType === 'tokens') };
+}
+// the car makes with a logo that the given cars have (Car make = the manufacturer field; capitals and spaces do not count)
+const makeKey = (v: unknown) =>
+  String(v ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+function makers(cars: SF.Slotcar[], read: (keep: (name: unknown) => boolean) => SF.CarMaker[]) {
+  const makes = new Set<string>((cars || []).map(c => makeKey(c && c.manufacturer)).filter(Boolean));
+  return makes.size ? read((name: unknown) => makes.has(makeKey(name))).filter(m => m && typeof m.logo === 'string' && m.logo) : [];
 }
 function jsonSource(db: Database) {
   return {
     ...D.jsonSource(db),
     revision: () => require('./catalogue-read').jsonRevision(db),
     get: (e: string, id: string) => db.getRecord(e, id),
+    ids: (e: string) => db.list(e).map((r: SF.RecordBase) => r.id),
     meta: (e: string) =>
       db.list(e).map((r: SF.RecordBase) => R.project(e, r.id, (p: string[]) => p.reduce((x: any, k: string) => x?.[k], r))) // any: dynamic key (a part of the record, dug into along a path)
   };
 }
-module.exports = { options, read, jsonSource };
+module.exports = { options, read, jsonSource, makers, makeKey };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

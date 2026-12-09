@@ -16,6 +16,11 @@ function source(s: WorkingStore) {
         .map((r: { id: string }) => R.project(s, entity, r.id));
     },
     get: (entity: string, id: string) => s.get(entity, id, true)?.value ?? null,
+    ids: (entity: string) =>
+      s
+        .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
+        .all(entity)
+        .map((r: { id: string }) => r.id),
     *sessions() {
       for (const { id } of s.statement('SELECT id FROM history_sessions ORDER BY ordinal').iterate())
         yield C.readFields(s, 'sessions', id, D.SESSION); // (audit 2026-11: one query per session, not one per field)

@@ -36,7 +36,8 @@ const NAMES = {
   rotationsetups: 'RotationSetup',
   championships: 'Championship',
   chartdesigns: 'ChartDesign',
-  rowdesigns: 'RowDesign'
+  rowdesigns: 'RowDesign',
+  carmakers: 'CarMaker'
 };
 const BY_HAND = ['sessions', 'laps'];
 // values a select field also accepts beyond its options (older data, or what the code takes as well): racesetups.heatEven 'yes' or true

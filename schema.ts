@@ -3797,6 +3797,18 @@ module.exports = {
   // Leaderboard row designs, built in Customization > Leaderboard Editor.
   chartdesigns: { label: 'Chart design', plural: 'Chart designs', title: ['name'], internal: true, fields: [] },
   rowdesigns: { label: 'Row design', plural: 'Row designs', title: ['name'], internal: true, fields: [] },
+  // (2026-12) one logo per car make (a slotcar's Car make, its manufacturer field): set in the car's form, shown by the Car Make Logo widget and in the Garage (renderer/carmakers.ts).
+  // { name, logo }: the make is found by its name, whatever its capitals or spaces.
+  carmakers: {
+    label: 'Car make logo',
+    plural: 'Car make logos',
+    title: ['name'],
+    internal: true,
+    fields: [
+      { key: 'name', label: 'Car make', type: 'text' },
+      { key: 'logo', label: 'Logo', type: 'image', optional: true }
+    ]
+  },
   // Saved by the app itself while racing; never edited through forms.
   sessions: { label: 'Session', plural: 'Sessions', title: ['setupName'], internal: true, fields: [] },
   laps: { label: 'Lap', plural: 'Laps', title: ['lapNumber'], internal: true, fields: [] }

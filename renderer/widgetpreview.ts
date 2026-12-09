@@ -29,6 +29,7 @@ const WidgetPreviewLib = (function (root: any) {
       nickname: name + ' Racer',
       callsign: 'P' + (lane + 1),
       carName: scenario === 'long' ? 'ScaleAuto Corvette C7.R Limited Championship Edition' : 'GT3 car ' + (lane + 1),
+      carMake: 'Car make',
       flag: ['nl', 'de', 'gb', 'us'][lane % 4],
       tyre: ['S', 'M', 'H', 'SS', 'INT', 'W'][lane % 6],
       participant: 'preview-' + lane,

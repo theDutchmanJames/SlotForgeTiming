@@ -207,7 +207,7 @@ for(const backend of ['json','sqlite']){
   const pending=await client.save({...s,action:'create',set:{name:'One car only'}});assert.equal(pending.state,'pending');assert.equal(pending.transport,'engine');
   client.isRacing=()=>true;await client.recoverSaves();assert.equal((await storage.sharedRead({kind:'get',id:pending.id})).state,'pending');
   client.isRacing=()=>false;await client.recoverSaves();const recovered=await storage.sharedRead({kind:'get',id:pending.id});assert.equal(recovered.state,'committed');assert.equal(writes,1);assert.equal((await peer.catalogue({})).total,2);
-  const base={list:async (e: string)=>{assert.equal(e,'raceclasses');return [];},get:()=>{throw Error('Private cars must not be read.');},raceInputs:async()=>({collections:{slotcars:[]}})};
+  const base={list:async (e: string)=>{assert(['raceclasses','carmakers'].includes(e),e);return [];},get:()=>{throw Error('Private cars must not be read.');},raceInputs:async()=>({collections:{slotcars:[]}})};
   const records=require('../shared-library-records').wrap(base,client),page=await records.catalogue('slotcars',{limit:1});assert.equal(page.items.length,1);assert(page.next);
   const next=await records.catalogue('slotcars',{limit:1,cursor:page.next});assert.equal(next.items.length,1);assert.equal(next.next,null);
   assert.equal([...page.items,...next.items].find(x=>x.record.id==='old-car').record.damageFactor,1.3);

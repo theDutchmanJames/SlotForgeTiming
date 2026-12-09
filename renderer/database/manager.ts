@@ -123,6 +123,11 @@ async function mountManagerPage(box: any, e: SF.Entity) {
           .filter((f: any) => f.type === 'ref' && f.ref === e) // any: a schema field (state.schema is untyped)
           .map((f: any) => f.key); // any: a schema field (state.schema is untyped)
   if (setupKeys.length) state.refs.racesetups = await api.list('racesetups');
+  // (2026-12) the logos of the car makes, and how many cars each make has (the car's form says it)
+  if (e === 'slotcars' && typeof CarMakers !== 'undefined') {
+    await CarMakers.load(true);
+    CarMakers.noteCars(paged ? [] : items); // (a library shown a page at a time: no count, the form says it without one)
+  }
   // the figures of the cards: races, wins, best laps and records, from the saved races
   const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => [])), direct) : null;
   if (run !== subRun) return;
@@ -397,6 +402,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             !(c.field && (c.field.key === 'name' || (s.title || []).includes(c.field.key)))
         )
       : [];
+  const gxLogo = (i: SF.Slotcar) => (e === 'slotcars' && typeof CarMakers !== 'undefined' ? CarMakers.badgeHtml(i.manufacturer) : '');
   const gxMark = (i: any) =>
     // any: a record of the Garage (a car's paddock link read with a check)
     e === 'slotcars' && i.paddock
@@ -412,7 +418,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             plural: s.plural.toLowerCase()
           })
         : mode === 'grid'
-          ? `<div class="gx-grid">${gxShown.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), mark: gxMark(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
+          ? `<div class="gx-grid">${gxShown.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), mark: gxMark(i), logo: gxLogo(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
           : `${Garage.bulkHtml(e, gxPicked.size, { direct })}<div class="gx-table" role="table" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
               e,
               gxCols,
@@ -422,6 +428,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
                 // any: a record of the Garage, as Garage.rowHtml reads it
                 Garage.rowHtml(e, i, gx, {
                   picture: gxPicture(i),
+                  logo: gxLogo(i),
                   picked: gxPicked.has(i.id),
                   cells: gxCols.map(c => candHtml(c, candValue(c, i)))
                 })

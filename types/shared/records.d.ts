@@ -774,6 +774,14 @@ declare namespace SF {
     name?: string;
   }
 
+  /** Car make logo (carmakers) */
+  interface CarMaker extends RecordBase {
+    /** Car make */
+    name?: string;
+    /** Logo */
+    logo?: string;
+  }
+
   /** the kinds of record by the name the database uses (api.list('slotcars') gives SF.Records['slotcars'][]) */
   interface Records {
     tracks: Track;
@@ -802,6 +810,7 @@ declare namespace SF {
     championships: Championship;
     chartdesigns: ChartDesign;
     rowdesigns: RowDesign;
+    carmakers: CarMaker;
     sessions: Session;
     laps: Lap;
   }

@@ -27,9 +27,16 @@ function raceEntrants({
   teams,
   tokenSession,
   weatherSystems,
-  bopSource // (2.4.0: the Balance of Power profile of the setup, else the club default)
+  bopSource, // (2.4.0: the Balance of Power profile of the setup, else the club default)
+  carMakers = [] // (2026-12: the logos of the car makes of the cars in the race)
 }: any) {
   // any: renderRace's locals, passed in by name
+  // (2026-12) the car make of a car and its logo (renderer/carmakers.ts: one logo for every car of the make)
+  const makeBits = (make: unknown) => {
+    const name = String(make ?? '').trim(),
+      logo = name && typeof CarMakers !== 'undefined' ? CarMakers.logoOf(name, carMakers) : '';
+    return { carMake: name, makeLogo: logo };
+  };
   // what the race knows of a car: its name, picture, tyre and how fragile it is (a car of a driver, or the car of a lane in Swap Seats)
   const carBits = (id: string | undefined) => {
     const x: { carId: string | undefined } = { carId: id };
@@ -38,6 +45,7 @@ function raceEntrants({
       carName: nameOf('slotcars', cars, x.carId),
       carPicture: (find(cars, x.carId) || {}).picture || '',
       carScale: (find(cars, x.carId) || {}).scale || '',
+      ...makeBits((find(cars, x.carId) || {}).manufacturer), // (2026-12: the Car Make Logo widget)
       tyre: (find(cars, x.carId) || {}).tyreCompound || '', // (the tyre the car races on when it is dry: the weather changes it in the pits)
       ...(find(cars, x.carId) &&
       Number.isFinite(Number(find(cars, x.carId).damageFactor)) &&
@@ -731,6 +739,7 @@ async function renderRace() {
       return [];
     }
   };
+  const carMakers = inputs ? inputs.collections.carmakers || [] : await optional('carmakers'); // (2026-12: the logos of the car makes)
   const [twSystems, scSystems, psSystems, bopProfiles, tokenProfiles] = await Promise.all(
     ['tyrewearsystems', 'safetycarsystems', 'pushsavesystems', 'bopsystems', 'tokensystems'].map(optional)
   ); // (2.4.0: the Balance of Power and Time Token profiles)
@@ -828,7 +837,8 @@ async function renderRace() {
     setup,
     teams,
     tokenSession,
-    weatherSystems
+    weatherSystems,
+    carMakers
   }); // (a race that is carried on after an interruption has the weather it had)
   const carRows = laneCars
     ? (r.rows as Pick<SF.RaceEntry, 'driverId' | 'carId'>[]).concat(
@@ -1159,6 +1169,8 @@ async function renderRace() {
           carName: '',
           carPicture: '',
           carScale: '',
+          carMake: '',
+          makeLogo: '',
           nickname: '',
           callsign: '',
           flag: '',
@@ -1712,6 +1724,8 @@ async function renderRace() {
           carName: p.carName,
           carPicture: p.carPicture,
           carScale: p.carScale,
+          carMake: p.carMake,
+          makeLogo: p.makeLogo,
           ...(p.teamId ? { teamId: p.teamId, teamName: p.teamName, teamPicture: p.teamPicture } : {}),
           ...(p.asTeam ? { asTeam: true } : {})
         })),

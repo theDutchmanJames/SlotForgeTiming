@@ -103,6 +103,8 @@ declare namespace SF {
     details?: string;
     picked?: boolean;
     cells?: string[];
+    /** (2026-12) the small logo of the car make, in front of the name (renderer/carmakers.ts badgeHtml) */
+    logo?: string;
   }
   /** the Garage's Control Strip (garage.ts stripHtml, database/manager.ts): the list, its words, the filters, the search, the sort and the view */
   interface GarageStripOptions {

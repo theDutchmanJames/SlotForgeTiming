@@ -182,7 +182,8 @@
     let loaded: any, // any: wire data (the car as paddock:shared-car sends it: its schema, fields, timing settings, service and extra fields)
       busy = false,
       dirty = false,
-      looks: SF.CarLooks = { colors: [] };
+      looks: SF.CarLooks = { colors: [] },
+      makeLogo: { draw(): void; changed(): boolean; save(make?: string): Promise<void> } | null = null;
     const close = async () => {
       if (busy) return;
       if (dirty && !(await Dialog.confirm('Close without saving these edits?', { ok: 'Discard edits', danger: true }))) return;
@@ -363,7 +364,7 @@
         ...SECTIONS.map(([sid, title, ask, keys]) => [
           sid,
           title,
-          `<section class="bs-sec" data-sec="${sid}"><h3>${title}</h3><p class="bs-q">${ask}</p><div class="bs-g">${keys.map((k: string) => (k === 'livery' ? field(k) + swatches : field(k))).join('')}${sid === 'gear' ? '<div class="bs-calc s6" data-bs-calc aria-live="polite"></div>' : ''}</div></section>`
+          `<section class="bs-sec" data-sec="${sid}"><h3>${title}</h3><p class="bs-q">${ask}</p><div class="bs-g">${keys.map((k: string) => (k === 'livery' ? field(k) + swatches : k === 'model' && root.CarMakers ? field(k) + '<div class="bs-f s6 cm-box" data-cm-box></div>' : field(k))).join('')}${sid === 'gear' ? '<div class="bs-calc s6" data-bs-calc aria-live="polite"></div>' : ''}</div></section>`
         ]),
         ...(timing ? [['race', 'In the race', timing]] : []),
         ...(service ? [['service', 'Service', service]] : []),
@@ -388,6 +389,16 @@
             : ''
         }</nav><div class="bs-main">${schema.fields.name ? `<div class="bs-namebox"><label for="bs-name">Name</label><input id="bs-name" class="bs-name" data-field="name" type="text" value="${esc(start.name ?? '')}" ${schema.fields.name.maxLength ? 'maxlength="' + schema.fields.name.maxLength + '"' : ''} ${schema.fields.name.clearable === false ? 'required' : ''}></div>` : ''}${sections.map((x: unknown[]) => x[2]).join('')}</div></div><datalist id="bs-classes">${classes.map((c: SF.RaceClass) => `<option value="${esc(c.name || '')}">`).join('')}</datalist><div class="bs-ft row shared-car-actions"><span class="bs-note">Saved in the shared library: Paddock sees the same car.</span><span class="sp"></span><details class="bs-more"><summary class="btn">More</summary><div class="bs-menu">${car ? `<button class="btn" type="button" data-archive>${car.archived ? 'Restore car' : 'Archive car'}</button>` : ''}<button class="btn" type="button" data-reload>Reload current record</button><button class="btn" type="button" data-saves>Save history</button></div></details><button class="btn" type="button" data-cancel>Cancel</button><button class="btn primary" type="submit" ${car?.archived ? 'disabled' : ''}>Save</button></div></form>`;
       q('[data-cancel]').onclick = close;
+      // (2026-12) the logo of the car make, under Car make: one for every car of the make (renderer/carmakers.ts)
+      makeLogo =
+        root.CarMakers && q('[data-cm-box]')
+          ? root.CarMakers.mount(
+              q('[data-cm-box]'),
+              () => now('marque'),
+              (make: string) => root.CarMakers.countOf(make),
+              () => (dirty = true)
+            )
+          : null;
       d.querySelectorAll('[data-go]').forEach(b => {
         b.onclick = () => {
           d.querySelectorAll('.bs-ri').forEach((x: HTMLElement) => x.classList.toggle('on', x === b));
@@ -483,9 +494,10 @@
           if (d.isConnected && loaded === here) run(() => service('reset')); // (still the same record)
         };
       }
-      q('form').oninput = () => {
+      q('form').oninput = (ev: Event) => {
         dirty = true;
         redraw();
+        if (makeLogo && (ev.target as HTMLElement)?.dataset?.field === 'marque') makeLogo.draw(); // (the logo of the make that is typed)
       };
       q('[data-reload]').onclick = async () => {
         if (
@@ -528,8 +540,9 @@
             }
           if (Object.keys(customValues.set).length || customValues.clear.length) delta.customValues = customValues;
           if (car && !Object.keys(delta.set).length && !delta.clear.length && !extras && !delta.customValues) {
-            if (looks.changed && root.GarageLooks) {
-              await root.GarageLooks.set(car.id, { colors: looks.colors });
+            if ((looks.changed && root.GarageLooks) || makeLogo?.changed()) {
+              if (looks.changed && root.GarageLooks) await root.GarageLooks.set(car.id, { colors: looks.colors });
+              if (makeLogo) await makeLogo.save(now('marque'));
               dirty = false;
               d.close();
               await updated();
@@ -567,6 +580,15 @@
       if (r.state === 'committed') {
         const carId = (car && car.id) || r.receipt?.car?.id;
         if (looks.changed && carId && root.GarageLooks) await root.GarageLooks.set(carId, { colors: looks.colors }).catch(() => {});
+        if (makeLogo)
+          await makeLogo
+            .save(now('marque'))
+            .catch(
+              (x: Error) =>
+                void Dialog.alert(
+                  'The car is saved, but the logo of its make could not be saved: ' + x.message + ' Open the car and upload it again.'
+                )
+            ); // (saving the car again could make it twice: the logo is chosen again)
         dirty = false;
         d.close();
         await updated();

@@ -397,6 +397,10 @@ function wrap(
         );
         if (input.collections.slotcars.some((c: { sharedLibrary: { archived?: boolean } }) => c.sharedLibrary.archived))
           throw Error('An archived car cannot start a new race.');
+        const makes: SF.CarMaker[] = await base.list('carmakers'); // (the logos are Timing's own: the cars are the library's, so they are matched here)
+        input.collections.carmakers = require('./race-read').makers(input.collections.slotcars, (keep: (name: unknown) => boolean) =>
+          makes.filter(m => keep(m.name))
+        );
         if (token) await client.catalogue({ limit: 1, token });
         return input;
       });

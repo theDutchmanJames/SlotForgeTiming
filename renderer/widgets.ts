@@ -1317,6 +1317,41 @@ const WidgetsLib = (function (root: any) {
     { key: 'frame', label: 'Picture position and zoom', type: 'frame', from: 'car' }
   ];
 
+  // (2026-12) Car Make Logo: the logo of the car make of the car in the lane (one for every car of the make, set in the car's form)
+  const MAKELOGO_OPTIONS = [
+    {
+      key: 'fit',
+      label: 'Fit',
+      type: 'select',
+      choices: [
+        ['contain', 'Show the whole logo'],
+        ['cover', 'Fill the widget (may crop)']
+      ],
+      default: 'contain'
+    },
+    {
+      key: 'tone',
+      label: 'Colour',
+      type: 'select',
+      choices: [
+        ['', 'As uploaded'],
+        ['light', 'Light (one colour, for a dark background)'],
+        ['dark', 'Dark (one colour, for a light background)']
+      ],
+      default: ''
+    },
+    {
+      key: 'noLogo',
+      label: 'When the make has no logo',
+      type: 'select',
+      choices: [
+        ['name', "Show the make's name"],
+        ['none', 'Show nothing']
+      ],
+      default: 'name'
+    }
+  ];
+
   // Fuel widget: a number, a bar, both, or one of your own pictures from full to empty.
   const FUEL_OPTIONS: SF.WidgetOptionSpec[] = [
     SET_OPTION('fuel'),
@@ -1735,6 +1770,14 @@ const WidgetsLib = (function (root: any) {
     T('lanecolor', 'Lane Colour', 'Driver', { title: 'Lane colour', perLane: true, w: 60 }),
     // ---- Slotcar ----
     T('carpicture', 'Slotcar Picture', 'Slotcar', { title: 'Slotcar picture', perLane: true, w: 160, h: 100, options: CARPIC_OPTIONS }),
+    T('makelogo', 'Car Make Logo', 'Slotcar', {
+      title: 'Car make logo',
+      perLane: true,
+      w: 90,
+      h: 90,
+      noTitle: true,
+      options: MAKELOGO_OPTIONS
+    }),
     T('carname', 'Slotcar Name', 'Slotcar', { title: 'Slotcar', perLane: true, w: 260 }),
     T('fuel', 'Fuel Level', 'Slotcar', { title: 'Fuel', perLane: true, w: 200, options: FUEL_OPTIONS }),
     T('damage', 'Damage', 'Slotcar', { title: 'Damage', perLane: true, w: 230, options: DAMAGE_OPTIONS }),
@@ -2181,7 +2224,19 @@ const WidgetsLib = (function (root: any) {
     rows: ['leaderboard'],
     weather: ['tyre', 'wxforecast', 'wxconditions'],
     delta: ['dlaptime', 'dlaplap', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dpitstop', 'dsessionrecord', 'dtrackrecord'],
-    media: ['lights', 'flag', 'logo', 'avatar', 'driverflag', 'lanecolor', 'carpicture', 'teampicture', 'imagelane', 'imagerace'],
+    media: [
+      'lights',
+      'flag',
+      'logo',
+      'avatar',
+      'driverflag',
+      'lanecolor',
+      'carpicture',
+      'makelogo',
+      'teampicture',
+      'imagelane',
+      'imagerace'
+    ],
     chart: ['racechart'],
     flow: ['heatlist', 'nextheat', 'sessionrecord', 'trackrecord', 'classname'],
     pitcontrol: ['needsattention', 'recentevents']

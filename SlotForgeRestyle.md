@@ -62,6 +62,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Backup Vault](#backup-vault) | Import and Export: Backups (how safe, every backup with Restore, the schedule), the Export picker with Your file, the Import preview | App Settings › Import and Export |
 | [Settings Hub](#settings-hub) | App Settings grouped by task, with an Overview of tiles that say how every part stands | App Settings |
 | [Empty Card](#empty-card) | An empty list page: the kind's Paint on a tile, *No … yet*, what it adds in a few ticked lines, a small picture of it on the race screen, the one red button, ready-made starts | Every Race Setup system page, Rotation Setups, Championships, Audio sets, Chart Editor, Leaderboard Editor, Picture sets (when empty) |
+| [Car Make Logo](#car-make-logo) | One logo per car make: the logo row under Car make in the car's form, the Car Make Logo widget, the small logo before a car's name in the Garage | Database › Slotcars › Edit, the Garage, Layout Editor › Slotcar |
 | [Quiet Pages](#quiet-pages) | Page notes folded to one line, explanations on two, one red button per page, dots with words, values under their titles, a designed empty Plugins card, short topics on one page | Every page |
 | [Sensor Bench](#sensor-bench) | The Trackmate's Live monitor (lane lights, the time between passes, Trackcall, what came in) and Track power (the state, a switch, what a race does, the relay) | App Settings › Timing Hardware › Trackmate |
 | [Try It](#try-it) | The Layout Editor with a sample race (moments, lanes, speed), who uses a layout, the words a text widget does not know, Delete with a replacement; Audio sets and Picture sets under Libraries | Customization › Layout Editor |
@@ -1562,6 +1563,26 @@ What a list page shows while it has nothing in it (2026-12 design review; `rende
 .ec-tile{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:color-mix(in srgb,var(--c,var(--muted)) 16%,var(--panel));color:var(--c,var(--muted))}
 .ec-r{display:grid;align-content:center;gap:14px;padding:24px 22px;border-left:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
 .ec-start{padding:14px 16px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));background:var(--panel)}
+```
+
+## Car Make Logo
+
+One logo for every car of a make (2026-12; `renderer/carmakers.js`, the `carmakers` list `{ name, logo }`; styles `.cm-row`, `.cm-logo`, `.cm-badge`,
+`.mklogo`, `.mkname`). A make is found by its Car make name, whatever its capitals or spaces: the Mercedes logo, set on one Mercedes, shows on all of them.
+
+- **In the car's form** (`.cm-row`, after Model, the width of the form): a 64 px tile with the logo on a soft surface (dashed *No logo* without one),
+  *Mercedes logo* in 600, one muted line (*Shared by the 2 Mercedes cars. Changing it here changes it for all of them.*, or how to upload one), and
+  **Change…** / **Remove**, or **Upload logo…**. A chosen logo waits for *Save* (*Saved when you save the car.*). Typing another make shows that make's logo.
+- **The Car Make Logo widget** (Layout Editor › Slotcar, 90 × 90, no title): the logo of the car of the lane, whole or filling the widget; *Colour* As
+  uploaded, Light or Dark (`.mk-light` / `.mk-dark`: the logo's shape in one colour, for a logo with a see-through background); without a logo the
+  make's name in Barlow italic caps at 75 % (`.mkname`) or nothing.
+- **In the Garage** (`.cm-badge`): the logo, 1.05 em high, before the car's name in the list and on the card.
+- An SVG logo is kept as uploaded; any other picture is kept with its see-through background (a PNG stays a PNG).
+
+```css
+html .cm-row{display:flex;gap:14px;align-items:center;background:var(--field,var(--panel));border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+html .cm-badge{height:1.05em;width:auto;max-width:2.4em;object-fit:contain;vertical-align:-.14em;margin-right:.38em}
+.mklogo.mk-light img{filter:brightness(0) invert(1)}.mklogo.mk-dark img{filter:brightness(0)}
 ```
 
 ## Sensor Bench
@@ -3163,5 +3184,6 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Pit Buttons | Changed: a button that makes something new is always *＋ New …* (Race Setup, Database, Customization), and the window it opens says *New …*; *Add …* stays for putting something into a list |
 | 2026-12 | Race Control | Changed: Stop (*Stop…*, it asks first) has its own place after a divider; the timing hardware is a pill with a light like Simulated and Saved; the race screen at S and M is drawn 1280 px wide and shrunk as one picture, so it looks as on the second screen |
 | 2026-12 | Lane Desk | Changed: the race time, laps and championship pads of a lane card fold away behind *Adjust ▾*; a lane that was corrected keeps them in sight |
+| 2026-12 | Car Make Logo | New: one logo per car make, set in the car's form (the logo row under Car make), shown by the Car Make Logo widget (Slotcar) and before the car's name in the Garage |
 | 2026-12 | Double Rail | Changed: a settings page with one topic (Home and club, Performance, Updates and help) has no second rail; the canvas takes its place |
 | 2026-12 | Garage | Changed: the picture of a card is taller (16 : 11, was 16 : 8.4) on Slotcars, Drivers, Tracks and Teams, so a portrait or a car shows more; the drawn helmet grows with it (82 % of the picture's height, up to 170 px) |

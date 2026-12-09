@@ -1507,6 +1507,14 @@ function openForm(e: string, item?: any, preset?: any) {
       )
     );
   let saving = false;
+  let makeLogo: ReturnType<typeof CarMakers.mount> | null = null; // (2026-12: the logo of the car make, below)
+  // the car is saved, its make's logo not: say so (saving the car again could add it twice), the logo can be chosen again
+  const logoFailed = (x: Error) =>
+    void Dialog.alert(
+      'The car is saved, but the logo of its make could not be saved: ' +
+        (x && x.message ? x.message : x) +
+        ' Open the car and upload it again.'
+    );
   byId('frm').onsubmit = async (ev: SubmitEvent) => {
     ev.preventDefault();
     if (saving || classSaving) return;
@@ -1731,6 +1739,7 @@ function openForm(e: string, item?: any, preset?: any) {
       await (item
         ? api.update(e as SF.Entity, item.id, { ...built, custom })
         : api.add(e as SF.Entity, { ...presetExtra(), ...built, custom }));
+      if (e === 'slotcars' && makeLogo) await makeLogo.save(String(built.manufacturer ?? '')).catch((x: Error) => logoFailed(x)); // (2026-12: the logo of the car make)
       if (e === 'slotcars' && item && serviceReset && typeof GarageLooks !== 'undefined')
         await GarageLooks.log(item.id, { laps: CarStats.sinceOf(item) }).catch(() => {}); // (2.4.0: a line in the service log of the car)
       if (e === 'drivers' && item && typeof homeAvatarCache !== 'undefined') homeAvatarCache.delete(item.id); // (2.4.0 review: Home reads the avatar again)
@@ -1743,6 +1752,22 @@ function openForm(e: string, item?: any, preset?: any) {
     }
   };
   if (!dlg.open) dlg.showModal(); // (it is already open when Edit was pressed in the view card)
+  // (2026-12) the logo of the car make, after the Model: one for every car of the make (renderer/carmakers.ts); a car of Paddock has its make from there
+  const modelBox = e === 'slotcars' && typeof CarMakers !== 'undefined' ? dlg.querySelector('.field[data-key="model"]') : null;
+  if (modelBox) {
+    const box = document.createElement('div');
+    box.className = 'field full cm-box';
+    box.dataset.cmBox = '';
+    modelBox.after(box);
+    const makeInput = () => byId('f-manufacturer') as HTMLInputElement | null;
+    makeLogo = CarMakers.mount(
+      box,
+      () => (makeInput() ? makeInput()!.value : ''),
+      (make: string) => CarMakers.countOf(make),
+      () => {}
+    );
+    makeInput()?.addEventListener('input', () => makeLogo && makeLogo.draw());
+  }
   if (e === 'slotcars' && item?.paddock) {
     for (const key of ['brand', 'manufacturer', 'model', 'scale', 'motor', 'gearing', 'tyres', 'weight', 'picture', 'raceClass'])
       dlg

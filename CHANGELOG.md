@@ -9,6 +9,7 @@
   - The timing hardware is a pill, like Simulated and Saved.
   - On a lane card the race time and lap correctors fold away behind **Adjust**; a lane that was corrected keeps them in sight.
 - **One name for making something:** every button that makes something new says *＋ New …* (New fuel system, New slotcar, New profile…), and so does the window it opens.
+- **Car make logos:** give a car make its logo once, in the form of any of its cars (under Car make), and every car of that make shows it: set the Mercedes logo on the NSR AMG GT3 and every Mercedes has it. An SVG stays sharp at any size, and a PNG keeps its see-through background. The new **Car Make Logo** widget (Slotcar) shows the logo of each lane's car, as uploaded or in one light or dark colour, and the make's name when it has no logo. The Garage shows the logo before the car's name.
 - **Database:** the pictures on the Slotcars, Drivers, Tracks and Teams cards are taller, so a portrait or a car shows more.
 - **Fixed, Statistics and Results and Records:** a driver's own picture shows there again, in place of the lane helmet.
 - **App Settings:** Home and club, Performance and Updates and help open straight on their page, without a second side list that only repeated the title.
