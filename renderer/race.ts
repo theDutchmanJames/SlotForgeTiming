@@ -3894,6 +3894,47 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       roSay('Could not make the PDF: ' + (x as Error).message);
     }
   }
+  // (2026-12) the result card: one picture of the result (1080 x 1350, Grand Prix TV look) to post or share; the winner's picture goes in
+  // as data, since the card is made in a window that may load nothing else
+  async function roShare() {
+    const o = live.ro;
+    if (!o || !o.session || !o.f || !o.f.winner) return;
+    const asData = async (src: string) => {
+      try {
+        if (!src) return '';
+        const blob = await (await fetch(src)).blob();
+        if (!/^image\/(png|jpeg|webp|gif)$/.test(blob.type) || blob.size > 6e6) return '';
+        return await new Promise<string>(res => {
+          const r = new FileReader();
+          r.onload = () => res(String(r.result || ''));
+          r.onerror = () => res('');
+          r.readAsDataURL(blob);
+        });
+      } catch {
+        return '';
+      }
+    };
+    try {
+      const w = o.f.winner,
+        s = o.session,
+        src = w.avatar ? w.avatar : Number.isInteger(w.lane) && w.lane >= 0 && w.lane < 8 ? `avatars/Lane${w.lane + 1}.png` : '';
+      roSay('Making the result card…');
+      const html = RaceOver.shareCardHtml({
+        f: o.f,
+        title: s.setupName || s.name || 'Race result',
+        track: s.trackName || '',
+        date: new Date(s.date).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }),
+        laneColor: roColor,
+        picture: await asData(src)
+      });
+      const name =
+        String(`${s.setupName || 'Race'} ${new Date(s.date).toISOString().slice(0, 10)}`).replace(/[\\/:*?"<>|]+/g, '-') + '.png';
+      const res = await api.exportPng(html, name);
+      roSay(res.saved ? 'Saved to ' + res.path : 'Export cancelled.');
+    } catch (x: unknown) {
+      roSay('Could not make the result card: ' + (x as Error).message);
+    }
+  }
   const roHome = () => {
     if (raceActive()) return;
     state.tab = 'home';
@@ -3919,6 +3960,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       return;
     }
     if (act === 'print') return roPrint();
+    if (act === 'share') return roShare();
     if (act === 'results' && o) {
       state.focusSession = o.session.id;
       state.resultsSub = 'racing';

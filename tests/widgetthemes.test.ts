@@ -26,7 +26,7 @@ test('a widget takes its own theme, else the layout theme; Classic on a themed l
   assert.equal(WT.layoutTheme({ widgetTheme: 'disco' }), '', 'an unknown layout theme is Classic');
   assert.deepEqual(
     WT.THEMES.map((t: string[]) => t[0]),
-    ['', 'endurance', 'nightrace', 'heritage']
+    ['', 'endurance', 'nightrace', 'heritage', 'grandprix']
   );
 });
 

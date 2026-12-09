@@ -1316,6 +1316,30 @@ dialog:has(.vcard){width:min(640px,96vw)}
 
 /* the weather widgets: Tyres, Weather Forecast, Track Conditions (weatherwidgets.js) */
 .wxw{display:flex;align-items:center;justify-content:center;gap:.35em;max-width:100%;max-height:100%;min-width:0}
+/* (2026-12) the tyre as a ring in its colour with its letter; the laps coloured purple, green and yellow; the arrow of places gained or lost */
+.tyring{display:block;width:1.6em;height:1.6em;max-height:100%;flex:none;font-family:inherit}
+/* (2026-12) the Race Control banner, the Fastest Lap banner and the Starting Grid */
+.rcb{display:inline-flex;align-items:stretch;max-width:100%;border-radius:.15em;overflow:hidden;line-height:1;white-space:nowrap;font-weight:700}
+.rcb>b{display:flex;align-items:center;padding:.35em .6em;font-weight:900;letter-spacing:.08em;background:var(--rcb,#2bd94a);color:var(--rcb-ink,#06210c)}
+.rcb>span{display:flex;align-items:center;padding:.35em .6em;background:#fff;color:#15151e;letter-spacing:.03em;text-transform:uppercase}
+.rcb-yellow{--rcb:#ffd600;--rcb-ink:#111}.rcb-red{--rcb:#e10600;--rcb-ink:#fff}.rcb-grey{--rcb:#8a93a0;--rcb-ink:#fff}.rcb-blue{--rcb:#4c9aff;--rcb-ink:#fff}.rcb-white{--rcb:#fff;--rcb-ink:#15151e}
+.rcb-white>span{background:#15151e;color:#fff}
+.rcb-chequer>b{background:#fff;color:#15151e;box-shadow:inset -.5em 0 0 -0em #15151e}
+.flb{display:inline-flex;align-items:stretch;max-width:100%;line-height:1;white-space:nowrap}
+.flb-ic{display:grid;place-items:center;width:2.2em;background:#a44bf5;color:#fff;border-radius:.15em 0 0 .15em}
+.flb-ic svg{width:1.3em;height:1.3em}
+.flb-t{display:flex;flex-direction:column;justify-content:center;gap:.15em;padding:.25em .6em}
+.flb-t small{font-size:.5em;letter-spacing:.16em;text-transform:uppercase;opacity:.75;font-weight:700}
+.flb-t b{font-weight:900;font-variant-numeric:tabular-nums}
+.sgrid{display:grid;grid-template-columns:1fr;gap:.3em;width:100%;line-height:1}
+.sgrid-two{grid-template-columns:1fr 1fr;column-gap:.8em}
+.sgrid-two .sg:nth-child(even){margin-top:1em}
+.sg{display:grid;grid-template-columns:1.6em .2em 1fr;align-items:center;height:1.9em;background:color-mix(in srgb,currentColor 8%,transparent);border-top:.12em solid currentColor;border-radius:.12em;overflow:hidden;white-space:nowrap}
+.sg>b{text-align:center;font-weight:900}
+.sg>i{height:70%;background:var(--sgc,#8f98a3)}
+.sg>span{justify-self:start;text-align:left;padding-left:.5em;overflow:hidden;text-overflow:ellipsis;font-weight:700;text-transform:uppercase}
+.llc-purple{color:#b36bff}.llc-green{color:#2bd94a}.llc-yellow{color:#ffd600}
+.pnum+.pmv{font-size:.42em;margin-left:.25em;font-weight:900;vertical-align:.35em}.pmv-up{color:#2bd94a}.pmv-down{color:#ff2d27}
 .wxic{height:1.5em;width:1.5em;flex:none;display:block;object-fit:contain}
 .wxt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;white-space:nowrap}
 .wxt small{font-size:.55em;opacity:.85;font-weight:500}

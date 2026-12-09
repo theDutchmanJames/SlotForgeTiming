@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **New widget theme: Grand Prix TV.** Dark glass panels as on a Grand Prix broadcast, upright capitals in Titillium Web (a new font, also under *Fonts*), white header plates with a red edge, the leader's position on white and the fastest lap on purple. Its touches: a lane bar before the name, the leader on white, the race info plate and LEADER.
+- **New for any theme:**
+  - *Driver Name* can show a three-letter code (the callsign, else the first three letters: SVE).
+  - *Gap to Leader* can show the interval to the car ahead instead.
+  - *Position* can show an arrow with the places gained or lost on the car's last lap.
+  - *Lap Times List* can colour its laps: purple the fastest of the session, green a personal best, yellow slower.
+  - *Current Tyres* can be a ring in the tyre's colour with its letter (S, M, H).
+  - Three new widgets in the Race folder: the *Race Control Banner* (the race state and a message: green flag and the lap, yellow flag and the target, safety car, red flag, last lap, chequered flag), the *Fastest Lap Banner* (who and the time; optionally only for 15 seconds after a new fastest lap) and the *Starting Grid* (the cars two by two, as on a grid).
+  - *Driver Dashboard* can show the last five laps as coloured bars; *Head to Head* says in how many laps the car behind catches up while it is closing.
+  - The race-over screen has **Save a result card (PNG)**: one picture of 1080 × 1350 with the winner, every finisher, the fastest lap, the track and the date, to post or share.
 - **Credits:** the SlotForum thanks on Racing Rules now also name Gripping Pneus, Steve-E-D and martincheman.
 - **Renamed:** the Arduino box (also called the Arduino Sketch) is now the Arduino Nano everywhere: the Timing Hardware choice and page, the race setup folder, Home, the race messages and the Help. Its page says "Find the Nano", "Use the virtual Nano" and "Save to the Nano". Saved settings and the sketch files keep their old names, so nothing needs setting up again.
 - **SlotForge box sketch 1.0.8** (download the new sketch from the Arduino page and upload it to the box):

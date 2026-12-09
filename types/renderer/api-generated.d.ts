@@ -272,6 +272,8 @@ declare namespace SF {
     onAutoBackup(f: any): any;
     /** asks 'pdf:export' */
     exportPdf(html: any, name: any): Promise<any>;
+    /** asks 'png:export' */
+    exportPng(html: any, name: any): Promise<any>;
     /** asks 'share:save' */
     shareSave(text: any, name: any, kind: any): Promise<any>;
     /** asks 'custom:list' */

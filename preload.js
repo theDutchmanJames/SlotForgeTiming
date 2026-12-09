@@ -302,6 +302,7 @@ contextBridge.exposeInMainWorld(
       ipcRenderer.on('autobackup:status', (_e, st) => f(st));
     },
     exportPdf: (html, name) => call('pdf:export', html, name),
+    exportPng: (html, name) => call('png:export', html, name),
     shareSave: (text, name, kind) => call('share:save', text, name, kind),
     customFields: entity => call('custom:list', entity),
     addCustomField: (entity, field) => editorSave('addCustomField', 'custom:add', entity, field),

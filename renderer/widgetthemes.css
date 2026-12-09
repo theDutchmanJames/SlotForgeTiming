@@ -1,4 +1,4 @@
-/* Widget themes (widgetthemes.ts): Endurance, Night Race and Heritage.
+/* Widget themes (widgetthemes.ts): Endurance, Night Race, Heritage and Grand Prix TV.
    A theme gives a widget its starting look and every setting of the widget changes it, as it changes a Classic widget:
    - the colours are the app's own tokens set on the widget (--panel, --ink, --muted, --line, --accent, by widgetthemes.ts), so Background
      (Theme, Lane or your own colour; Fill solid, gradient or none; the opacity), Border, Transparency, race-state colours, design rules and
@@ -34,6 +34,7 @@
 .canvas:not(.live).wt-canvas-endurance{background-color:#0c1a2e}
 .canvas:not(.live).wt-canvas-nightrace{background-color:#0b0c18}
 .canvas:not(.live).wt-canvas-heritage{background-color:#efe5cf}
+.canvas:not(.live).wt-canvas-grandprix{background-color:#1a1d23}
 
 /* any widget, any theme: a slanted side (widgetthemes.ts sets --wt-slant from the angle); the value keeps clear of it */
 .lw.wt-slant-left{clip-path:polygon(var(--wt-slant,10%) 0,100% 0,100% 100%,0 100%)}
@@ -63,7 +64,7 @@
    where the trail ends, the wash's direction and reach). In the lane colour, else the accent; a widget filled with its lane colour has them in its text colour (--wfx-c). Night Race has them on its names and positions.
    (the standard strength, 60, is the Night Race look of before) */
 /* the Lane wash: the lane colour bleeding in from a side; it fades with the widget (Endurance's car-number plate takes its place) */
-.lw.wfx-wash:not(.widget-error,.wf-crowded):not(.wt-endurance.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname]))::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:var(--wf,1);
+.lw.wfx-wash:not(.widget-error,.wf-crowded):not(.wt-endurance.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname])):not(.wt-grandprix.wt-x-bar:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]))::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:var(--wf,1);
   background:linear-gradient(var(--wfx-wash-dir,90deg),color-mix(in srgb,var(--wfx-c,var(--lanec,var(--accent,#8f98a3))) calc(var(--wfx-wash-s,.6) * 92%),transparent) 0%,color-mix(in srgb,var(--wfx-c,var(--lanec,var(--accent,#8f98a3))) calc(var(--wfx-wash-s,.6) * 30%),transparent) calc(var(--wfx-wash-reach,75%) * .5),transparent var(--wfx-wash-reach,75%))}
 /* the Light trail: a glowing line under the text (not with a lane stripe, which uses the same place) */
 .lw.wfx-trail:not(.lcstripe-top,.lcstripe-side,.lcstripe-right,.widget-error,.wf-crowded)::after{content:'';position:absolute;left:0;right:var(--wfx-trail-end,22%);bottom:7%;height:calc((.1 + var(--wfx-trail-s,.6) * .2) * 1cqw);min-height:1px;border-radius:9px;pointer-events:none;
@@ -161,6 +162,35 @@
 .lw.wt-heritage.wt-x-mark:is([data-wt-k=name],[data-wt-k=nickname]):not(.lcstripe-top,.lcstripe-side,.lcstripe-right,.wfx-trail)::after{content:'';position:absolute;right:1cqw;top:50%;width:2.4cqw;height:.9cqw;transform:translateY(-50%) skewX(-20deg);
   background:linear-gradient(90deg,var(--lanec,#8f98a3) 0 40%,transparent 40% 60%,var(--lanec,#8f98a3) 60%)}
 
+/* ---------------------------------------------------------------- Grand Prix TV: dark glass panels as on a Grand Prix broadcast; upright capitals
+   in Titillium Web with even-width figures; white header plates; the red only as an edge; the fastest lap on purple */
+.canvas.live.wt-canvas-grandprix{background:#1a1d23 linear-gradient(170deg,#2c3038 0%,#1a1d23 45%,#2e3239 78%,#1e2126 100%)}
+.lw.wt-grandprix{--wt-font:'SF Titillium','Segoe UI',system-ui,sans-serif;--wt-title-font:'SF Titillium','Segoe UI',sans-serif;--wt-weight:700;--wt-leader:'LEADER'}
+.lw.wt-grandprix:not(.clock-led):not(.rcell):not(.flat):not(.btnw):not([data-wt-k=textrace]):not([data-wt-own]){--wt-shadow:0 .4cqw 1.4cqw rgba(0,0,0,.35);box-shadow:var(--wt-shadow)}
+.lw.wt-grandprix>.lw-title{letter-spacing:.16em;font-weight:700}
+.lw.wt-grandprix>.lw-val{font-variant-numeric:tabular-nums}
+.lw.wt-grandprix[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.16em}
+.lw.wt-grandprix[data-wt-k=info]{--wt-weight:900}
+.lw.wt-grandprix[data-wt-k=info]>.lw-val{text-transform:uppercase;letter-spacing:.02em}
+.lw.wt-grandprix[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle{fill:#2a0b0b;stroke:rgba(255,255,255,.1)}
+/* a lane row: SemiBold figures, the position and the name Bold capitals */
+.lw.wt-grandprix[data-wt-lane]{--wt-weight:600}
+.lw.wt-grandprix:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]){--wt-weight:700}
+.lw.wt-grandprix:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]){--wt-justify:flex-start;--wt-align:left}
+.lw.wt-grandprix:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign])>.lw-val{text-transform:uppercase;letter-spacing:.04em}
+.lw.wt-grandprix:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]):not(.wt-x-bar,.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.4cqw)!important}
+.lw.wt-grandprix[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]){--panel:#a44bf5!important;--ink:#ffffff!important;--line:#a44bf5!important}
+.lw.wt-grandprix.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:700 1.1cqw/1 'SF Titillium','Segoe UI',sans-serif;letter-spacing:.16em;color:#9b9ba8}
+/* touch: the lane bar, a thin upright bar in the lane colour before the name */
+.lw.wt-grandprix.wt-x-bar:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]):not(.widget-error,.wf-crowded)::before{content:'';position:absolute;left:1cqw;top:22%;bottom:22%;width:max(3px,.4cqw);border-radius:1px;background:var(--lanec,#8f98a3);z-index:1}
+.lw.wt-grandprix.wt-x-bar:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign])>.lw-val{padding-left:calc(var(--ws-padding,0px) + 2.6cqw)!important}
+/* touch: the leader's position on white */
+.lw.wt-grandprix.wt-x-p1[data-wt-k=position][data-wt-p="1"]:not([data-wt-own]){--panel:#ffffff!important;--ink:#15151e!important;--line:#ffffff!important}
+/* touch: the race info on a white plate with a red edge */
+.lw.wt-grandprix.wt-x-plate[data-wt-k=info]:not([data-wt-own]){--panel:#ffffff!important;--ink:#15151e!important;--muted:#606066!important;--line:#ffffff!important}
+.lw.wt-grandprix.wt-x-plate[data-wt-k=info]:not([data-wt-own]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:inset 1cqw 0 0 #e10600,0 .4cqw 1.4cqw rgba(0,0,0,.35);box-shadow:var(--wt-shadow)}
+.lw.wt-grandprix.wt-x-plate[data-wt-k=info]>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.6cqw)!important}
+
 /* ---------------------------------------------------------------- (2026-12) leaderboard rows in a widget theme (rows.ts): every cell on the
    theme's surface, as the lane widgets are; the row's own colour layer stands back. A state: out of the race faded, in the pits a little,
    a penalty as an orange edge under the position. The header in the leaderboard's quiet colour. */
@@ -169,8 +199,10 @@
 .rrow .lw.rcell.wt-nightrace{box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
 .rrow .lw.rcell.wt-heritage{border-radius:.2cqw}
 .rrow .lw.rcell.wt-endurance[data-wt-k=position]{border-radius:.3cqw}
+.rrow .lw.rcell.wt-grandprix{border-radius:.25cqw}
 .rrow.rrow-wt.rrow-out{opacity:.45;filter:grayscale(.6)}
 .rrow.rrow-wt.rrow-pit{opacity:.7}
 .rrow.rrow-wt.rrow-pen>.lw.rcell.wt[data-wt-k=position]{box-shadow:inset 0 -.35cqw 0 #e8590c}
 .rrow-head.rrow-wt>.rcell{color:var(--muted,#8a8c99);text-transform:uppercase;letter-spacing:.08em}
 .rrow-head.rrow-wt-heritage>.rcell{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif}
+.rrow-head.rrow-wt-grandprix>.rcell{font-family:'SF Titillium','Segoe UI',sans-serif;font-weight:700;letter-spacing:.16em}

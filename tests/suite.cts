@@ -168,6 +168,7 @@ module.exports = [
   ['engine.test.js', 'plain'],
   ['bop.test.js', 'plain'],
   ['weather.test.js', 'plain'],
+  ['grandprixtv.test.js', 'plain'],
   ['weatherwidgets.test.js', 'plain'],
   ['heats.test.js', 'plain'],
   ['scoring.test.js', 'plain'],

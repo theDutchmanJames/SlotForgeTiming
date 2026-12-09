@@ -72,6 +72,12 @@ const WidgetsLib = (function (root: any) {
     },
     { key: 'columnDivider', label: 'Divider between columns', type: 'checkbox', default: true },
     {
+      key: 'lapColours',
+      label: 'Colour the laps: purple the fastest of the session, green a personal best, yellow slower',
+      type: 'checkbox',
+      default: false
+    },
+    {
       key: 'latestLap',
       label: 'Emphasise newest lap',
       type: 'select',
@@ -90,13 +96,13 @@ const WidgetsLib = (function (root: any) {
       cols = clampInt(columns, 1, 3, 1),
       shown = items.slice(0, per * cols);
     if (!shown.length) return '–';
-    if (per * cols === 1) return esc(shown[0]?.t !== undefined ? shown[0].t : shown[0]);
+    if (per * cols === 1) return esc(shown[0]?.t !== undefined ? shown[0].t : shown[0]); // (a single lap's colour is the widget's text colour: timing.ts)
     const emphasis = ['none', 'spotlight'].includes(opt.latestLap) ? opt.latestLap : 'row',
       gap = clampInt(opt.rowGap, 0, 16, 3),
       columnGap = clampInt(opt.columnGap, 0, 160, 0);
     const row = (it: any, latest = false) =>
       // any: an item of items
-      `<span class="lli${latest ? ' ll-newest' : ''}">${numbers && it.n !== undefined ? `<span class="lln">${esc(it.n)}</span>` : ''}<span class="llt">${esc(it.t !== undefined ? it.t : it)}</span></span>`;
+      `<span class="lli${latest ? ' ll-newest' : ''}${it.c ? ' llc llc-' + esc(it.c) : ''}">${numbers && it.n !== undefined ? `<span class="lln">${esc(it.n)}</span>` : ''}<span class="llt">${esc(it.t !== undefined ? it.t : it)}</span></span>`;
     const spotlight = emphasis === 'spotlight',
       rest = spotlight ? shown.slice(1) : shown,
       rows = Math.min(per, rest.length),
@@ -739,8 +745,56 @@ const WidgetsLib = (function (root: any) {
         ['both', 'Time and estimated laps']
       ],
       hint: 'The lap estimate converts the adjusted timing gap using the leader’s median valid lap. It stays as a time gap until there is enough lap data.'
+    },
+    {
+      key: 'to',
+      label: 'Gap to',
+      type: 'select',
+      default: 'leader',
+      choices: [
+        ['leader', 'The leader'],
+        ['ahead', 'The car ahead (interval)']
+      ],
+      hint: 'The interval is the time to the car one place ahead, as on a Grand Prix timing tower.'
     }
   ];
+  // (2026-12) the broadcast widgets: the Race Control banner (the race state as a coloured block and a message), the Fastest Lap banner and the
+  // Starting Grid (the order the cars start in, two by two)
+  const RCB_OPTIONS = [
+    {
+      key: 'quiet',
+      label: 'Only show a message when the race is not under green',
+      type: 'checkbox',
+      default: false,
+      hint: 'Under green the banner is empty. Set its Background to None so nothing shows until the next flag, the last lap or the finish.'
+    }
+  ];
+  const FLB_OPTIONS = [
+    { key: 'code', label: 'Show the driver as a three-letter code (SVE)', type: 'checkbox', default: true },
+    { key: 'recent', label: 'Only show it for 15 seconds after a new fastest lap', type: 'checkbox', default: false }
+  ];
+  const GRID_OPTIONS = [
+    { key: 'code', label: 'Show the drivers as three-letter codes (SVE)', type: 'checkbox', default: false },
+    {
+      key: 'columns',
+      label: 'Layout',
+      type: 'select',
+      default: '2',
+      choices: [
+        ['2', 'Two by two, staggered as on a grid'],
+        ['1', 'One line under the other']
+      ]
+    }
+  ];
+  // (2026-12) Driver Name: the name, or a three-letter code as on a timing tower (the callsign, else the first three letters of the name)
+  const NAME_OPTIONS = [{ key: 'code', label: 'Show as a three-letter code (SVE)', type: 'checkbox', default: false }];
+  // (2026-12) Position: an arrow with the places gained or lost over the car's last lap
+  const POSITION_OPTIONS = [{ key: 'arrows', label: 'Arrow for places gained or lost on the last lap', type: 'checkbox', default: false }];
+  // the three-letter code of a driver: the callsign, else the first three letters of the name (no spaces), in capitals
+  const codeOf = (c: { callsign?: string | null; driverName?: string | null } | null | undefined) =>
+    String((c && c.callsign) || String((c && c.driverName) || '').replace(/[^\p{L}\p{N}]/gu, ''))
+      .slice(0, 3)
+      .toUpperCase();
   const RECORD_OPTIONS = [{ key: 'showName', label: 'Show who set it', type: 'checkbox', default: true }];
   const LEADER_OPTIONS = [
     { key: 'design', label: 'Row design', type: 'rowdesign', default: '' },
@@ -1740,6 +1794,9 @@ const WidgetsLib = (function (root: any) {
     T('lights', 'Start Lights', 'Race', { title: 'Start lights', w: 180, options: LIGHTS_OPTIONS }),
     T('flag', 'Race Flag', 'Race', { title: 'Race flag', w: 180, optsLabel: 'Flag style', options: FLAG_OPTIONS }),
     T('info', 'Race Info', 'Race', { title: 'Race info', w: 300 }),
+    T('rcbanner', 'Race Control Banner', 'Race', { title: 'Race control', w: 620, h: 70, options: RCB_OPTIONS }),
+    T('fastlap', 'Fastest Lap Banner', 'Race', { title: 'Fastest lap', w: 340, h: 90, options: FLB_OPTIONS }),
+    T('startgrid', 'Starting Grid', 'Race', { title: 'Starting grid', w: 440, h: 280, textSize: 20, options: GRID_OPTIONS }),
     T('leaderboard', 'Leaderboard', 'Race', { w: 420, h: 220, textSize: 18, options: LEADER_OPTIONS }),
     T('heatlist', 'Heat List', 'Race', { title: 'Heat list', w: 460, h: 200, textSize: 18, options: HEATLIST_OPTIONS }),
     T('nextheat', 'Next Heat', 'Race', { title: 'Next heat', w: 300, h: 160, textSize: 22, options: NEXTHEAT_OPTIONS }),
@@ -1762,7 +1819,7 @@ const WidgetsLib = (function (root: any) {
       ]
     }),
     // ---- Driver ----
-    T('name', 'Driver Name', 'Driver', { title: 'Name', perLane: true, w: 200 }),
+    T('name', 'Driver Name', 'Driver', { title: 'Name', perLane: true, w: 200, options: NAME_OPTIONS }),
     T('nickname', 'Driver Nickname', 'Driver', { title: 'Nickname', perLane: true, w: 170 }),
     T('callsign', 'Driver Callsign', 'Driver', { title: 'Callsign', perLane: true, w: 100 }),
     T('avatar', 'Driver Avatar', 'Driver', { title: 'Avatar', perLane: true, w: 80, h: 80, options: AVATAR_OPTIONS }),
@@ -1800,8 +1857,8 @@ const WidgetsLib = (function (root: any) {
       options: SWAPSIGNAL_OPTIONS
     }),
     // ---- Position and Progress ----
-    T('position', 'Position in Race', 'Position and Progress', { title: 'Position', perLane: true, w: 70 }),
-    T('gap', 'Gap to Leader', 'Position and Progress', { title: 'Gap to leader', perLane: true, w: 130, options: GAP_OPTIONS }),
+    T('position', 'Position in Race', 'Position and Progress', { title: 'Position', perLane: true, w: 70, options: POSITION_OPTIONS }),
+    T('gap', 'Gap to Leader', 'Position and Progress', { title: 'Gap to leader', perLane: true, w: 130, options: GAP_OPTIONS }), // (2026-12: or the interval to the car ahead)
     T('lap', 'Lap Number', 'Position and Progress', { title: 'Lap', perLane: true, w: 100 }),
     T('lapstogo', 'Laps To Go', 'Position and Progress', { title: 'Laps to go', perLane: true, w: 170, options: Ds.LAPSTOGO_OPTIONS }),
     T('distance', 'Distance Driven', 'Position and Progress', {
@@ -2602,6 +2659,7 @@ const WidgetsLib = (function (root: any) {
     panFrame,
     zoomFrame,
     lapListHtml,
+    codeOf,
     leaderHtml,
     clampInt,
     FLAG_STATES,

@@ -14,13 +14,13 @@ const AllInOneLib = (function (root: any) {
   const DEFINITIONS: [string, string, number, number, string[]][] = [
     ['aiolane', 'Lane Card', 340, 175, ['avatar', 'car', 'gap']],
     ['aiotiming', 'Timing Bar', 440, 145, ['last']],
-    ['aiodriver', 'Driver Dashboard', 450, 360, ['avatar', 'car', 'fuel', 'tyres', 'pace', 'last']],
+    ['aiodriver', 'Driver Dashboard', 450, 360, ['avatar', 'car', 'fuel', 'tyres', 'pace', 'last', 'history']],
     ['aiopit', 'Pit & Service Card', 360, 310, ['repairs', 'penalties', 'mandatory']],
     ['aiorace', 'Race Overview', 620, 185, ['tags', 'track', 'weather', 'leader', 'fastest', 'progress']],
     ['aiostrategy', 'Strategy Card', 380, 260, ['multipliers']],
     ['aioresults', 'Driver Results Card', 400, 285, ['avatar', 'car', 'total', 'points']],
     // (2026-12) two drivers and the gap between them: who is closing, a tug-of-war bar in their lane colours
-    ['aiohead', 'Head to Head', 620, 130, ['avatar', 'trend']]
+    ['aiohead', 'Head to Head', 620, 130, ['avatar', 'trend', 'catch']]
   ];
   const TYPES = new Set(DEFINITIONS.map(x => x[0]));
   const LABELS = {
@@ -43,7 +43,9 @@ const AllInOneLib = (function (root: any) {
     trend: 'Who is closing, and how fast',
     tags: 'Session type and heat',
     fastest: 'Fastest lap of the race',
-    progress: 'Race progress (every car)'
+    progress: 'Race progress (every car)',
+    history: 'Last 5 laps as coloured bars (purple fastest, green personal best, yellow slower)',
+    catch: 'Laps until the car behind catches up (while it is closing)'
   };
   function defaults(preset: string) {
     const compact = preset === 'compact',
@@ -51,7 +53,13 @@ const AllInOneLib = (function (root: any) {
     return Object.fromEntries(
       Object.keys(LABELS).map(k => [
         k,
-        ['last', 'points'].includes(k) ? detailed : ['penalties', 'gap', 'leader', 'trend', 'progress'].includes(k) ? true : !compact
+        k === 'history'
+          ? false
+          : ['last', 'points'].includes(k)
+            ? detailed
+            : ['penalties', 'gap', 'leader', 'trend', 'progress', 'catch'].includes(k)
+              ? true
+              : !compact
       ])
     );
   }
@@ -217,6 +225,20 @@ const AllInOneLib = (function (root: any) {
     const a = E.averageLaps(c);
     m.average = a.length ? fmt(a.reduce((n: number, x: number) => n + x, 0) / a.length) : '—';
     m.last = c.laps.length ? fmt(c.laps[c.laps.length - 1]) : '—';
+    // (2026-12) the last five laps, each coloured as on a Grand Prix timing screen: purple the fastest of the race, green the car's own best,
+    // yellow slower (oldest first)
+    const fastest = bests.length ? Math.min(...bests) : Infinity;
+    m.history = c.laps
+      .slice(-5)
+      .map((x: number) =>
+        !Number.isFinite(x)
+          ? 'none'
+          : Number.isFinite(fastest) && x <= fastest
+            ? 'purple'
+            : c.best != null && x <= c.best
+              ? 'green'
+              : 'yellow'
+      );
     if (!['aiodriver', 'aiopit', 'aiostrategy'].includes(type)) return m;
     const tw = physical && available(e, 'tyrewear', e.tyrewear) ? Tw.view(e, [c.lane], t).rows[0] : null;
     m.fuel = { value: 'Off', percent: null };
@@ -335,6 +357,9 @@ const AllInOneLib = (function (root: any) {
               ? `${b.driverName || 'The car behind'} closing, ${Math.abs(d).toFixed(2)} s a lap`
               : `${a.driverName || 'The car ahead'} pulling away, ${d.toFixed(2)} s a lap`;
         m.closing = d < 0;
+        // (2026-12) how many laps until the car behind is on the one ahead, at this pace (a time gap only)
+        const gap = Number(m.gap);
+        if (d < -0.0005 && Number.isFinite(gap) && gap > 0) m.catchIn = Math.max(1, Math.ceil(gap / Math.abs(d)));
       }
     }
     return m;
@@ -370,7 +395,7 @@ const AllInOneLib = (function (root: any) {
         `<div class="aio-side aio-side-${i ? 'b' : 'a'}"${colour(x.colour) ? ` style="--aio-lane:${x.colour}"` : ''}><span class="aio-position" aria-label="Position">${esc(x.position ?? '—')}</span>${o.avatar ? `<span class="aio-avatar">${x.avatarHtml || esc((x.name || '?')[0])}</span>` : ''}<div class="aio-who"><strong>${esc(x.name)}</strong><span>Best ${esc(x.best)}</span></div></div>`;
       const [a, b] = m.sides;
       const lap = m.laps != null ? `Lap ${esc(m.laps)}${m.limit > 0 ? ` / ${esc(m.limit)}` : ''}` : '';
-      return `<div class="aio-box aio-${o.arrangement}" data-aio="aiohead" style="--aio-at:${Math.max(10, Math.min(90, Number(m.at) || 50))}%${colour(a.colour) ? `;--aio-l1:${a.colour}` : ''}${colour(b.colour) ? `;--aio-l2:${b.colour}` : ''}"><div class="aio-content"><div class="aio-heading"><span class="aio-label">${esc(m.label)}</span>${lap ? `<span class="aio-pill">${lap}</span>` : ''}</div>${side(a, 0)}<div class="aio-mid"><div class="aio-fact aio-primary aio-gap"><small>Gap</small><b>${esc(m.gap)}</b></div>${o.trend && m.trend ? `<span class="aio-trend${m.closing ? ' aio-closing' : ''}">${esc(m.trend)}</span>` : ''}</div>${side(b, 1)}<div class="aio-rope" aria-hidden="true"></div></div></div>`;
+      return `<div class="aio-box aio-${o.arrangement}" data-aio="aiohead" style="--aio-at:${Math.max(10, Math.min(90, Number(m.at) || 50))}%${colour(a.colour) ? `;--aio-l1:${a.colour}` : ''}${colour(b.colour) ? `;--aio-l2:${b.colour}` : ''}"><div class="aio-content"><div class="aio-heading"><span class="aio-label">${esc(m.label)}</span>${lap ? `<span class="aio-pill">${lap}</span>` : ''}</div>${side(a, 0)}<div class="aio-mid"><div class="aio-fact aio-primary aio-gap"><small>Gap</small><b>${esc(m.gap)}</b></div>${o.trend && m.trend ? `<span class="aio-trend${m.closing ? ' aio-closing' : ''}">${esc(m.trend)}</span>` : ''}${o.catch && m.catchIn ? `<span class="aio-catch">Catch in ${esc(m.catchIn)} ${m.catchIn === 1 ? 'lap' : 'laps'}</span>` : ''}</div>${side(b, 1)}<div class="aio-rope" aria-hidden="true"></div></div></div>`;
     }
     if (type === 'aiolane')
       body =
@@ -386,6 +411,9 @@ const AllInOneLib = (function (root: any) {
         lap() +
         '<div class="aio-rule"></div>' +
         timing() +
+        (o.history && m.history?.length
+          ? `<div class="aio-hist"><small>Last ${m.history.length} ${m.history.length === 1 ? 'lap' : 'laps'}</small><span>${m.history.map((k: string) => `<i class="aio-h-${esc(k)}"></i>`).join('')}</span></div>`
+          : '') +
         (o.fuel || o.tyres || o.pace
           ? `<div class="aio-systems" style="--aio-system-count:${[o.fuel, o.tyres, o.pace].filter(Boolean).length}">${o.fuel ? sys('Fuel', m.fuel.value, m.fuel.percent, '', 'aio-fuel') : ''}${o.tyres ? sys(m.tyres.name === 'Tyres' ? 'Tyres' : 'Tyres · ' + m.tyres.name, m.tyres.value, m.tyres.percent, '', 'aio-tyres', m.tyres.color) : ''}${o.pace ? sys('Push & Save', m.pace.value, null, m.pace.note, 'aio-pace aio-' + (['push', 'normal', 'save'].includes(m.pace.kind) ? m.pace.kind : 'off')) : ''}</div>`
           : '');

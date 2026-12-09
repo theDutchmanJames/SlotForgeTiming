@@ -246,6 +246,49 @@ const TimingLib = (function (root: any) {
     if (!(value > 0)) return '';
     return `+${value.toFixed(1)} ${value === 1 ? 'lap' : 'laps'}`;
   }
+  // (2026-12) the interval: the time to the car one place ahead ('' for the leader, so the leader's gap reads LEADER in a theme); a car a lap
+  // or more behind the one ahead shows its gap as the gap to the leader does
+  function intervalText(S: SF.TimingFrame, c: SF.TimingCar) {
+    const row = S.rowOf(c),
+      g = gapsOf(S)[S.eng.cars.indexOf(c)];
+    if (!row || row.pos === 1 || !c.laps.length) return '';
+    if (g && Number.isFinite(g.ahead)) return '+' + E.fmtTime(g.ahead);
+    return row.gap || '';
+  }
+  // (2026-12) the fastest lap of the session, of every car; and the colour of a lap as on a Grand Prix timing screen: purple the fastest of
+  // the session, green the car's own best, yellow slower
+  function sessionBest(S: SF.TimingFrame) {
+    return Math.min(
+      ...S.eng.cars.filter((x: SF.Car) => !x.virtual).map((x: SF.Car) => (Number.isFinite(x.best) ? (x.best as number) : Infinity))
+    );
+  }
+  const lapColour = (t: number, best: number | null | undefined, fastest: number) =>
+    !Number.isFinite(t)
+      ? ''
+      : Number.isFinite(fastest) && t <= fastest
+        ? 'purple'
+        : best !== null && best !== undefined && t <= best
+          ? 'green'
+          : 'yellow';
+  // (2026-12) places gained (+) or lost (-) over the car's last lap: its place when it last crossed the line, against its place now (kept
+  // for each race engine, so a new race starts clean)
+  const MOVES = new WeakMap<object, Map<SF.Car, { laps: number; at: number; moved: number }>>();
+  function placesMoved(S: SF.TimingFrame, c: SF.Car, pos: number) {
+    let m = MOVES.get(S.eng);
+    if (!m) MOVES.set(S.eng, (m = new Map()));
+    const n = c.laps.length,
+      r = m.get(c);
+    if (!r) {
+      m.set(c, { laps: n, at: pos, moved: 0 });
+      return 0;
+    }
+    if (n !== r.laps) {
+      r.moved = n > r.laps ? r.at - pos : 0;
+      r.laps = n;
+      r.at = pos;
+    }
+    return r.moved;
+  }
   function gapText(S: SF.TimingFrame, c: SF.TimingCar, opt: SF.WidgetOptions | null | undefined) {
     const time = (S.rowOf(c) || {}).gap || '',
       display = opt && (['time', 'laps', 'both'] as (string | undefined)[]).includes(opt.display) ? opt.display : 'time';
@@ -1139,7 +1182,7 @@ const TimingLib = (function (root: any) {
       case 'callsign':
         return { html: esc(c!.callsign || '') };
       case 'name':
-        return { html: esc(c!.driverName) };
+        return { html: esc(opt.code === true ? Wd.codeOf(c) : c!.driverName) };
       case 'avatar': {
         // the driver's own picture; without one the avatar of the lane; with "no avatars" the first letter of the name
         const pic = c!.avatar || Av.forLane(opt, c!.lane);
@@ -1147,8 +1190,14 @@ const TimingLib = (function (root: any) {
       }
       case 'driverflag':
         return { html: c!.flag ? `<span class="fi fi-${esc(String(c!.flag).toLowerCase())}"></span>` : '' };
-      case 'position':
-        return { html: String(S.rowOf(c)!.pos) };
+      case 'position': {
+        const p = S.rowOf(c)!.pos;
+        if (opt.arrows !== true) return { html: String(p) };
+        const d = placesMoved(S, c!, p);
+        return {
+          html: `<span class="pnum">${p}</span>${d ? `<small class="pmv ${d > 0 ? 'pmv-up' : 'pmv-down'}">${d > 0 ? '\u25B2' : '\u25BC'}${Math.abs(d)}</small>` : ''}`
+        };
+      }
       case 'lap': {
         const total = limitFor(S, c!),
           n = c!.laps.length,
@@ -1198,11 +1247,20 @@ const TimingLib = (function (root: any) {
       case 'lastlap': {
         const count = Wd.clampInt(opt.lapsPerColumn, 1, 30, 1) * Wd.clampInt(opt.columns, 1, 3, 1);
         const start = Math.max(0, c!.laps.length - count);
+        const fastest = opt.lapColours === true ? sessionBest(S) : Infinity;
         const shown = c!.laps
           .slice(start)
-          .map((t: number, i: number) => ({ n: start + i + 1, t: E.fmtTime(t) }))
+          .map((t: number, i: number) => ({
+            n: start + i + 1,
+            t: E.fmtTime(t),
+            c: opt.lapColours === true ? lapColour(t, c!.best, fastest) : ''
+          }))
           .reverse();
-        return { html: Wd.lapListHtml(shown, opt.lapsPerColumn, opt.columns, opt.lapNumbers !== false, opt) };
+        const html = Wd.lapListHtml(shown, opt.lapsPerColumn, opt.columns, opt.lapNumbers !== false, opt);
+        // (one lap: its colour is the widget's text colour, so it is fitted as any other value)
+        return count === 1 && shown[0]?.c
+          ? { html, color: ({ purple: '#b36bff', green: '#2bd94a', yellow: '#ffd600' } as Record<string, string>)[shown[0].c] }
+          : { html };
       }
       case 'avglap':
         return { html: lapStats(S, c!).laps.length ? E.fmtTime(lapStats(S, c!).mean) : '–' };
@@ -1211,7 +1269,7 @@ const TimingLib = (function (root: any) {
       case 'bestlap':
         return { html: c!.best === null ? '–' : E.fmtTime(c!.best) };
       case 'gap':
-        return { html: esc(gapText(S, c!, opt)) };
+        return { html: esc(opt.to === 'ahead' ? intervalText(S, c!) : gapText(S, c!, opt)) };
       case 'recordlap': {
         const b = S.personalBest(c!.driverId);
         return { html: Number.isFinite(b) ? E.fmtTime(b) : '–' };
@@ -1520,6 +1578,65 @@ const TimingLib = (function (root: any) {
           // (breakLeft is missing when there is no break left: undefined > 0 is false)
           parts.push(`next ${S.heat.final ? 'final ' + S.heat.final : 'heat'} in ${mmss(S.heat.breakLeft! * 1000)}`);
         return { html: esc(parts.join(' · ')) };
+      }
+      case 'rcbanner': {
+        // (2026-12) the Race Control banner: the race state as a coloured block and a message, as on a Grand Prix broadcast
+        const st = flagStateOf(S),
+          rl = raceLaps(S),
+          lead = S.standings()[0],
+          leader = lead && lead.car && lead.car.laps.length ? lead.car.driverName || '' : '',
+          last = st === 'running' && rl.total > 0 && rl.most === rl.total - 1;
+        const say = (k: string, word: string, msg: string) =>
+          `<span class="rcb rcb-${k}"><b>${esc(word)}</b>${msg ? `<span>${esc(msg)}</span>` : ''}</span>`;
+        if (st === 'running' && S.eng.rndSoon)
+          return { html: say('yellow', S.eng.safetyCar ? 'SAFETY CAR SOON' : 'YELLOW FLAG SOON', 'Be ready to slow down') };
+        if (st === 'running' && !last && opt.quiet === true) return { html: '' };
+        if (st === 'yellow') {
+          const target =
+            S.eng.yellow && S.eng.yellow.target > 0 ? 'Target lap ' + E.fmtTime(S.eng.yellow.target) : 'Slow down · no overtaking';
+          return { html: say('yellow', S.eng.safetyCar ? 'SAFETY CAR' : 'YELLOW FLAG', target) };
+        }
+        if (st === 'red') return { html: say('red', 'RED FLAG', 'Race stopped') };
+        if (st === 'paused') return { html: say('grey', 'RACE PAUSED', 'Track power off') };
+        if (st === 'finished') return { html: say('chequer', 'CHEQUERED FLAG', leader ? leader + ' wins' : 'Race finished') };
+        if (st === 'between')
+          return {
+            html: say('chequer', S.heat && S.heat.final ? 'FINAL FINISHED' : 'HEAT FINISHED', leader ? leader + ' wins the heat' : '')
+          };
+        if (st === 'ready') return { html: say('blue', 'RACE CONTROL', 'The race starts soon') };
+        if (last) return { html: say('white', 'LAST LAP', leader ? leader + ' leads' : '') };
+        return { html: say('green', 'GREEN FLAG', rl.total > 0 ? `Lap ${Math.min(rl.most + 1, rl.total)} / ${rl.total}` : 'Track clear') };
+      }
+      case 'fastlap': {
+        // (2026-12) the Fastest Lap banner: who has the fastest lap of the session, and the time
+        const cars = S.eng.cars.filter((x: SF.Car) => !x.virtual && Number.isFinite(x.best));
+        const f = cars.reduce((a: SF.Car | null, x: SF.Car) => (!a || (x.best as number) < (a.best as number) ? x : a), null);
+        if (!f) return { html: opt.recent === true ? '' : '\u2013' };
+        if (opt.recent === true) {
+          const fl = S.flashOf?.(f);
+          if (!fl || fl.time !== f.best || !(S.now - fl.at < 15000)) return { html: '' }; // (its newest lap is the fastest, set in the last 15 s)
+        }
+        const who = opt.code === false ? f.driverName || '' : Wd.codeOf(f);
+        return {
+          html: `<span class="flb"><i class="flb-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></i><span class="flb-t"><small>Fastest lap</small><b>${esc(who)} ${E.fmtTime(f.best)}</b></span></span>`
+        };
+      }
+      case 'startgrid': {
+        // (2026-12) the Starting Grid: the cars in the order they start (their place now, before the start the order of the lanes), two by two
+        const rows = S.eng.cars
+          .filter((x: SF.Car) => !x.virtual)
+          .map((x: SF.Car) => ({ c: x, p: (S.rowOf(x) || {}).pos || 99 }))
+          .sort((a: { p: number; c: SF.Car }, b: { p: number; c: SF.Car }) => a.p - b.p || a.c.lane - b.c.lane);
+        if (!rows.length) return { html: '\u2013' };
+        const two = opt.columns !== '1';
+        return {
+          html: `<span class="sgrid${two ? ' sgrid-two' : ''}">${rows
+            .map((r: { c: SF.Car }, k: number) => {
+              const col = root.Frame?.laneColour?.({ lane: r.c.lane }, S.layout) || '#8f98a3';
+              return `<span class="sg" style="--sgc:${esc(col)}"><b>${k + 1}</b><i></i><span>${esc(opt.code === true ? Wd.codeOf(r.c) : r.c.driverName || '')}</span></span>`;
+            })
+            .join('')}</span>`
+        };
       }
       case 'flag': {
         // the race state as a flag, an LED, text or a picture of a picture set (the widget's Flag style)

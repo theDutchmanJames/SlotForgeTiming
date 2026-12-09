@@ -11,7 +11,8 @@ const WidgetFontsLib = (function (root: any) {
     },
     highvis: { label: 'High Visibility — Inter Black', family: '"SF Inter", sans-serif', weights: [900] },
     condensed: { label: 'Barlow Condensed — compact', family: '"SF Barlow Condensed", sans-serif', weights: [400, 700, 900] },
-    mono: { label: 'Roboto Mono — timing figures', family: '"SF Roboto Mono", monospace', weights: [100, 200, 300, 400, 500, 600, 700] }
+    mono: { label: 'Roboto Mono — timing figures', family: '"SF Roboto Mono", monospace', weights: [100, 200, 300, 400, 500, 600, 700] },
+    titillium: { label: 'Titillium Web — broadcast', family: '"SF Titillium", sans-serif', weights: [400, 600, 700, 900] }
   };
   const roles = ['title', 'value', 'support'],
     local = new Map(),

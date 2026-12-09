@@ -1,4 +1,4 @@
-// Widget themes: a whole look for the widgets of a layout (Endurance, Night Race, Heritage), or for one widget of its own.
+// Widget themes: a whole look for the widgets of a layout (Endurance, Night Race, Heritage, Grand Prix TV), or for one widget of its own.
 // A theme changes how a widget looks (its frame, type, numbers, the position and the lane colour), never where it sits or what it shows.
 // The layout has one theme for all its widgets (layout.widgetTheme); a widget can have its own (widget.theme), which wins. No theme is Classic,
 // the look of before. The looks themselves are in widgetthemes.css, keyed on the classes and data attributes set here.
@@ -10,7 +10,8 @@ const WidgetThemesLib = (function (root: any) {
     ['', 'Classic'],
     ['endurance', 'Endurance'],
     ['nightrace', 'Night Race'],
-    ['heritage', 'Heritage']
+    ['heritage', 'Heritage'],
+    ['grandprix', 'Grand Prix TV']
   ];
   const KEYS = new Set(THEMES.map(t => t[0]).filter(Boolean));
   const clean = (v: unknown) => (typeof v === 'string' && KEYS.has(v) ? v : '');
@@ -108,6 +109,23 @@ const WidgetThemesLib = (function (root: any) {
         lap: { ink: '#6d6250' },
         gap: { ink: '#c8322b' }
       }
+    },
+    // (2026-12) Grand Prix TV: dark glass panels as on a Grand Prix broadcast, white header plates, the red only as an edge
+    grandprix: {
+      page: '#1a1d23',
+      parts: {
+        base: {
+          panel: 'rgba(21,21,30,.86)',
+          panelHex: '#15151e',
+          ink: '#ffffff',
+          muted: '#9b9ba8',
+          line: 'rgba(255,255,255,.1)',
+          accent: '#e10600'
+        },
+        label: { panel: 'rgba(21,21,30,0)', panelHex: '#1a1d23', ink: '#9b9ba8', muted: '#9b9ba8', line: 'rgba(21,21,30,0)' },
+        lap: { ink: '#9b9ba8' },
+        gap: { ink: '#ffffff' }
+      }
     }
   };
   const laneOf = (w: SF.Widget) =>
@@ -153,6 +171,12 @@ const WidgetThemesLib = (function (root: any) {
       ['mark', 'Lane mark after the name', ['name', 'nickname']],
       ['frame', 'Pin-stripe frame', []],
       ['leader', 'WINNING in the gap of the leader', ['gap']]
+    ],
+    grandprix: [
+      ['bar', 'Lane bar before the name', ['name', 'nickname', 'callsign']],
+      ['p1', "The leader's position on white", ['position']],
+      ['plate', 'Race info on a white plate with a red edge', ['info']],
+      ['leader', 'LEADER in the gap of the leader', ['gap']]
     ]
   };
   // the touches that apply to this widget (its theme's, for its kind or for every kind), with whether they are on
@@ -463,7 +487,7 @@ const WidgetThemesLib = (function (root: any) {
       if (n.w.type === 'bestlap') best.push({ el: n.el, s: seconds(n.val.textContent || ''), themed });
       if (!themed) return;
       if (n.w.type === 'position') {
-        const p = (n.val.textContent || '').trim();
+        const p = (n.val.querySelector?.('.pnum')?.textContent ?? n.val.textContent ?? '').trim(); // (the number, not the arrow of places gained)
         mark(n.el, 'wtP', /^\d{1,2}$/.test(p) ? p : null);
       } else if (n.w.type === 'gap') {
         const c = Number.isInteger(n.w.lane) && S?.carByLane ? S.carByLane(n.w.lane as number) : null;

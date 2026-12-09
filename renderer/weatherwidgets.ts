@@ -161,7 +161,8 @@ const WxWLib = (function (root: any) {
       choices: [
         ['icon', 'A picture of the tyre'],
         ['name', 'Its name (Soft), in the colour of the tyre'],
-        ['both', 'A picture and its name']
+        ['both', 'A picture and its name'],
+        ['ring', 'A ring in the colour of the tyre, with its letter (S, M, H)']
       ]
     },
     { key: 'tyreWarn', label: 'When the car has to change tyres, say so and turn amber', type: 'checkbox', default: true }
@@ -284,10 +285,16 @@ const WxWLib = (function (root: any) {
       Wx = globalThis.Wx ? globalThis.Wx.withTyres(eng.cfg?.tyrewear?.tyres) : require!('./weather').withTyres(eng.cfg?.tyrewear?.tyres),
       code = Wx.cleanTyre(c.tyre),
       t = Wx.tyreOf(code),
-      show = (['icon', 'name', 'both'] as (string | undefined)[]).includes(opt.tyreShow) ? opt.tyreShow : 'icon';
+      show = (['icon', 'name', 'both', 'ring'] as (string | undefined)[]).includes(opt.tyreShow) ? opt.tyreShow : 'icon';
     const todo = eng.weather && opt.tyreWarn !== false ? Wx.need(eng.wxState || 'dry', c.tyre, c.tyreOwn) : '';
     const warn = todo ? { bg: '#ffb300', color: '#000' } : null,
       word = todo ? `<small>Change tyres</small>` : '';
+    if (show === 'ring') {
+      // (2026-12) a ring in the tyre's colour with its letter, as on a Grand Prix timing tower (INT: I; a tyre of your own: its first letter)
+      const letter = (code === 'INT' ? 'I' : /^C_/.test(code) ? String(t.name || '?').slice(0, 1) : code).toUpperCase();
+      const ring = `<svg class="tyring" viewBox="0 0 40 40" aria-label="${esc(t.name)}"><circle cx="20" cy="20" r="16.5" fill="#111" stroke="${esc(t.color || '#8f98a3')}" stroke-width="5"/><text x="20" y="21" text-anchor="middle" dominant-baseline="central" font-size="${letter.length > 1 ? 15 : 19}" font-weight="900" fill="#fff">${esc(letter)}</text></svg>`;
+      return { html: todo ? `<span class="wxw">${ring}<span class="wxt">Change<small>tyres</small></span></span>` : ring, ...(warn || {}) };
+    }
     if (show === 'name')
       return {
         html: todo ? `<span class="wxt ctr">${esc(t.name)}${word}</span>` : esc(t.name),

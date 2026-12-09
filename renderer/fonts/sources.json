@@ -73,5 +73,35 @@
     "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/OFL.txt",
     "file": "russoone/OFL.txt",
     "sha256": "3ac1301549523d9861fedca12871f24e575fbd26d520632fc00ba849b471d275"
+  },
+  {
+    "file": "titilliumweb/OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/OFL.txt",
+    "sha256": "c0562e066174197902a4a10606673d189f067970ef89c6013943b9cf182aadbc"
+  },
+  {
+    "file": "titilliumweb/TitilliumWeb-Black.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Black.ttf",
+    "sha256": "6e064771c29aee4c79c9aebbd560db79faa71f4c1944ea27f12d82be8a04b1cb"
+  },
+  {
+    "file": "titilliumweb/TitilliumWeb-Bold.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Bold.ttf",
+    "sha256": "e2e8e1812041e2c5868f1d03ac24994312052c5381cca2e80748f08cb7e13093"
+  },
+  {
+    "file": "titilliumweb/TitilliumWeb-BoldItalic.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-BoldItalic.ttf",
+    "sha256": "744068ee0f1623c61567b0981d51c49edba012d74c5ba73076847c0143284a25"
+  },
+  {
+    "file": "titilliumweb/TitilliumWeb-Regular.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Regular.ttf",
+    "sha256": "7b6b4452c65cc8b8522e92e7d4d4c2e6d7675341ceafd041bb6bd30297517ea5"
+  },
+  {
+    "file": "titilliumweb/TitilliumWeb-SemiBold.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-SemiBold.ttf",
+    "sha256": "7c92f15302d7ac1836015cb9cf4068796406667b304a061b75df8e11f1648c81"
   }
 ]

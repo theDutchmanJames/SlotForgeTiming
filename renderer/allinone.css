@@ -327,6 +327,29 @@
 .lw.wt-heritage .aio-fast b{background:none;color:#5b2a9e;text-decoration:underline 2px #8a55d6;text-underline-offset:.15em}
 .lw.wt-heritage .aio-pace:is(.aio-push,.aio-normal,.aio-save)>strong{background:#c8322b;color:#f7eedb}
 
+/* (2026-12) the last five laps as bars (Driver Dashboard) and the laps to catch (Head to Head) */
+.aio-hist{display:flex;align-items:center;gap:calc(var(--u) * 1.4 * var(--aio-k));margin:calc(var(--u) * 2.2 * var(--aio-k)) 0 calc(var(--u) * 1 * var(--aio-k))}
+.aio-hist small{font-size:max(var(--aio-sfl,10px),calc(var(--u) * 1.7 * var(--aio-k)));text-transform:uppercase;letter-spacing:.12em;opacity:.7;white-space:nowrap}
+.aio-hist>span{flex:1;display:flex;gap:calc(var(--u) * .6 * var(--aio-k))}
+.aio-hist i{flex:1;height:max(4px,calc(var(--u) * .9 * var(--aio-k)));border-radius:2px;background:color-mix(in srgb,currentColor 25%,transparent)}
+.aio-hist .aio-h-purple{background:#a44bf5}.aio-hist .aio-h-green{background:#2bd94a}.aio-hist .aio-h-yellow{background:#ffd600}
+.aio-catch{font-size:max(var(--aio-sfl,10px),calc(var(--u) * 1.7 * var(--aio-k)));font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--aio-close,#2bd94a);white-space:nowrap}
+
+/* --- Grand Prix TV: dark glass, the heading a white plate with a red edge, Titillium Web capitals and even figures; the leader on white;
+   the fastest lap on purple */
+.lw.wt-grandprix .aio-box{--aio-lead:var(--wfx-c,#9b9ba8);--aio-close:var(--wfx-c,#2bd94a)}
+:where(.lw.wt-grandprix) .aio-box *{font-family:'SF Titillium','Segoe UI',sans-serif;font-style:normal}
+:where(.lw.wt-grandprix) :is(.aio-fact b,.aio-laprow strong,.aio-system strong,.aio-position){font-variant-numeric:tabular-nums}
+:where(.lw.wt-grandprix) :is(.aio-who>strong,.aio-session strong,.aio-position){font-weight:900;text-transform:uppercase;letter-spacing:.02em}
+:where(.lw.wt-grandprix) :is(.aio-fact b,.aio-laprow strong,.aio-system strong){font-weight:700}
+:where(.lw.wt-grandprix) :is(.aio-heading,.aio-fact small,.aio-laprow small,.aio-system small){font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.lw.wt-grandprix .aio-box[data-aio]:not([data-aio=aiorace],[data-aio=aiohead]) .aio-heading{background:#fff;color:#15151e;margin:0;padding:calc(var(--u) * 1.2 * var(--aio-k)) calc(var(--u) * 1.6 * var(--aio-k));border-radius:2px;box-shadow:inset calc(var(--u) * 1 * var(--aio-k)) 0 0 #e10600}
+.lw.wt-grandprix .aio-heading .aio-pill{background:#15151e;color:#fff;border-radius:2px}
+.lw.wt-grandprix .aio-box[data-aio-p="1"] .aio-position{background:#fff;color:#15151e;border-radius:2px;padding:0 .18em}
+.lw.wt-grandprix .aio-fast b{background:#a44bf5;color:#fff;border-radius:2px}
+.lw.wt-grandprix .aio-lead b{font-weight:700;letter-spacing:.16em}
+.lw.wt-grandprix .aio-pace:is(.aio-push,.aio-normal,.aio-save)>strong{border-radius:2px}
+
 /* ================================================================ Race Overview in each theme */
 /* Classic: graphite, the accent red, Barlow italic and Roboto Mono */
 .lw.aio-widget:not(.wt) .aio-box[data-aio=aiorace]{--aio-rx-accent:#ff4655;--aio-rx-done:color-mix(in srgb,currentColor 55%,transparent);--aio-rx-track:color-mix(in srgb,currentColor 12%,transparent);--aio-rx-ring:var(--wt-solid,#1b2129)}
@@ -366,4 +389,11 @@
 .lw.wt-heritage .aio-rx-tag.aio-rx-type{background:#c8322b;border-radius:2px}
 .lw.wt-heritage .aio-rx-fast{background:none;box-shadow:inset 0 0 0 1px currentColor;border-radius:2px}.lw.wt-heritage .aio-rx-fast b{color:#d7c2ff}
 .lw.wt-heritage .aio-rx-tick{height:calc(var(--u) * 3);background:currentColor;opacity:.5}
+/* Grand Prix TV: the countdown on a white plate with a red edge; Titillium Web; the fastest lap on purple */
+.lw.wt-grandprix .aio-box[data-aio=aiorace]{--aio-rx-name:'SF Titillium','Segoe UI',sans-serif;--aio-rx-accent:#e10600;--aio-rx-done:rgba(255,255,255,.6);--aio-rx-track:rgba(255,255,255,.12);--aio-rx-ring:#15151e}
+.lw.wt-grandprix .aio-box[data-aio=aiorace] :is(.aio-rx-title,.aio-rx-flag b,.aio-rx-lead strong){font-style:normal;font-weight:900;letter-spacing:.02em}
+.lw.wt-grandprix .aio-rx-big{background:#fff;color:#15151e;padding:calc(var(--u) * 1.4) calc(var(--u) * 2.6) calc(var(--u) * .8);border-radius:2px;box-shadow:inset calc(var(--u) * 1) 0 0 #e10600}
+.lw.wt-grandprix .aio-rx-big small{color:#606066}
+.lw.wt-grandprix .aio-rx-tag.aio-rx-type{background:#15151e;color:#fff;border-radius:2px}
+.lw.wt-grandprix .aio-rx-fast{background:#a44bf5;border-radius:2px}.lw.wt-grandprix .aio-rx-fast :is(i,b){color:#fff}
 .lw.wt-heritage .aio-rx-car{box-shadow:0 0 0 max(1.5px,calc(var(--u) * .45)) #1d2a44,0 0 0 max(2.5px,calc(var(--u) * .7)) #f3e9d2}

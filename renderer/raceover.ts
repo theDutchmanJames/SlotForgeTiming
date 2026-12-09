@@ -208,6 +208,7 @@ const RaceOverLib = (function (root: any) {
     (o.again ? btn('again', o.event ? 'Run the event again' : 'Race again') : '') +
     btn('print', 'Print the race report') +
     btn('results', 'Open in Results') +
+    btn('share', 'Save a result card (PNG)') +
     (o.announce ? btn('announce', 'Announce the result') : '');
 
   // the title fight of a championship after this race, as big as the race: the rounds, the first three, the standings with this race's points
@@ -537,11 +538,72 @@ const RaceOverLib = (function (root: any) {
     return `<div class="ro-tvfoot"><span class="k">${esc(f.kicker || '')}</span>${(f.items || []).map((x: { cls?: string; text: string }) => `<b class="${esc(x.cls || '')}">${esc(x.text)}</b>`).join('')}${f.note ? `<span class="n">${esc(f.note)}</span>` : ''}<span class="r">SlotForge Timing</span></div>`;
   }
   // the screens for the second screen (the Live Race window): the same, without the buttons, on one 16:9 screen (.ro-tv), the line along the bottom
+  // (2026-12) the shareable result card: one picture of 1080 x 1350 (a portrait post) in the look of Grand Prix TV: the winner big with the
+  // helmet, every finisher with the lane bar and the gap, the fastest lap on purple, the race, the track and the date. A static page (no
+  // script): the main process turns it into a PNG. o: { f (figures), title, track, date, laneColor, picture (a data: URL or nothing) }
+  function shareCardHtml(o: ROOptions): string {
+    const f = o.f || {},
+      w = f.winner,
+      rows: any[] = (f.rows || []).slice(0, 8), // any: a row of figures()
+      n = Math.max(1, rows.length),
+      rowH = Math.max(52, Math.min(78, Math.floor(560 / n) - 8));
+    const lane = (x: any) => esc(colorOf(o, x.lane) || '#8f98a3'); // any: a row of figures()
+    const right = (x: any, i: number) =>
+      // any: a row of figures()
+      x.out ? esc(x.out) : i === 0 ? esc(t(x.total)) : esc(x.gap || '–');
+    const list = rows
+      .map(
+        (x, i) =>
+          `<div class="r${i === 0 ? ' p1' : ''}" style="height:${rowH}px"><b class="p">${esc(x.pos)}</b><i style="background:${lane(x)}"></i><span class="n">${esc(x.name)}</span><span class="v">${right(x, i)}</span></div>`
+      )
+      .join('');
+    const fast = f.fastest
+      ? `<div class="fl"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></span><span class="n">Fastest lap · ${esc(f.fastest.name)}</span><span class="v">${esc(t(f.fastest.time))}</span></div>`
+      : '';
+    const pic = /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(o.picture || '')
+      ? `<img class="helm" src="${o.picture}" alt="">`
+      : '';
+    return `<!doctype html><html><head><meta charset="utf-8"><style>/*SF-CARD-FONTS*/
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1350px;overflow:hidden}
+body{font-family:'SF Titillium',sans-serif;color:#fff;background:#1a1d23 linear-gradient(170deg,#2c3038 0%,#1a1d23 45%,#2e3239 78%,#1e2126 100%);position:relative}
+.top{position:absolute;left:56px;top:56px;right:56px;height:86px;display:flex;align-items:center;background:#fff;color:#15151e;border-radius:4px;box-shadow:inset 18px 0 0 #e10600;padding:0 34px 0 46px}
+.top b{font-weight:900;font-size:40px;letter-spacing:.02em;text-transform:uppercase;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top span{font-weight:700;font-size:22px;letter-spacing:.16em;color:#606066;text-transform:uppercase;white-space:nowrap}
+.hero{position:absolute;left:56px;right:56px;top:166px;height:400px;border-radius:4px;overflow:hidden;background:rgba(21,21,30,.86)}
+.helm{position:absolute;right:0;top:0;height:400px;width:400px;object-fit:cover;background:#ece6da}
+.hero .bar{position:absolute;left:0;top:0;bottom:0;width:14px;background:${w ? lane(w) : '#8f98a3'}}
+.hero .k{position:absolute;left:52px;top:44px;font-weight:700;font-size:24px;letter-spacing:.18em;color:#9b9ba8;text-transform:uppercase}
+.hero .pp{position:absolute;left:46px;top:70px;font-weight:900;font-size:190px;line-height:1}
+.hero .w{position:absolute;left:52px;bottom:96px;right:430px;font-weight:900;font-size:68px;line-height:1;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .s{position:absolute;left:54px;bottom:50px;right:430px;font-weight:600;font-size:26px;color:#cfcfd8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list{position:absolute;left:56px;right:56px;top:590px;display:flex;flex-direction:column;gap:8px}
+.r{display:grid;grid-template-columns:86px 10px 1fr auto;align-items:center;background:rgba(21,21,30,.86);border-radius:4px;overflow:hidden;font-size:34px}
+.r .p{height:100%;display:grid;place-items:center;font-weight:700}
+.r.p1 .p{background:#fff;color:#15151e}
+.r i{height:58%;width:8px;border-radius:1px}
+.r .n{padding-left:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .v{padding:0 28px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fl{position:absolute;left:56px;right:56px;bottom:142px;height:82px;display:grid;grid-template-columns:82px 1fr auto;align-items:center;background:rgba(21,21,30,.86);border-radius:4px;overflow:hidden;font-size:32px}
+.fl .ic{height:100%;display:grid;place-items:center;background:#a44bf5}.fl svg{width:44px;height:44px}
+.fl .n{padding-left:24px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fl .v{padding:0 28px;font-weight:700;color:#d2b0ff;font-variant-numeric:tabular-nums}
+.foot{position:absolute;left:56px;right:56px;bottom:44px;display:flex;justify-content:space-between;align-items:flex-end;font-size:22px;font-weight:700;letter-spacing:.14em;color:#9b9ba8;text-transform:uppercase}
+.foot b{display:block;color:#fff;font-size:28px;letter-spacing:.04em}
+</style></head><body>
+<div class="top"><b>${esc(o.title || 'Race result')}</b><span>Result</span></div>
+<div class="hero"><i class="bar"></i>${pic}<div class="k">Winner</div><div class="pp">P1</div><div class="w">${esc(w ? w.name : '')}</div><div class="s">${esc([w && w.car, w && w.total ? t(w.total) : ''].filter(Boolean).join(' · '))}</div></div>
+<div class="list">${list}</div>
+${fast}
+<div class="foot"><div><b>${esc(o.track || '')}</b>${esc(o.date || '')}</div><div>SlotForge Timing</div></div>
+</body></html>`;
+  }
   const tvHtml = (kind: string, o: ROOptions): string =>
     `<div class="ro-host ro-tv">${kind === 'break' ? breakHtml({ ...o, tv: true }) : overHtml({ ...o, tv: true })}</div>`;
 
   const api = {
     tvHtml,
+    shareCardHtml,
     tvFoot,
     card,
     figures,

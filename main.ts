@@ -1136,6 +1136,75 @@ function registerExportHandlers() {
     }
   });
 }
+// (2026-12) the result card as a PNG: the static page (no script) in a window that may load nothing but itself, drawn off screen at
+// 1080 x 1350 and saved where the person chooses. The fonts go in as data (/*SF-CARD-FONTS*/).
+let cardFontCache = '';
+function cardAssets(html: string) {
+  if (!html.includes('/*SF-CARD-FONTS*/')) return html;
+  if (!cardFontCache)
+    cardFontCache = (
+      [
+        ['TitilliumWeb-SemiBold.ttf', 600],
+        ['TitilliumWeb-Bold.ttf', 700],
+        ['TitilliumWeb-Black.ttf', 900]
+      ] as [string, number][]
+    )
+      .map(([file, weight]) => {
+        try {
+          const b = fs.readFileSync(path.join(__dirname, 'renderer', 'fonts', 'titilliumweb', file));
+          return `@font-face{font-family:'SF Titillium';src:url(data:font/ttf;base64,${b.toString('base64')}) format('truetype');font-weight:${weight};font-style:normal}`;
+        } catch {
+          return '';
+        }
+      })
+      .join('');
+  return html.split('/*SF-CARD-FONTS*/').join(cardFontCache);
+}
+function registerCardHandler() {
+  ipcMain.handle('png:export', async (event: Electron.IpcMainInvokeEvent, html: unknown, name: unknown) => {
+    const tmp = path.join(app.getPath('temp'), `slotforge-card-${require('node:crypto').randomUUID()}.html`);
+    fs.writeFileSync(tmp, cardAssets(String(html)));
+    const cardWin = new BrowserWindow({
+      show: false,
+      width: 1080,
+      height: 1350,
+      useContentSize: true,
+      webPreferences: {
+        offscreen: true,
+        sandbox: true,
+        javascript: false,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webviewTag: false,
+        partition: 'slotforge-card-export'
+      }
+    });
+    guardWindow(cardWin);
+    pdfFiles.add(path.resolve(tmp).toLowerCase());
+    cardWin.webContents.session.webRequest.onBeforeRequest(pdfRequest);
+    try {
+      await cardWin.loadFile(tmp);
+      await new Promise(r => setTimeout(r, 400)); // (the fonts and the picture, which are data, are drawn)
+      const png = (await cardWin.webContents.capturePage({ x: 0, y: 0, width: 1080, height: 1350 })).toPNG();
+      const parent = BrowserWindow.fromWebContents(event.sender);
+      const { canceled, filePath } = await dialog.showSaveDialog(parent, {
+        defaultPath: String(name || 'result.png'),
+        filters: [{ name: 'PNG picture', extensions: ['png'] }]
+      });
+      if (canceled || !filePath) return { saved: false };
+      Database.writeAtomic(filePath, png);
+      return { saved: true, path: filePath };
+    } finally {
+      cardWin.destroy();
+      pdfFiles.delete(path.resolve(tmp).toLowerCase());
+      try {
+        fs.unlinkSync(tmp);
+      } catch {
+        /* already gone */
+      }
+    }
+  });
+}
 // export, import, backups (by hand and automatic) and restores
 function registerBackupHandlers() {
   const bulkAccess = require('./bulk-access')({
@@ -2182,6 +2251,7 @@ const startupTask = app.whenReady().then(async () => {
     registerResourceAndSessionHandlers();
     registerExportHandlers();
     registerBackupHandlers();
+    registerCardHandler();
     registerCustomAndPerfHandlers();
     registerParallelHandlers();
     registerResumeAndLiveHandlers();

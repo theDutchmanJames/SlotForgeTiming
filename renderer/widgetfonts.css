@@ -9,6 +9,11 @@
 @font-face{font-family:'SF Barlow Condensed';src:url('fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
 @font-face{font-family:'SF Barlow Condensed';src:url('fonts/barlowcondensed/BarlowCondensed-Black.ttf') format('truetype');font-weight:900;font-style:normal;font-display:swap}
 @font-face{font-family:'SF Barlow Condensed';src:url('fonts/barlowcondensed/BarlowCondensed-BlackItalic.ttf') format('truetype');font-weight:900;font-style:italic;font-display:swap}
+@font-face{font-family:'SF Titillium';src:url('fonts/titilliumweb/TitilliumWeb-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'SF Titillium';src:url('fonts/titilliumweb/TitilliumWeb-SemiBold.ttf') format('truetype');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:'SF Titillium';src:url('fonts/titilliumweb/TitilliumWeb-Bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'SF Titillium';src:url('fonts/titilliumweb/TitilliumWeb-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:'SF Titillium';src:url('fonts/titilliumweb/TitilliumWeb-Black.ttf') format('truetype');font-weight:900;font-style:normal;font-display:swap}
 .lw[data-wf-title-font]>.lw-title{font-family:var(--wf-title-font)}
 .lw[data-wf-value-font]>.lw-val{font-family:var(--wf-value-font);font-variant-numeric:tabular-nums;font-optical-sizing:auto}
 .lw[data-wf-value-weight]>.lw-val{font-weight:var(--wf-value-weight)!important}

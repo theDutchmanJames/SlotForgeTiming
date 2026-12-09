@@ -91,7 +91,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Race Control](#race-control) | The race window while a race is on: a bar with the state in words and the colour of its flag, the clock and the controls; a track call as a decision; the order as a timing tower; the race screen as a monitor | Race tab |
 | [LED Board](#led-board) | A clock as glowing dots on a black board, like a scoreboard beside the track; red, green or yellow with the flag | Race Clock widget, Clock style *LED board* |
 | [Light Styles](#light-styles) | The Start Lights drawn seven ways: Original, Gantry, LED cluster, Light bar, Neon rings, Classic bulbs, Tower | Start Lights widget, Appearance › *Light style* |
-| [Widget Themes](#widget-themes) | A whole look for the widgets of a layout (or one widget): Endurance, Night Race, Heritage | Layout Editor › Widget appearance › Widget theme; a widget's Appearance › Widget theme, Effects and Slant |
+| [Widget Themes](#widget-themes) | A whole look for the widgets of a layout (or one widget): Endurance, Night Race, Heritage, Grand Prix TV | Layout Editor › Widget appearance › Widget theme; a widget's Appearance › Widget theme, Effects and Slant |
 | [Race Cards](#race-cards) | The All-in-One widgets as broadcast cards in their theme, laid out by shape (strip, standard, square, tall) and sized from the widget | Layout Editor › All-in-One |
 | [Chequered Flag](#chequered-flag) | The screens after a race as broadcast graphics: the winner big with the lane's helmet, a timing tower, the race story, the title fight as big as the race, the break between heats | Race tab, after Finalize |
 | [Statistics](#statistics) | Drivers, Cars and Tracks: the club at a glance, a card for each, a car's page and a track's page (its record as it fell, its lanes compared) | Database › Statistics |
@@ -3028,7 +3028,18 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
 - **Heritage:** a sixties race programme: cream paper with a printed dot and red and navy stripes along the bottom; enamel header plates with a
   pin-stripe frame (the race info on red); the rows a printed results sheet (a rule under every line, the column names over a double rule);
   the position in a white roundel ringed in the lane colour; names in tall condensed navy capitals; the fastest lap underlined in purple ink.
-- **The leader's empty gap** reads *LEADER* (Endurance, Night Race) or *WINNING* (Heritage).
+- **Grand Prix TV** (2026-12, a Grand Prix broadcast): dark glass panels (#15151e at 86 %) on a grey broadcast page; upright Titillium
+  Web capitals (`SF Titillium`, bundled) with even-width figures, the position and the name Bold, figures SemiBold; the race info a white plate
+  with a red (#e10600) edge on the left; the leader's position on white; a thin upright lane bar before the name; the fastest Best lap on
+  purple (#a44bf5); the All-in-One headings white plates with the red edge. Touches: *Lane bar*, *Leader on white*, *Race info plate*,
+  *LEADER*. The red is only an edge, never text.
+- **The broadcast extras** (2026-12, for any theme): the lap colours `.llc-purple|green|yellow` (#b36bff, #2bd94a, #ffd600; one lap: the
+  widget's text colour), the tyre ring (`svg.tyring`, the tyre's colour as the ring), the place arrow (`.pmv-up` green, `.pmv-down` red, after
+  `.pnum`), the Race Control banner (`.rcb`: the state block in its colour, the message on white; last lap white on black), the Fastest Lap
+  banner (`.flb`, the purple stopwatch block), the Starting Grid (`.sgrid`, two by two staggered, a lane bar per slot), the Driver Dashboard's
+  last five laps (`.aio-hist`) and Head to Head's *Catch in* (`.aio-catch`, in the closing colour). The result card (race-over screen, *Save a
+  result card*) is a 1080 × 1350 page in the Grand Prix TV look (`RaceOver.shareCardHtml`, saved as PNG by `png:export`).
+- **The leader's empty gap** reads *LEADER* (Endurance, Night Race, Grand Prix TV) or *WINNING* (Heritage).
 
 ---
 
@@ -3178,6 +3189,7 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Editor Panels | Changed: the widget settings in seven folders by task, with summaries, one open at a time, Find a setting, buttons for short choices and one-line effects |
 | 2026-12 | Widget Builder | New: a Look strip over the live preview (widget theme, Light trail, Lane wash, Outlined text, Neon glow, slant) to see a design in each theme; preview only |
 | 2026-12 | Leaderboard Rows | New: row designs take the leaderboard's widget theme (each cell on the theme's surface with its touches; out and pit rows faded, a penalty as an orange edge); Always Classic to opt out; Effects, Neon glow and slant per cell; the Leaderboard Editor previews in any theme and has the settings by task with Find |
+| 2026-12 | Widget Themes | New: Grand Prix TV (dark glass, Titillium Web, white plates with a red edge, the fastest lap on purple); the broadcast extras for any theme (lap colours, tyre ring, place arrows, interval, three-letter code, Race Control and Fastest Lap banners, Starting Grid, last five laps, Catch in) and the result card |
 | 2026-12 | Widget Themes | Changed (2.6.1): the Endurance car-number plate's number is dark on a light lane colour (yellow, white, orange, cyan), white on the others; Night Race's gradient on the Race Clock and Race Info stands back when the widget shows a race-state colour (the clock's flag colour) |
 | 2026-12 | SlotForge Mega | New: App Settings › Timing Hardware › SlotForge Mega: the connection, Start from the guide (lanes and part checkboxes, the layout's name in a fixed order and its guide step), the board (a Mega seen from the top, every pin coloured by what is on it: sensors teal, buttons amber, relays coral, lights violet; a yellow dot on the fast pins), Find a wire, the pin editor with Test, the light states and the state chips, What is on which pin, Save to the Mega (megaui.css) |
 | 2026-12 | Empty Card | New: an empty list page shows one card (Paint tile, what it adds, a picture of it on the race screen, the one red button) and, for the seven race systems of the Database form, three ready-made starts that open the New form filled in |

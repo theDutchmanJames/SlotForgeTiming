@@ -226,7 +226,8 @@
     addCustomField: no,
     removeCustomField: no,
     setCustomFieldGroup: no,
-    exportPdf: async () => ({ saved: false })
+    exportPdf: async () => ({ saved: false }),
+    exportPng: async () => ({ saved: false })
   } as any; // any: the phone's smaller api (SF.Api describes the computer's, where every method is there)
   const paired = !pairCode
     ? Promise.resolve(false)
