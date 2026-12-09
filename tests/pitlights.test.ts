@@ -1,5 +1,5 @@
 'use strict';
-// 2.4.0 review, "Pit Lights": the Arduino box's pit sensors get their lane in Lane Check (click the light that lit, choose the lane), the choice is
+// 2.4.0 review, "Pit Lights": the Arduino Nano's pit sensors get their lane in Lane Check (click the light that lit, choose the lane), the choice is
 // saved as abPitMap, and the race puts a car in the pits by the same lane, so Lane Check and the race agree.
 const test = require('node:test'),
   assert = require('node:assert/strict');

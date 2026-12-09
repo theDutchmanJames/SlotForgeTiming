@@ -70,7 +70,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Find Everything](#find-everything) | Find (Ctrl K) over everything: chips, rows with facts, the best match and its links, a preview with actions, Recent and Do | Ctrl K on every page |
 | [Season Calendar](#season-calendar) | Championship rounds with real dates and the season strip, Fill the dates, the calendar file; Adjustments in the standings | Race Setup › Championships, Results › Championships |
 | [Lane Check](#lane-check) | A column per lane in its colour with a sensor light that turns green; the lanes one at a time with a swap found, the pit lane, Track call and track power as checks, Connect | Test sensors (Home, Timing Desk, setup guide) |
-| [Pit Lights](#pit-lights) | A light per pit sensor in Lane Check that lights amber when a car is on it; click it and choose its lane, saved at once and used by the race | Lane Check (Arduino box) |
+| [Pit Lights](#pit-lights) | A light per pit sensor in Lane Check that lights amber when a car is on it; click it and choose its lane, saved at once and used by the race | Lane Check (Arduino Nano) |
 | [Editor Panels](#editor-panels) | The widget list as a rail with Barlow folders and counts, the settings with a head (kind, name, the lane as eight buttons), Folders, slim rows, the arrange tools as pictures, explanations folded | Layout Editor, Leaderboard Editor |
 | [Flag Dialog](#flag-dialog) | Yes / No and message windows with a badge for the kind and a filled red answer for what cannot be undone | Every confirm and message window |
 | [Lane Desk](#lane-desk) | The race screen under the widgets: a card per lane with everything for that car, a race column, the tables as tabs, the keys as key caps | Race tab (with the lane cards on) |
@@ -1331,7 +1331,7 @@ html .hn-seat>b{font:italic 700 17px/1.1 "Barlow Condensed","Segoe UI",sans-seri
   card's action row gets **Retire** and **Undo DNF**.
 - **Recovery pill** in the [Race Control](#race-control) bar, after the timing pill: a pill button *Saved 3 s ago* with a green light, amber when a save
   is more than 30 s late, red with a tinted fill when it failed (*Recovery save failed · 3 tries*). A click explains, and offers *Save results to a file…*.
-- **Reconnect**: a red primary button in the bar while the race has lost its Trackmate or Arduino box (*Connecting…* while it tries).
+- **Reconnect**: a red primary button in the bar while the race has lost its Trackmate or Arduino Nano (*Connecting…* while it tries).
 - **Save results to a file…**: next to *Retry saving results* when the results could not be saved.
 - **Live / Reconnecting** on the Live Race pages: a pill at the right of the header (*Live*, green light; *Reconnecting · 12 s old*, amber). On the
   second screen only the amber one shows, small in the bottom right corner. A command button shows an amber progress line while it is sent and a green
@@ -1779,7 +1779,7 @@ an icon tile in its colour, a kicker in Roboto Mono caps, a Barlow italic title 
 
 - **A new device** (blue): *Plugged in · new to Timing*, *What is this device?*, chips with the chip name, the USB number and a hint; the three answers as
   tiles (*Likely* on the likely one, outlined in the accent), the DS tile with *DS-300 / DS-200*; *Not now* and *Not timing hardware…* (it asks first).
-- **A remembered device** (amber): *The Arduino box is here*, chips *Races use: Trackmate Interface (not connected)* and *last used 12 Nov*; *Use … for races*
+- **A remembered device** (amber): *The Arduino Nano is here*, chips *Races use: Trackmate Interface (not connected)* and *last used 12 Nov*; *Use … for races*
   and *Keep the Trackmate*.
 - **A failed connect** (red): *Could not connect the Trackmate* with the reason in plain words; *Try again*, *It is something else*, *Open its page*.
 - **Set aside**: a thin dashed line *… is set aside: Timing will not ask about it again* with *Undo* and *Forgotten devices*.
@@ -1841,7 +1841,7 @@ beside it.
 **Connect** and *Open Timing Hardware*. Connected: a row of checks (`.lc-steps`: *Lanes 2 of 4*, *Pit lane*, *Track call*, *Track power*; a green ✓ when
 done, the current one with the accent ring). The lanes are asked for one at a time: the lane to drive has the accent ring and a red *Go*; a lane that lit
 another lane's sensor turns amber (*!* · *lit lane 4*) and an amber bar (`.lc-swap`) says *Lane 3 lit lane 4* with **Swap 3 and 4** (Trackmate and
-Arduino box) and *Not now*. Each lane has a *Pit lane* line (✓ seen in green). Under the lanes two boxes (`.lc-box`): *Track call button* (✓ Works) and
+Arduino Nano) and *Not now*. Each lane has a *Pit lane* line (✓ seen in green). Under the lanes two boxes (`.lc-box`): *Track call button* (✓ Works) and
 *Track power* with an Off / On switch (green when on). The summary says what to do next; *Done* closes.
 
 ```css
@@ -2360,7 +2360,7 @@ App Settings › Timing Hardware (`renderer/hwdesk.js` makes the cards, `rendere
 `SettingsRail` (`secTabs`); styles under `.hd-` and `.sr-sectabs`). Nothing changed in how an interface is set up or stored; the DS serial settings are kept now
 (`dsSerial`), and `hwDiagnostics` says whether the developer sections are shown.
 
-- **The rail**: Overview · Trackmate · Arduino box · Parallel port · DS Electronics · Plugin · Forgotten devices, each with how it stands (*In use · connected*,
+- **The rail**: Overview · Trackmate · Arduino Nano · Parallel port · DS Electronics · Plugin · Forgotten devices, each with how it stands (*In use · connected*,
   *Ready · remembered device*, *Not set up*). The dropdown *Timing hardware in use*, the yellow "not counting laps" banner, the *Other* page and the oXigen page
   are gone.
 - **The big card** (`.hd-hero`) on the overview and on every interface page: the device's picture, a kicker (*Counts the laps* or *Interface*), the name in big
@@ -2682,7 +2682,7 @@ html .paddock-browser .pb-car>img,html .paddock-browser .pb-car>.pb-car-placehol
 
 ## Pit Lights
 
-Lane Check (`renderer/sensortest.js`), for hardware with its own pit sensors (the Arduino box). Once the lanes are done, a box (`.lc-pits`) under the
+Lane Check (`renderer/sensortest.js`), for hardware with its own pit sensors (the Arduino Nano). Once the lanes are done, a box (`.lc-pits`) under the
 lanes says *A pit sensor lights up when a car is on it. Click a light to choose its lane.* Then a row of tiles (`.lc-pitsensor`), one per pit sensor
 (at least as many as the race has lanes): a small round light, *Pit sensor 3* and its lane (*Lane 2 · seen*). A sensor that a car covers lights amber
 for a moment (`.lc-lit`, *Lit up just now*) and is picked (`.lc-sel`, accent outline). Under the tiles a bar (`.lc-pitpick`): *Pit sensor 3 is for*,
@@ -3141,7 +3141,7 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-11 | Sensor Bench | New: the Trackmate Live monitor (lane lights, the time between two passes and the best, Trackcall, what came in, a sensor switched off flagged) and Track power (the state, an Off/On switch, what a race does with it from the race setup, the relay as a switch); a Debounce hint |
 | 2026-11 | Design pass fixes | Small: the race bar status up to 260 px with the whole line as a tooltip; the Tracks bar on one line at 1366 px (the word *Sort* goes under 1500 px); the Results search says *Race or driver*; *Used in N layouts* under chart designs and picture sets (`.lt-usedline`); an amber warning line on a Widget Builder card with a word its text does not know (`.wk-warn`); no *(optional)* beside the track length |
 | 2026-11 | Quiet Pages | New: page notes folded to one line with More; explanations on two lines; one red button per page (Parallel Port, the standings, the Widget Builder; Delete muted on cards); Ready / Not ready on race setup cards and a legend for the list dot; values under their widget titles; the Plugins empty card; Display and units and Share the race on one page |
-| 2026-11 | Pit Lights | New: Lane Check shows a light per pit sensor (Arduino box); a car on it lights it amber, click it and choose its lane; saved at once (`abPitMap`) and the race uses the same lanes |
+| 2026-11 | Pit Lights | New: Lane Check shows a light per pit sensor (Arduino Nano); a car on it lights it amber, click it and choose its lane; saved at once (`abPitMap`) and the race uses the same lanes |
 | 2026-11 | Editor Panels | Restyled: the Layout Editor and the Leaderboard Editor panels (the widget list as a rail, the settings as Folders with a head and slim rows, the lane as eight buttons, Align and Layer as pictures, explanations on one line with More). Behaviour: the lane is chosen with buttons (the list is hidden), explanations start folded |
 | 2026-11 | Home Weather card | Fixed: on the light themes (Light, Ocean, light tone) the sky card had dark words on its dark sky; its words are now light in every theme and the sky no longer fades to white at the bottom |
 | 2026-11 | Solo Bar | New: the Solo bar on the race page (the lane the car is on, Switch lane), Starts on on Home, Followed in the Layout Editor, By lane and car in the results |

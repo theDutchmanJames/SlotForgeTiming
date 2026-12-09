@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Renamed:** the Arduino box is now called the Arduino Nano (the Timing Hardware tab, the device cards and the race messages).
 - **SlotForge box sketch 1.0.8** (download the new sketch from the Arduino page and upload it to the box):
   - Start/Pause and Track call no longer count a second press when a long press is let go, and a spike on a long button wire is no press. The call-button ladder no longer reads a passing voltage as another lane's button.
   - The box keeps reading the sensors while it sends a long reply: the laps it kept while the PC was away, the settings list and the calibration results now go out a piece at a time. Before, a car crossing during them could be missed.

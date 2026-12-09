@@ -3368,7 +3368,7 @@ async function renderRace() {
       title: 'The race is saved for recovery after a crash or a power cut. Click for more'
     };
   }
-  // (2.5.2) Reconnect: the race lost the Trackmate or the Arduino box, and it is not back
+  // (2.5.2) Reconnect: the race lost the Trackmate or the Arduino Nano, and it is not back
   function fixPill() {
     const id = live && live.linkFault;
     if (!['trackmate', 'arduino', 'mega'].includes(id)) return null;
@@ -3393,7 +3393,7 @@ async function renderRace() {
       r = { ok: false, why: String((x && (x as Error).message) || x) };
     }
     live.reconnecting = false;
-    const name = id === 'trackmate' ? 'The Trackmate' : id === 'mega' ? 'The SlotForge Mega' : 'The Arduino box';
+    const name = id === 'trackmate' ? 'The Trackmate' : id === 'mega' ? 'The SlotForge Mega' : 'The Arduino Nano';
     ui('msg').textContent = r.ok ? `${name} is back. The track power stays off: restart when the track is ready.` : r.why;
     live.rc.quick = '';
     update();
@@ -4632,7 +4632,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       else if (!live.hwKeysOk) {
         live.hwKeysOk = true;
         ui('msg').textContent =
-          (hardware === 'trackmate' ? 'The Trackmate' : 'The Arduino box') +
+          (hardware === 'trackmate' ? 'The Trackmate' : 'The Arduino Nano') +
           ' is not connected, so no lap counts by itself. Connect it, or press Start again to race with the keys.';
         return false;
       }
@@ -5142,7 +5142,7 @@ Undo puts it back while the race runs.`,
         if (live.phase !== 'running') return;
         if (eng.flag !== 'yellow' && eng.flag !== 'red') actions.yellow();
         ui('msg').textContent =
-          'The Arduino box restarted (a power dip?): the track was without power for a moment. Yellow flag: check the cars, then clear it.';
+          'The Arduino Nano restarted (a power dip?): the track was without power for a moment. Yellow flag: check the cars, then clear it.';
       },
       // (the box lost contact. When this window itself stood still, for instance behind a dialog, the box gets its keep-alive again at once and switches back on as
       // before; when the keep-alives were sent but did not arrive, the connection is the problem: a timing fault)
@@ -5179,7 +5179,7 @@ Undo puts it back while the race runs.`,
       onNotice: (text: string) => {
         ui('msg').textContent = text;
       },
-      // the Mega started again (a power dip): the track was dead for a moment. A yellow flag and a word, as for the Arduino box
+      // the Mega started again (a power dip): the track was dead for a moment. A yellow flag and a word, as for the Arduino Nano
       onReboot: () => {
         if (live.phase !== 'running') return;
         if (eng.flag !== 'yellow' && eng.flag !== 'red') actions.yellow();

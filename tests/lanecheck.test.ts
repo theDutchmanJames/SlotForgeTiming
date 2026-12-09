@@ -124,7 +124,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
   ab.emit({ type: 'pit', pit: 0, lane: 1, in: false });
   ab.emit({ type: 'pit', pit: 2, in: true });
   // (2.4.0 review, Pit Lights) the lane the box gives the pit sensor (chosen in Lane Check), else sensor n = lane n, the same as the race
-  assert.deepEqual(pits, [1, 2], 'the Arduino box: a covered pit sensor, on its lane');
+  assert.deepEqual(pits, [1, 2], 'the Arduino Nano: a covered pit sensor, on its lane');
   assert.equal(a.pitSensors.key, 'abPitMap');
   const ds = ST.source('ds', {}, { DsTiming: { link: link() } });
   assert(!ds.pits && !ds.calls && !ds.power && !ds.map, 'DS: the lanes only');

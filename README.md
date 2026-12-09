@@ -200,7 +200,7 @@ Choose the active interface in **App Settings → Timing Hardware**. One interfa
 Parallel Port support has been tested in software with simulated inputs. Physical hardware compatibility and timing accuracy have not been verified for this implementation. Check the interface documentation before connecting a track:
 
 - [Parallel Port setup and requirements](docs/PARALLEL-PORT.md)
-- [Arduino box documentation](docs/arduino-box/)
+- [Arduino Nano documentation](docs/arduino-box/)
 - [Service Stop behaviour](docs/SERVICE-STOP.md)
 
 ## How to install

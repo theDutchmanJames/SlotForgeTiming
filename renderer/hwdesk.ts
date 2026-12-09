@@ -39,7 +39,7 @@ const HwDeskLib = (function (root: any) {
   // the interfaces: id, name, what it is, whether its lanes can be put in order here (a sensor-to-lane map), its developer sections (Diagnostics)
   const DEVICES = [
     { id: 'trackmate', name: 'Trackmate', sub: 'USB serial · up to 8 lanes', map: 'tmLaneMap', diag: ['advanced'] },
-    { id: 'arduino', name: 'Arduino box', sub: 'SlotForge sketch · up to 8 lanes', map: 'abLaneMap', diag: ['monitor'] },
+    { id: 'arduino', name: 'Arduino Nano', sub: 'SlotForge sketch · up to 8 lanes', map: 'abLaneMap', diag: ['monitor'] },
     { id: 'mega', name: 'SlotForge Mega', sub: 'Arduino Mega · the setup guide · up to 16 lanes', map: '', diag: [] },
     { id: 'parallel', name: 'Parallel port', sub: 'LPT · 4 to 6 lanes', map: '', diag: [] },
     { id: 'ds', name: 'DS Electronics', sub: 'DS-030 to DS-300 RC', map: '', diag: ['guide', 'monitor', 'check'] },

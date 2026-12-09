@@ -390,7 +390,7 @@ function deskOrder(id: string, box: HTMLElement) {
   d.className = 'appdlg hd-win';
   d.innerHTML = `<div class="hd-whd"><div><span class="hd-k">${esc(dev.name)} · lanes</span><h2>Find the lane order</h2></div></div><div class="hd-wb"><p class="muted">Drive one car over the sensor of each lane, in order: lane 1 first. Timing listens and sets which sensor counts for which lane.</p><div data-steps></div><div data-say role="status"></div></div><div class="row appdlg-buttons"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn primary" data-ok disabled>Use this order</button></div>`;
   document.body.appendChild(d);
-  // the raw sensor of a crossing: the Trackmate sends its sensor; the Arduino box sends its lane, so its own map is turned back
+  // the raw sensor of a crossing: the Trackmate sends its sensor; the Arduino Nano sends its lane, so its own map is turned back
   const link = id === 'trackmate' ? Trackmate.link : ArduinoBox.link;
   const draw = () => {
     d.querySelector('[data-steps]').innerHTML = HwDesk.orderStepsHtml(W);

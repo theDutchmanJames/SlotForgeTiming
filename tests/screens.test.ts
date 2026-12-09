@@ -15362,11 +15362,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const t = E('hwtabs').innerHTML,
       at = (k: string) => t.indexOf(k);
     say(
-      '1.37.0 (2.4.0, Timing Desk): the Timing Hardware sub-tabs are Overview, Trackmate, Arduino box, DS Electronics, Forgotten devices (in this order)',
+      '1.37.0 (2.4.0, Timing Desk): the Timing Hardware sub-tabs are Overview, Trackmate, Arduino Nano, DS Electronics, Forgotten devices (in this order)',
       at('Overview') > -1 &&
         at('Overview') < at('>Trackmate<') &&
-        at('>Trackmate<') < at('>Arduino box<') &&
-        at('>Arduino box<') < at('DS Electronics') &&
+        at('>Trackmate<') < at('>Arduino Nano<') &&
+        at('>Arduino Nano<') < at('DS Electronics') &&
         at('DS Electronics') < at('Forgotten devices')
     );
     run("state.hwSub='arduino'; state.settings.abVirtual=false");
@@ -15557,7 +15557,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...Connect & use on the Arduino card saves the choice and shows its page',
       run('state.settings.timingHw') === 'arduino' &&
         run('state.hwSub') === 'arduino' &&
-        hw().includes('<h1>Arduino box</h1>') &&
+        hw().includes('<h1>Arduino Nano</h1>') &&
         hw().includes('Counts the laps')
     );
     await E('hwtabs').onclick({ target: { closest: () => ({ dataset: { id: 'trackmate' } }) } });
@@ -15613,7 +15613,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...nothing chosen yet: the Trackmate is the one in use, and the Arduino page says so',
       run('Hardware.timingChosen(state.settings)') === 'trackmate' &&
-        hw().includes('<h1>Arduino box</h1>') &&
+        hw().includes('<h1>Arduino Nano</h1>') &&
         hw().includes('data-hd-act="use"')
     );
     await E('ab-virtual').onchange({ target: { checked: true } });

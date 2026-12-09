@@ -25,9 +25,9 @@ test('a new device: why it asks, the three answers (the likely one first), the D
 test('a remembered device: what races use now, and when it was last used', () => {
   const ctx = { chosen: 'trackmate', chosenOn: false, names: { trackmate: 'Trackmate Interface' }, lastUsed: (id: string) => (id === 'arduino' ? '12 Nov' : '') };
   const r = HD.reason({ ...arduino, action: 'switch', hw: 'arduino' }, ctx);
-  assert.deepEqual(r.chips, ['Races use: Trackmate Interface (not connected)', 'Arduino box last used 12 Nov']);
+  assert.deepEqual(r.chips, ['Races use: Trackmate Interface (not connected)', 'Arduino Nano last used 12 Nov']);
   const html = HD.homeHtml([{ ...arduino, action: 'switch', hw: 'arduino' }], ctx);
-  assert.match(html, /The Arduino box is here/);
+  assert.match(html, /The Arduino Nano is here/);
   assert.match(html, /Use Arduino Sketch for races/);
   assert.match(html, /Keep the Trackmate/);
 });
@@ -37,7 +37,7 @@ test('a failed connect stays on the card, in plain words, with Try again and It 
   assert.match(html, /Could not connect the Trackmate/);
   assert.match(html, /The port is in use by another program/);
   assert(html.includes('data-detect-use="trackmate"') && html.includes('data-detect-other') && html.includes('data-detect-page="trackmate"'));
-  assert.match(HD.failText('arduino', 'no answer'), /did not answer as an Arduino box/);
+  assert.match(HD.failText('arduino', 'no answer'), /did not answer as an Arduino Nano/);
   assert.match(HD.failText('ds', ''), /did not open as a DS Electronics/);
 });
 

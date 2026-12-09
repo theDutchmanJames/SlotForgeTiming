@@ -114,7 +114,7 @@ const HwDetectLib = (function (root: any) {
     mega: 'An Arduino Mega wired as in the setup guide',
     ds: 'A DS lap counter on a serial cable'
   };
-  const CARD_NAME = { trackmate: 'Trackmate', arduino: 'Arduino box', mega: 'SlotForge Mega', ds: 'DS Electronics' };
+  const CARD_NAME = { trackmate: 'Trackmate', arduino: 'Arduino Nano', mega: 'SlotForge Mega', ds: 'DS Electronics' };
   const nameOfHw = (id: string | null | undefined) =>
     (CARD_NAME as Record<string, string>)[id as string] || (NAMES as Record<string, string>)[id as string] || id;
   // why the card asks, in words: { kicker, chips }

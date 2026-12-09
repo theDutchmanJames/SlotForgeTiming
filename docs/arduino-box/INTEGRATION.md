@@ -85,7 +85,7 @@ In `live.leave` (about line 811) and the clean-up at the top of the race screen 
 if (live.box) { live.box.off(); live.box = null; }
 ```
 
-The status chip: where `tmWord()` builds "Trackmate connected" (line 722), add e.g. `typeof abConnected === 'function' && abConnected() ? ' · Arduino box connected' : ''`;
+The status chip: where `tmWord()` builds "Trackmate connected" (line 722), add e.g. `typeof abConnected === 'function' && abConnected() ? ' · Arduino Nano connected' : ''`;
 the same for the Home chips (landing.js line 166) if wanted.
 
 ## 6. Jump starts (optional now, shared with the Carrera design later)
