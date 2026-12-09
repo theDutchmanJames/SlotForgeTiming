@@ -9,7 +9,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
  try{
   await wait(400);win.setMinimumSize(0,0);win.setContentSize(1360,1000);
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));state.tab='settings';state.settingsSub='hardware';state.hwSub='arduino';await render();`);
-  assert(await run(`return document.querySelector('.ab-setup').textContent.includes('Arduino Sketch') && state.schema.racesetups.groups.find(g=>g.id==='box').title==='Arduino Sketch';`),'page and setup folder name');
+  assert(await run(`return document.querySelector('.ab-setup').textContent.includes('Arduino Nano') && state.schema.racesetups.groups.find(g=>g.id==='box').title==='Arduino Nano';`),'page and setup folder name');
   await run(`const v=document.querySelector('#ab-virtual');v.checked=true;await v.onchange({target:v});`);await wait(3200);
   assert(await run(`return ab.open&&ab.dev.virtual&&ArduinoBox.link.version.version===ArduinoSketch.version;`),'matching embedded and virtual firmware');
   const change=async(id: string,value: string)=>{await run(`const el=document.getElementById(${JSON.stringify(id)});el.value=${JSON.stringify(value)};await el.onchange({target:el});`);await wait(200);};
@@ -42,7 +42,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   await run(`await abClose();ArduinoBox.link.version={version:ArduinoSketch.version,board:'mega',pins:16};renderArduinoSettings(document.querySelector('#hwbox'));`);
   assert(await run(`return document.querySelector('#ab-lanerelays').max==='8'&&document.querySelector('#ab-lights').textContent.includes('D30..D36');`),'Mega pin map and eight relays');
   assert.deepEqual(await run('return qaErrors'),[]);
-  fs.writeFileSync(path.join(out,'ui-results.json'),JSON.stringify({passed:true,checks:['Arduino Sketch page and Race Setup folder','Virtual/embedded firmware version','Invalid brightness, fractional relay count and empty blackout rejected','Valid corrections and settings readback','Nano conflict in both directions','Mega labels and relay count','1360px dark and 600px light without overflow','No renderer errors']},null,2));
+  fs.writeFileSync(path.join(out,'ui-results.json'),JSON.stringify({passed:true,checks:['Arduino Nano page and Race Setup folder','Virtual/embedded firmware version','Invalid brightness, fractional relay count and empty blackout rejected','Valid corrections and settings readback','Nano conflict in both directions','Mega labels and relay count','1360px dark and 600px light without overflow','No renderer errors']},null,2));
   console.log('ARDUINO REFERENCE ELECTRON PASS');clearTimeout(timer);app.quit();
  }catch(e: unknown){console.error(e);fs.writeFileSync(path.join(out,'failure.txt'),String((e as Error).stack||e));app.exit(1);}
 });});require('../../main');

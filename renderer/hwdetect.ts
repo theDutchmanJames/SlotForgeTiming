@@ -1,7 +1,7 @@
 // Timing hardware found by itself (2.3.0). When a USB serial device is plugged in (or is already there when the app starts):
 //  - the device remembered for the timing hardware in use connects by itself (also after the cable was pulled out and put back);
 //  - a device remembered for another interface: Home offers to use that one for races;
-//  - a device the app has not seen: Home asks what it is (Arduino Sketch, Trackmate or DS Electronics), or it can be ignored for good.
+//  - a device the app has not seen: Home asks what it is (Arduino Nano, Trackmate or DS Electronics), or it can be ignored for good.
 // Only USB devices can be told apart (a COM port of the computer itself has no USB numbers), and the app never writes to a device it was not told about.
 // Pure part: describe() and decide(), tested without a screen. The rest listens to navigator.serial and keeps the offers for Home.
 const HwDetectLib = (function (root: any) {
@@ -10,14 +10,14 @@ const HwDetectLib = (function (root: any) {
     String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
   const hex4 = (n: unknown) => Number(n).toString(16).padStart(4, '0').toUpperCase();
   const VENDORS = {
-    0x2341: ['Arduino board', 'arduino', 'Probably the SlotForge box.'],
-    0x2a03: ['Arduino board', 'arduino', 'Probably the SlotForge box.'],
+    0x2341: ['Arduino board', 'arduino', 'Probably the Arduino Nano with the SlotForge sketch.'],
+    0x2a03: ['Arduino board', 'arduino', 'Probably the Arduino Nano with the SlotForge sketch.'],
     0x1a86: ['CH340 USB serial', null, 'Many Arduino Nano boards use this chip.'],
     0x0403: ['FTDI USB serial', null, ''],
     0x067b: ['Prolific USB serial', null, ''],
     0x10c4: ['Silicon Labs USB serial', null, '']
   };
-  const NAMES = { trackmate: 'Trackmate Interface', arduino: 'Arduino Sketch', mega: 'SlotForge Mega', ds: 'DS Electronics' };
+  const NAMES = { trackmate: 'Trackmate Interface', arduino: 'Arduino Nano', mega: 'SlotForge Mega', ds: 'DS Electronics' };
   const SHORT = { trackmate: 'Trackmate', arduino: 'Arduino (SlotForge sketch)', mega: 'SlotForge Mega', ds: 'DS-200 / DS-300' }; // (the answers to "what is it?")
   const KEYS = { trackmate: 'tmDevice', arduino: 'abDevice', mega: 'mgDevice', ds: 'dsDevice' };
   const idOf = (info: SF.UsbInfo | null | undefined) =>

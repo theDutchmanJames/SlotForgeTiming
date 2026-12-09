@@ -413,7 +413,7 @@ function renderCalculationSettings(box: HTMLElement) {
   return CalculationPage.render(box);
 }
 
-// Timing Hardware has a page per kind of hardware: the Trackmate Interface, the Arduino Sketch, DS Electronics (DS-200 / DS-300 timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
+// Timing Hardware has a page per kind of hardware: the Trackmate Interface, the Arduino Nano, DS Electronics (DS-200 / DS-300 timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
 // At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
 // The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
 async function setTimingHw(id: string): Promise<boolean | void> {
@@ -459,7 +459,7 @@ async function setTimingHw(id: string): Promise<boolean | void> {
 const TIMING_NAMES = {
   ds: 'DS Electronics',
   trackmate: 'Trackmate Interface',
-  arduino: 'Arduino Sketch',
+  arduino: 'Arduino Nano',
   mega: 'SlotForge Mega',
   parallel: 'Parallel Port',
   plugin: 'Plugin interface',

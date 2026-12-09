@@ -131,7 +131,7 @@ function deskStanding() {
   const remembered: Record<string, string> = {};
   for (const [id, k] of Object.entries({ trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice', mega: 'mgDevice' }))
     if (s[k]) remembered[id] = 'remembered device';
-  if (s.abVirtual) remembered.arduino = 'virtual box';
+  if (s.abVirtual) remembered.arduino = 'virtual Nano';
   if (s.mgVirtual) remembered.mega = 'virtual Mega';
   return { chosen, connected, remembered };
 }

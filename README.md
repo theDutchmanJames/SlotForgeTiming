@@ -190,7 +190,7 @@ Choose the active interface in **App Settings → Timing Hardware**. One interfa
 | Interface | Support in this version |
 | --- | --- |
 | Trackmate | Serial connection, lane mapping, track calls and supported relay control. |
-| Arduino Sketch | SlotForge firmware for compatible Nano/Mega boards, sensors, pits, lights, relays and buttons. A virtual box is available for simulation. |
+| Arduino Nano | SlotForge firmware for compatible Nano/Mega boards, sensors, pits, lights, relays and buttons. A virtual box is available for simulation. |
 | Parallel Port | Windows native LPT/compatible expansion hardware through a separately installed compatible InpOut driver. A USB printer adapter does not provide the required direct pin access. |
 | DS Electronics | DS-200 (2 lanes) and DS-300 (up to 8 lanes) race timing, with capture diagnostics. Timing controls starts and resumes; no DS power control. Replay-tested; physical hardware verification is outstanding. Other DS models remain capture-only. |
 | oXigen Digital | Reserved interface page; not implemented yet. |

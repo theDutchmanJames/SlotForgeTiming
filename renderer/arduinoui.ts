@@ -28,7 +28,7 @@ function abCancelTests() {
 function abMayConfigure() {
   if (!abLocked()) return true;
   abCancelTests();
-  abMsg('Finish or leave the race before changing the box or testing outputs.');
+  abMsg('Finish or leave the race before changing the Nano or testing outputs.');
   return false;
 }
 async function abDiagnostic(bytes: Uint8Array, note?: string) {
@@ -194,7 +194,7 @@ async function abOpenNow() {
     ab.t0 = performance.now();
     await ab.dev.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
     ab.open = true;
-    abNote(ab.dev.virtual ? '-- connected to the virtual box --' : '-- connected to the box at 9600 baud --');
+    abNote(ab.dev.virtual ? '-- connected to the virtual Nano --' : '-- connected to the Nano at 9600 baud --');
     try {
       await ab.dev.setSignals({ dataTerminalReady: true, requestToSend: true });
     } catch (x) {
@@ -230,7 +230,7 @@ async function abOpenNow() {
         ab.open = false;
         clearInterval(ab.keep as ReturnType<typeof setInterval>); // (null: nothing to clear; the DOM type takes no null)
         L.setConnected(false);
-        abNote('-- the box went away --');
+        abNote('-- the Nano went away --');
         try {
           if (ab.writer) {
             ab.writer.releaseLock();
@@ -258,7 +258,7 @@ async function abOpenNow() {
       if (L.slotforge && L.lastAck && performance.now() - L.lastAck > 3 * ArduinoBox.KEEPALIVE_MS + 500) {
         L.slotforge = false;
         L.lastAck = 0;
-        abNote('-- no answer from the box: it may have rebooted; setting it up again --');
+        abNote('-- no answer from the Nano: it may have rebooted; setting it up again --');
         await abSend(ArduinoBox.C.version(), 'SlotForge mode');
         await abSend(ArduinoBox.C.list());
         abStreamOn = false;
@@ -353,7 +353,7 @@ function abDownloadSketch() {
   const files = Object.keys(ArduinoSketch.files).map(name => ({ name, text: ArduinoSketch.files[name] }));
   files.push({
     name: 'SlotForgeBox/README.txt',
-    text: `Arduino Sketch firmware ${ArduinoSketch.version}\r\n\r\n1. Install the Arduino IDE (arduino.cc) and, for the LED strip lights, the library "Adafruit NeoPixel" (Sketch > Include Library > Manage Libraries).\r\n2. Unzip this file and open SlotForgeBox/SlotForgeBox.ino in the IDE.\r\n3. Tools > Board: Arduino Nano (Processor: ATmega328P, or "Old Bootloader" for most clones) or Arduino Mega 2560. Tools > Port: the board.\r\n4. Upload. The box starts in Trackmate mode; SlotForge switches it to its own mode when it connects.\r\n5. In SlotForge: App Settings > Timing Hardware > Arduino > Find the box, Connect. Set what each analog pin is, then Calibrate with the track empty, then Save to the box.\r\n\r\nWiring: see the Help in SlotForge (Timing Hardware > Arduino) and the pin maps at the top of settings.h.\r\n`
+    text: `Arduino Nano firmware ${ArduinoSketch.version}\r\n\r\n1. Install the Arduino IDE (arduino.cc) and, for the LED strip lights, the library "Adafruit NeoPixel" (Sketch > Include Library > Manage Libraries).\r\n2. Unzip this file and open SlotForgeBox/SlotForgeBox.ino in the IDE.\r\n3. Tools > Board: Arduino Nano (Processor: ATmega328P, or "Old Bootloader" for most clones) or Arduino Mega 2560. Tools > Port: the board.\r\n4. Upload. The Nano starts in Trackmate mode; SlotForge switches it to its own mode when it connects.\r\n5. In SlotForge: App Settings > Timing Hardware > Arduino Nano > Find the Nano, Connect. Set what each analog pin is, then Calibrate with the track empty, then Save to the Nano.\r\n\r\nWiring: see the Help in SlotForge (Timing Hardware > Arduino Nano) and the pin maps at the top of settings.h.\r\n`
   });
   const bytes = ZipFile.make(files),
     a = document.createElement('a');
@@ -442,12 +442,12 @@ function renderArduinoSettings(box: HTMLElement) {
     ).join('');
   const lights = opt.lights || [1, 8, 64, 0],
     relay = opt.relay || [0, 0, 0];
-  const connectionBody = `<div class="row"><button class="btn primary" id="ab-find" ${can ? '' : 'disabled'}>Find the box (COM port)</button><button class="btn primary" id="ab-conn" ${ab.dev ? '' : 'disabled'}>${ab.open ? 'Disconnect' : 'Connect'}</button>
-      <span class="muted">${ab.dev ? (ab.dev.virtual ? 'Virtual box' : esc(Hardware.describe('serial', ab.info))) + (ab.open ? ' is connected' : '') : 'No box chosen.'}${v ? ` · firmware ${esc(v.version)} on a ${esc(v.board)}${v.version !== ArduinoSketch.version ? ` (the app ships ${esc(ArduinoSketch.version)}: download it below and flash the box)` : ''}` : ''}${L.safe ? ' · SAFE STATE (no keep-alive)' : ''}</span>
+  const connectionBody = `<div class="row"><button class="btn primary" id="ab-find" ${can ? '' : 'disabled'}>Find the Nano (COM port)</button><button class="btn primary" id="ab-conn" ${ab.dev ? '' : 'disabled'}>${ab.open ? 'Disconnect' : 'Connect'}</button>
+      <span class="muted">${ab.dev ? (ab.dev.virtual ? 'Virtual Nano' : esc(Hardware.describe('serial', ab.info))) + (ab.open ? ' is connected' : '') : 'No Nano chosen.'}${v ? ` · firmware ${esc(v.version)} on a ${esc(v.board)}${v.version !== ArduinoSketch.version ? ` (the app ships ${esc(ArduinoSketch.version)}: download it below and upload it to the Nano)` : ''}` : ''}${L.safe ? ' · SAFE STATE (no keep-alive)' : ''}</span>
       <span id="ab-msg" class="muted" role="status"></span></div>
     <div id="ab-pick"></div>
-    <div class="row"><label class="inline"><input type="checkbox" id="ab-auto" ${t.auto ? 'checked' : ''}> Remember this box and connect automatically when the app starts</label>
-      <label class="inline"><input type="checkbox" id="ab-virtual" ${t.virtual ? 'checked' : ''}> Use the virtual box (four imaginary cars, for trying the app without an Arduino)</label></div>`;
+    <div class="row"><label class="inline"><input type="checkbox" id="ab-auto" ${t.auto ? 'checked' : ''}> Remember this Nano and connect automatically when the app starts</label>
+      <label class="inline"><input type="checkbox" id="ab-virtual" ${t.virtual ? 'checked' : ''}> Use the virtual Nano (four imaginary cars, for trying the app without an Arduino)</label></div>`;
   const pinsBody = `<div class="row"><strong>Pins</strong><button class="btn" id="ab-calib" ${ab.open ? '' : 'disabled'}>Calibrate (track empty, 2 s)</button><label>Blackout (ms) <input type="number" id="ab-blackout" value="${esc((opt.blackout || [300])[0])}" min="0" max="5000" style="width:5em" ${ab.open ? '' : 'disabled'}></label><span id="ab-ticks" class="muted"></span></div>
     <div class="wrap"><table class="fields"><thead><tr><th>Pin</th><th>Use</th><th>Sensor</th><th>Reading</th><th></th><th>Arm / trigger</th></tr></thead><tbody>${pinRows}</tbody></table></div>
     <p class="muted">A lane sensor counts laps, a pit sensor starts pit stops (pit sensor 1 belongs to lane 1), the call-button ladder is the pin with the drivers' buttons. The bar is the live reading; a car must bring it below the trigger line (the lower threshold) and the pass ends when it rises above the arm line again. <em>Calibrate</em> sets both from the empty track.</p>`;
@@ -482,27 +482,27 @@ function renderArduinoSettings(box: HTMLElement) {
         ab.open ? '' : 'disabled'
       )}</label><button class="btn" id="ab-pon" ${ab.open ? '' : 'disabled'}>Power on</button><button class="btn" id="ab-poff" ${ab.open ? '' : 'disabled'}>Power off</button></div>`;
   const buttonsBody = `<div class="row"><strong>Buttons and buzzer</strong><label class="inline"><input type="checkbox" id="ab-buzzer" ${(opt.buzzer || [1])[0] ? 'checked' : ''} ${ab.open ? '' : 'disabled'}> Buzzer present</label><label class="inline"><input type="checkbox" id="ab-ladder" ${(opt.ladder || [0])[0] ? 'checked' : ''} ${ab.open ? '' : 'disabled'}> Call-button ladder present</label><button class="btn" id="ab-beep" ${ab.open ? '' : 'disabled'}>Beep</button>
-      <span class="muted">The Start/Pause and Track call buttons of the box do what the race setup says the Trackcall button does.</span></div>`;
+      <span class="muted">The Start/Pause and Track call buttons of the Nano do what the race setup says the Trackcall button does.</span></div>`;
   const firmwareBody = `<div class="row"><strong>The sketch</strong><button class="btn" id="ab-download">Download the Arduino sketch (${esc(ArduinoSketch.version)})</button><span class="muted">A zip with the sketch and a README: open it in the Arduino IDE, pick your board and upload. Needs the "Adafruit NeoPixel" library for LED strip lights.</span></div>`;
   const monitorBody = `<div class="row"><label class="inline"><input type="checkbox" id="ab-hide" ${ab.hide === false ? '' : 'checked'}> Hide the steady ticks, letters and readings</label><button class="btn" id="ab-copy">Copy log</button><button class="btn" id="ab-save-log">Save log</button><button class="btn" id="ab-clear">Clear</button></div>
-    <pre id="ab-log" class="hwlog tm-log" tabindex="0" aria-label="Data exchanged with the box"></pre>`;
+    <pre id="ab-log" class="hwlog tm-log" tabindex="0" aria-label="Data exchanged with the Nano"></pre>`;
   box.innerHTML = HardwarePage.html({
     key: 'ab',
-    title: 'Arduino Sketch',
+    title: 'Arduino Nano',
     icon: '⌁',
-    pills: [t.virtual ? 'Virtual box' : 'USB serial', v ? v.board : 'Nano / Mega', v ? 'Firmware ' + v.version : 'SlotForge sketch'],
+    pills: [t.virtual ? 'Virtual Nano' : 'USB serial', v ? v.board : 'Nano / Mega', v ? 'Firmware ' + v.version : 'SlotForge sketch'],
     connected: ab.open,
     status: L.safe ? 'Safe state' : ab.open ? 'Connected' : 'Not connected',
     description:
       'Connect your Arduino running the SlotForge sketch, assign its pins, then calibrate with the track empty. Map the lane sensors and set up any lights, relays or buttons you have connected. Race Setup controls track calls and pit-stop behaviour.',
     helpTitle: 'Where settings are kept',
-    help: 'Connection preferences and lane mapping are saved in the app. Pin and output changes are sent to the connected box; Save to the box keeps them after power-off.',
+    help: 'Connection preferences and lane mapping are saved in the app. Pin and output changes are sent to the connected Nano; Save to the Nano keeps them after power-off.',
     sections: [
       {
         id: 'connection',
         title: 'Connection',
         icon: '⌁',
-        note: ab.open ? 'Connected · USB serial' : 'Choose a COM port or virtual box',
+        note: ab.open ? 'Connected · USB serial' : 'Choose a COM port or the virtual Nano',
         ready: ab.open,
         open: true,
         body: connectionBody
@@ -515,7 +515,7 @@ function renderArduinoSettings(box: HTMLElement) {
       { id: 'buttons', title: 'Buttons and buzzer', icon: '♬', note: 'Track calls and audible signals', body: buttonsBody },
       { id: 'firmware', title: 'Firmware and sketch', icon: '↓', note: 'Download the supplied firmware', body: firmwareBody }
     ],
-    footer: `<div class="row"><button class="btn primary" id="ab-save" ${ab.open ? '' : 'disabled'}>Save to the box</button><span class="muted">Writes the pins, thresholds, lights, relays and buttons into the box, so it keeps them when it is powered on without the app.</span></div>`
+    footer: `<div class="row"><button class="btn primary" id="ab-save" ${ab.open ? '' : 'disabled'}>Save to the Nano</button><span class="muted">Writes the pins, thresholds, lights, relays and buttons into the Nano, so it keeps them when it is powered on without the app.</span></div>`
   });
   HardwarePage.bind(box, 'ab');
   box
@@ -543,7 +543,7 @@ function renderArduinoSettings(box: HTMLElement) {
     try {
       const dev = await navigator.serial.requestPort();
       if (!abMayConfigure()) return;
-      if (!dev) return abMsg('No box chosen.');
+      if (!dev) return abMsg('No Nano chosen.');
       if (ab.open) await abClose(); // (a new choice while connected: the old connection is closed first, not left open behind the new one)
       ab.dev = dev;
       ab.info = dev.getInfo ? dev.getInfo() : {};
@@ -551,7 +551,7 @@ function renderArduinoSettings(box: HTMLElement) {
         await save({ abDevice: { vid: ab.info.usbVendorId, pid: ab.info.usbProductId }, abVirtual: false });
       renderArduinoSettings(box);
     } catch (x: unknown) {
-      abMsg((x as Error).name === 'NotFoundError' ? 'No box chosen.' : 'Could not find a box: ' + (x as Error).message);
+      abMsg((x as Error).name === 'NotFoundError' ? 'No Nano chosen.' : 'Could not find a Nano: ' + (x as Error).message);
     }
   };
   $('ab-conn').onclick = async () => {
@@ -565,7 +565,7 @@ function renderArduinoSettings(box: HTMLElement) {
   $('ab-virtual').onchange = async (e: SF.DomEventOn<HTMLInputElement>) => {
     await save({ abVirtual: e.target.checked });
     if (e.target.checked && state.settings.timingHw !== 'arduino') await setTimingHw('arduino');
-    /* (ticking the virtual box means the Arduino Sketch is the one in use: saved as the choice, also when nothing was chosen yet and the tick alone already made it the one in use, so the list above and the note follow) */ if (
+    /* (ticking the virtual box means the Arduino Nano is the one in use: saved as the choice, also when nothing was chosen yet and the tick alone already made it the one in use, so the list above and the note follow) */ if (
       ab.open
     )
       await abClose();
@@ -659,7 +659,7 @@ function renderArduinoSettings(box: HTMLElement) {
     L.setPower(false);
   };
   $('ab-beep').onclick = () => abDiagnostic(C.beep(2), 'beep');
-  $('ab-save').onclick = () => abDiagnostic(C.save(), 'save to the box');
+  $('ab-save').onclick = () => abDiagnostic(C.save(), 'save to the Nano');
   $('ab-hide').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     ab.hide = e.target.checked;
   };

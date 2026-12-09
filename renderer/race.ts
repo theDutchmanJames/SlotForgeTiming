@@ -5149,7 +5149,10 @@ Undo puts it back while the race runs.`,
       onSafe: ({ stalled }: { stalled?: boolean } = {}) => {
         if (stalled || !['countdown', 'running', 'paused'].includes(live.phase)) return;
         live.linkFault = 'arduino';
-        timingFault('Arduino', 'The box lost contact with Timing (its safety switch-off). Reconnect if needed, then restart manually.');
+        timingFault(
+          'Arduino',
+          'The Arduino Nano lost contact with Timing (its safety switch-off). Reconnect if needed, then restart manually.'
+        );
       }
     }));
   if (hwUse === 'arduino' && typeof ArduinoRace !== 'undefined') {

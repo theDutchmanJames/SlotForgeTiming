@@ -120,7 +120,7 @@ slotcar has no length field yet; add `length` (mm, optional, default 130 for 1:3
 
 ## 9. Help text
 
-`tests/help.test.js` checks that names used in the Help exist in the app. Names on this page: "Find the box", "Connect", "Use the virtual box", "Download the Arduino sketch", "Calibrate", "Test the lights", "Save to the box", "Power on", "Power off", "Beep".
+`tests/help.test.js` checks that names used in the Help exist in the app. Names on this page: "Find the Nano", "Connect", "Use the virtual Nano", "Download the Arduino sketch", "Calibrate", "Test the lights", "Save to the Nano", "Power on", "Power off", "Beep".
 
 ## Added after 1.37.x (app side only, the package is not affected)
 - **1.38.1**: the Arduino page answers the main process's COM port list (`#ab-pick`, `abChoose`, `abDrawPick`), as the Trackmate and DS pages do. Without it `navigator.serial.requestPort()` never gets a choice in Electron.
@@ -151,7 +151,7 @@ Tests: `tools/fwhost/run.ts` sections 12–14 (the bench's button input is now a
 
 Reference: [Race Coordinator AI Arduino sketch](https://github.com/daufderheide/racecoordinator_ai/blob/22fff6d42f652bd91d975d950058905061c31352/server/src/main/resources/arduino/racecoordinatorai_sketch/racecoordinatorai_sketch.ino), V2.1.0.0, Git blob `2be491afcec3eec101d215d4a81e1b7dd82cd799`. Used for comparison; no RCAI firmware source was incorporated into the shipped sketch.
 
-| Area | RCAI reference | SlotForge Arduino Sketch |
+| Area | RCAI reference | SlotForge Arduino Nano |
 |---|---|---|
 | Transport | 115200 baud, binary packets ending in semicolon | 9600 baud, Trackmate-compatible ticks/letters plus bracketed SlotForge events |
 | Lap inputs | Configured digital inputs, pull-ups, high/low debounce | Analog thresholds with hysteresis, release filtering and configurable blackout; contact sensors also read through ADC |
@@ -170,7 +170,7 @@ Repairs and checks:
 - Pin reassignment closes any occupied old pit before resetting its detection state. Calibration resets sensor state through the same path.
 - Switching away from plain LEDs clears and releases their pins. Nano output conflicts are refused in firmware and the UI in either order. Nano supports seven lane relay pins; Mega supports eight, with separate plain LED pins. Conflicting older Nano EEPROM settings disable the plain LED mode on startup.
 - Option changes request readback, so subsequent validation uses acknowledged board settings. The page labels the Mega LED pins correctly.
-- App name: Arduino Sketch, including Race Setup, hardware selector, Home/race status and Help. Internal IDs, EEPROM format and ZIP folder names remain compatible.
+- App name: Arduino Nano, including Race Setup, hardware selector, Home/race status and Help. Internal IDs, EEPROM format and ZIP folder names remain compatible.
 
 Verification: `npm test`; `npm run fwtest` with desktop g++; `tools/qa/arduino-reference-electron.cts` in Electron with isolated app data and a virtual device; official Arduino CLI 1.5.1, AVR core 1.8.8, avr-gcc 7.3.0 and Adafruit NeoPixel 1.15.5. Arduino targets: `arduino:avr:nano:cpu=atmega328` and `arduino:avr:mega:cpu=atmega2560`. Nano uses 15,548 bytes flash and 1,280 bytes static RAM; Mega uses 17,148 bytes flash and 1,541 bytes static RAM. Heap/pixel allocation and stack also use RAM. No source warnings in the final builds.
 

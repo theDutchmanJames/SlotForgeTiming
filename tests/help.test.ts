@@ -274,7 +274,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-      names = ['Connect & use', 'None', 'Trackmate Interface', 'Arduino Sketch', 'Use the virtual box', 'Start race'];
+      names = ['Connect & use', 'None', 'Trackmate Interface', 'Arduino Nano', 'Use the virtual Nano', 'Start race'];
     say(
       '1.39.0 (2.4.0: Connect & use): the Timing hardware folder explains the choice on the Timing Hardware overview: its name and its options are the real ones (one at a time, green or red, the question at Start race)',
       has(names).length === 0 &&
@@ -282,20 +282,20 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
         /one at a time/i.test(f('hardware')) &&
         /red/.test(f('hardware')) &&
         /start anyway/i.test(f('hardware')) &&
-        ['None', 'Trackmate Interface', 'Arduino Sketch'].every((n, i) => require('../renderer/hardware.js').TIMING[i][1].startsWith(n))
+        ['None', 'Trackmate Interface', 'Arduino Nano'].every((n, i) => require('../renderer/hardware.js').TIMING[i][1].startsWith(n))
     );
   }
   const tiles = ['Race timing', 'Leaderboard', 'Race results', 'Driver stats', 'Database', 'Racing rules', 'Race Director', 'Tokens'];
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
       names = [
-        'Find the box',
+        'Find the Nano',
         'Connect',
-        'Use the virtual box',
+        'Use the virtual Nano',
         'Download the Arduino sketch',
         'Calibrate',
         'Test the lights',
-        'Save to the box',
+        'Save to the Nano',
         'Power on',
         'Power off',
         'Beep',

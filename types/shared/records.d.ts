@@ -342,7 +342,7 @@ declare namespace SF {
     boxPit?: "both" | "sensor" | "button";
     /** Lane power */
     boxLanePower?: "retired" | "off";
-    /** The box beeps the countdown and GO */
+    /** The Nano beeps the countdown and GO */
     boxBeeps?: "yes" | "no";
     /** The status pixel of each lane shows the lane colour */
     boxLaneLights?: "no" | "yes";

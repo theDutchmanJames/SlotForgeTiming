@@ -628,7 +628,7 @@ module.exports = {
       { id: 'trackmate', title: 'Timing hardware', note: 'Track power at the start; Track Call is set in Start and flags' },
       {
         id: 'box',
-        title: 'Arduino Sketch',
+        title: 'Arduino Nano',
         note: 'Pit stops, lane power, beeps and lane lights, when an Arduino running the SlotForge sketch is connected'
       }
     ],
@@ -680,7 +680,7 @@ module.exports = {
       {
         id: 'advanced',
         title: 'Timing hardware',
-        ask: 'Track power and the Arduino Sketch.',
+        ask: 'Track power and the Arduino Nano.',
         icon: 'sliders',
         optional: true,
         groups: ['trackmate', 'box']
@@ -1886,9 +1886,9 @@ module.exports = {
         label: 'Track Call Button',
         type: 'trackcallsummary',
         transient: true,
-        hint: 'Set its behaviour in Race Settings. The same setting is used by Trackmate, Parallel Port and the Arduino Sketch.'
+        hint: 'Set its behaviour in Race Settings. The same setting is used by Trackmate, Parallel Port and the Arduino Nano.'
       },
-      // the Arduino Sketch: read by renderer/arduinorace.js. The track power at the start and the call buttons are the Trackmate choices above (they serve both).
+      // the Arduino Nano: read by renderer/arduinorace.js. The track power at the start and the call buttons are the Trackmate choices above (they serve both).
       {
         key: 'boxPit',
         group: 'box',
@@ -1913,13 +1913,13 @@ module.exports = {
           ['retired', 'The power of a lane is cut when its car retires or is disqualified'],
           ['off', 'Never: the lanes keep their power']
         ],
-        hint: 'Needs the lane power relays on the box (Arduino page).',
+        hint: 'Needs the lane power relays on the Nano (Arduino Nano page).',
         showIf: RACING
       },
       {
         key: 'boxBeeps',
         group: 'box',
-        label: 'The box beeps the countdown and GO',
+        label: 'The Nano beeps the countdown and GO',
         ui: 'switch',
         on: 'yes',
         type: 'select',

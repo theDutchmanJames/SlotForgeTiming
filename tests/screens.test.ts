@@ -12792,13 +12792,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (run('Trackmate.link.setConnected(false)'), status().includes(item('bad', 'Trackmate not connected')))
     );
     say(
-      '...the virtual box ticked is the Arduino Sketch in use (nothing chosen yet): "Virtual Arduino Sketch not connected", red',
-      (await chipAfter({ abVirtual: true })) === 'bad|Virtual Arduino Sketch not connected'
+      '...the virtual box ticked is the Arduino Nano in use (nothing chosen yet): "Virtual Arduino Nano not connected", red',
+      (await chipAfter({ abVirtual: true })) === 'bad|Virtual Arduino Nano not connected'
     );
     run('ArduinoBox.link.setConnected(true)');
     say(
       '...it turns green when the virtual box connects while Home is open',
-      status().includes(item('ok', 'Virtual Arduino Sketch connected'))
+      status().includes(item('ok', 'Virtual Arduino Nano connected'))
     );
     run('Trackmate.link.setConnected(true)');
     {
@@ -12812,10 +12812,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       );
     }
     run('Trackmate.link.setConnected(false); ArduinoBox.link.setConnected(false)');
-    say('...and it turns red again when the box goes away', status().includes(item('bad', 'Virtual Arduino Sketch not connected')));
+    say('...and it turns red again when the box goes away', status().includes(item('bad', 'Virtual Arduino Nano not connected')));
     say(
-      '...a remembered real box is "Arduino Sketch"',
-      (await chipAfter({ abVirtual: false, abDevice: { vid: 9025, pid: 67 } })) === 'bad|Arduino Sketch not connected'
+      '...a remembered real box is "Arduino Nano"',
+      (await chipAfter({ abVirtual: false, abDevice: { vid: 9025, pid: 67 } })) === 'bad|Arduino Nano not connected'
     );
     say(
       '...a choice made beats what was set up: the Trackmate chosen with the virtual box ticked is the Trackmate',
@@ -13320,12 +13320,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say(
         '...the virtual box is named as such',
         (await attempt({ timingHw: 'arduino', abVirtual: true }, false)) === 'not started' &&
-          asked[0].includes('The virtual Arduino Sketch is the timing hardware you chose')
+          asked[0].includes('The virtual Arduino Nano is the timing hardware you chose')
       );
       say(
         '...a real box too',
         (await attempt({ timingHw: 'arduino', abVirtual: false }, false)) === 'not started' &&
-          asked[0].includes('The Arduino Sketch is the timing hardware you chose')
+          asked[0].includes('The Arduino Nano is the timing hardware you chose')
       );
       run('Trackmate.link.setConnected(true)');
       say(
@@ -15374,7 +15374,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const html = () => E('hwbox').innerHTML,
       wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     say(
-      'the Arduino page has Find the box, Connect, the virtual box, the sketch download, Calibrate, the lights test, Power on and off, Beep and Save to the box',
+      'the Arduino page has Find the Nano, Connect, the virtual Nano, the sketch download, Calibrate, the lights test, Power on and off, Beep and Save to the Nano',
       [
         'ab-find',
         'ab-conn',
@@ -15388,7 +15388,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         'ab-save',
         'ab-log'
       ].every(i => html().includes(`id="${i}"`)) &&
-        html().includes('Find the box') &&
+        html().includes('Find the Nano') &&
         html().includes('Download the Arduino sketch (' + run('ArduinoSketch.version') + ')')
     );
     say(
@@ -15590,7 +15590,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...changing the choice disconnects the one that was in use (one at a time)',
       run('hw.open') === false && run('Trackmate.link.connected') === false
     );
-    // ticking the virtual box means the Arduino Sketch is the one in use
+    // ticking the virtual box means the Arduino Nano is the one in use
     run('hw.dev = null; hw.kind = hw.kind0');
     setS({ timingHw: 'trackmate', abVirtual: false });
     run("state.hwSub = 'arduino'");
@@ -15598,14 +15598,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await E('ab-virtual').onchange({ target: { checked: true } });
     await wait(150);
     say(
-      '...ticking "Use the virtual box" makes the Arduino Sketch the one in use, and it connects',
+      '...ticking "Use the virtual box" makes the Arduino Nano the one in use, and it connects',
       run('state.settings.timingHw') === 'arduino' && run('abConnected()') === true
     );
     await E('ab-conn').onclick();
     await wait(50);
     await E('ab-virtual').onchange({ target: { checked: false } });
     await wait(50);
-    // 1.39.1: the same with nothing chosen yet (no timingHw saved: the tick alone already made the Arduino Sketch the one in use): the choice is saved all the same and the list above follows
+    // 1.39.1: the same with nothing chosen yet (no timingHw saved: the tick alone already made the Arduino Nano the one in use): the choice is saved all the same and the list above follows
     setS({ timingHw: null, abVirtual: false });
     run('ab.dev = null');
     run("state.hwSub = 'arduino'");
@@ -15619,7 +15619,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await E('ab-virtual').onchange({ target: { checked: true } });
     await wait(150);
     say(
-      '...ticking the virtual box saves the Arduino Sketch as the choice (not only as a side effect of the tick)',
+      '...ticking the virtual box saves the Arduino Nano as the choice (not only as a side effect of the tick)',
       run('state.settings.timingHw') === 'arduino' && run('abConnected()') === true
     );
     await E('ab-conn').onclick();
@@ -15660,7 +15660,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await run('tmAutoConnect()');
       ctx.navigator.serial = keepSerial;
       say(
-        '...the Trackmate does not even look for its port by itself while the Arduino Sketch is in use, and does when it is the one in use',
+        '...the Trackmate does not even look for its port by itself while the Arduino Nano is in use, and does when it is the one in use',
         whileOther === 0 && looked === 1
       );
     }

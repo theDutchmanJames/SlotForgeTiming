@@ -114,7 +114,7 @@ const Help = (() => {
           <li>Pick a <b>race setup</b>, then choose a <b>driver</b> and a <b>car</b> for every lane. A lane has the colour of its layout.</li>
           <li>The start lights under the lanes light up as lanes get ready. A row says what it needs; the rest is above the button, so you know why <b>Start race</b> is greyed out.</li>
           <li>If a <b>qualifying</b> was driven on the same track, its winner picks their lane first.</li>
-          <li>The band at the top: the date, the track, and lights for the <b>Trackmate</b> or box, the network and the <b>audio set</b>.</li>
+          <li>The band at the top: the date, the track, and lights for the <b>Trackmate</b> or <b>Arduino Nano</b>, the network and the <b>audio set</b>.</li>
           <li>The cards: the <b>record to beat</b> on this track, the <b>last race</b>, <b>At a glance</b>, <b>Recent races</b> (click one to open its results), <b>Fastest laps this week</b>, <b>Records on all tracks</b>, <b>Top drivers</b>, <b>Personal bests</b>, <b>Rules of this race</b> and <b>Shortcuts</b>, <b>Car Mileage</b> (laps and distance per slot car) and <b>Service Due</b> (click a car to open it), <b>Lane balance</b>, <b>Grid form</b>, <b>Head to head</b>, <b>Championship</b>, <b>Heat standings</b>, <b>Milestones</b>. Most come from saved races. <b>Weather</b>, <b>Tyres Available</b> and <b>Notes</b> are for show: you type them in <b>Customize</b>, as <b>Countdown</b>.</li>
           <li><b>Customize</b>, in the band, sets up the cards like the Leaderboard page: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
           <li>When a race was stopped by a crash or a power cut, a note at the top offers <b>Resume the race</b> (it comes back paused, press Space to go on; a heat race keeps its finished heats), <b>Save what was recorded</b> or <b>Delete it</b>.</li>
@@ -356,7 +356,7 @@ const Help = (() => {
           <li><b>The race</b> chooses the kind (Practice, Qualifying, Race, Heats, Endurance or Time Tokens), the track as a card, the length (with quick picks) and the winner.</li>
           <li><b>Start and flags</b> holds the start lights (out after at least and at most), the first lap, what happens after a red flag, and Track Call in one place.</li>
           <li>In <b>Race systems</b>, every chosen system has its switch <b>On at the start</b> on its own row. Turn it off without losing its saved setup. <b>Pits and service</b> has the pit sensor and the Service Stop.</li>
-          <li><b>Screen and sound</b> chooses the main Timing Page/Race Screen, the Second Display and the Audio Set. <b>Timing hardware</b> holds the track power and the Arduino Sketch.</li>
+          <li><b>Screen and sound</b> chooses the main Timing Page/Race Screen, the Second Display and the Audio Set. <b>Timing hardware</b> holds the track power and the Arduino Nano.</li>
           <li>The side list: <b>Fuel Systems</b>, <b>Penalty Systems</b>, <b>Damage Systems</b>, <b>Safety Car Systems</b>, <b>Tyre Wear Systems</b>, <b>Weather Systems</b>, <b>Push &amp; Save Systems</b>; the Events: Rotation Setups and Championships; then More. A dot marks a system in use.</li>
         </ul>`
         },
@@ -1333,26 +1333,26 @@ const Help = (() => {
           note: 'Trackmate, Arduino, Parallel Port and hardware status',
           body: `
         <ul>
-          <li>App Settings, <b>Timing Hardware</b>: the Overview says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, the <b>Arduino Sketch</b>, <b>Parallel Port</b>, <b>DS Electronics</b> or a <b>Plugin interface</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one connects by itself, counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual box</b> makes the Arduino Sketch the one in use.</li>
+          <li>App Settings, <b>Timing Hardware</b>: the Overview says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, the <b>Arduino Nano</b>, <b>Parallel Port</b>, <b>DS Electronics</b> or a <b>Plugin interface</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one connects by itself, counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
           <li>Below that, Timing Hardware has a page per kind of hardware. On <b>Trackmate Interface</b> you connect the box by USB, check the sensors (the lights show which one is seen) and choose the lane of each. The <b>Track Call</b> light flashes green when its button is pressed, so you can check it without a race.</li>
           <li><b>Live monitor</b>: each lane's light and the time between two passes, and the Trackcall button, without a race. <b>Track power</b>: is the track on, a switch, and what a race does with it (set in the race setup).</li>
-          <li>The <b>Arduino</b> page is for a box you build yourself (next folder). <b>DS Electronics</b> supports DS-200 and DS-300 timing; other models are capture-only. <b>oXigen Digital</b> is a card on the Overview: it is not supported yet.</li>
+          <li>The <b>Arduino Nano</b> page is for a board you build yourself (next folder). <b>DS Electronics</b> supports DS-200 and DS-300 timing; other models are capture-only. <b>oXigen Digital</b> is a card on the Overview: it is not supported yet.</li>
           <li>The Monitor shows what the box sends, to find out why a lap did not count.</li>
           <li>No hardware? Use the number keys, or <b>Simulated cars</b>.</li>
         </ul>`
         },
         {
           id: 'arduino',
-          title: 'The Arduino Sketch',
-          note: 'Build your own timing box with an Arduino',
+          title: 'The Arduino Nano',
+          note: 'Build your own timing box with an Arduino Nano',
           body: `
         <ul>
-          <li>The <b>Arduino Sketch</b> connects a Nano or Mega with sensors, lights, relays and buttons. Choose Arduino Sketch as your timing hardware.</li>
-          <li>App Settings → Timing Hardware → <b>Arduino</b> → <b>Firmware and sketch</b>: <b>Download the Arduino sketch</b> and upload with the Arduino IDE. <b>Find the box</b>, then <b>Connect</b>. Without hardware, try <b>Use the virtual box</b>.</li>
-          <li>Wire the sensors, press <b>Calibrate</b> with the track empty, then <b>Save to the box</b>. Pins that are not wired must be set to Not used, also the lanes a 2- or 3-lane track does not have.</li>
+          <li>The <b>Arduino Nano</b> runs the SlotForge sketch with sensors, lights, relays and buttons (a Mega 2560 works too). Choose it as your timing hardware.</li>
+          <li>App Settings → Timing Hardware → <b>Arduino Nano</b> → <b>Firmware and sketch</b>: <b>Download the Arduino sketch</b> and upload with the Arduino IDE. <b>Find the Nano</b>, then <b>Connect</b>. Without hardware, try <b>Use the virtual Nano</b>.</li>
+          <li>Wire the sensors, press <b>Calibrate</b> with the track empty, then <b>Save to the Nano</b>. Pins that are not wired must be set to Not used, also the lanes a 2- or 3-lane track does not have.</li>
           <li><b>Test the lights</b>, <b>Power on</b>, <b>Power off</b> and <b>Beep</b> check the wiring.</li>
-          <li>In a race the start lights, the flags and the track power follow the race. The rest is set in the race setup, folder <b>Arduino Sketch</b>.</li>
-          <li>Without a word from the app for 3 seconds the box cuts the track power by itself (you can change that). <b>Blackout</b> prevents another lap for the chosen time after the sensor releases; the default is 300 ms. A confirmed sensor release lets the app recognise the next crossing when you choose a shorter blackout.</li>
+          <li>In a race the start lights, the flags and the track power follow the race. The rest is set in the race setup, folder <b>Arduino Nano</b>.</li>
+          <li>Without a word from the app for 3 seconds the Nano cuts the track power by itself (you can change that). <b>Blackout</b> prevents another lap for the chosen time after the sensor releases; the default is 300 ms. A confirmed sensor release lets the app recognise the next crossing when you choose a shorter blackout.</li>
           <li>On a Nano, plain LEDs use D7–D13, the same pins as its seven lane relays: choose one, or use an LED strip on D6. A Mega has separate LED pins D30–D36 and eight lane relay pins D22–D29.</li>
           <li>Use the supplied sketch; others may have incompatible protocols or wiring. Nano/Mega builds and simulation are checked; physical track verification is still needed.</li>
         </ul>`
@@ -1363,7 +1363,7 @@ const Help = (() => {
           note: 'An Arduino Mega wired as in the setup guide',
           body: `
         <ul>
-          <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with its own sketch (not the Arduino Sketch box). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
+          <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with its own sketch (not the Arduino Nano). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
           <li><b>Start from the guide</b>: the lanes and the parts you have fill in every pin. <b>Find a wire</b>: break a beam or press a button and its pin lights up; click a pin to change it. <b>Test</b> lights a lamp or pulls in a relay (Relay A powers the track: Timing asks first). <b>Save to the Mega</b> keeps the layout on the board.</li>
           <li>In a race the Mega acts first: a call cuts the track and lights the reds (red flag); the yellow button lowers the voltage and shows yellow (yellow flag, cleared on release). Flags raised in Timing switch the same relays and lights.</li>
           <li>The start light counts down one red a second, all out for the start, then greens. While the central call is pushed in the track stays off. Three seconds without Timing, the Mega stops the track.</li>
@@ -1376,7 +1376,7 @@ const Help = (() => {
           body: `<ul>
           <li>While a race is open, configuration and output tests are locked, including calibration and lane mapping. Finish or leave the race before changing them. Opening a race cancels a running light test.</li>
           <li><b>Power off</b> remains available. It cancels a countdown or stops a running race under red, without resuming an existing red flag. Restart manually from the race screen.</li>
-          <li>The monitor and logs remain available. If the connection is lost, you can reconnect the same remembered box without changing its configuration.</li>
+          <li>The monitor and logs remain available. If the connection is lost, you can reconnect the same remembered Nano without changing its configuration.</li>
         </ul>`
         },
         {
@@ -1386,7 +1386,7 @@ const Help = (() => {
           body: `<ul>
           <li>The side rail opens the matching folder. Open folders stay open while connection or pin information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
           <li>Arduino separates <b>Connection</b>, <b>Pins and calibration</b>, <b>Lane sensors</b> and <b>Live monitor</b>. Optional folders contain <b>Start lights</b>, <b>Track power</b>, <b>Buttons and buzzer</b> and <b>Firmware and sketch</b>.</li>
-          <li>App preferences and lane mapping save automatically. Pin, threshold and output changes go to the connected Arduino; <b>Save to the box</b> stores them for the next power-on.</li>
+          <li>App preferences and lane mapping save automatically. Pin, threshold and output changes go to the connected Arduino; <b>Save to the Nano</b> stores them for the next power-on.</li>
           <li>DS Electronics supports <b>DS-200 (2 lanes) and DS-300 (up to 8 lanes)</b>. Other models remain capture-only. Choose its model and COM port, then check <b>Serial settings</b>. Disconnect before changing model, baud, parity, data or stop bits. DTR and RTS control the serial signal lines.</li>
           <li><b>How to make a capture</b> walks through the checks. In <b>Live capture</b>, add notes before sensor passes or button presses, then <b>Save log</b>. Choose DS Electronics as the timing hardware in use to count laps. Start and resume in Timing; DS stop/pause/abort signals pause the race for review. Timing sends no DS power commands. Physical hardware verification is outstanding.</li>
         </ul>`

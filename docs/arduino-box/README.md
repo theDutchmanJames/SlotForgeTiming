@@ -1,6 +1,6 @@
-# SlotForge Timing — Arduino Sketch
+# SlotForge Timing — Arduino Nano
 
-Current firmware: **1.0.6**. The app calls this interface **Arduino Sketch**; the existing `SlotForgeBox` folder, sketch filename, protocol and stored setting keys are retained for compatibility. Download the sketch from Timing and upload it with the Arduino IDE to get firmware fixes; updating the desktop app alone does not flash your board.
+Current firmware: **1.0.6**. The app calls this interface **Arduino Nano**; the existing `SlotForgeBox` folder, sketch filename, protocol and stored setting keys are retained for compatibility. Download the sketch from Timing and upload it with the Arduino IDE to get firmware fixes; updating the desktop app alone does not flash your board.
 
 The November 2026 reference review compared this implementation with RCAI's sketch V2.1.0.0. They are not wire-compatible: see the reference review in INTEGRATION.md. The supplied firmware compiles and links with the official Arduino AVR toolchain for Nano and Mega. Sensor/serial simulations and app integration checks pass, but no physical board or track was available.
 

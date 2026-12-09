@@ -454,7 +454,7 @@ const HomeStatsLib = (function (root: any) {
   }
 
   // ---- the chips of the welcome band ----
-  // ctx: { hardware ('none', 'trackmate' or 'arduino': the timing hardware that was chosen; missing = trackmate), trackmate (connected), arduino (connected), virtual (the virtual box is the Arduino Sketch),
+  // ctx: { hardware ('none', 'trackmate' or 'arduino': the timing hardware that was chosen; missing = trackmate), trackmate (connected), arduino (connected), virtual (the virtual box is the Arduino Nano),
   //   netOn, netError, hasSetup, audioName (the audio set of the selected setup, '' = none), drivers, cars, tracks (how many) }
   // -> [{ key, text, state }]  state: 'on' (green light), 'off' (dim light), 'warn' (red light), '' (no light)
   // The first chip is the timing hardware that was chosen (one at a time): green when it is connected, red when it is chosen and not connected, dim when none is chosen.
@@ -471,8 +471,8 @@ const HomeStatsLib = (function (root: any) {
               ? 'Parallel Port'
               : hw === 'arduino'
                 ? ctx.virtual
-                  ? 'Virtual Arduino Sketch'
-                  : 'Arduino Sketch'
+                  ? 'Virtual Arduino Nano'
+                  : 'Arduino Nano'
                 : hw === 'mega'
                   ? 'SlotForge Mega'
                   : 'Trackmate',

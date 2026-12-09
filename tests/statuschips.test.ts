@@ -22,7 +22,7 @@ test('connected timing hardware that is not in use is a warning chip that opens 
   assert.equal(c.text, 'DS Electronics is connected but not counting laps');
   assert.equal(c.state, 'warn');
   assert.equal(c.go, 'hardware');
-  assert.equal(HS.chips({ ...base, unused: ['DS Electronics', 'Arduino Sketch'] }).find((x: HomeChipTest) => x.key === 'unused').text, 'DS Electronics and Arduino Sketch are connected but not counting laps');
+  assert.equal(HS.chips({ ...base, unused: ['DS Electronics', 'Arduino Nano'] }).find((x: HomeChipTest) => x.key === 'unused').text, 'DS Electronics and Arduino Nano are connected but not counting laps');
 });
 
 test('races that could not reach the shared library are counted in a chip that opens Connections', () => {

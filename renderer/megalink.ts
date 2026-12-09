@@ -1,7 +1,7 @@
 // SlotForge Mega (2026-12, docs/slotforge-mega/PROTOCOL.md): an Arduino Mega 2560 wired as in the Slotcar Timing Setup Guide, with its own sketch
 // (firmware/SlotForgeMega). This module is the Timing side of the line protocol, pure so it can be tested: the Mega's pins, the roles, the guide's pin
 // layouts (lanes + the parts that are fitted), the line parser, the link (events with the PC clock, the state the Mega reports) and the command builders.
-// It is not the Arduino Sketch box (arduinobox.ts): another board, another protocol.
+// It is not the Arduino Nano (arduinobox.ts): another board, another protocol.
 //
 // Link events (link.on(f)):
 //   { type: 'hit', lane, sector, at }      a car broke a beam: lane 0-based, sector 0 = finish line, 1/2 = the end of sector 1/2; at = PC clock (ms)

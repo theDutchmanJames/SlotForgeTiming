@@ -28,7 +28,7 @@ test('a remembered device: what races use now, and when it was last used', () =>
   assert.deepEqual(r.chips, ['Races use: Trackmate Interface (not connected)', 'Arduino Nano last used 12 Nov']);
   const html = HD.homeHtml([{ ...arduino, action: 'switch', hw: 'arduino' }], ctx);
   assert.match(html, /The Arduino Nano is here/);
-  assert.match(html, /Use Arduino Sketch for races/);
+  assert.match(html, /Use Arduino Nano for races/);
   assert.match(html, /Keep the Trackmate/);
 });
 

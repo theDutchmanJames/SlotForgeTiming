@@ -176,7 +176,7 @@ const ArduinoBoxLib = (function (root: any) {
     if (!e) return text;
     return (
       {
-        V: `box firmware ${e.args.join(' ')}`,
+        V: `Nano firmware ${e.args.join(' ')}`,
         P: `pit sensor ${e.n} ${e.sign === '+' ? 'covered' : 'free'}`,
         K: `call button lane ${e.n}`,
         T: `lane ${e.n} covered for ${e.args[0]} ms`,

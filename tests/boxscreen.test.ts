@@ -78,7 +78,7 @@ const eng = () => run<SF.Race>('live.engine()');
   await openRace(setup, store.tracks[0], rows(1, 2));
   const opened = sentNow();
   say('the race screen tells the box what it needs when it opens: the readings stream off, the track power on (the race setup says on) and the lights out', /\bZ0\b/.test(opened) && /\bM1\b/.test(opened) && /\bL0\b/.test(opened), opened);
-  say('...and the status line of the race says the Arduino Sketch is connected', String(E('tmstatus').textContent || '').includes('Arduino Sketch connected'), String(E('tmstatus').textContent));
+  say('...and the status line of the race says the Arduino Nano is connected', String(E('tmstatus').textContent || '').includes('Arduino Nano connected'), String(E('tmstatus').textContent));
   hit(0); await wait(20);
   say('a crossing before the start does nothing', eng().cars[0].laps.length === 0);
   key(' '); await until(() => phase() === 'countdown', 3000);
@@ -115,7 +115,7 @@ const eng = () => run<SF.Race>('live.engine()');
   await openRace({ ...setup, boxBeeps: 'no' }, store.tracks[0], rows(1, 2)); sentNow();
   key(' '); await until(() => phase() === 'countdown', 3000); await until(() => phase() === 'running', 12000); await wait(60);
   const quiet = sentNow();
-  say('1.37.0: "The box beeps the countdown and GO: No" gives the lights but no beeps', /L1 L2 L3 L4 L5/.test(quiet) && !/\bB\d\b/.test(quiet), quiet);
+  say('1.37.0: "The Nano beeps the countdown and GO: No" gives the lights but no beeps', /L1 L2 L3 L4 L5/.test(quiet) && !/\bB\d\b/.test(quiet), quiet);
   run('live.leave && live.leave()'); await wait(20);
   await openRace({ ...setup, startPower: 'off' }, store.tracks[0], rows(1, 2));
   say('"Track power when a race starts: Off" switches the box power off when the race screen opens', /\bM0\b/.test(sentNow()));
@@ -141,10 +141,10 @@ const eng = () => run<SF.Race>('live.engine()');
   run("state.settings.timingHw = 'arduino'"); sentNow();
   const marks: string[] = []; E('tmstatus').classList = { add() {}, remove() {}, toggle: (c: string, on: boolean) => marks.push(c + ':' + on) }; // (the page of the test only records the class)
   await openRace(setup, store.tracks[0], rows(1, 2));
-  say('...and with the Arduino Sketch chosen it is bound again', run('live.box') !== undefined && run('live.box') !== null);
+  say('...and with the Arduino Nano chosen it is bound again', run('live.box') !== undefined && run('live.box') !== null);
   say('...its status line has no red mark while the box is connected', marks.length > 0 && marks[marks.length - 1] === 'hwwarn:false', marks.join());
   run("ArduinoBox.link.setConnected(false)"); await wait(10);
-  say('...and when the box goes away the status line says so, in red', String(E('tmstatus').textContent).includes('Arduino Sketch not connected') && marks[marks.length - 1] === 'hwwarn:true', String(E('tmstatus').textContent) + ' ' + marks.join());
+  say('...and when the box goes away the status line says so, in red', String(E('tmstatus').textContent).includes('Arduino Nano not connected') && marks[marks.length - 1] === 'hwwarn:true', String(E('tmstatus').textContent) + ' ' + marks.join());
   run('live.leave && live.leave()'); await wait(20);
 
   // ---- 2.2.5: losing the timing hardware mid-race is a timing fault, as it is for DS, Parallel Port and plugins ----

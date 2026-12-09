@@ -3,7 +3,7 @@
 The SlotForge Mega is an Arduino Mega 2560 wired as in the *Slotcar Timing Setup Guide* (v1.30): IR break-beam sensors at the finish line (and optionally
 two sector sensors per lane), a latching central call button (1 NO + 1 NC, the NC is a hard cut of Relay A's coil), a latching yellow flag button,
 momentary lane call buttons, Relay A (track power), Relay B (full or reduced voltage through a buck), a start light bridge (greens, yellows, reds 1–5)
-on a driver board, and red and yellow flag lights on two MOSFET modules. It is **not** the Arduino Sketch box (`firmware/SlotForgeBox`, `renderer/arduino*.ts`):
+on a driver board, and red and yellow flag lights on two MOSFET modules. It is **not** the Arduino Nano (`firmware/SlotForgeBox`, `renderer/arduino*.ts`):
 its own sketch (`firmware/SlotForgeMega`), its own link, page and race glue.
 
 The Mega times every crossing itself (micros(), pin-change and external interrupts, 0.001 s) and reacts to the buttons itself (a call cuts the track and shows
