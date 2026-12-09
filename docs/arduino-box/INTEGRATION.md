@@ -136,6 +136,17 @@ slotcar has no length field yet; add `length` (mm, optional, default 130 for 1:3
 - The embedded sketch and virtual firmware version are 1.0.7. Updating the app does not upload the sketch to a physical board.
 - The Linux desktop build now runs the strict Nano/Mega firmware regression bench. Hardware acceptance is still separate from simulation and AVR compilation.
 
+## Cross-check with the SlotForge Mega and RCAI sketches — firmware 1.0.8 (2026-12)
+
+The Box sketch was read against the SlotForge Mega sketch and the RCAI reference (V2.1.0.0 and its current main, which differ only in board support). Fixed:
+
+- **Buttons by level.** Start/Pause and Track call are no longer an interrupt on the falling edge with a 150 ms lock-out (the bounce of letting go of a press held longer than that was a second `W`). A press counts once the pin has been LOW for 20 ms, the next only after it has been HIGH for 50 ms (`buttons.h`, `Debounced`). The ladder needs every reading to point at the same button for 20 ms.
+- **Long replies are paced.** The buffered laps (`[B..]`), the answer to `?` and the `[C..]` lines after a calibration go out one piece per loop, only when `Serial.availableForWrite()` has room. At 9600 baud they used to stop the loop for up to about 0.4 s. While buffered laps are still going out, new crossings join the end of the queue, so the PC gets them in order.
+- **The first calibration is saved.** A box with no settings in its EEPROM calibrates at start-up and now saves the result; before, it stayed "new" until Save, and calibrated again at every reset.
+- **Saved settings are checked** field by field at start-up (strip length 7–60, roles, kinds, lanes 1–8, thresholds up to 1023, the 0/1 options); anything out of range gives the defaults.
+
+Tests: `tools/fwhost/run.ts` sections 12–14 (the bench's button input is now a pin held low for a time: `hold`). Not changed: the 9600-baud protocol, the sample rate.
+
 ## RCAI reference review — 2026-11-01, firmware 1.0.6
 
 Reference: [Race Coordinator AI Arduino sketch](https://github.com/daufderheide/racecoordinator_ai/blob/22fff6d42f652bd91d975d950058905061c31352/server/src/main/resources/arduino/racecoordinatorai_sketch/racecoordinatorai_sketch.ino), V2.1.0.0, Git blob `2be491afcec3eec101d215d4a81e1b7dd82cd799`. Used for comparison; no RCAI firmware source was incorporated into the shipped sketch.

@@ -326,3 +326,52 @@ test('(review) the restart lights after a red flag keep the track off until ligh
   assert.equal(Race.powerFor('running', 'red', true), false);
   assert.equal(Race.powerFor('paused', '', true), false);
 });
+
+test("(1.0.1) the restart guard: nothing goes to a real Mega while it is silent (its bootloader would stay), it waits and goes out once the Mega is heard", () => {
+  let now = 0;
+  const L = M.createLink({ now: () => now }),
+    sent: string[] = [];
+  L.setSender((b: Uint8Array) => sent.push(Buffer.from(b).toString().trim()));
+  L.setGuard(true);
+  L.setConnected(true);
+  const feed = (s: string) => L.feed([...Buffer.from(s + '\n')]);
+  L.send(M.C.keepalive());
+  L.send(M.C.keepalive());
+  L.send(M.C.power(true));
+  assert.deepEqual(sent, [], 'the port just opened: the Mega resets and nothing is sent yet');
+  now = 1100;
+  feed('HELLO SFMEGA 1.0.1 1');
+  assert.deepEqual(sent, ['!', 'M 1'], 'heard: what waited goes out, the same bytes once');
+  now = 1300;
+  feed('T 200.000');
+  L.send(M.C.keepalive());
+  assert.equal(sent.length, 3, 'a Mega that is talking gets everything at once');
+  now = 1800; // 500 ms without a line: it may be restarting
+  L.send(M.C.keepalive());
+  assert.equal(sent.length, 3, 'silent: held');
+  L.send(M.C.power(false));
+  L.send(M.C.power(true));
+  now = 1900;
+  feed('HELLO SFMEGA 1.0.1 1');
+  assert.deepEqual(sent.slice(3), ['!', 'M 0', 'M 1'], 'the same bytes again join the end: the last wish wins');
+  sent.splice(3);
+  now = 2000;
+  feed('T 0.100');
+  now = 2600;
+  L.send(M.C.keepalive());
+  assert.equal(sent.length, 3, 'silent again: held');
+  now = 5100; // silent for 3 s: not a restart; the keep-alive goes on
+  L.send(M.C.keepalive());
+  assert.deepEqual(sent.slice(3), ['!', '!']);
+  const V = M.createLink({ now: () => now }),
+    vs: string[] = [];
+  V.setSender(() => vs.push('x'));
+  V.setConnected(true);
+  V.send(M.C.keepalive());
+  assert.equal(vs.length, 1, 'without the guard (the virtual Mega) nothing waits');
+});
+
+test('(1.0.1) D13 takes no relay or light: the bootloader blinks it at every reset', () => {
+  assert.deepEqual(M.cleanLayout({ D13: { role: 'power', arg: 0, flags: 0 }, D12: { role: 'power', arg: 0, flags: 0 } }), { D12: { role: 'power', arg: 0, flags: 0 } });
+  assert.deepEqual(M.cleanLayout({ D13: { role: 'finish', arg: 1, flags: 0 } }), { D13: { role: 'finish', arg: 1, flags: 0 } });
+});

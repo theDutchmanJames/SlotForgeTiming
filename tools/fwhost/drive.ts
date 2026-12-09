@@ -10,7 +10,8 @@ class Scen { declare lines: string[]; // a script for the box; times in microsec
   constructor() { this.lines = []; }
   adc(t: number, pin: number, v: number) { this.lines.push(`adc ${Math.round(t)} ${pin} ${v}`); return this; }
   rx(t: number, s: string) { this.lines.push(`rx ${Math.round(t)} ${hex(s)}`); return this; }          // the PC sends s
-  btn(t: number, p: number) { this.lines.push(`btn ${Math.round(t)} ${p}`); return this; }             // 2 = Start/Pause, 3 = Track call
+  btn(t: number, p: number) { this.lines.push(`btn ${Math.round(t)} ${p}`); return this; }             // 2 = Start/Pause, 3 = Track call: a press of 80 ms
+  hold(t: number, p: number, durUs: number) { this.lines.push(`hold ${Math.round(t)} ${p} ${Math.round(durUs)}`); return this; } // the pin low for durUs (a long press, a bounce, a spike)
   end(t: number) { this.lines.push(`end ${Math.round(t)}`); return this; }
   pass(t: number, pin: number, durUs: number, base = 800, low = 200) { return this.adc(t, pin, low).adc(t + durUs, pin, base); } // a car over a sensor for durUs
   text() { return this.lines.join('\n') + '\n'; }

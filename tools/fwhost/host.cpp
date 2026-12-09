@@ -23,7 +23,8 @@
 #endif
 uint64_t sim_us = SIM_START_US; uint32_t sim_extra_us = 0;
 unsigned char sim_eeprom[1024]; EEPROMT EEPROM; HardwareSerial Serial;
-struct Ev { uint64_t t; int kind; int a; int b; std::string s; };   // kind 0 adc, 1 rx, 2 btn
+struct Ev { uint64_t t; int kind; int a; int b; std::string s; };   // kind 0 adc, 1 rx, 2 btn (b: how long it is held, us)
+struct Hold { uint64_t from, to; int pin; }; static std::vector<Hold> holds;   // (1.0.8: the buttons are read by their level)
 static std::vector<Ev> evs; static size_t evi = 0; static uint64_t endAt = 0;
 static int adcv[32]; static std::deque<std::pair<uint64_t, uint8_t>> rxq;   // (available at, byte)
 static void (*isr[8])() = {};
@@ -34,7 +35,7 @@ static void apply_events() {
     Ev &e = evs[evi++];
     if (e.kind == 0) adcv[e.a] = e.b;
     else if (e.kind == 1) { uint64_t t = e.t; for (unsigned char c : e.s) { rxq.push_back({t, c}); t += 1042; } }
-    else if (e.kind == 2) { if (isr[e.a] && !inIsr) { inIsr = true; isr[e.a](); inIsr = false; } }
+    else if (e.kind == 2) { holds.push_back({e.t, e.t + (uint64_t)e.b, e.a}); if (isr[e.a] && !inIsr) { inIsr = true; isr[e.a](); inIsr = false; } }
   }
 }
 void sim_advance(uint64_t us) { sim_us += us; }
@@ -42,7 +43,7 @@ void sim_pin_log(uint8_t pin, const char *what, int v) { printf("pin %llu %d %s 
 void sim_strip(const uint32_t *px, int n) { printf("strip %llu", (unsigned long long)sim_us); for (int i = 0; i < n; i++) printf(" %06x", px[i]); printf("\n"); }
 void pinMode(uint8_t pin, uint8_t m) { sim_pin_log(pin, "mode", m); }
 void digitalWrite(uint8_t pin, uint8_t v) { sim_pin_log(pin, "write", v); }
-int digitalRead(uint8_t) { return 1; }
+int digitalRead(uint8_t pin) { apply_events(); for (const Hold &h : holds) if (h.pin == pin && sim_us >= h.from && sim_us < h.to) return 0; return 1; }
 int analogRead(uint8_t pin) { apply_events(); sim_us += 112; int i = pin - A0; return i >= 0 && i < 32 ? adcv[i] : 0; }
 unsigned long millis() { return (unsigned long)((sim_us / 1000) & 0xFFFFFFFFull); }
 unsigned long micros() { return (unsigned long)(sim_us & 0xFFFFFFFFull); }
@@ -63,7 +64,8 @@ int main(int argc, char **argv) {
   while (scanf("%15s", kind) == 1) {
     if (!strcmp(kind, "adc")) { int p, v; if (scanf("%llu %d %d", &t, &p, &v) == 3) evs.push_back({t, 0, p, v, ""}); }
     else if (!strcmp(kind, "rx")) { char h[512]; if (scanf("%llu %511s", &t, h) == 2) { std::string s; for (size_t i = 0; h[i] && h[i + 1]; i += 2) { char b[3] = { h[i], h[i + 1], 0 }; s += (char)strtol(b, 0, 16); } evs.push_back({t, 1, 0, 0, s}); } }
-    else if (!strcmp(kind, "btn")) { int p; if (scanf("%llu %d", &t, &p) == 2) evs.push_back({t, 2, p, 0, ""}); }
+    else if (!strcmp(kind, "btn")) { int p; if (scanf("%llu %d", &t, &p) == 2) evs.push_back({t, 2, p, 80000, ""}); }   // a press of 80 ms
+    else if (!strcmp(kind, "hold")) { int p; unsigned long long d; if (scanf("%llu %d %llu", &t, &p, &d) == 3) evs.push_back({t, 2, p, (int)d, ""}); }
     else if (!strcmp(kind, "end")) { if (scanf("%llu", &t) == 1) endAt = t; }
   }
   std::stable_sort(evs.begin(), evs.end(), [](const Ev &a, const Ev &b) { return a.t < b.t; });

@@ -1,4 +1,4 @@
-# SlotForge Mega sketch 1.0.0 (protocol 1)
+# SlotForge Mega sketch 1.0.1 (protocol 1)
 
 The sketch for an Arduino Mega 2560 wired as in the *Slotcar Timing Setup Guide* (v1.30): IR break-beam sensors at the finish line (and optionally two
 sector sensors per lane), a latching central call button, a latching yellow flag button, momentary lane call buttons, Relay A (track power), Relay B (full

@@ -137,14 +137,14 @@ int main() {
   {
     boot();
     std::vector<std::string> l = take();
-    check("reset: HELLO SFMEGA 1.0.0 1 first", !l.empty() && l[0] == "HELLO SFMEGA 1.0.0 1", join(l));
+    check("reset: HELLO SFMEGA 1.0.1 1 first", !l.empty() && l[0] == "HELLO SFMEGA 1.0.1 1", join(l));
     check("reset: a blank EEPROM says so", has(l, "E EEPROM empty"), join(l));
     poll();
     l = take();
     check("reset: then the state, all off, nothing in force", has(l, "Q 0 0 0 -"), join(l));
     send("?");
     l = take();
-    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.0.0 1" && l[1] == "Q 0 0 0 -", join(l));
+    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.0.1 1" && l[1] == "Q 0 0 0 -", join(l));
     send("M 0");
     send("M 0");
     l = take();
@@ -168,7 +168,7 @@ int main() {
     check("W: E saved", has(l, "E saved"), join(l));
     boot(true);
     l = take();
-    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.0.0 1", join(l));
+    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.0.1 1", join(l));
     send("D");
     runMs(5);
     l = noTicks(take());
@@ -232,6 +232,7 @@ int main() {
     take();
     runTo(5000123);
     setIn(2, 0);
+    runMs(0.2);
     std::vector<std::string> l = withPrefix(take(), "X ");
     check("a pass on a fast pin: one X with the interrupt's time", l.size() == 1 && l[0] == "X 1 0 5000.123", join(l));
     runMs(5);
@@ -244,6 +245,7 @@ int main() {
     check("the blackout suppresses a bounce", l.empty(), join(l));
     runTo(5600000);
     setIn(2, 0);
+    runMs(0.2);
     l = withPrefix(take(), "X ");
     check("the next car after the blackout counts", l.size() == 1 && l[0] == "X 1 0 5600.000", join(l));
     runTo(6500000);  // a car stands in the beam past the blackout
@@ -252,6 +254,7 @@ int main() {
     setIn(2, 1);
     runTo(6600000);
     setIn(2, 0);
+    runMs(0.2);
     l = withPrefix(take(), "X ");
     check("...the beam must be clear again first, then it counts", l.size() == 1 && l[0] == "X 1 0 6600.000", join(l));
     setIn(2, 1);
@@ -274,9 +277,56 @@ int main() {
     setIn(62, 0);
     runTo(8000250);
     setIn(63, 0);
+    runMs(0.2);
     l = withPrefix(take(), "X ");
     check("end of sector 1 is s=1, end of sector 2 is s=2", l.size() == 2 && l[0] == "X 3 1 8000.000" && l[1] == "X 3 2 8000.250", join(l));
     resetInputs();
+  }
+
+  // ---- a spike is not a pass (1.0.1) ----
+  {
+    boot();
+    send("P D2 1 1 0");
+    take();
+    runTo(3000000);
+    setIn(2, 0);
+    g_now += 5;  // 5 us: a spike from a relay on a long sensor wire
+    setIn(2, 1);
+    runMs(1);
+    std::vector<std::string> l = withPrefix(take(), "X ");
+    check("a 5 us spike on a fast pin is no pass", l.empty(), join(l));
+    runTo(3002000);
+    setIn(2, 0);
+    runMs(2);
+    l = withPrefix(take(), "X ");
+    check("...and does not start the blackout: a car right after it counts, at its first edge", l.size() == 1 && l[0] == "X 1 0 3002.000", join(l));
+    setIn(2, 1);
+    runTo(4000000);
+    setIn(2, 0);
+    g_now += 150;  // a pass of 0.15 ms whose end reaches the core before the loop looked
+    g_core->onEdge(2, 1, g_now);
+    g_in[2] = 1;
+    poll();
+    l = withPrefix(take(), "X ");
+    check("a pass longer than the filter counts even when it ended before the loop looked", l.size() == 1 && l[0] == "X 1 0 4000.000", join(l));
+    resetInputs();
+  }
+
+  // ---- no relay or light on D13, junk bytes (1.0.1) ----
+  {
+    boot();
+    send("P D13 10 0 0");
+    std::vector<std::string> l = take();
+    check("D13 refuses Relay A (the bootloader blinks it)", countPrefix(l, "E D13") == 1, join(l));
+    send("P D13 1 1 0");
+    l = take();
+    check("...but takes a sensor", countPrefix(l, "E ") == 0, join(l));
+    g_core->onByte(0);
+    g_core->onByte('?');
+    g_core->onByte('\n');
+    poll();
+    l = take();
+    check("a NUL before a command is dropped: ? still answers", countPrefix(l, "HELLO SFMEGA") == 1, join(l));
   }
 
   // ---- the central call ----
@@ -433,7 +483,7 @@ int main() {
     send(longLine.c_str());
     send("?");
     l = take();
-    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.0.0 1"), join(l));
+    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.0.1 1"), join(l));
   }
 
   // ---- keep-alive and the safe state ----
@@ -547,6 +597,7 @@ int main() {
     take();
     runTo(1000000);
     setIn(3, 1);
+    runMs(0.2);
     std::vector<std::string> l = withPrefix(take(), "X ");
     check("an inverted sensor counts on a HIGH level", l.size() == 1 && l[0] == "X 4 0 1000.000", join(l));
     send("P D22 10 0 1");
@@ -615,6 +666,7 @@ int main() {
     take();
     runTo(4295000000ULL);
     setIn(2, 0);
+    runMs(0.2);
     std::vector<std::string> l = withPrefix(take(), "X ");
     check("a pass after 71.6 minutes keeps counting up", l.size() == 1 && l[0] == "X 1 0 4295000.000", join(l));
     resetInputs();

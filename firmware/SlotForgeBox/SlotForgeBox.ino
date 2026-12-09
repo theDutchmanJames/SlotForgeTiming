@@ -41,14 +41,31 @@ bool readings = false, away = false, started = false, freshSettings = false;
 uint8_t readingPin = 0;
 uint8_t compatLanes = MAX_LANES;   // the A<n> command of the Trackmate protocol: lanes above it are not reported
 uint8_t nextPin = 0;
-struct Buffered { uint8_t lane; uint32_t at; } buffered[BUFFERED_LAPS]; uint8_t bufN = 0;
+struct Buffered { uint8_t lane; uint32_t at; } buffered[BUFFERED_LAPS]; uint8_t bufN = 0, bufSent = 0;
+// (1.0.8) Long replies go out a piece at a time, only when the serial buffer has room, so the sensors keep being read: at 9600 baud a byte takes 1 ms, and up
+// to 1.0.7 the buffered laps (up to ~450 bytes), the settings list (~400) and the calibration results stopped the loop until they were sent, long enough to miss a car.
+int8_t listing = -1;           // the next item of the settings list to send (-1 = none)
+uint16_t calibReport = 0;      // pins whose calibration result is still to be sent
+bool saveAfterCalib = false;   // the first calibration of a new box: its thresholds are saved when it ends
+#define LIST_ITEMS (SFB_ANALOG_PINS + 6)
+// while the buffered laps are still going out, new crossings join the end of the queue (the PC gets them in the order the cars crossed)
+inline bool holding() { return away || bufSent < bufN; }
 
 // ---- settings in EEPROM ----
 void loadSettings() {
   EEPROM.get(0, S);
   freshSettings = S.magic != SETTINGS_MAGIC || S.version != SETTINGS_VERSION;
+  // (1.0.8) every field is checked, as the SlotForge Mega does: settings torn by a power cut during a save, or a wrong strip length, must not reach the hardware
+  if (!freshSettings) {
+    bool bad = S.blackoutMs > 5000 || S.lightsKind > LIGHTS_PINS || S.pixels < 7 || S.pixels > 60 || S.lanePixels > 1 || S.relayNC > 1 || S.laneRelays > MAX_LANES ||
+               S.laneRelaysNC > 1 || S.buzzer > 1 || S.safePowerOff > 1 || S.ladderPresent > 1;
+    for (uint8_t i = 0; i < SFB_ANALOG_PINS && !bad; i++) {
+      PinSetting &p = S.pins[i];
+      bad = p.role > ROLE_LADDER || p.kind > KIND_CONTACT || p.arm > 1023 || p.trig > 1023 || ((p.role == ROLE_LANE || p.role == ROLE_PIT) && (p.index < 1 || p.index > 8));
+    }
+    freshSettings = bad;
+  }
   if (freshSettings) defaultSettings(S);
-  if (S.laneRelays > MAX_LANES) S.laneRelays = MAX_LANES;
 #if !defined(__AVR_ATmega2560__)
   // Older settings could assign the same Nano pins to LEDs and lane relays.
   if (S.laneRelays > 7) S.laneRelays = 7;
@@ -62,7 +79,7 @@ void onCross(uint8_t pin, uint32_t now) {
   PinSetting &p = S.pins[pin];
   if (p.role == ROLE_LANE) {
     if (p.index < 1 || p.index > compatLanes) return;
-    if (away) { if (bufN < BUFFERED_LAPS) { buffered[bufN].lane = p.index; buffered[bufN].at = now; bufN++; } return; }
+    if (holding()) { if (bufN < BUFFERED_LAPS) { buffered[bufN].lane = p.index; buffered[bufN].at = now; bufN++; } return; }
     proto.letter((char)('A' + (p.index - 1)), now); lastLetterAt = now;
   } else if (p.role == ROLE_PIT) proto.pit(p.index, true, now);
 }
@@ -81,9 +98,9 @@ void onStuck(uint8_t pin) {
   if (p.role == ROLE_PIT) proto.pit(p.index, false, loopNow); // (the pass is over for good: tell the PC the car left, else the pit stays occupied and the next car's entry is not seen)
   if (proto.slotforge) { Serial.print("[E pin "); Serial.print(pin); Serial.print(" blocked for "); Serial.print((unsigned)((p.role == ROLE_PIT ? PIT_STUCK_MS : STUCK_MS) / 1000)); Serial.print(" s]"); }
 }
-void onCalibrated(uint8_t pin, uint16_t base) {
-  if (!proto.slotforge) return;
-  Serial.print("[C"); Serial.print(pin); Serial.write(' '); Serial.print(base); Serial.write(' '); Serial.print(S.pins[pin].arm); Serial.write(' '); Serial.print(S.pins[pin].trig); Serial.write(']');
+void onCalibrated(uint8_t pin, uint16_t base) { (void)base; calibReport |= (uint16_t)(1u << pin); } // (sent from loop() when the serial buffer has room)
+void sendCalibrated(uint8_t pin) {
+  Serial.print("[C"); Serial.print(pin); Serial.write(' '); Serial.print(sensing.st[pin].base); Serial.write(' '); Serial.print(S.pins[pin].arm); Serial.write(' '); Serial.print(S.pins[pin].trig); Serial.write(']');
 }
 // ---- the buttons speak ----
 // (loopNow, not millis(): an event stamped later than the loop's own clock would make the next tick negative)
@@ -102,10 +119,17 @@ void applyPinRole(uint8_t pin, const char *spec, uint8_t kind) { // spec: L1..L8
   else if (spec[0] == 'K') { p.role = ROLE_LADDER; p.index = 0; }
   else { p.role = ROLE_NONE; p.index = 0; }
 }
-void listSettings() {
-  for (uint8_t i = 0; i < SFB_ANALOG_PINS; i++) { Serial.print("[O pin "); Serial.print(i); Serial.write(' '); Serial.print(S.pins[i].role); Serial.write(' '); Serial.print(S.pins[i].index); Serial.write(' '); Serial.print(S.pins[i].kind); Serial.write(' '); Serial.print(S.pins[i].arm); Serial.write(' '); Serial.print(S.pins[i].trig); Serial.write(']'); }
-  proto.option("blackout", S.blackoutMs); proto.option("lights", S.lightsKind, S.pixels, S.brightness, S.lanePixels);
-  proto.option("relay", S.relayNC, S.laneRelays, S.laneRelaysNC); proto.option("buzzer", S.buzzer); proto.option("safeoff", S.safePowerOff); proto.option("ladder", S.ladderPresent);
+// one item of the settings list (the answer to ?): the pins first, then the options
+void listItem(uint8_t n) {
+  if (n < SFB_ANALOG_PINS) { uint8_t i = n; Serial.print("[O pin "); Serial.print(i); Serial.write(' '); Serial.print(S.pins[i].role); Serial.write(' '); Serial.print(S.pins[i].index); Serial.write(' '); Serial.print(S.pins[i].kind); Serial.write(' '); Serial.print(S.pins[i].arm); Serial.write(' '); Serial.print(S.pins[i].trig); Serial.write(']'); return; }
+  switch (n - SFB_ANALOG_PINS) {
+    case 0: proto.option("blackout", S.blackoutMs); break;
+    case 1: proto.option("lights", S.lightsKind, S.pixels, S.brightness, S.lanePixels); break;
+    case 2: proto.option("relay", S.relayNC, S.laneRelays, S.laneRelaysNC); break;
+    case 3: proto.option("buzzer", S.buzzer); break;
+    case 4: proto.option("safeoff", S.safePowerOff); break;
+    default: proto.option("ladder", S.ladderPresent); break;
+  }
 }
 void setOption(const char *key, const char *val) {
   // Validate before narrowing to uint8_t/uint16_t: typed values must not wrap.
@@ -137,7 +161,7 @@ void setOption(const char *key, const char *val) {
 }
 void handle(char *l, uint32_t now) {
   lastFromPcAt = now;
-  if (away) { away = false; proto.ev("S-", now); for (uint8_t i = 0; i < bufN; i++) proto.laneValU('B', buffered[i].lane, now - buffered[i].at, now); bufN = 0; } // (1.0.5: how many ms AGO, counted from the tick sent right before it: right also on a board that did not reset when the port opened, whose clock the PC never saw start)
+  if (away) { away = false; proto.ev("S-", now); } // the buffered laps follow from loop(), one at a time
   char c = l[0]; char *rest = l + 1; while (*rest == ' ') rest++;
   switch (c) {
     // Trackmate commands
@@ -161,8 +185,8 @@ void handle(char *l, uint32_t now) {
     case 'H': { uint8_t pin = (uint8_t)num(rest); char *a = strchr(rest, ' '); char *b = a ? strchr(a + 1, ' ') : nullptr; if (a && b && pin < SFB_ANALOG_PINS) { S.pins[pin].arm = (uint16_t)num(a + 1); S.pins[pin].trig = (uint16_t)num(b + 1); } break; }
     case 'P': { uint8_t pin = (uint8_t)num(rest); char *a = strchr(rest, ' '); char *b = a ? strchr(a + 1, ' ') : nullptr; if (a) { if (b) *b = 0; applyPinRole(pin, a + 1, b ? (uint8_t)num(b + 1) : (uint8_t)KIND_LIGHT); buttons.begin(&S); } break; }
     case 'O': { char *sp = strchr(rest, ' '); if (sp) { *sp = 0; setOption(rest, sp + 1); } break; }
-    case 'W': saveSettings(); proto.msg("saved"); break;
-    case '?': listSettings(); break;
+    case 'W': saveSettings(); saveAfterCalib = false; proto.msg("saved"); break;
+    case '?': listing = 0; break;
     case 'Z': readings = num(rest) == 1; break;
     default: break;
   }
@@ -182,7 +206,9 @@ void setup() {
   lights.set('S');
   // Saved thresholds are kept: the box calibrates by itself only when the EEPROM holds no settings yet (the first power-up). An Arduino resets every time
   // the port opens, and a car standing over a sensor at that moment would teach it the wrong empty level. Press Calibrate in the app for a new calibration.
-  if (freshSettings) sensing.calibrate(now + 500);
+  // (1.0.8) and that first calibration is saved when it ends: up to 1.0.7 nothing was saved until Save was pressed in the app, so a new box calibrated again
+  // at every reset, with the risk above.
+  if (freshSettings) { sensing.calibrate(now + 500); saveAfterCalib = true; }
   lastFromPcAt = now;
 #ifdef SFB_WATCHDOG
   wdt_enable(WDTO_2S);
@@ -202,9 +228,23 @@ void loop() {
   // the Trackmate tick every 200 ms, and the letters of covered lanes every 50 ms
   if ((int32_t)(now - proto.lastTickAt) >= (int32_t)TICK_MS) proto.tick(now); // (a signed difference: it also works when millis() wraps after 49.7 days)
   if (now - lastLetterAt >= LETTER_MS) {
-    for (uint8_t i = 0; i < SFB_ANALOG_PINS; i++) if (S.pins[i].role == ROLE_LANE && sensing.st[i].covered && S.pins[i].index >= 1 && S.pins[i].index <= compatLanes && !away) { Serial.write((uint8_t)('A' + (S.pins[i].index - 1))); }
+    for (uint8_t i = 0; i < SFB_ANALOG_PINS; i++) if (S.pins[i].role == ROLE_LANE && sensing.st[i].covered && S.pins[i].index >= 1 && S.pins[i].index <= compatLanes && !holding()) { Serial.write((uint8_t)('A' + (S.pins[i].index - 1))); }
     lastLetterAt = now;
   }
+  // the long replies, a piece per loop and only when the serial buffer has room for it (the longest piece, a [B] with its tick, is under 30 bytes)
+  if (Serial.availableForWrite() >= 32) {
+    if (!away && bufSent < bufN) { // (1.0.5: how many ms AGO, counted from the tick sent right before it: right also on a board that did not reset when the port opened, whose clock the PC never saw start)
+      proto.laneValU('B', buffered[bufSent].lane, now - buffered[bufSent].at, now);
+      if (++bufSent >= bufN) bufSent = bufN = 0;
+    } else if (calibReport) {
+      uint8_t pin = 0; while (!(calibReport & (1u << pin))) pin++;
+      calibReport &= (uint16_t)~(1u << pin);
+      if (proto.slotforge) sendCalibrated(pin);
+    } else if (listing >= 0) {
+      listItem((uint8_t)listing); if (++listing >= LIST_ITEMS) listing = -1;
+    }
+  }
+  if (saveAfterCalib && !sensing.calibrating) { saveSettings(); saveAfterCalib = false; }
   // the readings stream: one sensor pin every READING_GAP_MS, and only when the serial buffer can take it, so the sensors are never held up (a Mega has 16 pins)
   if (readings && proto.slotforge && now - lastReadingAt >= READING_GAP_MS && Serial.availableForWrite() >= 12) {
     for (uint8_t n = 0; n < SFB_ANALOG_PINS; n++) {

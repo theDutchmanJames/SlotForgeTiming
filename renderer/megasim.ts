@@ -219,6 +219,10 @@ const SlotMegaSimLib = (function (root: any) {
             send(`E bad pin ${pin}`);
             break;
           }
+          if (r.kind === 'output' && M.NO_OUTPUT.has(pin)) {
+            send(`E ${pin} blinks while the Mega starts: no relay or light on it`);
+            break;
+          }
           if (r.key === 'none') delete S.layout[pin];
           else S.layout[pin] = { role: r.key, arg: Number(f[3]) || 0, flags: Number(f[4]) & 1 };
           apply();

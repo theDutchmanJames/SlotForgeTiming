@@ -215,6 +215,36 @@ for (const [board, exe, firstPin] of [['nano', nano, 7], ['mega', mega, 22]] as 
   ok(board+': invalid options do not wrap, truncate or disable configured safety',JSON.stringify(opts.lights)==='[1,8,64,0]'&&opts.blackout[0]===300&&opts.relay[1]===0&&opts.safeoff[0]===1,JSON.stringify(opts));
 }
 
+// 12. (1.0.8) the buttons are debounced by their level: a long press with a bouncing release, and a spike on the wire, are one press and none
+{
+  const s = new Scen(); track(s, 8); s.adc(0, 4, 1023); connect(s); keepAlive(s, 3.2e6, 10e6);
+  s.hold(4.0e6, 3, 400e3).hold(4.402e6, 3, 1e3).hold(4.405e6, 3, 2e3).hold(4.409e6, 3, 1e3); // held 0.4 s, then three bounces as it is let go
+  s.hold(6.0e6, 2, 2e3);                                                                       // a 2 ms spike on the Start wire
+  s.btn(8.0e6, 2).end(10e6);
+  const { events } = throughLink(runBox(nano, s)), calls = events.filter((e) => e.type === 'call');
+  ok('buttons: a long press whose release bounces is one press, a 2 ms spike is none, a normal press is one', calls.length === 2, calls.length + ' calls');
+}
+
+// 13. (1.0.8) a long reply does not stop the sensors: a car crossing while the Mega box sends its settings list (about 400 bytes) is counted on time
+{
+  const s = new Scen(); track(s, 16); connect(s); keepAlive(s, 3.2e6, 10e6);
+  s.rx(5.0e6, '?\n').pass(5.05e6, 0, 8e3).pass(5.15e6, 1, 8e3).pass(7.0e6, 0, 8e3).end(10e6);
+  const { events } = throughLink(runBox(mega, s)), h0 = hitsOf(events, 0), h1 = hitsOf(events, 1), opts = events.filter((e) => e.type === 'option');
+  ok('a long reply: both cars crossing during the settings list are counted (8 ms passes)', h0.length === 2 && h1.length === 1, `${h0.length} + ${h1.length} hits`);
+  ok('...the lap time is right within 10 ms', h0.length === 2 && Math.abs(h0[1] - h0[0] - 1950) <= 10, h0.length === 2 ? (h0[1] - h0[0]).toFixed(1) + ' ms' : '');
+  ok('...and the whole settings list still arrives (16 pins and 6 options)', opts.length === 22, opts.length + ' items');
+}
+
+// 14. (1.0.8) a new box that was never saved calibrates once and saves that: the next power-up does not calibrate again
+{
+  const ee = path.join(dir, 'eeprom-new.bin'); try { fs.unlinkSync(ee); } catch (e) { /* none */ }
+  let s = new Scen(); track(s, 8, 800); s.adc(0, 4, 1023); connect(s); s.end(5e6);
+  runBox(nano, s, '', ee);
+  s = new Scen(); track(s, 8, 300); s.adc(0, 4, 1023); connect(s); s.rx(3.1e6, '?\n').end(6e6); // a car stands on every lane at this power-up
+  const r = throughLink(runBox(nano, s, ee)), o = r.events.filter((e) => e.type === 'option' && e.key === 'pin' && Number(e.values[0]) === 0).pop(), p = o ? o.values.map(Number) : [];
+  ok('a new box that was never saved keeps its first calibration over a power-up (a car on the line then does not teach it a wrong level)', p[4] === 680 && p[5] === 480 && r.events.filter((e) => e.type === 'calibrated').length === 0, p.join(' '));
+}
+
 console.log(fails ? `\n${fails} FAILED` : `\nall passed${knownOpen ? ` (${knownOpen} known issue${knownOpen > 1 ? 's' : ''} still open: run with --strict to fail on them)` : ''}`);
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* the temp folder stays */ }
 process.exit(fails ? 1 : 0);

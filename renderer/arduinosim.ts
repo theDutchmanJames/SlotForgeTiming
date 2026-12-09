@@ -104,7 +104,7 @@ const ArduinoSimLib = (function (root: any) {
       S.log.push(line);
       if (c === 'V') {
         S.slotforge = true;
-        out('[V 1.0.7 virtual 8]');
+        out('[V 1.0.8 virtual 8]');
       } else if (c === 'G') {
         S.slotforge = false;
         S.readings = false;

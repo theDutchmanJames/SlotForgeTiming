@@ -45,6 +45,7 @@ function mgMsg(text: string) {
 }
 async function mgSend(bytes: Uint8Array) {
   if (!mg.open || !mg.writer) return false;
+  if (SlotMega.link.hold(bytes)) return true; // (the Mega may be starting: it goes out once the Mega is heard)
   try {
     await mg.writer.write(bytes);
     mgNote('-> ' + String.fromCharCode(...Array.from(bytes)).trim());
@@ -73,6 +74,7 @@ async function mgOpen() {
     L.setSender((b: Uint8Array) => {
       mg.writer.write(b).catch(() => {});
     });
+    L.setGuard(!mg.dev.virtual); // (a real Mega's bootloader must not hear a byte while it starts; the virtual one has none)
     L.setConnected(true);
     const gen = ++mg.gen;
     (async () => {
@@ -240,8 +242,10 @@ function mgPaintPins() {
     el.classList.toggle('heard', mg.found === pin);
   });
 }
-const mgRoleOptions = (cur: string) =>
-  SlotMega.ROLES.map((r: { key: string; label: string }) => `<option value="${r.key}"${r.key === cur ? ' selected' : ''}>${esc(r.label)}</option>`).join('');
+const mgRoleOptions = (cur: string, pin: string) =>
+  SlotMega.ROLES.filter((r: { key: string; kind: string }) => r.kind !== 'output' || !SlotMega.NO_OUTPUT.has(pin) || r.key === cur)
+    .map((r: { key: string; label: string }) => `<option value="${r.key}"${r.key === cur ? ' selected' : ''}>${esc(r.label)}</option>`)
+    .join('');
 const mgArgOptions = (role: string, cur: number) => {
   const r = SlotMega.roleOf(role),
     n = r.arg === 'lane' ? 16 : r.arg === 'red' ? 5 : 0;
@@ -256,7 +260,7 @@ function mgPinEditorHtml() {
     r = SlotMega.roleOf(p.role),
     out = r.kind === 'output' || r.key === 'none';
   return `<div class="mg-edit" data-mg-edit="${mg.sel}"><b>${mg.sel}</b>${SlotMega.FAST.has(mg.sel) ? '<span class="mg-tag">fast</span>' : ''}
-    <select data-mg-role aria-label="What is on ${mg.sel}">${mgRoleOptions(p.role)}</select>${mgArgOptions(p.role, p.arg)}
+    <select data-mg-role aria-label="What is on ${mg.sel}">${mgRoleOptions(p.role, mg.sel)}</select>${mgArgOptions(p.role, p.arg)}
     ${r.key !== 'none' ? `<label class="mg-inv" title="${r.kind === 'input' ? 'For a sensor or button that is active HIGH' : 'For a module that switches on a LOW input'}"><input type="checkbox" data-mg-inv${p.flags & 1 ? ' checked' : ''}> Inverted</label>` : ''}
     ${out ? `<button type="button" class="btn sm" data-mg-test="${mg.sel}">Test</button>` : ''}</div>`;
 }

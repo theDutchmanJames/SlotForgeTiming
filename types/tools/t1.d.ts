@@ -181,6 +181,7 @@ declare namespace SF {
     adc(t: number, pin: number, v: number): this;
     rx(t: number, s: string): this;
     btn(t: number, p: number): this;
+    hold(t: number, p: number, durUs: number): this;
     end(t: number): this;
     pass(t: number, pin: number, durUs: number, base?: number, low?: number): this;
     text(): string;

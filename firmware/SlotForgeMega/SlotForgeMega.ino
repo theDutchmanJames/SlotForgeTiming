@@ -1,5 +1,5 @@
 /*
-  SlotForge Mega 1.0.0 (protocol 1) - an Arduino Mega 2560 wired as in the Slotcar Timing Setup Guide, driven by SlotForge Timing.
+  SlotForge Mega 1.0.1 (protocol 1) - an Arduino Mega 2560 wired as in the Slotcar Timing Setup Guide, driven by SlotForge Timing.
 
   It times every crossing of the IR beams itself (interrupts on the fast pins, 0.001 s), reacts to the buttons itself (a call cuts the track and shows red
   at once, the yellow button lowers the voltage and shows yellow at once) and tells Timing over USB at 115200 baud. Timing's own flags drive the same relays

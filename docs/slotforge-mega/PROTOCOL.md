@@ -21,7 +21,7 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 |---|---|
 | `HELLO SFMEGA <fw> <proto>` | After reset and in answer to `?`. `<fw>` e.g. `1.0.0`, `<proto>` is `1`. |
 | `T <ms>` | Clock tick every 250 ms (`<ms>` with three decimals). Timing maps the Mega clock to its own with the lowest (arrival − tick) of recent ticks. |
-| `X <lane> <s> <ms>` | A car broke a beam: lane 1–16, s = 0 finish line, 1 end of sector 1, 2 end of sector 2. Sent once per pass (the beam must be clear again and the pin's blackout over before that pin counts again). |
+| `X <lane> <s> <ms>` | A car broke a beam: lane 1–16, s = 0 finish line, 1 end of sector 1, 2 end of sector 2. Sent once per pass (the beam must be clear again and the pin's blackout over before that pin counts again). Since 1.0.1 the beam must stay broken 0.1 ms to count (a spike on the wire is not a pass); `<ms>` is still the moment it broke. |
 | `C <n> <ms>` | A call: n = 0 the central call (pushed in), 1–16 the lane call of that lane. The Mega has already cut the track and lit red. |
 | `c 0 <ms>` | The central call was released (pulled out). The track stays off until Timing sends `R` (resume) and power. |
 | `Y <1\|0> <ms>` | The yellow button was pushed in (1) or released (0). The Mega has already switched Relay B and the lights. |
@@ -73,7 +73,8 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 
 flags bit 0 = inverted: an input that is active HIGH (default: active LOW, pulled up), an output that is active LOW (default: active HIGH, as the guide's
 H-trigger relay modules, the ULN2803A and the D4184). Several pins may share a role (e.g. two pins for Relay A). An output is driven to its inactive level
-before it becomes an output, so Relay A never blips at start-up.
+before it becomes an output, so Relay A never blips at start-up. D13 takes no output role (1.0.1: `E D13 blinks while the Mega starts`): the bootloader
+drives it and blinks its LED for about a second after every reset and port open.
 
 Fast pins (0.001 s from an interrupt): A8–A15 (PCINT2), D10–D13 and D50–D53 (PCINT0), D14, D15 (PCINT1), D2, D3, D18–D21 (INT0–5). A sensor on another
 pin is polled in the loop (good to about 0.1 ms on an idle loop, worse while the Mega prints) and Timing warns about it.
@@ -87,7 +88,13 @@ pin is polled in the loop (good to about 0.1 ms on an idle loop, worse while the
 - Safe state: as a held call (`s`).
 - Reset/power-up: Relay A off, Relay B off (reduced, the guide's safe rest), lights off, then `HELLO`.
 
+Bytes other than printable ASCII, LF and CR are dropped before a line is collected (1.0.1).
+
 ## Timing side
+
+Timing sends nothing to a real Mega while it is silent: until it is first heard after the port opens, and from 400 ms after its last line (it ticks
+every 250 ms) until it is heard again, for at most 3 s. After a reset the Mega's bootloader listens for about a second, and a byte arriving then keeps
+it in the bootloader for seconds. What would have been sent waits, and goes out the moment the Mega is heard (the same bytes once).
 
 `renderer/megalink.ts` (parser, link, clock mapping, command builders, the guide's pin layouts), `renderer/megasim.ts` (a virtual Mega that runs the same rules),
 `renderer/megarace.ts` (the race glue), `renderer/megaui.ts` (App Settings › Timing Hardware › SlotForge Mega).

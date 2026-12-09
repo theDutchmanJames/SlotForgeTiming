@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **SlotForge box sketch 1.0.8** (download the new sketch from the Arduino page and upload it to the box):
+  - Start/Pause and Track call no longer count a second press when a long press is let go, and a spike on a long button wire is no press. The call-button ladder no longer reads a passing voltage as another lane's button.
+  - The box keeps reading the sensors while it sends a long reply: the laps it kept while the PC was away, the settings list and the calibration results now go out a piece at a time. Before, a car crossing during them could be missed.
+  - A new box saves its first calibration by itself. Before, it calibrated again at every reset until Save was pressed, so a car parked on the line could leave a lane dead.
+  - Saved settings are checked field by field when the box starts; settings spoiled by a power cut during a save go back to the defaults.
+- **SlotForge Mega sketch 1.0.1** (upload the new sketch from the SlotForge Mega page):
+  - A beam must stay broken for 0.1 ms before it counts, so a spike on a sensor wire (a relay, a motor) is no lap and no jump start. The lap time is still the moment the beam broke.
+  - D13 takes no relay or light: the Mega's bootloader blinks it after every reset. The page no longer offers them there.
+  - A stray byte before a command no longer spoils it.
+- **SlotForge Mega:** Timing sends nothing while the Mega is silent, as it is when it restarts: a byte then could keep it in its bootloader for seconds, with the timing stopped. What was waiting goes out as soon as the Mega is heard.
+
 ## 2.6.2 — 2026-12-09
 
 - **Empty pages say what you'd get:** an empty Race Setup system page, Rotation Setups, Championships, Audio sets, Chart Editor, Leaderboard Editor and Picture sets show one card: what the thing adds to a race, a small picture of how it shows on the race screen, and the New button. The seven race systems (Fuel, Penalty, Damage, Safety Car, Tyre Wear, Weather, Push & Save) also offer three ready-made starts each; *Use and edit* opens the New form filled in, and nothing is saved until you save it.

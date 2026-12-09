@@ -15,7 +15,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define SFMEGA_FW_VERSION "1.0.0"
+#define SFMEGA_FW_VERSION "1.0.1"
 #define SFMEGA_PROTO_VERSION 1
 
 namespace sfm {
@@ -26,6 +26,11 @@ static const uint8_t SFM_PIN_A0 = 54;
 static const uint8_t SFM_MAX_LANE = 16;
 
 inline bool pinIsSerial(uint8_t p) { return p < 2; }  // D0/D1: the USB serial port
+// D13: the bootloader drives it and blinks its LED for about a second after every reset (and every port open), so a relay or a lamp there would pulse: no output on it
+inline bool pinNoOutput(uint8_t p) { return p == 13; }
+// (1.0.1) a sensor pass counts only once the pin has stayed active this long (its time is still the first edge): a spike on a long sensor wire, from a relay
+// or a motor, is not a lap or a jump start. A guide blade through a beam is active for milliseconds.
+static const uint32_t SFM_GLITCH_US = 100;
 // the fast pins: a pin-change or external interrupt timestamps their edges (PCINT0: D10-D13, D50-D53; PCINT1: D14, D15; PCINT2: A8-A15; INT: D2, D3, D18-D21)
 inline bool pinIsFast(uint8_t p) {
   return p == 2 || p == 3 || (p >= 10 && p <= 15) || (p >= 18 && p <= 21) || (p >= 50 && p <= 53) || (p >= 62 && p <= 69);
@@ -225,7 +230,7 @@ class Core {
   bool isSafe() const { return safe; }
 
  private:
-  enum { ST_LVL = 1, ST_CLEAR = 2, ST_PASSED = 4, ST_CAND = 8, ST_STABLE = 16, ST_FLVL = 32, ST_CAPT = 64 };
+  enum { ST_LVL = 1, ST_CLEAR = 2, ST_PASSED = 4, ST_CAND = 8, ST_STABLE = 16, ST_FLVL = 32, ST_CAPT = 64, ST_PEND = 128 };
   enum { NTESTS = 4, OUTQ = 384, LINEMAX = 48 };
   struct Test {
     uint8_t pin;   // 0xFF = free
@@ -237,6 +242,7 @@ class Core {
   Layout L;
   uint8_t st[SFM_NPINS];   // ST_* bits per pin
   uint64_t tl[SFM_NPINS];  // a sensor's last pass, a button's last change of its raw level
+  uint64_t tp[SFM_NPINS];  // a sensor's pass waiting for SFM_GLITCH_US (ST_PEND): when it began
   uint8_t act[SFM_NPINS];  // the pins with a role
   uint8_t nAct;
   uint32_t blackoutUs, debounceUs;
@@ -282,6 +288,7 @@ class Core {
   void configure(uint8_t p, uint64_t now);
   void rebuildActive();
   void sensorLevel(uint8_t p, uint8_t lv, uint64_t t);
+  void sensorPass(uint8_t p, uint64_t t);
   void buttonPoll(uint8_t p, uint64_t now);
   void updateHeld(uint64_t t);
   void stopTrack();
@@ -341,7 +348,7 @@ inline void Core::loadLayout() {
   for (uint8_t p = 0; p < SFM_NPINS; p++) {
     uint8_t a;
     L.flags[p] &= 1;
-    if (pinIsSerial(p) || !roleIsValid(L.role[p]) || !roleArg(L.role[p], L.arg[p], a)) { L.role[p] = 0; L.arg[p] = 0; L.flags[p] = 0; }
+    if (pinIsSerial(p) || !roleIsValid(L.role[p]) || !roleArg(L.role[p], L.arg[p], a) || (pinNoOutput(p) && roleIsOutput(L.role[p]))) { L.role[p] = 0; L.arg[p] = 0; L.flags[p] = 0; }
     else L.arg[p] = a;
   }
   if (L.blackoutMs > SFM_BLACKOUT_MAX) L.blackoutMs = 300;
@@ -388,26 +395,40 @@ inline void Core::onEdge(uint8_t pin, uint8_t level, uint64_t us) {
   sensorLevel(pin, level ? 1 : 0, us);
 }
 
-// a sensor pin has this level at time t: a pass when it becomes active, the beam was clear since the last pass and the blackout is over
+// a sensor pin has this level at time t: a pass begins when it becomes active, the beam was clear since the last pass and the blackout is over; it counts
+// once the pin has stayed active SFM_GLITCH_US (here when it ends later than that, else in poll())
 inline void Core::sensorLevel(uint8_t p, uint8_t lv, uint64_t t) {
   uint8_t s = st[p];
   if (((s & ST_LVL) ? 1 : 0) == lv) return;
   s ^= ST_LVL;
-  if (!activeLevel(p, lv)) { st[p] = (uint8_t)(s | ST_CLEAR); return; }
+  if (!activeLevel(p, lv)) {
+    if (s & ST_PEND) {
+      s = (uint8_t)(s & ~ST_PEND);
+      if (t - tp[p] >= SFM_GLITCH_US) { st[p] = s; sensorPass(p, tp[p]); s = st[p]; }  // (long enough: a pass, ended before the loop looked)
+    }
+    st[p] = (uint8_t)(s | ST_CLEAR);
+    return;
+  }
   if ((s & ST_CLEAR) && (!(s & ST_PASSED) || t - tl[p] >= blackoutUs)) {
-    s = (uint8_t)((s & ~ST_CLEAR) | ST_PASSED);
-    tl[p] = t;
-    uint8_t r = L.role[p];
-    LineBuf b;
-    b.str("X ");
-    b.num(L.arg[p]);
-    b.sp();
-    b.num((uint32_t)(r - ROLE_FINISH));  // finish 0, end of sector 1 -> 1, end of sector 2 -> 2
-    b.sp();
-    b.time(t);
-    emit(b.b);
+    s = (uint8_t)((s & ~ST_CLEAR) | ST_PEND);
+    tp[p] = t;
   }
   st[p] = s;
+}
+
+// the pass of a sensor that began at time t: X
+inline void Core::sensorPass(uint8_t p, uint64_t t) {
+  st[p] = (uint8_t)((st[p] & ~ST_CLEAR) | ST_PASSED);
+  tl[p] = t;
+  uint8_t r = L.role[p];
+  LineBuf b;
+  b.str("X ");
+  b.num(L.arg[p]);
+  b.sp();
+  b.num((uint32_t)(r - ROLE_FINISH));  // finish 0, end of sector 1 -> 1, end of sector 2 -> 2
+  b.sp();
+  b.time(t);
+  emit(b.b);
 }
 
 inline void Core::buttonPoll(uint8_t p, uint64_t now) {
@@ -639,7 +660,14 @@ inline void Core::poll() {
   // the inputs (captured sensors come in through onEdge)
   for (uint8_t i = 0; i < nAct; i++) {
     uint8_t p = act[i], r = L.role[p];
-    if (roleIsSensor(r)) { if (!(st[p] & ST_CAPT)) sensorLevel(p, hw->readPin(p) ? 1 : 0, now); }
+    if (roleIsSensor(r)) {
+      if (!(st[p] & ST_CAPT)) sensorLevel(p, hw->readPin(p) ? 1 : 0, now);
+      // a pass still active SFM_GLITCH_US after it began counts now (a captured pin is read again: its end may still be in the capture buffer)
+      if ((st[p] & ST_PEND) && now - tp[p] >= SFM_GLITCH_US && ((st[p] & ST_CAPT) == 0 || activeLevel(p, hw->readPin(p) ? 1 : 0))) {
+        st[p] = (uint8_t)(st[p] & ~ST_PEND);
+        sensorPass(p, tp[p]);
+      }
+    }
     else if (roleIsButton(r)) buttonPoll(p, now);
   }
   // the keep-alive
@@ -671,6 +699,7 @@ inline void Core::poll() {
 // ---- the serial line in ----
 inline void Core::onByte(char c) {
   if (c == '\r') return;
+  if (c != '\n' && (c < 0x20 || c > 0x7E)) return;  // (1.0.1: a NUL or other control byte, from a board that did not reset when the port opened, never spoils a command)
   if (c == '\n') {
     if (lineBad) emit("E line too long");
     else if (lineLen) { line[lineLen] = 0; command(hw->nowUs()); }
@@ -779,6 +808,7 @@ inline void Core::cmdPin(char** a, uint8_t na, uint64_t now) {
   if (na < 3 || na > 4) { emitError("bad command: P <pin> <role> <arg> <flags>"); return; }
   if (!parsePin(a[0], p)) { emitError("bad pin ", a[0]); return; }
   if (pinIsSerial(p)) { emitError(a[0], " is the serial port"); return; }
+  if (pinNoOutput(p) && parseU32(a[1], role) && role <= 255 && roleIsOutput((uint8_t)role)) { emitError(a[0], " blinks while the Mega starts: no relay or light on it"); return; }
   if (!parseU32(a[1], role) || role > 255 || !roleIsValid((uint8_t)role)) { emitError("bad role ", a[1]); return; }
   if (!parseU32(a[2], argIn) || !roleArg((uint8_t)role, argIn, arg)) { emitError("bad arg ", a[2]); return; }
   if (na == 4 && (!parseU32(a[3], flags) || flags > 255)) { emitError("bad flags ", a[3]); return; }

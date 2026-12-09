@@ -17,7 +17,7 @@
 //   { type: 'ack' }                         the answer to a keep-alive
 const SlotMegaLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.0.0',
+  const VERSION = '1.0.1',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -52,6 +52,8 @@ const SlotMegaLib = (function (root: any) {
   ]);
   const PINS = [...Array.from({ length: 54 }, (_, i) => 'D' + i), ...Array.from({ length: 16 }, (_, i) => 'A' + i)];
   const SERIAL = new Set(['D0', 'D1']);
+  // D13: the Mega's bootloader blinks it for about a second after every reset and port open, so it takes no relay or light (1.0.1 refuses it)
+  const NO_OUTPUT = new Set(['D13']);
   const isPin = (p: unknown) => typeof p === 'string' && PINS.includes(p);
 
   // ---- roles (the codes are the protocol's) ----
@@ -187,7 +189,7 @@ const SlotMegaLib = (function (root: any) {
       // any: a stored entry, checked field by field
       if (!isPin(pin) || SERIAL.has(pin) || !v || typeof v !== 'object') return;
       const r = roleOf(String(v.role));
-      if (r.key === 'none') return;
+      if (r.key === 'none' || (r.kind === 'output' && NO_OUTPUT.has(pin))) return;
       const max = r.arg === 'lane' ? MAX_LANES : r.arg === 'red' ? 5 : 0,
         arg = max ? Math.floor(Number(v.arg)) : 0;
       if (max && !(arg >= 1 && arg <= max)) return;
@@ -336,7 +338,35 @@ const SlotMegaLib = (function (root: any) {
       offset: number | null = null,
       dump: Record<string, PinRole> = {},
       dumpOpts: Record<string, number> = {},
-      sender: ((b: Uint8Array) => void) | null = null;
+      sender: ((b: Uint8Array) => void) | null = null,
+      // the restart guard (a real Mega only): after a reset the Mega's bootloader listens for about a second, and a byte arriving then keeps it there for
+      // seconds, with the sketch not running. So nothing is sent while the Mega is silent (it ticks every 250 ms): until it is first heard after the port
+      // opens, or from QUIET_MS after its last line until it is heard again. What would have been sent waits and goes out the moment it is heard (or after
+      // GUARD_MS of silence: then it is not starting, and holding on would only stop the keep-alive).
+      guard = false,
+      openedAt = 0,
+      heardAt = 0,
+      held: Uint8Array[] = [],
+      heldTimer: ReturnType<typeof setTimeout> | null = null;
+    const QUIET_MS = 400,
+      GUARD_MS = 3000;
+    const quiet = () => {
+      if (!guard || !L.connected) return false;
+      const t = clock();
+      return heardAt ? t - heardAt > QUIET_MS && t - heardAt < GUARD_MS : t - openedAt < GUARD_MS;
+    };
+    const flushHeld = () => {
+      const out = held;
+      held = [];
+      out.forEach(b => {
+        if (sender && L.connected)
+          try {
+            sender(b);
+          } catch (x) {
+            /* the page reports it */
+          }
+      });
+    };
     const emit = (e: any) =>
       // any: as above
       subs.forEach(f => {
@@ -361,6 +391,9 @@ const SlotMegaLib = (function (root: any) {
       on = !!on;
       if (on === L.connected) return;
       L.connected = on;
+      openedAt = clock();
+      heardAt = 0;
+      held = [];
       if (!on) L.reset();
       statusSubs.forEach(f => f(on));
     };
@@ -379,7 +412,39 @@ const SlotMegaLib = (function (root: any) {
     L.setSender = (f: (b: Uint8Array) => void) => {
       sender = f;
     };
+    L.setGuard = (on: boolean) => {
+      guard = !!on;
+      held = [];
+    };
+    // true when b must wait (the Mega may be in its bootloader); the same bytes waiting twice go out once
+    L.hold = (b: Uint8Array) => {
+      if (!quiet()) {
+        if (held.length) flushHeld();
+        return false;
+      }
+      // the same bytes again: the earlier copy goes and this one joins the end, so the order of the last of each stays (M 1, M 0, M 1 ends with the power on;
+      // a second layout's Z comes after the first layout's pins)
+      held = held.filter(h => !(h.length === b.length && h.every((x, i) => x === b[i])));
+      held.push(b);
+      if (held.length > 512) held.shift();
+      // and they go out at the latest when the guard time is over, even when nothing else is sent or heard
+      if (!heldTimer && typeof setTimeout === 'function') {
+        const check = () => {
+          heldTimer = null;
+          if (!held.length) return;
+          if (!quiet()) flushHeld();
+          else {
+            heldTimer = setTimeout(check, 250);
+            if (heldTimer && typeof (heldTimer as any).unref === 'function') (heldTimer as any).unref(); // any: Node's timer has unref(), the page's is a number
+          }
+        };
+        heldTimer = setTimeout(check, 250);
+        if (heldTimer && typeof (heldTimer as any).unref === 'function') (heldTimer as any).unref(); // any: as above
+      }
+      return true;
+    };
     L.send = (b: Uint8Array) => {
+      if (L.hold(b)) return;
       if (sender && L.connected)
         try {
           sender(b);
@@ -390,6 +455,8 @@ const SlotMegaLib = (function (root: any) {
     L.toPc = toPc;
     L.feed = (bytes: Iterable<number> | ArrayLike<number>) => {
       const arrival = clock();
+      heardAt = arrival;
+      if (held.length) flushHeld();
       read(bytes).forEach(line => {
         L.lastLines.push(line);
         if (L.lastLines.length > 200) L.lastLines.shift();
@@ -453,6 +520,7 @@ const SlotMegaLib = (function (root: any) {
     PINS,
     FAST,
     SERIAL,
+    NO_OUTPUT,
     ROLES,
     roleOf,
     roleByCode,
