@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Credits:** the SlotForum thanks on Racing Rules now also name Gripping Pneus, Steve-E-D and martincheman.
 - **Renamed:** the Arduino box (also called the Arduino Sketch) is now the Arduino Nano everywhere: the Timing Hardware choice and page, the race setup folder, Home, the race messages and the Help. Its page says "Find the Nano", "Use the virtual Nano" and "Save to the Nano". Saved settings and the sketch files keep their old names, so nothing needs setting up again.
 - **SlotForge box sketch 1.0.8** (download the new sketch from the Arduino page and upload it to the box):
   - Start/Pause and Track call no longer count a second press when a long press is let go, and a spike on a long button wire is no press. The call-button ladder no longer reads a passing voltage as another lane's button.

@@ -5520,7 +5520,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       !E('app-footer').hidden &&
       !E('app-credits').hidden &&
       E('app-credits').innerHTML ===
-        'This App has been made by theDutchmanJames, Codex &amp; Claude.<br>Special thanks to Bjorn and Joanne and the members of:<br>@SlotForum.com: Kevan, Roguejackal, Jivko, Dangermouse,<br>Slotranger, Angelsoft, DeanJ, pfuetze, beardy56 and many more!'
+        'This App has been made by theDutchmanJames, Codex &amp; Claude.<br>Special thanks to Bjorn and Joanne and the members of:<br>@SlotForum.com: Kevan, Roguejackal, Jivko, Dangermouse, beardy56, DeanJ, pfuetze,<br>Slotranger, Angelsoft, Gripping Pneus, Steve-E-D, martincheman and many more!'
   );
   {
     const before = exported.length;

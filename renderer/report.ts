@@ -260,8 +260,8 @@ const ReportLib = (function (root: any) {
   const CREDIT = [
     'This App has been made by theDutchmanJames, Codex & Claude.',
     'Special thanks to Bjorn and Joanne and the members of:',
-    '@SlotForum.com: Kevan, Roguejackal, Jivko, Dangermouse,',
-    'Slotranger, Angelsoft, DeanJ, pfuetze, beardy56 and many more!'
+    '@SlotForum.com: Kevan, Roguejackal, Jivko, Dangermouse, beardy56, DeanJ, pfuetze,',
+    'Slotranger, Angelsoft, Gripping Pneus, Steve-E-D, martincheman and many more!'
   ];
   // The racing rules as a page to hand out: the club's own formatting and a clear title (no credit on it)
   function rulesHtml({ title, html, mono }: { title: string; html: string; mono?: boolean }) {
