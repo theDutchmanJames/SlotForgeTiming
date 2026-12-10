@@ -106,6 +106,9 @@ const WxWLib = (function (root: any) {
       return `<defs><filter id="twn-g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter></defs><polygon points="${hex(44)}" fill="${t.color}" opacity=".18"/><polygon points="${hex(44)}" fill="none" stroke="${t.color}" stroke-width="6" filter="url(#twn-g)" opacity=".9"/><polygon points="${hex(44)}" fill="none" stroke="${t.color}" stroke-width="4"/><polygon points="${hex(44)}" fill="none" stroke="#fff" stroke-width="1.2" opacity=".7"/><polygon points="${hex(36)}" fill="none" stroke="#fff" stroke-width="1" opacity=".25"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="${L.length > 1 ? 30 : 40}" fill="#fff" style="filter:drop-shadow(0 0 4px ${t.color})">${esc(L)}</text>`;
     }
   };
+  // the look a widget draws with: its own choice (Standard, or a theme's), else its theme's
+  const lookOf = (choice: unknown, theme: string, set: Record<string, unknown>) =>
+    choice === 'standard' ? '' : typeof choice === 'string' && choice !== 'theme' && Object.hasOwn(set, choice) ? choice : theme;
   const CLOUD_W = 'M30 74h44a16 16 0 0 0 2.4-31.8A22 22 0 0 0 33.8 48 14 14 0 0 0 30 74z';
   const raysW = (cx: number, cy: number, r1: number, r2: number, color: string, w: number, n = 8) =>
     `<g stroke="${color}" stroke-width="${w}" stroke-linecap="round">${Array.from({ length: n }, (_, i) => {
@@ -256,7 +259,21 @@ const WxWLib = (function (root: any) {
         ['ring', 'A ring in the colour of the tyre, with its letter (S, M, H)']
       ]
     },
-    { key: 'tyreWarn', label: 'When the car has to change tyres, say so and turn amber', type: 'checkbox', default: true }
+    { key: 'tyreWarn', label: 'When the car has to change tyres, say so and turn amber', type: 'checkbox', default: true },
+    // (2026-12) the drawn tyre: the widget theme's own, or any theme's, in any theme
+    {
+      key: 'tyreLook',
+      label: 'Tyre picture',
+      type: 'select',
+      default: 'theme',
+      choices: [
+        ['theme', "The widget theme's own"],
+        ['standard', 'Standard'],
+        ['endurance', 'GT endurance wheel (Endurance)'],
+        ['heritage', "Fitter's tag (Heritage)"],
+        ['nightrace', 'Neon hexagon (Night Race)']
+      ]
+    }
   ];
   const FORECAST_OPTIONS = [
     SET_OPTION('weather', 'None (the weather is drawn)'),
@@ -276,6 +293,20 @@ const WxWLib = (function (root: any) {
       label: 'Show what comes next and when ("Rain in 3 laps"; nothing when the Race Director decides)',
       type: 'checkbox',
       default: true
+    },
+    {
+      key: 'wxLook',
+      label: 'Weather pictures',
+      type: 'select',
+      default: 'theme',
+      choices: [
+        ['theme', "The widget theme's own"],
+        ['standard', 'Standard'],
+        ['grandprix', 'White pictograms (Grand Prix TV)'],
+        ['endurance', 'Navy tiles (Endurance)'],
+        ['heritage', 'Enamel roundels (Heritage)'],
+        ['nightrace', 'Neon tube (Night Race)']
+      ]
     }
   ];
   const OWN_ITEMS = [
@@ -373,6 +404,7 @@ const WxWLib = (function (root: any) {
   // (theme: the widget's theme, for its own tyre picture)
   function tyreContent(opt: SF.WidgetOptions | null | undefined, c: SF.Car, S: { eng: SF.Race }, theme = '') {
     opt = opt || {};
+    theme = lookOf(opt.tyreLook, theme, THEME_TYRE);
     const eng = S.eng,
       Wx = globalThis.Wx ? globalThis.Wx.withTyres(eng.cfg?.tyrewear?.tyres) : require!('./weather').withTyres(eng.cfg?.tyrewear?.tyres),
       code = Wx.cleanTyre(c.tyre),
@@ -407,6 +439,7 @@ const WxWLib = (function (root: any) {
   // the Weather Forecast widget: the weather now, and (when the forecast decides) the next change and when it comes
   function forecastContent(opt: SF.WidgetOptions | null | undefined, S: { eng: SF.Race }, t: number, theme = '') {
     opt = opt || {};
+    theme = lookOf(opt.wxLook, theme, THEME_WX);
     const o = Wx.outlook(S.eng, t) || { state: 'dry', name: Wx.stateName('dry'), next: null },
       show = (['icon', 'text', 'both'] as (string | undefined)[]).includes(opt.show) ? opt.show : 'both';
     const next = opt.showNext !== false && o.next ? o.next.text : '';
@@ -537,6 +570,7 @@ const WxWLib = (function (root: any) {
     icon,
     slotIcon,
     tyreContent,
+    lookOf,
     forecastContent,
     conditionsContent,
     conditionsOf,

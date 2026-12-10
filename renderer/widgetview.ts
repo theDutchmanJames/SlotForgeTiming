@@ -161,7 +161,9 @@ const WidgetViewLib = (function (root: any) {
     if (!n?.val?.style || !n.el?.classList) return;
     if (!o.cell) get('Frame').present(n.el, n.w, n.layout, out, o.refit);
     if (!o.cell) get('Frame').fitTitle?.(n.el, n.w);
-    const result = (adapters as Record<string, (n: SF.WidgetViewNode, o: { note?: unknown }) => unknown>)[kind(n.w)](n, o);
+    // (2026-12) a theme's flag (chip, plate, cloth, flooded glass) is words in a flag widget, which is otherwise a picture: fitted as text
+    const k = kind(n.w) === 'media' && n.val.querySelector?.(':scope > .fl3') ? 'text' : kind(n.w);
+    const result = (adapters as Record<string, (n: SF.WidgetViewNode, o: { note?: unknown }) => unknown>)[k](n, o);
     updateComponents(n, out);
     return result;
   }

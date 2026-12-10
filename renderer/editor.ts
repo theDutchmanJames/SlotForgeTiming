@@ -1995,16 +1995,28 @@ function sideHtml() {
         // (2026-12: one line each: the switch, its strength and ⋯ for its details; the explanation is the switch's tooltip)
         return `<div class="field fx-row"><label class="inline fx-on" title="${esc(HINT[k])}"><input type="checkbox" id="s-fx-${k}" data-fx="${k}"${on ? ' checked' : ''}${some ? ' data-mixed="1"' : ''}> ${t}</label>${on ? `<input id="s-fx-${k}-strength" class="fx-strength" type="range" data-fx="${k}Strength" min="${WidgetThemes.FX.min}" max="${WidgetThemes.FX.max}" step="5" value="${n}" aria-label="${t} strength"><output id="s-fx-${k}-strength-v" class="fx-pct">${same ? n + '%' : '–'}</output>${more ? `<details class="fx-more"><summary title="More settings" aria-label="More settings for ${t}">⋯</summary><div class="fx-more-body">${more}</div></details>` : ''}` : ''}</div>`;
       }).join('') +
-      '<span class="muted hint">In the lane colour (a widget without a lane: the accent colour), in every widget theme. Night Race has the trail and the wash on names and the outline on positions; switch them off here.</span>'
+      '<span class="muted hint">In the lane colour (a widget without a lane: the accent colour), in every widget theme. Night Race has the wash on its names; switch it off here.</span>'
     );
   })();
   // (the theme's own touches for this kind of widget, each a switch: on unless it is switched off)
   const extrasBox = (() => {
     if (typeof WidgetThemes === 'undefined') return '';
     const list = WidgetThemes.extrasOf(w0, TD);
-    return list.length
-      ? `<div class="field"><span class="lbl">Theme touches</span>${list.map(x => `<label class="inline"><input type="checkbox" id="s-wtx-${esc(x.key)}" data-wtx="${esc(x.key)}"${sel.every((w: SF.Widget) => WidgetThemes.extrasOf(w, TD).find(e => e.key === x.key)?.on !== false) ? ' checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>`
-      : '';
+    // (2026-12: the touches of the widget's theme first, then the ones it can borrow from the other themes, off to begin with)
+    const box = (title: string, xs: typeof list) =>
+      xs.length
+        ? `<div class="field"><span class="lbl">${title}</span>${xs.map(x => `<label class="inline"><input type="checkbox" id="s-wtx-${esc(x.key)}" data-wtx="${esc(x.key)}"${sel.every((w: SF.Widget) => WidgetThemes.extrasOf(w, TD).find(e => e.key === x.key)?.on !== false) ? ' checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>`
+        : '';
+    return (
+      box(
+        'Theme touches',
+        list.filter(x => !x.from)
+      ) +
+      box(
+        'Touches from the other themes',
+        list.filter(x => x.from)
+      )
+    );
   })();
   // (a slanted side and its angle, for any widget: the widget's own choice, or empty for the theme's)
   const slantBox = (() => {

@@ -205,9 +205,9 @@ test("a theme's colours are tokens per part, and the Lane Colour widget is its l
   assert.equal(night.panelHex, '#141830', 'a see-through surface has a plain colour for the automatic text colour');
   assert.equal(night.page, '#07060d');
   assert.deepEqual(
-    WT.extrasOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, { widgetTheme: 'nightrace' }).map(
-      (x: { key: string; on: boolean }) => [x.key, x.on]
-    ),
+    WT.extrasOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, { widgetTheme: 'nightrace' })
+      .filter((x: { from: string }) => !x.from)
+      .map((x: { key: string; on: boolean }) => [x.key, x.on]),
     [
       ['cut', true],
       ['tubes', true],
@@ -277,7 +277,9 @@ test('Effects: any widget, in any theme, can have a Light trail, a Lane wash and
   );
   assert.equal(WT.classOf({ type: 'name', effects: { trail: 'yes' } }, {}), '', 'only true switches an effect on');
   assert.deepEqual(
-    WT.extrasOf({ type: 'position', lane: 0 }, night).map((x: { key: string }) => x.key),
+    WT.extrasOf({ type: 'position', lane: 0 }, night)
+      .filter((x: { from: string }) => !x.from)
+      .map((x: { key: string }) => x.key),
     ['cut', 'tubes', 'diamond', 'glow'],
     'a position (2026-12, the neon HUD on glass): cut corners, the neon edge, the diamond and the glow'
   );

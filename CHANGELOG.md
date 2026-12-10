@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Every theme touch on any widget, in any theme.** Under *Touches from the other themes*, a widget can borrow any cue of another theme (Classic too): the Endurance number plate on a Night Race name, the Night Race neon diamond on an Endurance position, Heritage typewriter figures on a Classic lap time, and so on. A borrowed cue keeps the widget's own text colour; a borrowed surface brings a text colour that reads on it.
+  - *Tyre picture* (Current Tyres) and *Weather pictures* (Weather Forecast) can be any theme's, or the standard one, in any theme.
+- **Theme review fixes:** a theme's flag (chip, plate, cloth, flooded glass) is fitted to its widget instead of running out of it; the flooded flag's title reads on its colour; Night Race's glow keeps a widget's own text colour; the LEADER word is bigger in Night Race and brighter in Grand Prix TV; the Heritage fuel bar shows its figures larger with a LOW · REFUEL NOW warning; the Heritage leaderboard column names read on the cream page; titles stay clear of the Grand Prix TV plate and the Heritage pennant; the Heritage roundel's label stays inside it; the Night Race All-in-One place is a diamond like the widgets.
 - **Tyres, fuel and weather of their own for the widget themes.** Without a picture set, the Current Tyres widget, the Weather Forecast and the fuel bar are drawn in the theme's way:
   - *Tyres:* Endurance the GT endurance wheel (the compound as arcs on the sidewall, the letter on the centre nut), Heritage the fitter's card tag, Night Race a neon glass hexagon. Grand Prix TV and Classic keep the standard tyre.
   - *Fuel:* a new first choice in *Fuel Bar style*, *The widget theme's own*: Grand Prix TV twenty slim segments (BOX · LOW FUEL), Endurance the white scoring band with ten cells (PIT THIS LAP), Heritage a petrol sight glass with E · ½ · F, Night Race sixteen neon segments (PIT NOW); each says about how many laps the fuel lasts. Classic keeps the Original bar.

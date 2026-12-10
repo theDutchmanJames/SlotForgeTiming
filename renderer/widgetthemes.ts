@@ -182,7 +182,7 @@ const WidgetThemesLib = (function (root: any) {
       ['sheet', 'Printed results sheet (white page, dotted leader after the name)', []],
       ['typewriter', 'Typewriter figures', []],
       ['pennant', 'Race info on a red pennant', ['info']],
-      ['enamel', 'Start lights as enamel bulbs in brass rims', ['lights']]
+      ['enamel', 'Original start lights as enamel bulbs in brass rims', ['lights']]
     ],
     grandprix: [
       ['bar', 'Lane bar before the name', ['name', 'nickname', 'callsign']],
@@ -199,13 +199,52 @@ const WidgetThemesLib = (function (root: any) {
     ]
   };
   // the touches that apply to this widget (its theme's, for its kind or for every kind), with whether they are on
-  const extrasOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) =>
-    (EXTRAS[of(w, l)] || [])
-      .filter(([, , kinds]) => !kinds.length || kinds.includes(w.type))
+  // (2026-12) the touches of the widget's own theme (on unless switched off, a few off to begin with), then every touch of the other themes
+  // for this kind of widget, off unless switched on: saved as '<theme>:<touch>' (any widget, Classic too, can borrow a theme's cue)
+  const themeName = (t: string) => (THEMES.find(x => x[0] === t) || ['', t])[1];
+  const fits = (kinds: string[], type: string) => !kinds.length || kinds.includes(type);
+  const extrasOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined, withBorrowed = true) => {
+    const t = of(w, l),
+      x = (w.themeExtras || {}) as Record<string, unknown>;
+    const own = (EXTRAS[t] || [])
+      .filter(([, , kinds]) => fits(kinds, w.type))
       .map(([key, label, , std]) => {
-        const own = w.themeExtras ? w.themeExtras[key] : undefined;
-        return { key, label, std: std !== false, on: own === undefined ? std !== false : own !== false };
+        const v = x[key];
+        return { key, label, std: std !== false, on: v === undefined ? std !== false : v !== false, from: '' };
       });
+    if (!withBorrowed) return own;
+    const borrowed = Object.keys(EXTRAS)
+      .filter(o => o !== t)
+      .flatMap(o =>
+        EXTRAS[o]
+          .filter(([, , kinds]) => fits(kinds, w.type))
+          .map(([key, label]) => ({
+            key: `${o}:${key}`,
+            label: `${label} (${themeName(o)})`,
+            std: false,
+            on: x[`${o}:${key}`] === true,
+            from: o
+          }))
+      );
+    return [...own, ...borrowed];
+  };
+  // (the widget borrows a touch from another theme: it is marked for the style sheet as a themed widget is, Classic too)
+  // (the touches a widget borrows, read from its saved switches: cheap, it runs for every widget at every paint)
+  const borrowedOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined): [string, string][] => {
+    const x = w.themeExtras as Record<string, unknown> | undefined;
+    if (!x) return [];
+    let out: [string, string][] | null = null;
+    for (const k in x) {
+      const i = k.indexOf(':');
+      if (i < 0 || x[k] !== true) continue;
+      const o = k.slice(0, i),
+        key = k.slice(i + 1);
+      if (o === of(w, l) || !(EXTRAS[o] || []).some(([kk, , kinds]) => kk === key && fits(kinds, w.type))) continue;
+      (out = out || []).push([o, key]);
+    }
+    return out || [];
+  };
+  const borrows = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => borrowedOf(w, l).length > 0;
   // Neon glow, for any widget (also Classic): the text, the border and the lane or accent stripe glow in their own colour, at a strength of
   // 10 to 100 (standard 60). widget.glow = { text, border, stripe, strength }.
   const GLOW = { min: 10, max: 100, standard: 60 };
@@ -352,10 +391,13 @@ const WidgetThemesLib = (function (root: any) {
       s = slantOf(w, l);
     return (
       (t ? ` wt wt-${t}` : '') +
-      extrasOf(w, l)
+      extrasOf(w, l, false)
         .filter(x => x.on)
         .map(x => ` wt-x-${x.key}`)
         .join('') +
+      (b => b.map(([o, k]) => ` wt-b-${o}-${k}`).join('') + [...new Set(b.map(([o]) => o))].map(o => ` wtb wtb-${o}`).join(''))(
+        borrowedOf(w, l)
+      ) +
       GLOW_PARTS.map(([k]) => ((glowOf(w) as Record<string, unknown>)[k] ? ` wg-${k}` : '')).join('') +
       (f => FX_PARTS.map(([k]) => ((f as Record<string, unknown>)[k] ? ` wfx-${k}` : '')).join(''))(effectsOf(w, l)) +
       (s ? ` wt-slant-${s}` : '')
@@ -375,7 +417,7 @@ const WidgetThemesLib = (function (root: any) {
   // A widget that has a surface or a text colour of its own (its own or the lane's background, Fill none, a low opacity, Transparency, its
   // own text colour): the theme's surface touches (the leader's gold, the pin-stripe frame) and title colour stand back for it.
   const ownLook = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) => {
-    if (!of(w, l)) return false;
+    if (!of(w, l) && !borrows(w, l)) return false;
     const F = root.Frame;
     if (!F) return false;
     if (F.hex?.(w.textColor) && (F.typography?.(w)?.textSource === 'custom' || !F.modern?.(w, l))) return true;
@@ -390,7 +432,7 @@ const WidgetThemesLib = (function (root: any) {
     w: SF.Widget,
     l: SF.WidgetLayout | null | undefined
   ): { data: { wtK?: string; wtLane?: string; wtOwn?: string }; lane: string } {
-    if (!of(w, l)) return { data: {}, lane: '' };
+    if (!of(w, l) && !borrows(w, l)) return { data: {}, lane: '' };
     const lane = Number.isInteger(w.lane) && (w.lane as number) >= 0 && (w.lane as number) < 8 ? (w.lane as number) : null;
     const colour = lane === null ? '' : root.Frame?.laneColour?.(w, l) || '';
     return {
@@ -523,7 +565,7 @@ const WidgetThemesLib = (function (root: any) {
     const best: { el: HTMLElement; s: number; themed: boolean }[] = [];
     nodes.forEach(n => {
       if (!n?.el?.dataset) return;
-      const themed = !!n.el.classList?.contains?.('wt'); // (?.: a stand-in page in the tests may lack it)
+      const themed = !!n.el.classList?.contains?.('wt') || !!n.el.classList?.contains?.('wtb'); // (?.: a stand-in page in the tests may lack it; wtb: a widget that borrows a theme's touch)
       if (n.w.type === 'bestlap') best.push({ el: n.el, s: seconds(n.val.textContent || ''), themed });
       if (!themed) return;
       // (2026-12) every widget of the leader's lane is marked, for a theme's leader row (Night Race lights it gold); the pit state of the car
@@ -567,6 +609,7 @@ const WidgetThemesLib = (function (root: any) {
     EXTRAS,
     tokens,
     extrasOf,
+    borrows,
     ownLook,
     SLANTS,
     ANGLE,

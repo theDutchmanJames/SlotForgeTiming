@@ -3069,6 +3069,13 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
   `trail` clock (`.ck-nr`: big neon figures, the race as a light trail filling to the finish, the time or else the laps; magenta,
   `.ck-final`, in the last 10 seconds or on the last lap). Classic keeps the look of before. The theme clocks are text the widget fits (an invisible figure, `.ck-pad`, keeps the plate's edge
   clear); only Digital, Pit Wall and LED board fit as clocks. Readable at a glance first: no dials.
+- **Touches from the other themes** (2026-12): any widget (Classic too) can switch on any touch of another theme for its kind
+  (`extrasOf` lists them after the theme's own, off to begin with, saved as `themeExtras['<theme>:<touch>'] = true`; the class
+  `wt-b-<theme>-<touch>` and `wtb wtb-<theme>`; a Classic widget that borrows gets the theme marks, `data-wt-k`, `--lanec`). Their look is
+  `renderer/widgetborrow.css`, GENERATED from widgetthemes.css and allinone.css by `tools/gen-borrowed-css.cts` (the theme's rule without
+  its theme class, the touch class doubled to keep its weight; the theme's custom properties on the widget itself, but not its fonts,
+  weight, alignment, shadow or colours; no text colour on the value; a surface colour brings `--ink` that reads on it). The test fails when
+  the file is out of date. *Tyre picture* and *Weather pictures* choose any theme's drawings in any theme (`WxW.lookOf`).
 - **The theme's tyres, fuel and weather** (2026-12): drawn when there is no picture set (`WxW.tyreSvg` / `stateSvg` with the widget's
   theme: `THEME_TYRE`, `THEME_WX` in weatherwidgets.ts; `Widgets.fuelHtml` with `{ theme, laps }`: `FUEL_DRAW`, `.fuelsvg`). Tyres:
   Endurance the GT endurance wheel (compound arcs on the sidewall, ten-spoke centre-lock wheel, the brake disc glowing at its edge, the letter
@@ -3243,6 +3250,7 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Widget Themes | Changed (2.6.1): the Endurance car-number plate's number is dark on a light lane colour (yellow, white, orange, cyan), white on the others; Night Race's gradient on the Race Clock and Race Info stands back when the widget shows a race-state colour (the clock's flag colour) |
 | 2026-12 | Widget Themes | Changed: Night Race became a neon HUD on clear glass (cut corners, the neon edge bleeding in, the place in a neon diamond, Chakra Petch, a city at night with a neon grid) with its own Neon gate lights, Flooded glass flag and Light trail clock |
 | 2026-12 | Widget Themes | New: the theme's own tyres (Endurance GT wheel, Heritage card tag, Night Race neon hexagon), fuel bars (*The widget theme's own*, all four themes) and weather icons (all four themes) |
+| 2026-12 | Widget Themes | New: every theme touch can be borrowed by a widget of any theme (Classic too), plus *Tyre picture* and *Weather pictures* choices; theme review fixes (theme flags fitted as text, readable LEADER, Heritage fuel figures, title clearances) |
 | 2026-12 | SlotForge Mega | New: App Settings › Timing Hardware › SlotForge Mega: the connection, Start from the guide (lanes and part checkboxes, the layout's name in a fixed order and its guide step), the board (a Mega seen from the top, every pin coloured by what is on it: sensors teal, buttons amber, relays coral, lights violet; a yellow dot on the fast pins), Find a wire, the pin editor with Test, the light states and the state chips, What is on which pin, Save to the Mega (megaui.css) |
 | 2026-12 | Empty Card | New: an empty list page shows one card (Paint tile, what it adds, a picture of it on the race screen, the one red button) and, for the seven race systems of the Database form, three ready-made starts that open the New form filled in |
 | 2026-12 | Pit Buttons | Changed: a button that makes something new is always *＋ New …* (Race Setup, Database, Customization), and the window it opens says *New …*; *Add …* stays for putting something into a list |

@@ -58,7 +58,7 @@ console.log(`FUEL STYLES PASSED: ${groups} groups`);
 test("2026-12: a bar with no style of its own takes its widget theme's picture; Classic and a style of its own keep theirs",()=>{
  const th=(theme: string,o: Record<string,unknown>={})=>W.fuelHtml(12,100,{mode:'bar',...o},{theme,laps:2});
  for(const t of ['grandprix','endurance','heritage','nightrace'])assert.match(th(t),new RegExp('fuelsvg-'+t));
- assert.match(th('grandprix'),/BOX · LOW FUEL/);assert.match(th('endurance'),/PIT THIS LAP/);assert.match(th('nightrace'),/PIT NOW/);assert.match(th('heritage'),/12% · 2 laps/);
+ assert.match(th('grandprix'),/BOX · LOW FUEL/);assert.match(th('endurance'),/PIT THIS LAP/);assert.match(th('nightrace'),/PIT NOW/);assert.match(th('heritage'),/>12%</);assert.match(th('heritage'),/LOW · REFUEL NOW/);
  assert.doesNotMatch(th(''),/fuelsvg/);assert.doesNotMatch(th('endurance',{barStyle:'digital'}),/fuelsvg/);assert.doesNotMatch(th('endurance',{mode:'number'}),/fuelsvg/);
  assert.match(W.fuelHtml(72,100,{mode:'bar'},{theme:'grandprix',laps:14}),/≈ 14 LAPS/);
 });

@@ -303,9 +303,9 @@
 .lw.wt-nightrace .aio-who>strong{padding-bottom:calc(var(--u) * 1.1 * var(--aio-k));background:linear-gradient(90deg,var(--aio-lane),transparent 85%) left bottom/100% max(2px,calc(var(--u) * .38 * var(--aio-k))) no-repeat;
   filter:drop-shadow(0 calc(var(--u) * .25) calc(var(--u) * .9) color-mix(in srgb,var(--aio-lane) 75%,transparent));text-shadow:0 0 calc(var(--u) * 2) color-mix(in srgb,var(--aio-lane) 70%,transparent)}
 .lw.wt-nightrace .aio-position{color:#fff;font-family:'SF Chakra Petch','Segoe UI',sans-serif;font-weight:700;text-shadow:0 0 calc(var(--u) * .3) #fff,0 0 calc(var(--u) * 1.2) var(--aio-lane),0 0 calc(var(--u) * 3) var(--aio-lane)}
-/* (2026-12 neon glass) the place in a neon ring; the card edged by a neon tube in its lane colour; the meters thin neon tubes */
-.lw.wt-nightrace.wt-x-ring .aio-position{display:inline-grid;place-items:center;aspect-ratio:1;min-width:1.5em;height:1.5em;border-radius:50%;font-size:calc(var(--aio-pos) * .7);
-  box-shadow:inset 0 0 0 max(1.5px,calc(var(--u) * .3 * var(--aio-k))) var(--aio-lane),0 0 calc(var(--u) * 1) var(--aio-lane),0 0 calc(var(--u) * 2.6) color-mix(in srgb,var(--aio-lane) 60%,transparent),inset 0 0 calc(var(--u) * 1.4) color-mix(in srgb,var(--aio-lane) 40%,transparent)}
+/* (2026-12, the neon HUD on glass) the place in a neon diamond of its lane colour; the card edged by a neon tube in its lane colour; the meters thin neon tubes */
+.lw.wt-nightrace.wt-x-diamond .aio-position{display:inline-grid;place-items:center;aspect-ratio:1;min-width:1.6em;height:1.6em;font-size:calc(var(--aio-pos) * .62);
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:radial-gradient(closest-side,color-mix(in srgb,var(--aio-lane) 30%,transparent),color-mix(in srgb,var(--aio-lane) 70%,transparent) 88%,var(--aio-lane) 90%)}
 .lw.wt-nightrace.wt-x-tubes .aio-box:is([data-aio=aiolane],[data-aio=aiodriver],[data-aio=aiotiming],[data-aio=aiopit],[data-aio=aiostrategy],[data-aio=aioresults]){border-radius:inherit;
   box-shadow:inset 0 0 0 max(1.5px,calc(var(--u) * .3)) var(--aio-lane),inset 0 0 calc(var(--u) * 2) color-mix(in srgb,var(--aio-lane) 35%,transparent)}
 .lw.wt-nightrace .aio-meter{border-radius:9px}.lw.wt-nightrace .aio-meter i{border-radius:9px}
@@ -402,7 +402,7 @@
 .lw.wt-heritage .aio-rx-big{width:calc(var(--u) * 20);height:calc(var(--u) * 20);border-radius:50%;justify-content:center;background:#c8322b;color:#f7eedb;box-shadow:0 0 0 calc(var(--u) * .6) #1d2a44,0 0 0 calc(var(--u) * 1) #f3e9d2}
 .lw.wt-heritage .aio-rx-big b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 9.5))}
 .lw.wt-heritage .aio-rx-big.aio-rx-long b{font-size:max(var(--aio-fl,0px),calc(var(--u) * 5.6));letter-spacing:-.06em}
-.lw.wt-heritage .aio-rx-big small{color:#f7eedb;font-size:max(var(--aio-sfl,10px),calc(var(--u) * 1.8))}
+.lw.wt-heritage .aio-rx-big small{color:#f7eedb;font-size:calc(var(--u) * 1.5);letter-spacing:.04em;white-space:nowrap} /* (inside the roundel: kept small enough to stay in it) */
 .lw.wt-heritage .aio-rx-tag.aio-rx-type{background:#c8322b;border-radius:2px}
 .lw.wt-heritage .aio-rx-fast{background:none;box-shadow:inset 0 0 0 1px currentColor;border-radius:2px}.lw.wt-heritage .aio-rx-fast b{color:#d7c2ff}
 .lw.wt-heritage .aio-rx-tick{height:calc(var(--u) * 3);background:currentColor;opacity:.5}
