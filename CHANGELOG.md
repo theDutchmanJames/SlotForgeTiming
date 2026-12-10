@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.7.0 — 2026-12-10
 
 - **Charts and Widget Studio parts in the widget themes.** The Race Chart and saved chart designs have a look in Grand Prix TV, Endurance and Night Race (Heritage keeps its ruled lap chart), and the Chart Editor's preview can be shown in any widget theme. A standard widget inside a Widget Studio widget can switch on any theme's touches for its kind (the Night Race diamond, the Endurance number plate, LEADER in the gap, P1 on white and more), off to begin with; they follow the race like a placed widget's. A themed part fills the height of its row, so the leader's white P1 block and the Endurance plates are as tall as the row with a big number; Endurance has a new touch, *Position on a navy plate (gold for the leader)*.
 - **Championship rounds, qualifying and practice on the themed results screen:** the title fight's points cards, standings and award bar take the theme's look; a driver level on points says *Level* (not −0); a qualifying says *takes pole* and a practice *is fastest* instead of *wins*.
