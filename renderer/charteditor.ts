@@ -1,5 +1,5 @@
 // Separate saved chart designs; Layout Editor only places and links widgets.
-let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTrack, narrow }
+let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTrack, previewTheme, narrow }
   chartPreviewTracks: SF.Track[] = [],
   chartListObserver: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
 async function refreshRaceCharts() {
@@ -126,7 +126,7 @@ function renderChartForm(box: HTMLElement) {
         `<span class="seg chart-style-choices" role="group" aria-label="Kind of chart">${ChartWidgets.STYLES.map(([v, label]) => `<button type="button" class="btn${v === d.style ? ' on' : ''}" data-chart-style="${v}" aria-pressed="${v === d.style}">${label}</button>`).join('')}</span>`
       ) +
       `<div class="pb-grp end"><label class="pb-tool pb-toggle" title="See how the chart looks in a narrow widget"><input type="checkbox" id="chart-narrow"${ed.narrow ? ' checked' : ''}>${pbIcon('screen')}<span>Narrow widget</span></label></div>`
-  })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">Sample race · ${sampleCars.length} available lanes · ${Math.max(0, ...sampleCars.map((c: { laps: unknown[] }) => c.laps.length))} completed laps per lane</span></div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
+  })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">Sample race · ${sampleCars.length} available lanes · ${Math.max(0, ...sampleCars.map((c: { laps: unknown[] }) => c.laps.length))} completed laps per lane</span>${typeof WidgetThemes !== 'undefined' ? `<label>Widget theme<select id="chart-preview-theme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${esc(k)}"${k === (ed.previewTheme || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}</div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
     'Compare',
     `<div id="chart-metric">${select('metric', 'Value', ChartWidgets.METRICS)}</div>` +
       toggle('virtual', 'Include virtual rivals') +
@@ -236,6 +236,15 @@ function renderChartForm(box: HTMLElement) {
     }
     box.querySelector('#chart-preview-description').textContent =
       `Sample race · ${sample.eng.cars.length} preview lanes · ${Math.max(0, ...sample.eng.cars.map((c: { laps: unknown[] }) => c.laps.length))} completed laps per lane`;
+    // (2026-12) the look of a widget theme, as a placed chart has it: the preview is the widget (a preview only, nothing is saved)
+    const theme = typeof WidgetThemes !== 'undefined' ? WidgetThemes.clean(ed.previewTheme) || '' : '';
+    const cw = { type: 'racechart', options: {}, lane: null } as unknown as SF.Widget,
+      TL = { widgetTheme: theme, laneColors: Widgets.LANES } as unknown as SF.WidgetLayout;
+    preview.className =
+      'chart-preview' + (ed.narrow ? ' narrow' : '') + (theme ? ' lw live chart-widget chart-themed' + WidgetThemes.classOf(cw, TL) : '');
+    if (typeof WidgetThemes !== 'undefined') WidgetThemes.apply(preview, cw, TL);
+    const frame = preview.closest('.chart-preview-frame') as HTMLElement | null;
+    if (frame) frame.style.background = (theme && WidgetThemes.TOKENS[theme]?.page) || '';
     preview.innerHTML = ChartWidgets.html(ChartWidgets.model(ed.draft, sample), preview.clientWidth - 24, preview.clientHeight - 24);
   };
   const refresh = () => {
@@ -285,6 +294,11 @@ function renderChartForm(box: HTMLElement) {
       k = t.dataset.chartField;
     if (t.id === 'chart-track-preview') {
       ed.previewTrack = t.value;
+      paint();
+      return;
+    }
+    if (t.id === 'chart-preview-theme') {
+      ed.previewTheme = t.value;
       paint();
       return;
     }

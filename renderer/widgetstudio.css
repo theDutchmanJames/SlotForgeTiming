@@ -40,3 +40,10 @@
 .wc-preview-widget.wf-crowded>.lw-val{visibility:visible}
 /* (2026-12) the look of the preview: a widget theme, its effects and a slant (preview only) */
 .wc-look{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px;margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--ink) 3%,transparent)}.wc-look select{max-width:170px}.wc-look-fx{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.wc-look-fx input{width:auto;margin:0}.wc-look .muted{flex-basis:100%;font-size:11px}
+/* (2026-12) a standard widget part with theme touches switched on: the touches, not a panel of its own (the widget around it is the panel) */
+.wc-standard.lw.wc-part{position:relative;left:auto;top:auto;right:auto;bottom:auto;width:100%;height:100%;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;clip-path:none;transform:none;display:block}
+.wc-touches label.inline{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.35;margin:3px 0}
+/* (the theme's own panel stays off a part unless a touch that draws one is switched on for it: cut corners, the neon edge, the frame, the sheet, the blur, the plate, the leader's white position) */
+.wc-standard.lw.wc-part:not(.wt-x-cut,.wt-x-tubes,.wt-x-frame,.wt-x-sheet,.wt-x-blur,.wt-x-plate,.wt-b-nightrace-cut,.wt-b-nightrace-tubes,.wt-b-heritage-frame,.wt-b-heritage-sheet,.wt-b-grandprix-blur,.wt-b-grandprix-plate,.wt-x-p1[data-wt-p="1"],.wt-b-grandprix-p1[data-wt-p="1"]){background:none!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;clip-path:none!important}
+.wc-part[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font-size:max(.62em,14px)!important} /* (LEADER as big as the part's text, not the screen's) */
+.wc-part:is(.wt-grandprix.wt-x-p1,.wt-b-grandprix-p1)[data-wt-k=position][data-wt-p="1"]{background:#fff!important;color:#15151e} /* (the leader's position on white, as on the tower) */

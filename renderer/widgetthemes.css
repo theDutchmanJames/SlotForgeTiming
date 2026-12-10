@@ -284,7 +284,35 @@
 .lw.wt-heritage .race-chart .chart-grid{stroke:#b9c7dc!important;stroke-dasharray:none!important}
 .lw.wt-heritage .race-chart .chart-axis{fill:#c8322b!important;font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.1em}
 .lw.wt-heritage .race-chart .chart-value{font-family:'SF Courier Prime','Courier New',monospace}
+.lw.wt-heritage .race-chart .chart-note{color:#6d6250;font-family:'SF Courier Prime','Courier New',monospace}
 .lw.wt-heritage .race-chart .chart-legend{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.06em}
+/* (2026-12) the charts of the other themes: Grand Prix TV a broadcast data graphic (dark glass, white capitals, thin bright lines);
+   Endurance the white scoring band (navy ruled lines, gold baseline); Night Race neon lines on glass */
+.lw.wt-grandprix .race-chart{color:#fff}
+.lw.wt-grandprix .race-chart text{font-family:'SF Titillium','Segoe UI',sans-serif}
+.lw.wt-grandprix .race-chart .chart-axis{fill:#b9bcc8!important;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.lw.wt-grandprix .race-chart .chart-value{fill:#fff!important;font-weight:900}
+.lw.wt-grandprix .race-chart .chart-grid{stroke:rgba(255,255,255,.1)!important}
+.lw.wt-grandprix .race-chart .chart-reference{stroke:#e10600!important}
+.lw.wt-grandprix .race-chart :is(.chart-legend,.chart-note){font-family:'SF Titillium','Segoe UI',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.lw.wt-grandprix .race-chart .chart-legend i{height:4px}
+.lw.wt-endurance .race-chart{color:#fff}
+.lw.wt-endurance .race-chart text{font-family:'SF Inter','Segoe UI',sans-serif}
+.lw.wt-endurance .race-chart .chart-axis{fill:#9fb3cf!important;font-style:italic;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.lw.wt-endurance .race-chart .chart-value{fill:#fff!important;font-style:italic;font-weight:900}
+.lw.wt-endurance .race-chart .chart-grid{stroke:rgba(159,179,207,.22)!important}
+.lw.wt-endurance .race-chart .chart-reference{stroke:#d8a21a!important;stroke-dasharray:none!important;stroke-width:2px!important}
+.lw.wt-endurance .race-chart :is(.chart-legend,.chart-note){font-family:'SF Inter','Segoe UI',sans-serif;font-style:italic;font-weight:700;text-transform:uppercase}
+.lw.wt-endurance .race-chart .chart-note{color:#d8a21a}
+.lw.wt-nightrace .race-chart{color:#e8ecff}
+.lw.wt-nightrace .race-chart text{font-family:'SF Chakra Petch','Segoe UI',sans-serif}
+.lw.wt-nightrace .race-chart .chart-axis{fill:#00f0ff!important;letter-spacing:.14em;text-transform:uppercase}
+.lw.wt-nightrace .race-chart .chart-value{fill:#fff!important;font-weight:700}
+.lw.wt-nightrace .race-chart .chart-grid{stroke:rgba(0,240,255,.14)!important}
+.lw.wt-nightrace .race-chart .chart-reference{stroke:#ff2bd6!important}
+.lw.wt-nightrace .race-chart svg{filter:drop-shadow(0 0 4px rgba(170,140,255,.45))}
+.lw.wt-nightrace .race-chart :is(.chart-legend,.chart-note){font-family:'SF Chakra Petch','Segoe UI',sans-serif;text-transform:uppercase;letter-spacing:.08em}
+.lw.wt-nightrace .race-chart .chart-legend i{box-shadow:0 0 6px currentColor}
 
 /* ---- Grand Prix TV, the styling cues (2026-12): the logo tile, the place-change flash, the banner wipe, the glass blur */
 .lw.wt-grandprix.wt-x-logo[data-wt-k=logo]:not([data-wt-own]){--panel:#15151e!important}

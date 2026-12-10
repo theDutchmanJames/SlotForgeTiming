@@ -190,6 +190,17 @@ const WidgetComposeLib = (function (root: any) {
         fit: n.fit === 'cover' ? 'cover' : 'contain',
         component: String(n.component || 'bestlap'),
         options: object(n.options) ? clone(n.options) : {},
+        // (2026-12) the theme touches switched on for a standard widget part: '<theme>:<touch>' keys, true only
+        ...(object(n.themeExtras) && Object.keys(n.themeExtras).some(k => n.themeExtras[k] === true && /^[a-z]+:[a-z0-9]+$/.test(k))
+          ? {
+              themeExtras: Object.fromEntries(
+                Object.keys(n.themeExtras)
+                  .filter(k => n.themeExtras[k] === true && /^[a-z]+:[a-z0-9]+$/.test(k))
+                  .slice(0, 40)
+                  .map(k => [k, true])
+              )
+            }
+          : {}),
         rules: Array.isArray(n.rules)
           ? n.rules
               .filter(object)
@@ -321,8 +332,9 @@ const WidgetComposeLib = (function (root: any) {
         const out = d ? o.component?.(n) : null;
         if (out?.render && o.components) o.components.push({ id: n.id, render: out.render, state: out.state });
         const html = typeof out === 'string' ? out : out?.html || '';
+        const look = (d && o.part?.(n)) || { cls: '', attr: '' }; // (2026-12: the theme touches switched on for this part)
         body = d
-          ? `<div class="wc-standard${widgets().clockClassOf({ type: n.component, opt: n.options })}" data-wc-component="${esc(n.id)}" data-standard="${esc(n.component)}" ${root.WidgetView ? root.WidgetView.attributes({ type: n.component, opt: n.options }) : ''} data-clock-style="${esc(n.options.style || 'classic')}" style="${out?.color ? `color:${widgets().cssVal(out.color)};` : ''}${out?.bg ? `background:${widgets().cssVal(out.bg)};` : ''}"><span class="lw-val">${html}</span></div>`
+          ? `<div class="wc-standard${widgets().clockClassOf({ type: n.component, opt: n.options })}${look.cls}" ${look.attr} data-wc-component="${esc(n.id)}" data-standard="${esc(n.component)}" ${root.WidgetView ? root.WidgetView.attributes({ type: n.component, opt: n.options }) : ''} data-clock-style="${esc(n.options.style || 'classic')}" style="${out?.color ? `color:${widgets().cssVal(out.color)};` : ''}${out?.bg ? `background:${widgets().cssVal(out.bg)};` : ''}"><span class="lw-val">${html}</span></div>`
           : '<span class="wc-label">Component unavailable in this scope</span>';
       } else if (['bar', 'ring', 'gauge'].includes(n.kind)) {
         const v = values[n.key],

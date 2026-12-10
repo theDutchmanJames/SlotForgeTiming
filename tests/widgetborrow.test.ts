@@ -90,3 +90,27 @@ test('a borrowed key for a touch that is not for this kind, or of the theme the 
   assert.equal(WT.borrows({ type: 'name', themeExtras: { 'endurance:plate': false } }, {}), false);
   assert.equal(WT.borrows({ type: 'name', themeExtras: { 'endurance:plate': true } }, null), true);
 });
+
+test('a standard widget part of a Widget Studio widget: only the touches switched on for it, in the theme of the widget around it', () => {
+  const night = { widgetTheme: 'nightrace' },
+    outer = { type: 'textlane', lane: 2 };
+  assert.deepEqual(WT.partLook({ component: 'position' }, outer, night), { cls: '', attr: '' }, 'none to begin with: no panel of its own');
+  const own = WT.partLook({ component: 'position', themeExtras: { 'nightrace:diamond': true } }, outer, night);
+  assert.match(own.cls, / lw wc-part/);
+  assert.match(own.cls, / wt wt-nightrace/);
+  assert.match(own.cls, /wt-x-diamond/, "the widget's own theme: its touch");
+  assert.doesNotMatch(own.cls, /wt-x-(cut|tubes|glow)/, "the theme's other touches stay off on a part");
+  assert.match(own.attr, /data-wt-k="position"/);
+  assert.match(own.attr, /data-wt-lane="3"/);
+  const borrowed = WT.partLook({ component: 'position', themeExtras: { 'nightrace:diamond': true } }, outer, { widgetTheme: '' });
+  assert.match(borrowed.cls, /wt-b-nightrace-diamond/, 'Classic: borrowed');
+  assert.match(borrowed.cls, /wtb wtb-nightrace/);
+});
+
+test('the touches of a part are kept when a composition is cleaned, true only', () => {
+  const C = require('../renderer/widgetcompose');
+  const doc = C.clean({ root: { kind: 'row', children: [{ id: 'p', kind: 'component', component: 'position', themeExtras: { 'nightrace:diamond': true, 'x:y': false, bad: true } }] } });
+  assert.deepEqual(doc.root.children[0].themeExtras, { 'nightrace:diamond': true });
+  const none = C.clean({ root: { kind: 'row', children: [{ id: 'p', kind: 'component', component: 'position' }] } });
+  assert.equal(none.root.children[0].themeExtras, undefined);
+});

@@ -3324,7 +3324,7 @@ function edGestures({
       });
       ed.sel = [...new Set([...base, ...hit(r)])];
       $('canvas')
-        .querySelectorAll('.lw')
+        .querySelectorAll('.lw[data-i]')
         .forEach((el: HTMLElement) => el.classList.toggle('sel', ed.sel.includes(d.widgets[Number(el.dataset.i)])));
     };
     const up = (draw: boolean) => {
@@ -3413,7 +3413,7 @@ function edCanvasPointer({
       e.preventDefault();
       return;
     }
-    const el = e.target.closest('.lw');
+    const el = e.target.closest('.lw[data-i]');
     if (!el) {
       marquee(e);
       e.preventDefault();

@@ -3079,6 +3079,17 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
   roundels in the lane colour, a WINNER stamp, a ruled lap chart); Night Race cut-corner glass with neon edges, glowing Chakra Petch, diamond
   places, glowing race-story lines. Customization › **Race Results Screen** (`renderResultsScreen`, `.rlk-*`): the looks as cards with a
   thumbnail, a preview of a sample race at 1600 px scaled to the page. The Results Wall tab keeps its settings under its new name.
+  (2026-12, later) the title fight's points cards (`.ro-pc`), the standings tables (`.ro-st`, also at the heat break and Event over) and the
+  award bar (`.ro-aw`) in each theme; a driver level on points says *Level*; a qualifying *takes pole*, a practice *is fastest* (`o.kind`,
+  `ro-kind-*`; the Heritage stamp says POLE or FASTEST and sits on the helmet, `.ro-helm::after`).
+- **Charts** (2026-12): the Race Chart and saved chart designs in each theme (widgetthemes.css `.lw.wt-* .race-chart`): Grand Prix TV a
+  broadcast data graphic (white Titillium capitals, faint grid, red target line); Endurance italic capitals on the navy panel with a gold
+  target line; Night Race Chakra Petch, cyan axis words, a magenta target line and the lines glowing; Heritage the ruled lap chart. The Chart
+  Editor's preview has a **Widget theme** choice (preview only, `chart-themed`).
+- **Widget Studio parts** (2026-12): a standard widget part has **Theme touches**, every theme's touch for its kind, off to begin with
+  (`themeExtras['<theme>:<touch>']` on the block, `WidgetThemes.partLook`: `lw wc-part` + the touch classes, in the theme of the widget
+  around it). A part is no panel of its own (widgetstudio.css) unless a touch that draws one is on; the live marks (leader, place change,
+  pit, class) reach parts (`decorate`).
 - **Touches from the other themes** (2026-12): any widget (Classic too) can switch on any touch of another theme for its kind
   (`extrasOf` lists them after the theme's own, off to begin with, saved as `themeExtras['<theme>:<touch>'] = true`; the class
   `wt-b-<theme>-<touch>` and `wtb wtb-<theme>`; a Classic widget that borrows gets the theme marks, `data-wt-k`, `--lanec`). Their look is
@@ -3270,3 +3281,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Car Make Logo | New: one logo per car make, set in the car's form (the logo row under Car make), shown by the Car Make Logo widget (Slotcar) and before the car's name in the Garage |
 | 2026-12 | Double Rail | Changed: a settings page with one topic (Home and club, Performance, Updates and help) has no second rail; the canvas takes its place |
 | 2026-12 | Garage | Changed: the picture of a card is taller (16 : 11, was 16 : 8.4) on Slotcars, Drivers, Tracks and Teams, so a portrait or a car shows more; the drawn helmet grows with it (82 % of the picture's height, up to 170 px) |
+| 2026-12 | Widget Themes | New: chart looks per theme and a Widget theme choice in the Chart Editor preview; theme touches for the standard widget parts of a Widget Studio widget; the title fight's points cards, standings and award bar per theme on the race results screen |

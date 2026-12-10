@@ -465,6 +465,8 @@ declare namespace SF {
   /** a block of a Widget Builder composition (widgetcompose.ts clean): a value, text, icon, picture, bar, ring, gauge, standard widget, or a group of blocks */
   interface ComposeBlock {
     id: string;
+    /** (2026-12) a standard widget part: the theme touches switched on for it, '<theme>:<touch>' */
+    themeExtras?: Record<string, boolean>;
     kind: string;
     /** its place on a free canvas (percent) */
     frame: { x: number; y: number; w: number; h: number };
@@ -512,6 +514,8 @@ declare namespace SF {
     scope?: string;
     edit?: boolean;
     /** the sample of a standard widget: its html, or html with a render function (a chart) */
+    /** (2026-12) the theme touches of a standard widget part: classes and attributes */
+    part?: (n: ComposeBlock) => { cls: string; attr: string } | null;
     component?: (n: ComposeBlock) => any; // any: a widget's sample as Widgets.sampleOf gives it (its html, or an object with html and render)
     components?: unknown[];
     selected?: string;

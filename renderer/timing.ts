@@ -943,6 +943,7 @@ const TimingLib = (function (root: any) {
     const html = C.render(composition, values, {
       scope,
       components,
+      part: (n: SF.ComposeBlock) => themesModule()?.partLook(n, w, S.layout) || null,
       component: (n: { component: string; options?: SF.WidgetOptions }) => {
         const child = { ...w, type: n.component, opt: n.options };
         return n.component === 'racechart'

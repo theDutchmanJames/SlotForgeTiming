@@ -25,3 +25,5 @@
 .chart-settings details:nth-child(3n){background:color-mix(in srgb,var(--panel) 96%,#80b354 4%)}
 .chart-fields [id$="-options"]{display:grid;gap:14px}
 .chart-extra .chart-legend b{font-weight:400}
+/* (2026-12) the preview in a widget theme: the preview box is the widget, laid out as the preview, not placed */
+.chart-preview.chart-themed{position:relative;left:auto;top:auto;display:block;align-items:stretch;justify-content:flex-start}

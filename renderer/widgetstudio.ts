@@ -250,6 +250,22 @@ const WidgetStudio = (() => {
           return `<p class="muted">${E(o.label)} uses the standard widget default.</p>`;
         })
         .join('');
+      // (2026-12) the theme touches for this kind of widget, from every theme: off to begin with, so a part is no panel of its own;
+      // each shows in its own theme and in any other, Classic too
+      const touches =
+        typeof WidgetThemes !== 'undefined'
+          ? WidgetThemes.extrasOf(
+              { type: n.component, themeExtras: n.themeExtras || {} } as unknown as SF.Widget,
+              { widgetTheme: '' } as unknown as SF.WidgetLayout
+            )
+          : [];
+      if (touches.length)
+        content += `<div class="ws-control wc-touches"><span>Theme touches</span>${touches
+          .map(
+            x =>
+              `<label class="inline"><input type="checkbox" data-component-touch="${E(x.key)}"${x.on ? ' checked' : ''}> ${E(x.label)}</label>`
+          )
+          .join('')}<small>Off to begin with. A touch shows in the theme it comes from and in any other theme, Classic too.</small></div>`;
     }
     if (['bar', 'ring', 'gauge'].includes(n.kind)) content += field('min', 'Minimum', 'number') + field('max', 'Maximum', 'number');
     if (n.kind === 'free') content = field('label', 'Canvas / group name');
@@ -528,7 +544,7 @@ const WidgetStudio = (() => {
         fontSize: '32px'
       });
       const components: SF.WidgetComponentDescriptor[] = [];
-      target.innerHTML = `<span class="lw-val">${C.sample(d.composition, ui.lane, { scope, components, values: values(), selected: ui.selected, selection: ui.multi, edit: true, component: (node: unknown) => previewComponent(node, ed, ui, d) })}</span>`;
+      target.innerHTML = `<span class="lw-val">${C.sample(d.composition, ui.lane, { scope, components, values: values(), selected: ui.selected, selection: ui.multi, edit: true, part: (n: SF.ComposeBlock) => (typeof WidgetThemes !== 'undefined' ? WidgetThemes.partLook(n, w, themed) : null), component: (node: unknown) => previewComponent(node, ed, ui, d) })}</span>`;
       WidgetView.fit(
         {
           el: target,
@@ -758,6 +774,14 @@ const WidgetStudio = (() => {
             : ['number', 'range'].includes(el.type)
               ? Math.max(option.min ?? -Infinity, Math.min(option.max ?? Infinity, Number(el.value)))
               : el.value;
+        changed(true);
+      }
+      if (el.dataset.componentTouch) {
+        const x = { ...(n.themeExtras || {}) };
+        if (el.checked) x[el.dataset.componentTouch] = true;
+        else delete x[el.dataset.componentTouch];
+        if (Object.keys(x).length) n.themeExtras = x;
+        else delete n.themeExtras;
         changed(true);
       }
       if (el.dataset.componentFrame) {

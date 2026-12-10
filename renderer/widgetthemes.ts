@@ -441,6 +441,31 @@ const WidgetThemesLib = (function (root: any) {
     };
   }
   // the same as attribute text, for widgets drawn as HTML
+  // (2026-12) a standard widget placed as a part of a Widget Studio widget: only the touches switched on for the part (n.themeExtras, saved as
+  // '<theme>:<touch>' whatever the theme, none to begin with), in the theme of the widget around it. The part is no panel of its own
+  // (widgetstudio.css .wc-part): a touch that restyles a whole widget shows on the part only when it is switched on.
+  function partLook(
+    n: { component?: string; themeExtras?: Record<string, unknown> } | null | undefined,
+    outer: SF.Widget | null | undefined,
+    l: SF.WidgetLayout | null | undefined
+  ) {
+    const ex = (n && n.themeExtras) || {},
+      on = Object.keys(ex).filter(k => ex[k] === true && k.includes(':'));
+    if (!n || !on.length) return { cls: '', attr: '' };
+    const t = of(outer, l),
+      te: Record<string, boolean> = {};
+    for (const [key] of EXTRAS[t] || []) te[key] = ex[`${t}:${key}`] === true;
+    for (const k of on) if (!k.startsWith(t + ':')) te[k] = true;
+    const pw = {
+      type: String(n.component || ''),
+      lane: outer && Number.isInteger(outer.lane) ? outer.lane : null,
+      theme: outer && outer.theme,
+      themeExtras: te,
+      effects: { trail: false, wash: false, outline: false },
+      slant: 'none'
+    } as unknown as SF.Widget;
+    return { cls: ' lw wc-part' + classOf(pw, l), attr: attrText(pw, l) };
+  }
   function attrText(w: SF.Widget, l: SF.WidgetLayout | null | undefined) {
     const a = attrs(w, l);
     return `${a.data.wtK ? ` data-wt-k="${esc(a.data.wtK)}"` : ''}${a.data.wtLane ? ` data-wt-lane="${esc(a.data.wtLane)}"` : ''}${a.data.wtOwn ? ' data-wt-own="1"' : ''}`;
@@ -563,7 +588,22 @@ const WidgetThemesLib = (function (root: any) {
   ) {
     if (!nodes?.length) return;
     const best: { el: HTMLElement; s: number; themed: boolean }[] = [];
-    nodes.forEach(n => {
+    // (2026-12) the standard widget parts of a Widget Studio widget with theme touches (.wc-part) are marked as a placed widget of their kind is,
+    // in the lane of the widget around them
+    const all = nodes.flatMap(n => {
+      const parts = n?.el?.querySelectorAll?.('.wc-part');
+      return parts?.length
+        ? [
+            n,
+            ...[...parts].map(el => ({
+              w: { type: (el as HTMLElement).dataset.wtK || '', lane: n.w.lane } as unknown as SF.Widget,
+              el: el as HTMLElement,
+              val: (el.querySelector('.lw-val') as HTMLElement | null) || (el as HTMLElement)
+            }))
+          ]
+        : [n];
+    });
+    all.forEach(n => {
       if (!n?.el?.dataset) return;
       const themed = !!n.el.classList?.contains?.('wt') || !!n.el.classList?.contains?.('wtb'); // (?.: a stand-in page in the tests may lack it; wtb: a widget that borrows a theme's touch)
       if (n.w.type === 'bestlap') best.push({ el: n.el, s: seconds(n.val.textContent || ''), themed });
@@ -624,6 +664,7 @@ const WidgetThemesLib = (function (root: any) {
     classOf,
     attrs,
     attrText,
+    partLook,
     styleText,
     apply,
     canvas,
