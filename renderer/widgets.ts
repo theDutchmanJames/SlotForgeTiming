@@ -221,12 +221,10 @@ const WidgetsLib = (function (root: any) {
   // (a colour as it may sit in an id: the definitions of a picture are named after their style and colour, so two widgets that share a
   // name share the same definitions)
   const idOf = (style: string, c: string) => 'sl-' + style + '-' + c.replace(/[^0-9a-z]/gi, '');
-  // (2026-12) a header word for the boards that have one (3 / 5, HOLD, GREEN...), set by lightsHtml
-  let lightWord = '';
   const LIGHT_DRAW: Record<string, (on: number, c: string) => string> = {
     // Endurance A: one housing, a navy header with the count, five square panels of 5 x 5 LEDs
     ledbeam: (n, c) =>
-      `<svg class="slsvg slsvg-ledbeam" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><rect x="1" y="1" width="458" height="138" rx="5" fill="#0a1424" stroke="#2b5c94" stroke-width="2"/><rect x="2" y="2" width="456" height="32" rx="4" fill="#16304f"/><rect x="2" y="31" width="456" height="3" fill="#2b5c94"/><text x="16" y="23" font-family="SF Inter,Segoe UI,sans-serif" font-weight="800" font-size="14" letter-spacing="2.5" fill="#c9d6e8">START</text><text x="444" y="23" text-anchor="end" font-family="SF Inter,Segoe UI,sans-serif" font-weight="800" font-size="14" letter-spacing="2" fill="${c}">${esc(lightWord)}</text>${[
+      `<svg class="slsvg slsvg-ledbeam" viewBox="44 38 378 82" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
         0, 1, 2, 3, 4
       ]
         .map(i => {
@@ -240,7 +238,7 @@ const WidgetsLib = (function (root: any) {
         .join('')}</svg>`,
     // Endurance B: the white scoring board, a navy header with the count, round lamps in square bezels, the gold edge
     scoreboard: (n, c) =>
-      `<svg class="slsvg slsvg-scoreboard" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><rect x="0" y="0" width="460" height="140" rx="5" fill="#f3f5f8"/><rect x="0" y="134" width="460" height="6" fill="#d8a21a"/><rect x="0" y="0" width="460" height="32" rx="5" fill="#16304f"/><rect x="0" y="27" width="460" height="5" fill="#16304f"/><text x="16" y="22" font-family="SF Inter,Segoe UI,sans-serif" font-weight="800" font-size="14" letter-spacing="2.5" fill="#fff">START</text><text x="444" y="22" text-anchor="end" font-family="SF Inter,Segoe UI,sans-serif" font-weight="800" font-size="14" letter-spacing="2" fill="${c}">${esc(lightWord)}</text>${[
+      `<svg class="slsvg slsvg-scoreboard" viewBox="46 40 374 78" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
         0, 1, 2, 3, 4
       ]
         .map(i => {
@@ -251,14 +249,9 @@ const WidgetsLib = (function (root: any) {
         .join('')}</svg>`,
     // Heritage: a riveted enamel board, bulbs in brass rims
     enamel: (n, c) =>
-      `<svg class="slsvg slsvg-enamel" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><rect x="2" y="2" width="456" height="136" rx="5" fill="#1d2a44"/><rect x="9" y="9" width="442" height="122" rx="3" fill="none" stroke="#f3e9d2" stroke-width="2"/>${[
-        [20, 20],
-        [440, 20],
-        [20, 120],
-        [440, 120]
+      `<svg class="slsvg slsvg-enamel" viewBox="31 31 398 78" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights">${[
+        0, 1, 2, 3, 4
       ]
-        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#c9a85a"/>`)
-        .join('')}${[0, 1, 2, 3, 4]
         .map(i => {
           const x = 70 + i * 80,
             on = i < n;
@@ -269,7 +262,7 @@ const WidgetsLib = (function (root: any) {
     // (read from across the room: blocks of light, not dots); the header counts the lights
     neongate: (n, c) => {
       const id = idOf('neongate', c);
-      return `<svg class="slsvg slsvg-neongate" viewBox="0 0 460 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".82"/></linearGradient><filter id="${id}-f" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter><filter id="${id}-c" x="-300%" y="-20%" width="700%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter></defs><text x="14" y="22" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="600" font-size="13" letter-spacing="4" fill="${c}" fill-opacity=".8">START LIGHTS</text><text x="446" y="22" text-anchor="end" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="15" letter-spacing="3" fill="#fff">${esc(lightWord)}</text>${[
+      return `<svg class="slsvg slsvg-neongate" viewBox="2 28 456 120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".82"/></linearGradient><filter id="${id}-f" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter><filter id="${id}-c" x="-300%" y="-20%" width="700%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>${[
         0, 1, 2, 3, 4
       ]
         .map(i => {
@@ -382,7 +375,7 @@ const WidgetsLib = (function (root: any) {
     ledbeam: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Green"><rect width="460" height="140" rx="4" fill="#21c25a"/><rect y="134" width="460" height="6" fill="#0b6a2c"/><text x="230" y="90" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-style="italic" font-weight="900" font-size="54" fill="#06210c">GREEN · GO</text></svg>`,
     scoreboard: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Green"><rect width="460" height="140" rx="4" fill="#f3f5f8"/><rect y="134" width="460" height="6" fill="#21c25a"/><text x="230" y="44" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-weight="800" font-size="14" letter-spacing="2.5" fill="#5b6b82">START</text><text x="230" y="102" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-style="italic" font-weight="900" font-size="54" fill="#0c1a2e">GREEN · GO</text></svg>`,
     enamel: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="They're off"><path d="M0 8 H460 L428 70 L460 132 H0 L32 70 Z" fill="#c8322b"/><path d="M14 20 H440 L412 70 L440 120 H14 L42 70 Z" fill="none" stroke="#f7eedb" stroke-width="2"/><text x="230" y="90" text-anchor="middle" font-family="SF Barlow Condensed,Bahnschrift,sans-serif" font-style="italic" font-weight="900" font-size="58" fill="#f7eedb" stroke="#1d2a44" stroke-width="1.5" paint-order="stroke">THEY'RE OFF!</text></svg>`,
-    neongate: `<svg class="slsvg slsvg-go" viewBox="0 0 460 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Go"><defs><filter id="sl-ng-go" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs>${[
+    neongate: `<svg class="slsvg slsvg-go" viewBox="2 28 456 120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Go"><defs><filter id="sl-ng-go" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs>${[
       0, 1, 2, 3, 4
     ]
       .map(i => {
@@ -395,7 +388,7 @@ const WidgetsLib = (function (root: any) {
   };
   const lightsGoHtml = (style: string) => LIGHT_GO[style] || '';
   const lightsHtml = (on: number, pics: SF.StartLightPictures | null | undefined, color?: string, style = 'classic', word = '') => {
-    lightWord = word;
+    void word; // (2026-12: the theme boards draw only their lights now; the word is kept in the memo key below)
     const lit = (i: number) => i < on,
       srcs = [0, 1, 2, 3, 4].map(i =>
         pics ? (typeof pics.pick === 'function' ? pics.pick(i, lit(i)) : lit(i) ? pics.on : pics.off) : undefined
@@ -509,11 +502,12 @@ const WidgetsLib = (function (root: any) {
       word = st === 'yellow' && sc ? (style === 'chip' ? 'SC' : style === 'band' ? 'FULL COURSE YELLOW' : 'YELLOW') : word0,
       call = st === 'yellow' && sc ? (style === 'band' ? 'Safety car · no overtaking' : 'Safety car') : call0,
       [bg, ink] = FLAG_TINT[st] || FLAG_TINT.ready;
+    const stKey = fin ? 'fin' : st === 'yellow' && sc ? 'sc' : st;
     if (style === 'chip')
-      return `<span class="fl3 fl3-chip"><b style="background:${fin ? '#fff' : bg};color:${fin ? '#15151e' : ink}">${fin ? '<i class="fl3-chq"></i>' : esc(word)}</b><span>${esc(call.toUpperCase())}</span></span>`;
+      return `<span class="fl3 fl3-chip" data-st="${esc(stKey)}"><b style="background:${fin ? '#fff' : bg};color:${fin ? '#15151e' : ink}">${fin ? '<i class="fl3-chq"></i>' : esc(word)}</b><span>${esc(call.toUpperCase())}</span></span>`;
     const pole = `<path d="M5 3v19h2v-7c3-1 5 1 8 1s4-1 4-1V5s-1 1-4 1-5-2-8-1V3z"/>`;
     if (style === 'band')
-      return `<span class="fl3 fl3-band"><i style="background:${fin ? 'repeating-conic-gradient(#fff 0 25%,#0c1a2e 0 50%) 0 0/.5em .5em' : bg}">${fin ? '' : `<svg viewBox="0 0 24 24" fill="${ink}">${pole}</svg>`}</i><span><b>${esc(fin ? 'CHEQUERED' : word)}</b><small>${esc(call)}</small></span></span>`;
+      return `<span class="fl3 fl3-band" data-st="${esc(stKey)}"><i style="background:${fin ? 'repeating-conic-gradient(#fff 0 25%,#0c1a2e 0 50%) 0 0/.5em .5em' : bg}">${fin ? '' : `<svg viewBox="0 0 24 24" fill="${ink}">${pole}</svg>`}</i><span><b>${esc(fin ? 'CHEQUERED' : word)}</b><small>${esc(call)}</small></span></span>`;
     // Heritage: a painted cloth flag on a wooden pole, its call typed below
     const fill = fin ? 'url(#fl3-chq-he)' : { running: '#2e9e4e', yellow: '#f2c230', red: '#c8322b', paused: '#8a93a0' }[st] || '#3b6fb6';
     return `<span class="fl3 fl3-cloth"><svg viewBox="0 0 260 130" role="img" aria-label="${esc(word)}"><defs>${chequer('fl3-chq-he', '#f7eedb', '#1d2a44')}<linearGradient id="fl3-fold" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".3" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#000" stop-opacity=".16"/><stop offset=".8" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs><rect x="20" y="6" width="8" height="122" rx="2" fill="#6b4a2a"/><circle cx="24" cy="6" r="6" fill="#b08d4a"/><path d="M28 12 C100 -4 160 34 240 14 L240 96 C160 116 100 78 28 94 Z" fill="${fill}" stroke="#1d2a44" stroke-width="3"/><path d="M28 12 C100 -4 160 34 240 14 L240 96 C160 116 100 78 28 94 Z" fill="url(#fl3-fold)"/></svg><small>${esc((fin ? 'Chequered' : word.charAt(0) + word.slice(1).toLowerCase()) + ' · ' + call)}</small></span>`;

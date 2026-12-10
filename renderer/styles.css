@@ -1373,6 +1373,30 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .fl3-cloth{flex-direction:column;align-items:flex-start}
 .fl3-cloth svg{width:4em;height:2em}
 .fl3-cloth small{font:700 .3em/1 'SF Courier Prime','Courier New',monospace;letter-spacing:.12em;text-transform:uppercase;margin:.15em 0 0 .25em}
+/* (2026-12) the theme clocks, flags and light boards are the widget itself, not a plate inside it: the widget takes the plate's surface */
+/* the Grand Prix TV clock and flag: the white plate with the red edge */
+.lw:has(>.lw-val>:is(.ck-gp,.fl3-chip)){background:#fff!important;box-shadow:inset .55cqw 0 0 #e10600!important;color:#15151e}
+.lw:has(>.lw-val>:is(.ck-gp,.fl3-chip))>.lw-title{color:#606066!important;padding-left:.8cqw}
+.lw:has(>.lw-val>.ck-gp) .ck-gp{background:none;box-shadow:none;padding:0}
+/* the Endurance clock and flag: the white scoring band with the gold edge; the flag's colour fills the left of the band */
+.lw:has(>.lw-val>:is(.ck-sc,.fl3-band)){background:#f3f5f8!important;box-shadow:inset 0 -.3cqw 0 #d8a21a!important;color:#0c1a2e}
+.lw:has(>.lw-val>:is(.ck-sc,.fl3-band))>.lw-title{color:#5b6b82!important}
+.lw:has(>.lw-val>.ck-sc) .ck-sc small{color:#5b6b82}
+.lw:has(>.lw-val>.ck-sc) .ck-sc b{background:none;clip-path:none;box-shadow:none;padding:0;color:#0c1a2e}
+.lw:has(>.lw-val>.fl3-band){--flc:#4c9aff;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' d='M5 3v19h2v-7c3-1 5 1 8 1s4-1 4-1V5s-1 1-4 1-5-2-8-1V3z'/%3E%3C/svg%3E") 6% 50%/11% auto no-repeat,linear-gradient(100deg,var(--flc) 0 19%,transparent 19.2%),#f3f5f8!important}
+.lw:has(>.lw-val>.fl3-band:is([data-st=running],[data-st=yellow],[data-st=sc])){background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230c1a2e' d='M5 3v19h2v-7c3-1 5 1 8 1s4-1 4-1V5s-1 1-4 1-5-2-8-1V3z'/%3E%3C/svg%3E") 6% 50%/11% auto no-repeat,linear-gradient(100deg,var(--flc) 0 19%,transparent 19.2%),#f3f5f8!important}
+.lw:has(>.lw-val>.fl3-band[data-st=running]){--flc:#2bd94a}
+.lw:has(>.lw-val>.fl3-band:is([data-st=yellow],[data-st=sc])){--flc:#ffd600}
+.lw:has(>.lw-val>.fl3-band[data-st=red]){--flc:#e10600}
+.lw:has(>.lw-val>.fl3-band[data-st=paused]){--flc:#8a93a0}
+.lw:has(>.lw-val>.fl3-band[data-st=fin]){background:linear-gradient(100deg,transparent 0 19%,#f3f5f8 19.2%),repeating-conic-gradient(#fff 0 25%,#0c1a2e 0 50%) 0 0/1.4cqw 1.4cqw!important}
+.lw:has(>.lw-val>.fl3-band)>.lw-val{padding-left:22%!important}
+.lw:has(>.lw-val>.fl3-band)>.lw-title{padding-left:20%}
+.lw:has(>.lw-val>.fl3-band) .fl3-band>i{display:none}
+.lw:has(>.lw-val>.fl3-band) .fl3-band>span{background:none;clip-path:none;margin-left:0;padding:0}
+/* the Endurance scoring board of lights: the white board with the gold edge */
+.lw:has(>.lw-val>.slsvg-scoreboard){background:#f3f5f8!important;box-shadow:inset 0 -.3cqw 0 #d8a21a!important}
+.lw:has(>.lw-val>.slsvg-scoreboard)>.lw-title{color:#5b6b82!important}
 /* (2026-12) a widget theme's own fuel bar: one picture that scales to the widget */
 .fuelsvg{flex:1 1 auto;min-width:0;min-height:0;width:100%;height:100%;display:block}
 /* (2026-12) Night Race: the Light trail clock (big neon figures, the race a light trail filling to the finish; magenta at the very end) */
@@ -1395,6 +1419,8 @@ dialog:has(.vcard){width:min(640px,96vw)}
 /* (the widget's title on the flooded glass reads in the flag's text colour) */
 .lw:has(.fl3-nr)>.lw-title{color:#fff!important;opacity:.85}
 .lw:has(.fl3-nr:is([data-st=yellow],[data-st=sc],[data-st=last]))>.lw-title{color:#1a1200!important}
+/* (on the chequer no title reads: the word says it) */
+.lw:has(.fl3-nr[data-st=fin])>.lw-title{visibility:hidden}
 .lw:has(.fl3-nr[data-st=running]){--nrf:#19e07a;background:linear-gradient(115deg,rgba(255,255,255,.18),transparent 40%),radial-gradient(80% 90% at 50% 50%,rgba(25,224,122,.6),rgba(25,224,122,.26))!important}
 .lw:has(.fl3-nr[data-st=running]) .fl3-nr{color:#eafff3;text-shadow:0 0 .2em #19e07a,0 0 .5em rgba(25,224,122,.6)}
 .lw:has(.fl3-nr[data-st=running]) .fl3-nr small{color:#9dffcf}
