@@ -275,24 +275,24 @@ const WidgetsLib = (function (root: any) {
         })
         .join('')}</svg>`;
     },
+    // (2026-12) five pods of two lamps, each its own picture in a row under the beam: the pods grow with the widget's height and the room
+    // between them spreads with its width (one picture of the whole gantry kept the lamps small in a wide widget)
     gantry: (n, c) => {
       const id = idOf('gantry', c);
-      return `<svg class="slsvg slsvg-gantry" viewBox="-6 0 532 176" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><radialGradient id="${id}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient><filter id="${id}-f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs><rect x="0" y="6" width="520" height="16" rx="3" fill="#3a414b"/><rect x="0" y="6" width="520" height="5" rx="2" fill="#565f6b"/>${[
-        0, 1, 2, 3, 4
-      ]
+      const defs = `<defs><radialGradient id="${id}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient><filter id="${id}-f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
+      return `<span class="slsvg slsvg-gantry slrow" role="img" aria-label="Start lights">${[0, 1, 2, 3, 4]
         .map(i => {
-          const x = 14 + i * 101,
-            on = i < n;
-          return `<rect x="${x + 34}" y="20" width="14" height="12" fill="#2a2f36"/><rect x="${x}" y="30" width="84" height="134" rx="14" fill="#0b0d10" stroke="#30363f" stroke-width="3"/>${[
-            67, 127
+          const on = i < n;
+          return `<svg class="slpod" viewBox="-6 -4 96 152" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${i ? '' : defs}<rect x="35" y="-4" width="14" height="10" fill="#2a2f36"/><rect x="0" y="4" width="84" height="140" rx="14" fill="#0b0d10" stroke="#30363f" stroke-width="3"/>${[
+            40, 108
           ]
             .map(
               cy =>
-                `${on ? `<circle cx="${x + 42}" cy="${cy}" r="30" fill="${c}" filter="url(#${id}-f)" opacity=".9"/>` : ''}<circle class="sl${on ? ' on' : ''}" cx="${x + 42}" cy="${cy}" r="24" style="fill:${on ? `url(#${id})` : `color-mix(in srgb,${c} 18%,#0b0d10)`}" stroke="#05060a" stroke-width="3"/>`
+                `${on ? `<circle cx="42" cy="${cy}" r="33" fill="${c}" filter="url(#${id}-f)" opacity=".9"/>` : ''}<circle class="sl${on ? ' on' : ''}" cx="42" cy="${cy}" r="28" style="fill:${on ? `url(#${id})` : `color-mix(in srgb,${c} 18%,#0b0d10)`}" stroke="#05060a" stroke-width="3"/>`
             )
-            .join('')}`;
+            .join('')}</svg>`;
         })
-        .join('')}</svg>`;
+        .join('')}</span>`;
     },
     led: (n, c) => {
       const id = idOf('led', c),

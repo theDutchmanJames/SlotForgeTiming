@@ -1373,6 +1373,10 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .fl3-cloth{flex-direction:column;align-items:flex-start}
 .fl3-cloth svg{width:4em;height:2em}
 .fl3-cloth small{font:700 .3em/1 'SF Courier Prime','Courier New',monospace;letter-spacing:.12em;text-transform:uppercase;margin:.15em 0 0 .25em}
+/* (2026-12) the gantry: five pods in a row under the beam, as tall as the widget allows, the room between them spreading with its width */
+.slrow{display:flex!important;align-items:flex-end;justify-content:space-evenly;position:relative;box-sizing:border-box} /* (the pods hang from the beam: both in shares of the height) */
+.slrow::before{content:'';position:absolute;left:2%;right:2%;top:0;height:7%;min-height:3px;border-radius:3px;background:linear-gradient(#565f6b 0 30%,#3a414b 30%)}
+.slrow>.slpod{flex:0 1 auto;height:93%;max-width:18%;width:auto;display:block;overflow:visible}
 /* (2026-12) the theme clocks, flags and light boards are the widget itself, not a plate inside it: the widget takes the plate's surface */
 /* the Grand Prix TV clock and flag: the white plate with the red edge */
 .lw:has(>.lw-val>:is(.ck-gp,.fl3-chip)){background:#fff!important;box-shadow:inset .55cqw 0 0 #e10600!important;color:#15151e}

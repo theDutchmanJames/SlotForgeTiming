@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The Grand Prix TV gantry grows with its widget:** its five pods are drawn one by one under the beam, as tall as the widget allows, the room between them spreading with its width (the lamps were small in a wide widget).
 - **The theme clocks, flags and start lights are the whole widget**, not a plate inside a panel: the Grand Prix TV clock and flag are the white plate with the red edge, the Endurance clock and flag the white scoring band (the flag's colour fills its left part), the Endurance scoring board of lights the white board. The theme start lights draw only their lights, as large as the Original ones (no count line, no frame of their own).
 - **Every theme touch on any widget, in any theme.** Under *Touches from the other themes*, a widget can borrow any cue of another theme (Classic too): the Endurance number plate on a Night Race name, the Night Race neon diamond on an Endurance position, Heritage typewriter figures on a Classic lap time, and so on. A borrowed cue keeps the widget's own text colour; a borrowed surface brings a text colour that reads on it.
   - *Tyre picture* (Current Tyres) and *Weather pictures* (Weather Forecast) can be any theme's, or the standard one, in any theme.
