@@ -97,6 +97,8 @@ declare namespace SF {
     directorView?: string;
     /** the Live Race results view (editor.ts); read only through resultsview.ts clean, which checks it */
     resultsView?: unknown;
+    /** the look of the race results screen (Customization › Race Results Screen): 'follow' (the race layout's theme), 'classic' or a widget theme; read through RaceOver.lookOf */
+    resultsLook?: string;
     /** the columns shown per table and view, nested by path (database/views.ts); read only through viewset.ts get and put, which check every step */
     viewSettings?: unknown;
     /** the first-start guide: its progress, or how it ended (setupwizard.ts) */

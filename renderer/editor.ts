@@ -566,7 +566,8 @@ const CUSTOM_TABS = [
   ['rows', 'Leaderboard Editor', 'lines'],
   ['charts', 'Chart Editor', 'gauge'],
   ['widgets', 'Widget Builder', 'layers'],
-  ['results', 'Race Results', 'star', 'After the race'],
+  ['resultscreen', 'Race Results Screen', 'flag', 'After the race'],
+  ['results', 'Results Wall', 'star'],
   ['audio', 'Audio sets', 'say', 'Libraries'],
   ['images', 'Picture sets', 'paint'],
   ['pluginpages', 'Plugin Pages & Tools', 'cog', 'Add-ons']
@@ -592,6 +593,11 @@ const CUSTOM_NOTES = {
     'Build your own widgets: values, icons, meters and pictures, arranged the way you like.',
     'A canvas widget is drawn freely, with groups, layers and snapping. A simple widget is one line of text with variables such as {name} and {best}, or a picture that changes with a rule (a trophy when the position is 1). Each card says which layouts use the widget; when you save a change, those layouts can follow it (or keep their own copy).',
     'Saved widgets appear under My widgets in the Layout Editor (and the Leaderboard Editor, for per-lane widgets).'
+  ],
+  resultscreen: [
+    'The screen the race page shows when a race ends: the winner, the classification, the photo finish and the race story.',
+    'Choose its look: the standard follows the theme of the layout the race used; or pick one look for every race. The second screen shows the same.',
+    'Used for every finished race and the break between two heats.'
   ],
   results: [
     'The Results Wall shows by itself when a race or heat ends: the Victory Spotlight in gold, silver and bronze, then the other drivers.',
@@ -688,6 +694,7 @@ async function renderCustom() {
   if (state.customSub === 'charts') return titled(renderChartEditor(box));
   if (state.customSub === 'rows') return titled(renderRowList(box));
   if (state.customSub === 'results') return titled(renderResultsSettings(box));
+  if (state.customSub === 'resultscreen') return titled(renderResultsScreen(box));
   if (state.customSub === 'images') return titled(renderImageSets(box));
   if (state.customSub === 'widgets') return titled(renderWidgetBuilder(box));
   return titled(renderLayoutList(box));
@@ -738,6 +745,85 @@ function rvPreview(box: HTMLElement, o: ReturnType<typeof ResultsView.clean>, de
   }
 }
 let rvObserver: ResizeObserver | null = null;
+// (2026-12) Customization › Race Results Screen: the look of the screens after a race (raceover.ts lookOf), with a preview of a sample race in it.
+// Room for this screen's own settings and widgets later.
+const RESULT_LOOKS: [string, string, string][] = [
+  ['follow', 'Follow the race screen', 'The theme of the layout the race used'],
+  ['classic', 'Classic', 'The look of before'],
+  ['grandprix', 'Grand Prix TV', 'A broadcast result graphic'],
+  ['endurance', 'Endurance', 'The scoring board'],
+  ['heritage', 'Heritage', 'The official programme'],
+  ['nightrace', 'Night Race', 'The neon HUD on glass']
+];
+// a made-up race of six drivers for the preview: 12 laps, the lead changing three times, a new track record
+function resultsSample() {
+  const names = ['Kim', 'Sven', 'Bjorn', 'Joanne', 'Marco', 'Lisa'],
+    cars = ['Ford GT40', 'Ferrari 312PB', 'Porsche 917K', 'Lola T70', 'Alfa 33', 'Matra MS670'],
+    pace = [4060, 4100, 4180, 4300, 4450, 4700],
+    laps: { driverId: string; lapNumber: number; lane: number; time: number }[] = [];
+  names.forEach((_, d) => {
+    for (let k = 0; k < 12; k++)
+      laps.push({
+        driverId: 'd' + d,
+        lapNumber: k + 1,
+        lane: d + 1,
+        time: pace[d] + ((k * 37 + d * 91) % 23) * 9 - 90 + (d === 0 && k === 8 ? -200 : 0)
+      });
+  });
+  const total = (id: string) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0),
+    best = (id: string) => laps.filter(l => l.driverId === id).reduce((m, l) => Math.min(m, l.time), Infinity);
+  const standings = names
+    .map((n, d) => ({ driverId: 'd' + d, driverName: n, carName: cars[d], lane: d, laps: 12, total: total('d' + d), best: best('d' + d) }))
+    .sort((a, b) => a.total - b.total)
+    .map((x, i) => ({ ...x, pos: i + 1 }));
+  return RaceOver.figures({ id: 'sample', sessionType: 'race', standings } as never, laps as never, {
+    recordBefore: 4000,
+    trackName: 'Kingswood Raceway'
+  });
+}
+async function renderResultsScreen(box: HTMLElement) {
+  const cur = typeof state.settings.resultsLook === 'string' ? state.settings.resultsLook : 'follow',
+    shown = RaceOver.lookOf(cur, ''),
+    colours = ['#e5484d', '#3b82f6', '#f5b700', '#3ecf8e', '#a855f7', '#f97316'];
+  const picks = RESULT_LOOKS.map(
+    ([id, name, sub]) =>
+      `<button type="button" class="rlk-pick${id === cur ? ' on' : ''}" data-rlk="${id}" aria-pressed="${id === cur}"><span class="rlk-th rlk-th-${id}" aria-hidden="true">${id === 'follow' ? 'Same theme as the race screen' : ''}</span><b>${esc(name)}</b><small>${esc(sub)}</small></button>`
+  ).join('');
+  const preview = RaceOver.overHtml({
+    f: resultsSample(),
+    look: shown,
+    kicker: 'Chequered flag · Club Sprint · Kingswood Raceway',
+    again: true,
+    laneColor: (l: number) => colours[l % colours.length],
+    saved: '✓ Saved · 72 laps'
+  });
+  box.innerHTML = `<div class="rlk-page"><div class="rlk-picks" role="group" aria-label="The look of the race results screen">${picks}</div>
+    <p class="muted rlk-note">${cur === 'follow' ? 'A race on a Night Race layout ends on the Night Race results screen, a Classic layout on the Classic one. The preview shows Classic.' : 'Every race ends on this look, whatever its layout.'} The second screen shows the same.</p>
+    <div class="rlk-prev" aria-label="Preview with a sample race"><section class="ro-host rlk-host" inert>${preview}</section></div></div>`;
+  // (the preview is the real screen at 1600 px, scaled to the width of the page)
+  const prev = box.querySelector('.rlk-prev') as HTMLElement | null,
+    host = box.querySelector('.rlk-host') as HTMLElement | null;
+  const fit = () => {
+    if (!prev || !host || !prev.isConnected) return window.removeEventListener('resize', fit);
+    const k = prev.clientWidth / 1600;
+    host.style.transform = `scale(${k})`;
+    prev.style.height = Math.ceil(host.scrollHeight * k) + 'px';
+  };
+  fit();
+  // (one listener for this page: the one of a page drawn before goes; a ResizeObserver also follows the side rail folding)
+  const was = (box as HTMLElement & { _rlkFit?: () => void })._rlkFit;
+  if (was) window.removeEventListener('resize', was);
+  (box as HTMLElement & { _rlkFit?: () => void })._rlkFit = fit;
+  window.addEventListener('resize', fit);
+  if (prev && typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(prev);
+  box.querySelectorAll('[data-rlk]').forEach((b: Element) =>
+    b.addEventListener('click', async () => {
+      const v = (b as HTMLElement).dataset.rlk;
+      state.settings = await api.setSettings({ resultsLook: v });
+      if (state.tab === 'custom' && state.customSub === 'resultscreen' && box.isConnected) renderResultsScreen(box); // (still on this page)
+    })
+  );
+}
 async function renderResultsSettings(box: HTMLElement) {
   const R = ResultsView,
     o = R.clean(state.settings.resultsView),

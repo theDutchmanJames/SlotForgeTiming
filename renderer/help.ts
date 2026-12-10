@@ -613,7 +613,7 @@ const Help = (() => {
           <li><b>Full screen widgets</b> (or <b>F</b>) shows only the widgets, as large as the window allows. <b>Esc</b>, <b>F</b> or the <b>Exit full screen</b> button goes back.</li>
           <li>A race keeps running when you open another tab. A <b>Race</b> tab with a green dot takes you back to it. The keys above only work on the Race tab. Only one race can run at a time.</li>
           <li><b>Review laps</b> marks a lap invalid or deletes it during the race. After a race or heat <b>Director's Final Check</b> opens: review laps, disqualify, adjust race time, laps and championship points, then <b>Finalize</b>. <b>Your changes</b> lists every correction and what it did to the place (<b>Undo the last change</b>). A heat can be <b>run again</b>; <b>Delete the whole race</b> also deletes the heats already saved.</li>
-          <li>The second screen, and the finished timing page, show the <b>Race Results</b> Victory Spotlight until a new race starts. It celebrates the winner and compares the facts chosen in Customization.</li>
+          <li>The second screen, and the finished timing page, show the <b>Results Wall</b> Victory Spotlight until a new race starts. It celebrates the winner and compares the facts chosen in Customization.</li>
           <li>Coloured Race Director folders offer Track actions, lane cards, Weather, Tyre Change and Endurance when the race uses them.</li>
         </ul>`
         },
@@ -840,7 +840,8 @@ const Help = (() => {
         <ul>
           <li><b>Layout Editor</b> makes the Timing Page/Race Screen and a separate Second Display. Drag, resize, align, layer, copy, Undo and Redo widgets for lap times, flags, fuel, speed and more.</li>
           <li><b>Leaderboard Editor</b> arranges row designs used by widgets and the Live Race Leaderboard grid.</li>
-          <li><b>Race Results</b> configures the finished-race <b>Victory Spotlight</b>: choose the large featured fact, optional supporting facts and a TV-size comparison chart. Laps, Total time driven, Gap to leader, Heat points and live Championship points are available when the race has them. For five or more results, choose either cards or <b>Victory Spotlight + leaderboard rows</b>, then choose a design made in the Leaderboard Editor. The winner stays featured and the complete classification—including first place—uses that row design. If the design is deleted, results safely return to cards.</li>
+          <li><b>Race Results Screen</b> picks the look of the screen after a race.</li>
+          <li><b>Results Wall</b> configures the finished-race <b>Victory Spotlight</b>: choose the large featured fact, optional supporting facts and a TV-size comparison chart. Laps, Total time driven, Gap to leader, Heat points and live Championship points are available when the race has them. For five or more results, choose either cards or <b>Victory Spotlight + leaderboard rows</b>, then choose a design made in the Leaderboard Editor. The winner stays featured and the complete classification—including first place—uses that row design. If the design is deleted, results safely return to cards.</li>
           <li><b>Audio sets</b> chooses what the race says. <b>Picture sets</b> stores picture sets for lights, flags, fuel, avatars, tyres, weather and track conditions; anything left empty is drawn by the app.</li>
           <li>An Avatar widget uses the driver's picture, then its lane avatar. Widget titles and values can align left, centre or right; the widget content scales to fit the available space.</li>
           <li><b>Widget Builder</b> composes values, icons, meters and standard widgets. Simple text and image widgets remain available.</li>

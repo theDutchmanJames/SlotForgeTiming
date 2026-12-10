@@ -1,0 +1,198 @@
+/* (2026-12) The screens after a race in the look of a widget theme (Customization › Race Results Screen; raceover.ts lookOf): the race page's
+   Race over and heat break screens and their copy on the second screen. The screen's root has rot rot-<theme>; the host that holds it
+   (.ro-host) takes the theme's page. Most of it comes from the screen's own colours and fonts (--bg, --panel, --ink, --muted, --line,
+   --accent, --ro-hb for headings, --ro-mono for figures), set here; the rest is the theme's own touches. */
+
+/* ---------------------------------------------------------------- Grand Prix TV: a broadcast "race result" graphic */
+html .ro-host:has(>.ro-screen.rot-grandprix){--bg:#14161c;--panel:#1c1f27;--ink:#ffffff;--muted:#a8a8b3;--line:rgba(255,255,255,.08);--accent:#e10600;--accent-text:#ff5a4f;
+  --ro-hb:'SF Titillium','Segoe UI',sans-serif;--ro-mono:'SF Titillium','Segoe UI',sans-serif;--ro-gold:#ffffff;--ro-purple:#7b3fe4;--ro-pt:#d8b4ff;--ro-ch:#e10600;--ro-cht:#ff6a63;--ro-rec:#f5b700;--ro-green:#2bd94a;--ro-down:#ff6a63;
+  --rv-amber-text:#f5b700;--accent-fill:#e10600;--on-accent:#ffffff;
+  background:radial-gradient(60% 70% at 85% 0%,#2c313d,transparent 70%),#14161c;color:#fff}
+html .ro-screen.rot-grandprix .ro-hero{background:linear-gradient(90deg,rgba(255,255,255,.03),transparent);border-bottom:0}
+html .ro-screen.rot-grandprix .ro-chq{display:none}
+html .ro-screen.rot-grandprix .ro-k{display:inline-block;background:#fff;color:#15151e;font:900 16px/1 'SF Titillium',sans-serif;letter-spacing:.14em;padding:9px 16px 9px 14px;box-shadow:inset 6px 0 0 #e10600}
+html .ro-screen.rot-grandprix .ro-big{font:900 clamp(60px,6.4vw,108px)/.9 'SF Titillium',sans-serif;font-style:normal;letter-spacing:-.01em}
+html .ro-screen.rot-grandprix .ro-big em{color:#a8a8b3}
+html .ro-screen.rot-grandprix .ro-sub{font:700 18px 'SF Titillium',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#a8a8b3}
+html .ro-screen.rot-grandprix .ro-sub b{color:#fff}
+html .ro-screen.rot-grandprix .ro-chip{border-radius:0;border:0;border-left:5px solid #fff;background:rgba(255,255,255,.07);flex-direction:column;align-items:flex-start;gap:2px}
+html .ro-screen.rot-grandprix .ro-chip small{font:700 12px 'SF Titillium',sans-serif;letter-spacing:.2em}
+html .ro-screen.rot-grandprix .ro-chip b{font:900 24px 'SF Titillium',sans-serif}
+html .ro-screen.rot-grandprix .ro-chip.fl{border-left-color:#b36bff}
+html .ro-screen.rot-grandprix :is(.ro-chip.rec,.ro-chip.ch){background:rgba(255,255,255,.07);border-left-color:#e10600}
+html .ro-screen.rot-grandprix .ro-place{border-radius:0;background:#fff;color:#15151e;font:900 52px/1 'SF Titillium',sans-serif}
+html .ro-screen.rot-grandprix .ro-bar{background:none;border-top:0}
+html .ro-screen.rot-grandprix .ro-bar .btn{border-radius:0;border:0;background:rgba(255,255,255,.08);color:#fff;font:700 15px 'SF Titillium',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+html .ro-screen.rot-grandprix .ro-bar .btn.primary{background:#e10600}
+html .ro-screen.rot-grandprix .ro-card{border:0;border-radius:0;background:rgba(255,255,255,.04)}
+html .ro-screen.rot-grandprix .ro-ch h3{font:900 18px/1 'SF Titillium',sans-serif;font-style:normal;letter-spacing:.2em;display:flex;align-items:center;gap:10px}
+html .ro-screen.rot-grandprix .ro-ch h3::before{content:'';width:5px;height:18px;background:#e10600}
+html .ro-screen.rot-grandprix .ro-row:not(.hd){border-radius:0;background:rgba(10,11,15,.7)}
+html .ro-screen.rot-grandprix .ro-pos{border-radius:0;background:none;color:#fff;font:900 26px/1 'SF Titillium',sans-serif}
+html .ro-screen.rot-grandprix .ro-pos.p1{background:#fff;color:#15151e}
+html .ro-screen.rot-grandprix :is(.ro-pos.p2,.ro-pos.p3){background:none;color:#fff}
+html .ro-screen.rot-grandprix .ro-nm b{font:900 20px 'SF Titillium',sans-serif;text-transform:uppercase}
+html .ro-screen.rot-grandprix .ro-row:not(.hd) .r{font:700 18px 'SF Titillium',sans-serif}
+html .ro-screen.rot-grandprix :is(.ro-gap,.ro-best){border-radius:0;background:none;color:#a8a8b3;font:700 16px 'SF Titillium',sans-serif}
+html .ro-screen.rot-grandprix .ro-gap.lead{color:#fff}
+html .ro-screen.rot-grandprix .ro-best.fl{background:#7b3fe4;color:#fff}
+html .ro-screen.rot-grandprix .ro-mom .lap{color:#e10600;font-weight:700}
+
+/* ---------------------------------------------------------------- Endurance: the scoring board after the finish */
+html .ro-host:has(>.ro-screen.rot-endurance){--bg:#0c1a2e;--panel:#16304f;--ink:#ffffff;--muted:#7f93b0;--line:#24476f;--accent:#d8a21a;--accent-text:#d8a21a;
+  --ro-hb:'SF Inter','Segoe UI',sans-serif;--ro-mono:'SF Inter','Segoe UI',sans-serif;--ro-gold:#d8a21a;--ro-purple:#7b3fe4;--ro-pt:#b99cff;--ro-down:#ff6b6b;--ro-ch:#d8a21a;--ro-cht:#f0c95a;--ro-rec:#f0c95a;--ro-green:#3ecf8e;
+  --rv-amber-text:#f0c95a;--accent-fill:#d8a21a;--on-accent:#0c1a2e;
+  background:#0c1a2e;color:#fff}
+html .ro-screen.rot-endurance .ro-hero{background:linear-gradient(90deg,#16304f,#0c1a2e);border-bottom:6px solid #d8a21a}
+html .ro-screen.rot-endurance .ro-chq{display:none}
+html .ro-screen.rot-endurance .ro-k{display:table;background:#f3f5f8;color:#0c1a2e;font:italic 900 16px 'SF Inter',sans-serif;letter-spacing:.06em;padding:7px 18px;box-shadow:inset 0 -4px 0 #d8a21a}
+html .ro-screen.rot-endurance .ro-big{display:table;background:#f3f5f8;color:#0c1a2e;padding:10px 26px 12px;font:italic 900 clamp(54px,5.6vw,92px)/.95 'SF Inter',sans-serif;letter-spacing:-.02em}
+html .ro-screen.rot-endurance .ro-big em{color:#5b6b82}
+html .ro-screen.rot-endurance .ro-sub{font:800 15px 'SF Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9fb3cf}
+html .ro-screen.rot-endurance .ro-chips{gap:0}
+html .ro-screen.rot-endurance .ro-chip{border-radius:0;border:0;border-right:2px solid #0c1a2e;background:#16304f;flex-direction:column;align-items:flex-start;gap:2px}
+html .ro-screen.rot-endurance .ro-chip small{font:800 11px 'SF Inter',sans-serif;letter-spacing:.18em}
+html .ro-screen.rot-endurance .ro-chip b{font:italic 900 22px 'SF Inter',sans-serif}
+html .ro-screen.rot-endurance .ro-place{border-radius:0;background:#d8a21a;color:#0c1a2e;font:italic 900 46px/1 'SF Inter',sans-serif}
+html .ro-screen.rot-endurance .ro-bar{background:none;border-top:0;gap:0}
+html .ro-screen.rot-endurance .ro-bar .btn{border-radius:0;border:0;border-right:2px solid #0c1a2e;background:#16304f;color:#fff;font:800 14px 'SF Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+html .ro-screen.rot-endurance .ro-bar .btn.primary{background:#d8a21a;color:#0c1a2e}
+html .ro-screen.rot-endurance .ro-card{border:0;border-radius:0;background:none;padding:0}
+html .ro-screen.rot-endurance .ro-story{background:#f3f5f8;color:#0c1a2e;padding:16px 20px;box-shadow:inset 0 -5px 0 #d8a21a;--ink:#0c1a2e;--muted:#5b6b82}
+html .ro-screen.rot-endurance .ro-ch h3{font:800 14px/1 'SF Inter',sans-serif;font-style:normal;letter-spacing:.22em;color:#7f93b0}
+html .ro-screen.rot-endurance .ro-story .ro-ch h3{color:#5b6b82}
+html .ro-screen.rot-endurance .ro-tower{gap:3px}
+html .ro-screen.rot-endurance .ro-row:not(.hd){border-radius:0;background:#f3f5f8;color:#0c1a2e;padding:0 12px 0 0;gap:12px;--muted:#5b6b82}
+html .ro-screen.rot-endurance .ro-pos{width:52px;height:52px;border-radius:0;background:#1f3d66;color:#fff;font:italic 900 26px/1 'SF Inter',sans-serif}
+html .ro-screen.rot-endurance .ro-pos.p1{background:#d8a21a;color:#0c1a2e}
+html .ro-screen.rot-endurance :is(.ro-pos.p2,.ro-pos.p3){background:#1f3d66;color:#fff}
+html .ro-screen.rot-endurance .ro-nm b{font:italic 900 20px 'SF Inter',sans-serif;text-transform:uppercase;color:#0c1a2e}
+html .ro-screen.rot-endurance .ro-row:not(.hd) .r{color:#0c1a2e;font:600 17px 'SF Inter',sans-serif}
+html .ro-screen.rot-endurance :is(.ro-gap,.ro-best){border-radius:0;background:none;font:800 15px 'SF Inter',sans-serif;color:#0c1a2e}
+html .ro-screen.rot-endurance .ro-gap{color:#c0262d}
+html .ro-screen.rot-endurance .ro-gap.lead{color:#8a6400;font-style:italic;font-weight:900}
+html .ro-screen.rot-endurance .ro-best.fl{background:#7b3fe4;color:#fff;padding:4px 8px}
+html .ro-screen.rot-endurance .ro-mom .lap{color:#c0262d;font-style:italic;font-weight:800}
+
+/* ---------------------------------------------------------------- Heritage: the official programme's results page */
+html .ro-host:has(>.ro-screen.rot-heritage){--bg:#efe5cf;--panel:#fbf7ee;--ink:#1d2a44;--muted:#6d6250;--line:#d8ccb0;--accent:#c8322b;--accent-text:#c8322b;
+  --ro-hb:'SF Barlow Condensed','Bahnschrift',sans-serif;--ro-mono:'SF Courier Prime','Courier New',monospace;--ro-gold:#f5b700;--ro-silver:#c4ccd8;--ro-bronze:#c07a3e;--ro-purple:#7b3fe4;--ro-pt:#5a2db8;--ro-down:#c8322b;--ro-green:#2e7d4f;--ro-rec:#c8322b;--ro-ch:#c8322b;--ro-cht:#f7eedb;
+  --rv-amber-text:#8a5a00;--accent-fill:#1d2a44;--on-accent:#f7eedb;
+  background:radial-gradient(rgba(29,42,68,.06) 1px,transparent 1.5px) 0 0/14px 14px,#efe5cf;color:#1d2a44}
+html .ro-screen.rot-heritage .ro-hero{background:#f7f0de;border:3px double #1d2a44;margin:0}
+html .ro-screen.rot-heritage .ro-chq{display:none}
+html .ro-screen.rot-heritage .ro-k{display:inline-block;background:#c8322b;color:#f7eedb;font:900 18px 'SF Barlow Condensed',sans-serif;letter-spacing:.22em;padding:6px 34px;clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%)}
+html .ro-screen.rot-heritage .ro-big{font:900 clamp(64px,6.6vw,120px)/.85 'SF Barlow Condensed',sans-serif;font-style:normal;color:#1d2a44}
+html .ro-screen.rot-heritage .ro-sub{font:700 17px 'SF Courier Prime',monospace;color:#6d6250}
+html .ro-screen.rot-heritage .ro-chip{border:0;border-bottom:2px dotted #1d2a44;border-radius:0;background:none;padding:4px 2px}
+html .ro-screen.rot-heritage .ro-chip b{color:#c8322b}
+html .ro-screen.rot-heritage .ro-place{border-radius:50%;background:#fff;color:#1d2a44;box-shadow:inset 0 0 0 6px #f5b700,0 0 0 3px #1d2a44;font:900 46px/1 'SF Barlow Condensed',sans-serif}
+html .ro-screen.rot-heritage .ro-hin{position:relative}
+html .ro-screen.rot-heritage .ro-hin:has(.ro-helm)::after{content:'WINNER';position:absolute;right:420px;top:34px;transform:rotate(-9deg);border:5px solid #c8322b;color:#c8322b;font:900 40px 'SF Barlow Condensed',sans-serif;letter-spacing:.14em;padding:2px 16px;opacity:.85;mix-blend-mode:multiply;pointer-events:none}
+@media (max-width:1100px){html .ro-screen.rot-heritage .ro-hin:has(.ro-helm)::after{display:none}}
+html .ro-screen.rot-heritage .ro-helm img{filter:sepia(.25) drop-shadow(0 10px 18px rgba(29,42,68,.25))}
+html .ro-screen.rot-heritage .ro-bar{background:none;border-top:0;margin:14px 0 0;padding:0}
+html .ro-screen.rot-heritage .ro-bar .btn{border-radius:0;border:2px solid #1d2a44;background:none;color:#1d2a44;font:900 16px 'SF Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase}
+html .ro-screen.rot-heritage .ro-bar .btn.primary{background:#1d2a44;color:#f7eedb}
+html .ro-screen.rot-heritage .ro-card{border:2px solid #1d2a44;border-radius:0;background:#fbf7ee;box-shadow:5px 5px 0 rgba(29,42,68,.18)}
+html .ro-screen.rot-heritage .ro-ch{border-bottom:3px double #1d2a44;padding-bottom:6px}
+html .ro-screen.rot-heritage .ro-ch h3{font:900 22px/1 'SF Barlow Condensed',sans-serif;font-style:normal;letter-spacing:.2em}
+html .ro-screen.rot-heritage .ro-tower{gap:0}
+html .ro-screen.rot-heritage .ro-row:not(.hd){border-radius:0;background:none;border-bottom:1px solid #d8ccb0}
+html .ro-screen.rot-heritage .ro-pos{border-radius:50%;background:#fff;color:#1d2a44;box-shadow:inset 0 0 0 4px var(--c,#9a8f78),0 0 0 2px #1d2a44;font:900 22px/1 'SF Barlow Condensed',sans-serif}
+html .ro-screen.rot-heritage :is(.ro-pos.p1,.ro-pos.p2,.ro-pos.p3){background:#fff;color:#1d2a44}
+html .ro-screen.rot-heritage .ro-str{visibility:hidden} /* (the roundel is in the lane colour) */
+html .ro-screen.rot-heritage .ro-nm b{font:900 24px 'SF Barlow Condensed',sans-serif;text-transform:uppercase}
+html .ro-screen.rot-heritage .ro-nm small{font-family:'SF Courier Prime',monospace}
+html .ro-screen.rot-heritage :is(.ro-gap,.ro-best){border-radius:0;background:none;color:#1d2a44}
+html .ro-screen.rot-heritage .ro-gap{color:#c8322b}
+html .ro-screen.rot-heritage .ro-gap.lead{color:#6d6250}
+html .ro-screen.rot-heritage .ro-best.fl{background:none;color:#1d2a44;text-decoration:underline 3px #7b3fe4;text-underline-offset:4px}
+html .ro-screen.rot-heritage .ro-svg .ro-gl{stroke:#1d2a44;stroke-opacity:.3;stroke-dasharray:2 5}
+html .ro-screen.rot-heritage .ro-mom .lap{color:#c8322b}
+html .ro-screen.rot-heritage .ro-pfr .who em{color:#8a5a00}
+html .ro-screen.rot-heritage .ro-row:not(.hd) .r{font:700 18px 'SF Courier Prime','Courier New',monospace}
+html .ro-screen.rot-heritage :is(.ro-gap,.ro-best){font:700 16px 'SF Courier Prime','Courier New',monospace}
+
+/* ---------------------------------------------------------------- Night Race: the neon HUD on clear glass */
+html .ro-host:has(>.ro-screen.rot-nightrace){--bg:#07060d;--panel:rgba(20,24,48,.4);--ink:#e9f6ff;--muted:#9aa3c7;--line:rgba(255,255,255,.12);--accent:#ff2bd6;--accent-text:#ff7be6;
+  --ro-hb:'SF Chakra Petch','Segoe UI',sans-serif;--ro-mono:'SF Chakra Petch','Segoe UI',sans-serif;--ro-gold:#ffc83d;--ro-purple:#ff2bd6;--ro-pt:#ff9bf0;--ro-down:#00f0ff;--ro-ch:#ff2bd6;--ro-cht:#ff9bf0;--ro-rec:#ffc83d;--ro-green:#19e07a;
+  --rv-amber-text:#ffc83d;--accent-fill:#ff2bd6;--on-accent:#ffffff;
+  background:repeating-linear-gradient(90deg,rgba(255,43,214,.12) 0 1px,transparent 1px 60px) left bottom/100% 160px no-repeat,repeating-linear-gradient(0deg,rgba(255,43,214,.12) 0 1px,transparent 1px 22px) left bottom/100% 160px no-repeat,
+    radial-gradient(40% 50% at 8% 0,rgba(255,43,214,.3),transparent 70%),radial-gradient(38% 46% at 96% 12%,rgba(0,240,255,.24),transparent 70%),radial-gradient(50% 40% at 50% 100%,rgba(140,40,255,.32),transparent 70%),#07060d;color:#e9f6ff}
+html .ro-screen.rot-nightrace :is(.ro-hero,.ro-card,.ro-chip,.ro-bar .btn){--t:#00f0ff;background:linear-gradient(115deg,rgba(255,255,255,.07),rgba(255,255,255,.02) 30%,rgba(255,255,255,.075) 46%,rgba(255,255,255,.02) 62%,rgba(255,255,255,.05)),rgba(20,24,48,.35);
+  border:0;border-radius:0;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--t) 75%,#fff),inset 0 0 0 4px rgba(255,255,255,.06),inset 0 0 26px -12px var(--t)}
+html .ro-screen.rot-nightrace .ro-hero.ro-hero{--t:#ffc83d;margin:0}
+html .ro-screen.rot-nightrace .ro-chq{display:none}
+html .ro-screen.rot-nightrace .ro-k{font:600 15px 'SF Chakra Petch',sans-serif;letter-spacing:.34em;color:#ffc83d}
+html .ro-screen.rot-nightrace .ro-big{font:700 clamp(60px,6vw,108px)/.9 'SF Chakra Petch',sans-serif;font-style:normal;color:#fff;text-shadow:0 0 4px #fff,0 0 22px #ffc83d,0 0 50px rgba(255,200,61,.4)}
+html .ro-screen.rot-nightrace .ro-sub{font:600 16px 'SF Chakra Petch',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#9fe9ff}
+html .ro-screen.rot-nightrace .ro-chip{flex-direction:column;align-items:flex-start;gap:2px}
+html .ro-screen.rot-nightrace .ro-chip small{color:var(--t);letter-spacing:.24em}
+html .ro-screen.rot-nightrace .ro-chip b{font:700 22px 'SF Chakra Petch',sans-serif;color:#fff;text-shadow:0 0 10px var(--t)}
+html .ro-screen.rot-nightrace .ro-chip.fl{--t:#ff2bd6}
+html .ro-screen.rot-nightrace .ro-place{border-radius:0;background:none;color:#fff;text-shadow:0 0 12px #ffc83d;font:700 44px/1 'SF Chakra Petch',sans-serif;box-shadow:none;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:radial-gradient(closest-side,rgba(255,200,61,.18),rgba(255,200,61,.5) 88%,#ffc83d 90%)}
+html .ro-screen.rot-nightrace .ro-helm img{filter:drop-shadow(0 0 24px rgba(255,200,61,.45))}
+html .ro-screen.rot-nightrace .ro-bar{background:none;border-top:0}
+html .ro-screen.rot-nightrace .ro-bar .btn{color:#e9f6ff;font:600 14px 'SF Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase}
+html .ro-screen.rot-nightrace .ro-bar .btn.primary{--t:#ff2bd6;color:#fff;text-shadow:0 0 8px #ff2bd6}
+html .ro-screen.rot-nightrace .ro-card.ro-story{--t:#ff2bd6}
+html .ro-screen.rot-nightrace .ro-ch h3{font:600 14px/1 'SF Chakra Petch',sans-serif;font-style:normal;letter-spacing:.34em;color:var(--t)}
+html .ro-screen.rot-nightrace .ro-row:not(.hd){border-radius:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c,#00f0ff) 22%,transparent),rgba(20,24,48,.3) 45%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c,#00f0ff) 55%,transparent)}
+html .ro-screen.rot-nightrace .ro-pos{--d:var(--c,#00f0ff);border-radius:0;color:#fff;font:700 18px/1 'SF Chakra Petch',sans-serif;font-style:normal;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--d) 22%,transparent),color-mix(in srgb,var(--d) 55%,transparent) 84%,var(--d) 87%)}
+html .ro-screen.rot-nightrace :is(.ro-pos.p1,.ro-pos.p2,.ro-pos.p3){color:#fff}
+html .ro-screen.rot-nightrace .ro-pos.p1{--d:#ffc83d}
+html .ro-screen.rot-nightrace .ro-nm b{font:700 20px 'SF Chakra Petch',sans-serif;text-transform:uppercase;color:#fff}
+html .ro-screen.rot-nightrace .ro-row:not(.hd) .r{font:700 17px 'SF Chakra Petch',sans-serif}
+html .ro-screen.rot-nightrace :is(.ro-gap,.ro-best){border-radius:0;background:none;font:700 16px 'SF Chakra Petch',sans-serif;color:#e9f6ff}
+html .ro-screen.rot-nightrace .ro-gap{color:#00f0ff;text-shadow:0 0 8px rgba(0,240,255,.5)}
+html .ro-screen.rot-nightrace .ro-gap.lead{color:#ffc83d;letter-spacing:.2em}
+html .ro-screen.rot-nightrace .ro-best.fl{color:#fff;text-shadow:0 0 8px #ff2bd6,0 0 18px #ff2bd6}
+html .ro-screen.rot-nightrace .ro-svg .ro-ln{filter:drop-shadow(0 0 4px currentColor)}
+html .ro-screen.rot-nightrace .ro-mom .lap{color:#ff2bd6}
+
+/* ---------------------------------------------------------------- Customization › Race Results Screen: the looks as cards, the preview */
+.rlk-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:0 0 12px}
+.rlk-pick{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);color:var(--ink);cursor:pointer;font:inherit}
+.rlk-pick:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.rlk-pick.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.rlk-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rlk-pick b{font-size:14px;padding:10px 12px 2px}
+.rlk-pick small{font-size:12px;color:var(--muted);padding:0 12px 12px}
+.rlk-th{display:grid;place-items:center;height:92px;position:relative;overflow:hidden;font:700 12px/1.3 'SF Inter',sans-serif;color:var(--muted);text-align:center;padding:8px}
+.rlk-th::before,.rlk-th::after{content:'';position:absolute}
+.rlk-th-follow{background:linear-gradient(135deg,color-mix(in srgb,var(--ink) 10%,var(--panel)),var(--panel))}
+.rlk-th-classic{background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 22%,var(--bg)),var(--bg) 70%)}
+.rlk-th-classic::before{left:10px;top:16px;width:64px;height:10px;border-radius:3px;background:var(--ink)}
+.rlk-th-classic::after{left:10px;right:10px;top:40px;height:42px;background:repeating-linear-gradient(color-mix(in srgb,var(--ink) 14%,transparent) 0 9px,transparent 9px 12px)}
+.rlk-th-grandprix{background:#14161c}
+.rlk-th-grandprix::before{left:10px;top:14px;width:60px;height:12px;background:#fff;box-shadow:inset 4px 0 0 #e10600}
+.rlk-th-grandprix::after{left:10px;right:10px;top:38px;height:46px;background:repeating-linear-gradient(rgba(255,255,255,.14) 0 9px,transparent 9px 12px);box-shadow:inset 14px 0 0 -4px #fff}
+.rlk-th-endurance{background:#0c1a2e}
+.rlk-th-endurance::before{left:10px;top:14px;width:76px;height:14px;background:#f3f5f8;box-shadow:inset 0 -3px 0 #d8a21a}
+.rlk-th-endurance::after{left:10px;right:10px;top:38px;height:46px;background:repeating-linear-gradient(#f3f5f8 0 9px,transparent 9px 12px);box-shadow:inset 14px 0 0 #1f3d66}
+.rlk-th-heritage{background:#efe5cf}
+.rlk-th-heritage::before{left:12px;top:12px;width:72px;height:16px;background:#c8322b;clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%,8% 50%)}
+.rlk-th-heritage::after{left:10px;right:10px;top:38px;height:46px;background:repeating-linear-gradient(transparent 0 10px,#9a8f78 10px 11px);border:2px solid #1d2a44}
+.rlk-th-nightrace{background:radial-gradient(60% 80% at 0 0,rgba(255,43,214,.35),transparent 70%),#07060d}
+.rlk-th-nightrace::before{left:10px;top:12px;width:76px;height:16px;border:1.5px solid #ffc83d;box-shadow:0 0 8px #ffc83d}
+.rlk-th-nightrace::after{left:10px;right:10px;top:38px;height:46px;background:repeating-linear-gradient(rgba(0,240,255,.25) 0 1.5px,transparent 1.5px 11px);border:1.5px solid #00f0ff;box-shadow:0 0 8px rgba(0,240,255,.6)}
+.rlk-note{margin:0 0 14px;max-width:900px}
+.rlk-prev{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:12px;max-width:1280px}
+html .ro-host.rlk-host{position:absolute;left:0;top:0;width:1600px;transform-origin:0 0;padding:20px;pointer-events:none}
+
+/* (the second screen: the theme's fonts at the sizes of the TV, read from across the room) */
+html .ro-host.ro-tv .ro-screen.rot .ro-big{font-size:132px}
+html .ro-host.ro-tv .ro-screen.rot .ro-sub{font-size:22px}
+html .ro-host.ro-tv .ro-screen.rot .ro-k{font-size:17px}
+html .ro-host.ro-tv .ro-screen.rot .ro-chip b{font-size:26px}
+html .ro-host.ro-tv .ro-screen.rot .ro-chip small{font-size:13px}
+html .ro-host.ro-tv .ro-screen.rot .ro-ch h3{font-size:30px}
+html .ro-host.ro-tv .ro-screen.rot .ro-pos{font-size:32px}
+html .ro-host.ro-tv .ro-screen.rot .ro-place{font-size:68px}
+html .ro-host.ro-tv .ro-screen.rot .ro-nm b{font-size:26px}
+html .ro-host.ro-tv .ro-screen.rot .ro-row:not(.hd) .r{font-size:22px}
+html .ro-host.ro-tv .ro-screen.rot :is(.ro-gap,.ro-best){font-size:19px}
+html .ro-host.ro-tv .ro-screen.rot .ro-mom li{font-size:19px}

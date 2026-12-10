@@ -308,3 +308,33 @@ test('the race window sends the screen with the live messages; the Live Race win
   assert(has(view, 'z = Math.max(0.15, Math.min(w / 1920, h / 1080))'), 'the whole screen is always seen');
   assert(code('renderer/editor.js').includes('data-results-after="1"'), 'the choice in Customization › Race Results');
 });
+
+test('2026-12: the look of the screens after a race: the race layout theme by default, Classic or one theme for every race', () => {
+  assert.equal(RO.lookOf(undefined, 'nightrace'), 'nightrace', 'the standard follows the layout');
+  assert.equal(RO.lookOf('follow', ''), '', 'a Classic layout stays Classic');
+  assert.equal(RO.lookOf('classic', 'heritage'), '', 'Classic for every race');
+  assert.equal(RO.lookOf('grandprix', 'endurance'), 'grandprix', 'one look for every race');
+  assert.equal(RO.lookOf('<script>', 'nope'), '', 'anything else is Classic');
+  const { session, laps } = race();
+  const f = RO.figures(session, laps, {});
+  assert.match(RO.overHtml({ f, look: 'heritage' }), /^<div class="ro-screen rot rot-heritage">/);
+  assert.match(RO.overHtml({ f }), /^<div class="ro-screen">/);
+  assert.match(RO.tvHtml('over', { f, look: 'nightrace' }), /class="ro-screen rot rot-nightrace"/);
+  assert.doesNotMatch(RO.overHtml({ f, look: 'x" onload="y' }), /onload/);
+  assert.ok(code('renderer/race.js').includes('RaceOver.lookOf(state.settings.resultsLook'), 'the race page uses the setting');
+  assert.ok(code('renderer/editor.js').includes("'resultscreen', 'Race Results Screen'"), 'Customization › Race Results Screen');
+  assert.ok(fs.readFileSync(path.join(__dirname, '../renderer/index.html'), 'utf8').includes('raceoverthemes.css'));
+});
+
+test('2026-12: every theme of the results screen sets the colours the screen reads, keeps the TV sizes, and styles real parts', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../renderer/raceoverthemes.css'), 'utf8');
+  for (const t of ['grandprix', 'endurance', 'heritage', 'nightrace']) {
+    const block = (css.match(new RegExp(`\\.ro-host:has\\(>\\.ro-screen\\.rot-${t}\\)\\{[^}]*\\}`)) || [''])[0];
+    for (const v of ['--bg', '--panel', '--ink', '--muted', '--line', '--accent', '--ro-ch', '--ro-cht', '--ro-rec', '--ro-green', '--ro-down', '--rv-amber-text', '--accent-fill', '--on-accent'])
+      assert.ok(block.includes(v + ':'), `${t} sets ${v}`);
+  }
+  assert.match(css, /\.ro-host\.ro-tv \.ro-screen\.rot \.ro-big\{font-size:132px\}/);
+  const src = code('renderer/raceover.js');
+  for (const cls of new Set([...css.matchAll(/\.(ro-[a-z]+)/g)].map(m => m[1]).filter((c: string) => !['ro-host', 'ro-tv', 'ro-screen'].includes(c))))
+    assert.ok(src.includes(cls), `${cls} is a part of the screen`);
+});

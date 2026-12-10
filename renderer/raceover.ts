@@ -416,11 +416,11 @@ const RaceOverLib = (function (root: any) {
         ? o.finalCard || ''
         : storyCard(f, o) || card('Highlights', '', `<div class="ro-chips">${raceChips(f)}</div>`);
     const photo = o.event || o.tv ? '' : photoFinish(f, o); // (2.5.3: not on the second screen, its screen has no room to spare)
-    return `<div class="ro-screen">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
+    return `<div class="ro-screen${lookCls(o)}">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
   }
   // nothing to show (no driver in the standings): the actions only
   function emptyHtml(o: ROOptions): string {
-    return `<div class="ro-screen">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', bar: actionsBar({ ...o, again: o.again }, btn('home', 'Back to Home', true)), saved: o.saved })}</div>`;
+    return `<div class="ro-screen${lookCls(o)}">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', bar: actionsBar({ ...o, again: o.again }, btn('home', 'Back to Home', true)), saved: o.saved })}</div>`;
   }
   // the heats as a strip: done (with the winner), next, later
   function heatTrack(list: SF.HeatBoardEntry[]): string {
@@ -529,7 +529,7 @@ const RaceOverLib = (function (root: any) {
         : `<div class="ro-go"><p class="ro-sub">${esc(o.startNote || 'Choose the lanes of the final first.')}</p></div>`;
     const top = `<div class="ro-hero brk"><div class="ro-chq" aria-hidden="true"></div><div class="ro-hin"><div class="ro-words"><div class="ro-k">${esc(o.kicker || '')}</div><h2 class="ro-big">${esc(nx.name)} <em>${o.again ? 'run again' : 'next up'}</em></h2>${nx.line ? `<p class="ro-sub">${esc(nx.line)}</p>` : ''}${go}</div>${tiles}</div><div class="ro-bar" role="group" aria-label="The break">${btn('screen', 'Show the race screen')}${btn('heatprint', 'Print the heat list')}<span class="ro-grow"></span><button type="button" class="btn ro-quietdanger" data-ro="endevent">End the event…</button>${o.saved ? `<span class="ro-saved" role="status">${o.saved}</span>` : ''}</div></div>`;
     const picks = o.picks && !o.tv ? `<div class="ro-picks" id="ro-picks"></div>` : '';
-    return `<div class="ro-screen">${top}${picks}${heatTrack(o.track || [])}<div class="ro-main">${card('Standings', esc(o.standingsNote || ''), o.standings)}${o.aside ? card(o.aside.name, 'set aside · not counted', asideHtml(o.aside), 'ro-againcard') : o.last ? card(o.last.name, esc(o.last.note || ''), heatResult(o.last, o) + (o.last.fastest ? `<div class="ro-chips">${chip('Fastest lap', `${esc(s3(o.last.fastest.time))} · ${esc(o.last.fastest.name)}`, 'fl')}</div>` : '') + checkedHtml(o.last.checked)) : ''}</div>${o.tv ? tvFoot(o.foot) : ''}</div>`;
+    return `<div class="ro-screen${lookCls(o)}">${top}${picks}${heatTrack(o.track || [])}<div class="ro-main">${card('Standings', esc(o.standingsNote || ''), o.standings)}${o.aside ? card(o.aside.name, 'set aside · not counted', asideHtml(o.aside), 'ro-againcard') : o.last ? card(o.last.name, esc(o.last.note || ''), heatResult(o.last, o) + (o.last.fastest ? `<div class="ro-chips">${chip('Fastest lap', `${esc(s3(o.last.fastest.time))} · ${esc(o.last.fastest.name)}`, 'fl')}</div>` : '') + checkedHtml(o.last.checked)) : ''}</div>${o.tv ? tvFoot(o.foot) : ''}</div>`;
   }
 
   // (the second screen) the line along the bottom: a small kicker, what comes next in Barlow, and the name of the app on the right
@@ -598,10 +598,22 @@ ${fast}
 <div class="foot"><div><b>${esc(o.track || '')}</b>${esc(o.date || '')}</div><div>SlotForge Timing</div></div>
 </body></html>`;
   }
+  // (2026-12) the look of the screens after a race: Customization › Race Results Screen. 'follow' (the standard): the theme of the layout the race
+  // used; 'classic'; or a widget theme's own look
+  const LOOKS = ['endurance', 'nightrace', 'heritage', 'grandprix'];
+  const lookOf = (setting: unknown, layoutTheme: unknown): string => {
+    const s = typeof setting === 'string' ? setting : 'follow';
+    if (s === 'classic') return '';
+    if (LOOKS.includes(s)) return s;
+    return typeof layoutTheme === 'string' && LOOKS.includes(layoutTheme) ? layoutTheme : '';
+  };
+  const lookCls = (o: ROOptions | null | undefined): string => (o && LOOKS.includes(o.look) ? ` rot rot-${o.look}` : '');
   const tvHtml = (kind: string, o: ROOptions): string =>
     `<div class="ro-host ro-tv">${kind === 'break' ? breakHtml({ ...o, tv: true }) : overHtml({ ...o, tv: true })}</div>`;
 
   const api = {
+    LOOKS,
+    lookOf,
     tvHtml,
     shareCardHtml,
     tvFoot,

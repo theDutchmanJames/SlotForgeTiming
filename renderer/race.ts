@@ -3657,6 +3657,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       };
       if (!last) bo.standingsNote = 'no race saved yet';
     }
+    bo.look = RaceOver.lookOf(state.settings.resultsLook, layout?.widgetTheme); // (2026-12: Customization › Race Results Screen)
     ui('racebreak').innerHTML = RaceOver.breakHtml(bo);
     // (the second screen) the break without the buttons, the time left of the break (filled in there), the heats along the bottom
     roTv(
@@ -3787,6 +3788,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           : null,
       ...extra
     };
+    // (2026-12) the look of the screen: Customization › Race Results Screen (the standard follows the theme of the race's layout)
+    Object.assign(opts, { look: RaceOver.lookOf(state.settings.resultsLook, layout?.widgetTheme) });
     ui('raceover').innerHTML = RaceOver.overHtml(opts);
     // (the second screen) the same without the buttons; along the bottom the next round of a championship, or the club
     const club = (state.settings.appName || '').trim(),

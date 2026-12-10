@@ -3069,6 +3069,16 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
   `trail` clock (`.ck-nr`: big neon figures, the race as a light trail filling to the finish, the time or else the laps; magenta,
   `.ck-final`, in the last 10 seconds or on the last lap). Classic keeps the look of before. The theme clocks are text the widget fits (an invisible figure, `.ck-pad`, keeps the plate's edge
   clear); only Digital, Pit Wall and LED board fit as clocks. Readable at a glance first: no dials.
+- **The race results screen in a theme** (2026-12, `renderer/raceoverthemes.css`): the screens after a race (`RaceOver.overHtml`,
+  `breakHtml`, `tvHtml`) get `rot rot-<theme>` on `.ro-screen` from `RaceOver.lookOf(settings.resultsLook, layout.widgetTheme)`
+  ('follow', the standard: the race layout's theme; 'classic'; or a theme). The host (`.ro-host:has(>.ro-screen.rot-…)`) takes the theme's
+  page and the screen's own colours and fonts (`--bg`, `--panel`, `--ink`, `--muted`, `--line`, `--accent`, `--ro-hb`, `--ro-mono`); the rest
+  are the theme's touches: Grand Prix TV a white kicker plate with the red edge, upright Titillium capitals, P1 on white, square timing-tower
+  rows, purple fastest lap; Endurance the white band for the kicker and the winner, square navy/gold position plates, white rows, the race story
+  on a white card with the gold edge; Heritage a programme page (double rule, red pennant kicker, Barlow Condensed, Courier figures, number
+  roundels in the lane colour, a WINNER stamp, a ruled lap chart); Night Race cut-corner glass with neon edges, glowing Chakra Petch, diamond
+  places, glowing race-story lines. Customization › **Race Results Screen** (`renderResultsScreen`, `.rlk-*`): the looks as cards with a
+  thumbnail, a preview of a sample race at 1600 px scaled to the page. The Results Wall tab keeps its settings under its new name.
 - **Touches from the other themes** (2026-12): any widget (Classic too) can switch on any touch of another theme for its kind
   (`extrasOf` lists them after the theme's own, off to begin with, saved as `themeExtras['<theme>:<touch>'] = true`; the class
   `wt-b-<theme>-<touch>` and `wtb wtb-<theme>`; a Classic widget that borrows gets the theme marks, `data-wt-k`, `--lanec`). Their look is
@@ -3251,6 +3261,7 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Widget Themes | Changed: Night Race became a neon HUD on clear glass (cut corners, the neon edge bleeding in, the place in a neon diamond, Chakra Petch, a city at night with a neon grid) with its own Neon gate lights, Flooded glass flag and Light trail clock |
 | 2026-12 | Widget Themes | New: the theme's own tyres (Endurance GT wheel, Heritage card tag, Night Race neon hexagon), fuel bars (*The widget theme's own*, all four themes) and weather icons (all four themes) |
 | 2026-12 | Widget Themes | New: every theme touch can be borrowed by a widget of any theme (Classic too), plus *Tyre picture* and *Weather pictures* choices; theme review fixes (theme flags fitted as text, readable LEADER, Heritage fuel figures, title clearances) |
+| 2026-12 | Chequered Flag | New: the race results screen in Grand Prix TV, Endurance, Heritage or Night Race (Customization › Race Results Screen; the standard follows the race layout's theme); the Race Results tab is now Results Wall |
 | 2026-12 | SlotForge Mega | New: App Settings › Timing Hardware › SlotForge Mega: the connection, Start from the guide (lanes and part checkboxes, the layout's name in a fixed order and its guide step), the board (a Mega seen from the top, every pin coloured by what is on it: sensors teal, buttons amber, relays coral, lights violet; a yellow dot on the fast pins), Find a wire, the pin editor with Test, the light states and the state chips, What is on which pin, Save to the Mega (megaui.css) |
 | 2026-12 | Empty Card | New: an empty list page shows one card (Paint tile, what it adds, a picture of it on the race screen, the one red button) and, for the seven race systems of the Database form, three ready-made starts that open the New form filled in |
 | 2026-12 | Pit Buttons | Changed: a button that makes something new is always *＋ New …* (Race Setup, Database, Customization), and the window it opens says *New …*; *Add …* stays for putting something into a list |
