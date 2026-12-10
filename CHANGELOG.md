@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Start lights, flags and race clocks of their own for Grand Prix TV, Endurance and Heritage.** A widget without a style of its own (or set to *The widget theme's own*) takes its theme's; Classic and Night Race keep the look of before. Every look can also be chosen on its own in the widget's style list.
+  - *Grand Prix TV:* the gantry (five pods of two), then *LIGHTS OUT – AND AWAY WE GO* for 3 seconds; the flag as a race-control chip (GREEN · TRACK CLEAR, SC · SAFETY CAR); the clock on a white plate with a red edge and a bar for the race.
+  - *Endurance:* two start lights, the *LED beam* (five LED panels) and the *Scoring board* (round lamps on the white board), both counting the lights in their header and turning green at the start; the flag on a plate with its call (FULL COURSE YELLOW for the safety car); the clock on the white scoring band.
+  - *Heritage:* the riveted *Enamel board* with brass-rimmed bulbs, then *THEY'RE OFF!*; a painted cloth flag on a wooden pole; the clock as *Scoreboard drums* or an *Enamel plate* with the lap in a red roundel. The stopwatch clock is gone: it did not read at a glance.
+- **Fixed:** a widget theme's font loading after the race screen was drawn no longer leaves a widget sized for the font of before.
 - **The widget themes made their own:**
   - **Night Race is now neon glass:** frosted, rounded glass edged by neon tubes in each widget's colour, the place glowing in a neon ring, the leader's row lit gold, leaderboard rows as glass capsules, and a rainy city behind. Switches: *Neon tubes*, *Neon ring*, *Glow*.
   - **Heritage is now the official programme:** the rows a white results sheet with a dotted line from the name to the figures, the figures typed (Courier Prime, a new font, also under *Fonts*), the race info a red pennant, the clock a stopwatch, the start lights enamel bulbs in brass rims, the Race Chart a hand-ruled lap chart. Each is a switch.

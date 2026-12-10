@@ -1874,12 +1874,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const h = () => E('side').innerHTML,
       sel = () => run<SF.Widget>('state.editing.sel[0]');
     say(
-      'race flag widget: its settings are a Flag style with Flags, LEDs, Text and Image set, and the flag can be mirrored',
+      'race flag widget: its settings are a Flag style with the theme style (to begin with), Flags, LEDs, Text and Image set, and the flag can be mirrored',
       h().includes('Flag style') &&
         !h().includes('Race Flag settings') &&
         h().includes('data-opt="flagStyle"') &&
         ['Flags', 'LEDs', 'Text (uses Race-state', 'Image set (made under'].every(t => h().includes(t)) &&
-        /<option value="flags" selected>/.test(h()) &&
+        /<option value="theme" selected>/.test(h()) && h().includes("The widget theme's own") &&
         h().includes('data-opt="flagMirror"') &&
         h().includes('Mirror the flag')
     );

@@ -40,7 +40,7 @@ test('Gap in laps falls back to time until the leader has a valid lap', () => {
   assert.equal(T.gapText(s, s.eng.cars[1], { display: 'laps' }), '+1.000');
 });
 test('Race Clock offers Original, Digital, Pit Wall and LED board with legacy aliases', () => {
-  assert.deepEqual(W.CLOCK_STYLES.map((x: string[]) => x[0]), ['classic', 'digital', 'pitwall', 'led']);
+  assert.deepEqual(W.CLOCK_STYLES.map((x: string[]) => x[0]), ['theme', 'classic', 'digital', 'pitwall', 'led', 'gpplate', 'scoring', 'drums', 'enamel']);
   assert.equal(W.clockClassOf({ type: 'clock', opt: { style: 'led' } }), ' clock-led');
   assert.equal(W.clockStyleOf({ type: 'clock', opt: {} }), 'classic');
   assert.equal(W.clockClassOf({ type: 'clock', opt: { style: 'timing' } }), ' clock-pitwall');

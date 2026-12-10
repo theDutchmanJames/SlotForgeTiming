@@ -1338,6 +1338,41 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .sg>b{text-align:center;font-weight:900}
 .sg>i{height:70%;background:var(--sgc,#8f98a3)}
 .sg>span{justify-self:start;text-align:left;padding-left:.5em;overflow:hidden;text-overflow:ellipsis;font-weight:700;text-transform:uppercase}
+/* (2026-12) the race clocks of the widget themes: big plain figures first */
+.ck{display:inline-flex;flex-direction:column;align-items:flex-start;text-align:left;line-height:1;white-space:nowrap;flex:none;max-width:100%}
+.ck small{font-size:.24em;font-weight:700;letter-spacing:.18em;text-transform:uppercase;opacity:.75;margin-bottom:.25em}
+.ck b{font-variant-numeric:tabular-nums}
+.ck-pad{text-decoration:none;color:transparent;font-size:.5em;user-select:none}
+.ck-gp{background:#fff;color:#15151e;padding:.22em .5em .28em .62em;border-radius:.06em;box-shadow:inset .16em 0 0 #e10600}
+.ck-gp small{color:#606066;opacity:1}.ck-gp b{font-family:'SF Titillium','Segoe UI',sans-serif;font-weight:900;font-size:.8em}
+.ck-gp-bar{display:block;align-self:stretch;height:.07em;margin-top:.14em;background:#e8e8ec}.ck-gp-bar i{display:block;height:100%;background:#e10600}
+.ck-sc small{color:#7f93b0;opacity:1}
+.ck-sc b{font-size:.84em;display:inline-block;background:#f3f5f8;color:#0c1a2e;font-family:'SF Inter','Segoe UI',sans-serif;font-style:italic;font-weight:900;padding:.08em .4em;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);box-shadow:inset 0 -.08em 0 #d8a21a}
+.ck-dr small{color:#f3e9d2;font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;opacity:1}
+.ck-dr-t{display:flex;gap:.06em;align-items:center}
+.ck-dr-t i{font-style:normal;display:inline-grid;place-items:center;width:.68em;height:1.12em;border-radius:.05em;color:#f7eedb;font:900 1em/1 'SF Barlow Condensed','Bahnschrift',sans-serif;
+  background:linear-gradient(180deg,#232a36 0 49%,#0e131b 49% 51%,#1a2029 51%);box-shadow:inset 0 0 0 .02em #3b4556,0 .03em 0 rgba(0,0,0,.35)}
+.ck-dr-t u{text-decoration:none;font:900 .8em/1 'SF Barlow Condensed','Bahnschrift',sans-serif;color:#f3e9d2;padding:0 .02em}
+.ck-en{flex-direction:row;align-items:center;gap:.4em}
+.ck-en>span:first-child{display:flex;flex-direction:column}
+.ck-en small{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif}
+.ck-en b{font-family:'SF Courier Prime','Courier New',monospace;font-weight:700}
+.ck-en-r{display:inline-grid;place-items:center;width:1.05em;height:1.05em;border-radius:50%;background:#c8322b;color:#f7eedb;box-shadow:0 0 0 .04em #1d2a44,0 0 0 .06em #f3e9d2;text-align:center}
+.ck-en-r b{font:700 .42em/1 'SF Barlow Condensed','Bahnschrift',sans-serif;display:block}
+.ck-en-r small{font-size:.12em;margin:0;letter-spacing:.1em}
+/* (2026-12) the flags of the widget themes */
+.fl3{display:inline-flex;align-items:stretch;line-height:1;white-space:nowrap;flex:none;max-width:100%}
+.fl3-chip>b{display:flex;align-items:center;padding:.32em .55em;font-weight:900;letter-spacing:.08em;font-family:'SF Titillium','Segoe UI',sans-serif;border-radius:.08em 0 0 .08em}
+.fl3-chip>span{display:flex;align-items:center;padding:.32em .55em;background:#fff;color:#15151e;font:700 .8em/1 'SF Titillium','Segoe UI',sans-serif;letter-spacing:.06em;border-radius:0 .08em .08em 0}
+.fl3-chq{display:inline-block;width:1.4em;height:1em;background:repeating-conic-gradient(#fff 0 25%,#15151e 0 50%) 0 0/.5em .5em}
+.fl3-band>i{width:1.7em;display:grid;place-items:center;clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
+.fl3-band>i svg{width:.9em;height:.9em}
+.fl3-band>span{display:flex;flex-direction:column;justify-content:center;margin-left:-.2em;padding:.2em .9em .2em .55em;background:#f3f5f8;color:#0c1a2e;clip-path:polygon(14% 0,100% 0,94% 100%,0 100%)}
+.fl3-band b{font:italic 900 .75em/1 'SF Inter','Segoe UI',sans-serif}
+.fl3-band small{font:700 .32em/1.2 'SF Inter','Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5b6b82;margin-top:.25em}
+.fl3-cloth{flex-direction:column;align-items:flex-start}
+.fl3-cloth svg{width:4em;height:2em}
+.fl3-cloth small{font:700 .3em/1 'SF Courier Prime','Courier New',monospace;letter-spacing:.12em;text-transform:uppercase;margin:.15em 0 0 .25em}
 /* (2026-12) the Endurance Clock and the Stint Timeline */
 .enc{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:.2em .9em;align-items:end;width:100%;line-height:1}
 .enc-h b{font-weight:900;font-size:1.4em}.enc-h small{margin-left:.3em;font-size:.6em;opacity:.7;font-weight:800}

@@ -1745,7 +1745,12 @@ function sideHtml() {
     showT = common((w: SF.Widget) => w.showTitle !== false);
   const sameType = sel.every((w: SF.Widget) => w.type === w0.type),
     d0 = defs[0];
-  const flagStyle = w0.type === 'flag' ? Widgets.flagStyleOf(w0.opt) : '';
+  // (the choice shown, and the look it gives in this widget's theme: the mirror is only for a drawn flag)
+  const flagChoice = w0.type === 'flag' ? Widgets.flagChoiceOf(w0.opt) : '',
+    flagStyle =
+      w0.type === 'flag'
+        ? Widgets.flagStyleIn(w0.opt, typeof WidgetThemes !== 'undefined' ? WidgetThemes.of(w0, themedDraft(state.editing!)) : '')
+        : '';
   const opts = w0.opt?.composition
     ? '<p class="muted">Composed widget · content is an independent copy from Widget Builder. The appearance controls below apply to this copy.</p>'
     : !sameType
@@ -1779,7 +1784,7 @@ function sideHtml() {
             // (show: a setting that only appears when it is of use, for instance the lane to compare with)
             const v =
                 o.key === 'flagStyle'
-                  ? flagStyle
+                  ? flagChoice
                   : (common((w: SF.Widget) => (w.opt || {})[o.key]) ?? (o.defaultOf ? o.defaultOf(w0.opt || {}) : o.default)),
               id = `o-${o.key}`;
             if (o.type === 'imageset')
@@ -2020,7 +2025,7 @@ function sideHtml() {
       : '';
   const clockStyleBox =
     sameType && d0.type === 'clock'
-      ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.clockStyleOf(w0) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background (an LED board has its own black board).</p></div>`
+      ? `<div class="field"><label for="o-style">Clock style</label><select id="o-style" data-opt="style">${Widgets.CLOCK_STYLES.map(([key, label]) => `<option value="${key}"${key === (w0.opt?.style && w0.opt.style !== 'theme' ? Widgets.clockStyleOf(w0) : 'theme') ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Pit Wall hides secondary labels in small widgets. Follow flags controls the digits, preserving your background (an LED board has its own black board).</p></div>`
       : '';
   // (2026-12) The settings in seven folders by task: Content (the widget's own style first, then what it shows), Text, Look, Effects, Race
   // states and Saved styles, after Arrange. The sections are the same as before (WidgetSettings and the boxes above); only where they sit
@@ -2152,7 +2157,7 @@ function sideHtml() {
   // (the Start Lights' Light style, beside the clock's)
   const lightStyleBox =
     sameType && d0.type === 'lights'
-      ? `<div class="field"><label for="o-lightStyle">Light style</label><select id="o-lightStyle" data-opt="lightStyle">${Widgets.LIGHT_STYLES.map(([key, label]) => `<option value="${key}"${key === Widgets.lightStyleOf(w0.opt) ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Each style draws the five lights in the colour of the race state (set per state under Content). Tower stacks them, for a tall widget. A picture set wins over the style.</p></div>`
+      ? `<div class="field"><label for="o-lightStyle">Light style</label><select id="o-lightStyle" data-opt="lightStyle">${Widgets.LIGHT_STYLES.map(([key, label]) => `<option value="${key}"${key === (w0.opt?.lightStyle && w0.opt.lightStyle !== 'theme' ? Widgets.lightStyleOf(w0.opt) : 'theme') ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Each style draws the five lights in the colour of the race state (set per state under Content). Tower stacks them, for a tall widget. A picture set wins over the style.</p></div>`
       : '';
   const abtn = (k: string, t: string, tip?: string) =>
       (ARR_ICON as Record<string, string>)[k]

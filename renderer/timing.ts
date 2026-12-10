@@ -120,6 +120,11 @@ const TimingLib = (function (root: any) {
     (setup.sessionType === 'race' && setup.raceBy !== 'time') || (setup.sessionType === 'heats' && setup.heatBy !== 'time')
       ? Number(setup.laps) || 0
       : 0; // (1.62.0: a Race limited by a time has no laps to drive)
+  // (2026-12) the widget theme of a widget (its own, else its layout's), for the theme's lights, flag and clock
+  const themeOfWidget = (w: { theme?: unknown }, S: SF.TimingFrame) => {
+    const T = root.WidgetThemes || (typeof module !== 'undefined' ? require!('./widgetthemes.js') : null);
+    return T ? T.of(w, S.layout) : '';
+  };
   const timeLimitOf = (setup: SF.TimingSetup) =>
     setup.sessionType === 'timed' ||
     (setup.sessionType === 'race' && setup.raceBy === 'time') ||
@@ -1531,8 +1536,14 @@ const TimingLib = (function (root: any) {
       case 'clock': {
         const lim = opt.countdown !== false ? timeLimitOf(S.setup) : 0,
           time = clockText(lim ? lim - S.eng.elapsed(t) : S.eng.elapsed(t));
+        const rl = raceLaps(S);
         const st = S.eng.status === 'finished' || S.phase === 'review' ? 'finished' : stateOf(S),
-          html = Wd.clockHtml(w, time, st, !!lim);
+          html = Wd.clockHtml(w, time, st, !!lim, {
+            theme: themeOfWidget(w, S),
+            share: lim ? S.eng.elapsed(t) / lim : undefined,
+            lap: rl.total ? Math.min(rl.most + 1, rl.total) : 0,
+            laps: rl.total || 0
+          });
         return {
           html,
           ...(opt.flagColour !== false
@@ -1556,12 +1567,35 @@ const TimingLib = (function (root: any) {
           imgs = opt.lightImages || {},
           pics = { pick: (i: number, lit: boolean) => Wd.lightPic(imgs, st, i, lit) };
         // (a Light style of its own counts down in red, as the start lights of a grid do)
-        const style = Wd.lightStyleOf(opt);
-        if (st === 'countdown') return { html: Wd.lightsHtml(S.lights, pics, style === 'classic' ? undefined : '#d62828', style) };
+        const style = Wd.lightStyleIn(opt, themeOfWidget(w, S)),
+          board = ['ledbeam', 'scoreboard'].includes(style);
+        if (st === 'countdown')
+          return {
+            html: Wd.lightsHtml(
+              S.lights,
+              pics,
+              style === 'classic' ? undefined : '#d62828',
+              style,
+              board ? ((S.lights || 0) >= 5 ? 'HOLD' : `${S.lights || 0} / 5`) : ''
+            )
+          };
+        // (2026-12) the theme boards: for 3 s after the start, the start's own moment (lights out, green, they're off)
+        if (st === 'running' && Wd.lightsGoHtml(style) && !Object.values(imgs).some(Boolean) && S.eng.elapsed(t) < 3000)
+          return { html: Wd.lightsGoHtml(style) };
         // the widget's own choice for this state wins; the standard Race Settings behaviour is to follow the racing flags after the start.
         const own = opt['lights_' + st] !== undefined && opt['lights_' + st] !== '',
           follow = ['running', 'yellow', 'red'].includes(st);
-        return { html: Wd.lightsHtml(own ? Wd.lightCount(opt, st) : follow ? 5 : 0, pics, Wd.lightColor(opt, st), style) };
+        return {
+          html: Wd.lightsHtml(
+            own ? Wd.lightCount(opt, st) : follow ? 5 : 0,
+            pics,
+            board
+              ? ({ running: '#2bff6e', yellow: '#ffd400', red: '#ff3b3b' } as Record<string, string>)[st] || Wd.lightColor(opt, st)
+              : Wd.lightColor(opt, st),
+            style,
+            board ? ({ running: 'GREEN', yellow: 'YELLOW', red: 'RED', paused: 'PAUSED' } as Record<string, string>)[st] || '' : ''
+          )
+        };
       }
       case 'info': {
         const parts = [];
@@ -1723,7 +1757,9 @@ const TimingLib = (function (root: any) {
       case 'flag': {
         // the race state as a flag, an LED, text or a picture of a picture set (the widget's Flag style)
         const st = flagStateOf(S),
-          style = Wd.flagStyleOf(opt);
+          style = Wd.flagStyleIn(opt, themeOfWidget(w, S));
+        if (['chip', 'band', 'cloth'].includes(style))
+          return { html: Wd.themeFlagHtml(style, st === 'running' && S.eng.rndSoon ? 'yellow' : st, !!S.eng.safetyCar) };
         if (st === 'running' && S.eng.rndSoon) {
           // 1.59.0: a random yellow flag is about to come (the warning of the Safety car system): the yellow flag flashes, twice a second, in whatever the widget shows
           const dim = Math.floor((S.now || 0) / 500) % 2 === 1,

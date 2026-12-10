@@ -181,7 +181,6 @@ const WidgetThemesLib = (function (root: any) {
       ['sheet', 'Printed results sheet (white page, dotted leader after the name)', []],
       ['typewriter', 'Typewriter figures', []],
       ['pennant', 'Race info on a red pennant', ['info']],
-      ['stopwatch', 'Clock as a stopwatch', ['clock']],
       ['enamel', 'Start lights as enamel bulbs in brass rims', ['lights']]
     ],
     grandprix: [
@@ -488,11 +487,7 @@ const WidgetThemesLib = (function (root: any) {
     return m ? Number(m[1] || 0) * 60 + Number(m[2]) : NaN;
   };
   // (a data attribute is only written when it changes: a paint runs many times a second)
-  const mark = (
-    el: HTMLElement,
-    key: 'wtP' | 'wtFast' | 'wtLead' | 'wtLeadrow' | 'wtFlash' | 'wtSec' | 'wtPit' | 'wtClass',
-    v: string | null
-  ) => {
+  const mark = (el: HTMLElement, key: 'wtP' | 'wtFast' | 'wtLead' | 'wtLeadrow' | 'wtFlash' | 'wtPit' | 'wtClass', v: string | null) => {
     if (v === null) {
       if (key in el.dataset) delete el.dataset[key];
     } else if (el.dataset[key] !== v) el.dataset[key] = v;
@@ -541,13 +536,6 @@ const WidgetThemesLib = (function (root: any) {
         const cc = lc && typeof lc.classColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(lc.classColor) ? lc.classColor : '';
         mark(n.el, 'wtClass', cc ? '1' : null);
         if (cc) n.el.style?.setProperty?.('--wt-class', cc);
-      }
-      // (2026-12) the seconds of a Race Clock, for a theme's stopwatch hand
-      if (n.w.type === 'clock') {
-        const m = /(\d{1,2}):(\d{2})(?:[.,]\d)?\s*$/.exec((n.val.textContent || '').trim());
-        mark(n.el, 'wtSec', m ? String(Number(m[2])) : null);
-        if (m) n.el.style?.setProperty?.('--wt-sec', m[2]);
-        else n.el.style?.removeProperty?.('--wt-sec');
       }
       if (n.w.type === 'position') {
         const p = (n.val.querySelector?.('.pnum')?.textContent ?? n.val.textContent ?? '').trim(); // (the number, not the arrow of places gained)

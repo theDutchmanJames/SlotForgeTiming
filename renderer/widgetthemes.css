@@ -229,8 +229,8 @@
 .lw.wt-grandprix.wt-x-plate[data-wt-k=info]>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.6cqw)!important}
 
 /* ---- Heritage, the official programme (2026-12): the rows a printed results sheet laid on the paper (white, a rule under every line, a dotted
-   leader from the name to the figures), the figures typed (Courier Prime); the race info a red pennant with forked ends; the clock a stopwatch;
-   the start lights enamel bulbs in brass rims; the Race Chart a hand-ruled lap chart */
+   leader from the name to the figures), the figures typed (Courier Prime); the race info a red pennant with forked ends;
+   the start lights enamel bulbs in brass rims; the Race Chart a hand-ruled lap chart (the race clock: the theme's clocks in widgets.ts) */
 .lw.wt-heritage.wt-x-sheet[data-wt-lane]:not([data-wt-own]){--panel:#fbf7ee!important;--line:#d8ccb0!important}
 .lw.wt-heritage.wt-x-sheet[data-wt-lane]:not([data-wt-own]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:inset 0 -1px 0 #d8ccb0;box-shadow:var(--wt-shadow)}
 .lw.wt-heritage.wt-x-sheet:is([data-wt-k=name],[data-wt-k=nickname])>.lw-val::after{content:'';flex:1 1 auto;min-width:1em;height:.1em;margin:0 .4em .22em .5em;align-self:flex-end;
@@ -246,12 +246,6 @@
 .lw.wt-heritage.wt-x-pennant[data-wt-k=info]:not([data-wt-own]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:none;box-shadow:none}
 .lw.wt-heritage.wt-x-pennant[data-wt-k=info]>.lw-val{padding-left:calc(var(--ws-padding,0px) + 6%)!important;padding-right:calc(var(--ws-padding,0px) + 6%)!important}
 .lw.wt-heritage.wt-x-pennant[data-wt-k=info]::after{content:'';position:absolute;inset:9% 1.2%;pointer-events:none;border-top:max(1px,.12cqw) solid #f7eedb;border-bottom:max(1px,.12cqw) solid #f7eedb;opacity:.85}
-/* the stopwatch: a dial on the left with a hand on the seconds, the time typed beside it */
-.lw.wt-heritage.wt-x-stopwatch[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)::before{content:'';position:absolute;left:3%;top:50%;height:86%;aspect-ratio:1;transform:translateY(-50%);border-radius:50%;z-index:1;
-  background:radial-gradient(circle,#c8322b 0 7%,transparent 8%),conic-gradient(from calc(var(--wt-sec,0) * 6deg - 2deg),#c8322b 0 4deg,transparent 4deg),conic-gradient(from 0deg,#1d2a44 0 1deg,transparent 1deg 29deg,#1d2a44 29deg 31deg,transparent 31deg 59deg,#1d2a44 59deg 61deg,transparent 61deg 89deg,#1d2a44 89deg 91deg,transparent 91deg 119deg,#1d2a44 119deg 121deg,transparent 121deg 149deg,#1d2a44 149deg 151deg,transparent 151deg 179deg,#1d2a44 179deg 181deg,transparent 181deg 209deg,#1d2a44 209deg 211deg,transparent 211deg 239deg,#1d2a44 239deg 241deg,transparent 241deg 269deg,#1d2a44 269deg 271deg,transparent 271deg 299deg,#1d2a44 299deg 301deg,transparent 301deg 329deg,#1d2a44 329deg 331deg,transparent 331deg 359deg,#1d2a44 359deg) border-box,radial-gradient(circle,#fbf7ee 0 78%,transparent 79%) border-box,#fbf7ee;
-  -webkit-mask:radial-gradient(circle,#000 0 99%,transparent 100%);box-shadow:0 0 0 max(2px,.3cqw) #1d2a44,inset 0 0 0 max(1px,.1cqw) #fbf7ee}
-.lw.wt-heritage.wt-x-stopwatch[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-title{padding-left:38%}
-.lw.wt-heritage.wt-x-stopwatch[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led)>.lw-val{left:auto!important;right:0!important;width:62%!important}
 /* the enamel lights: navy enamel, a brass rim; a lit bulb glows red */
 .lw.wt-heritage.wt-x-enamel[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle{fill:#2c3c5c;stroke:#b08d4a;stroke-width:6px}
 .lw.wt-heritage.wt-x-enamel[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle[style*=fill]{filter:drop-shadow(0 0 .4cqw rgba(200,50,43,.6))}

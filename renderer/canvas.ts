@@ -172,9 +172,18 @@ const LiveCanvas = (() => {
     n.inputKey = inputKey;
     n.themeKey = themeKey;
   }
+  // (2026-12) a font loads when it is first used (a widget theme's: Titillium Web, Courier Prime): every canvas then draws and fits its
+  // widgets again on its next paint, also the ones whose value did not change (a flag, a header), so none keeps a size measured before
+  let fontLoads = 0;
+  if (typeof document !== 'undefined') document.fonts?.addEventListener?.('loadingdone', () => fontLoads++);
   function paint(nodes: any, S: any, tm?: SF.PaintTimer | null) {
     // any: the mounted nodes of a canvas; any: the live race state (Timing's frame, untyped)
     if (!nodes || nodes.disposed) return;
+    if (nodes._sfFonts !== fontLoads) {
+      if (nodes._sfFonts !== undefined)
+        nodes.forEach?.((n: { last: unknown; inputKey?: unknown }) => ((n.last = null), (n.inputKey = undefined)));
+      nodes._sfFonts = fontLoads;
+    }
     const frame = Timing.beginFrame ? Timing.beginFrame(S) : S,
       theme = Frame.themeKey?.() || '',
       fits: [unknown, () => void][] = [];

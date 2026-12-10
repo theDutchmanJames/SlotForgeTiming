@@ -48,7 +48,7 @@ ok('...without who is next when that is switched off', !/Next: /.test(run('stint
 
 // ---- the touches of the themes
 ok('Night Race (neon glass): tubes, neon ring, glow on a position', keys('position', 'nightrace').join() === 'tubes,ring,glow');
-ok('Heritage: the printed sheet and the typewriter figures on every widget, the pennant on the race info, the stopwatch, the enamel lights', keys('lastlap', 'heritage').join() === 'frame,sheet,typewriter' && keys('info', 'heritage').includes('pennant') && keys('clock', 'heritage').includes('stopwatch') && keys('lights', 'heritage').includes('enamel'));
+ok('Heritage: the printed sheet and the typewriter figures on every widget, the pennant on the race info, the enamel lights (the stopwatch is gone)', keys('lastlap', 'heritage').join() === 'frame,sheet,typewriter' && keys('info', 'heritage').includes('pennant') && !keys('clock', 'heritage').includes('stopwatch') && keys('lights', 'heritage').includes('enamel'));
 ok('Endurance: the pit tags on a name; the door-number plate is off to begin with', keys('name', 'endurance').join() === 'italic,plate,tags' && keys('name', 'endurance', { themeExtras: { door: true } }).includes('door'));
 ok('...the class band on the position', keys('position', 'endurance').includes('classband'));
 ok('Grand Prix TV: the logo tile, the banner wipe, the place flash and the glass blur', keys('logo', 'grandprix').includes('logo') && keys('rcbanner', 'grandprix').includes('wipe') && ['flash', 'blur'].every(k => keys('gap', 'grandprix').includes(k)));
@@ -80,7 +80,6 @@ WT.decorate(
 ok("the leader's row is marked on every widget of its lane", a.dataset.wtLeadrow === '1' && !b.dataset.wtLeadrow);
 ok('...the pit state: in the pits, on the out lap', b.dataset.wtPit === 'in' && c.dataset.wtPit === 'out' && !a.dataset.wtPit);
 ok('...the class colour of the car (Multi-Class)', a.dataset.wtClass === '1' && a._style['--wt-class'] === '#d8a21a' && !b.dataset.wtClass);
-ok("...the clock's seconds, for the stopwatch hand", clock.dataset.wtSec === '32' && clock._style['--wt-sec'] === '32');
 // the place-change flash: a car that gains a place when it crosses the line flashes up, the one it passed flashes down
 const p1 = { laps: [1] },
   p2 = { laps: [1] };
@@ -98,5 +97,19 @@ p2.laps.push(2); // (only the car that passes crosses the line: the car it passe
 order = [p2, p1];
 WT.decorate(nodes, S2);
 ok('...a place gained flashes up, a place lost flashes down', e2.dataset.wtFlash === 'up' && e1.dataset.wtFlash === 'down');
+
+// ---- the start lights, flag and race clock of each theme (2026-12): a widget without a style of its own takes its theme's
+ok("each theme's own style: Grand Prix TV the gantry, Endurance the LED beam, Heritage the enamel board; Classic and Night Race keep Original", W.lightStyleIn({}, 'grandprix') === 'gantry' && W.lightStyleIn({}, 'endurance') === 'ledbeam' && W.lightStyleIn({ lightStyle: 'theme' }, 'heritage') === 'enamel' && W.lightStyleIn({}, 'nightrace') === 'classic' && W.lightStyleIn({}, '') === 'classic' && W.lightStyleIn({ lightStyle: 'theme' }, 'nightrace') === 'classic');
+ok('...a style of its own wins (Endurance can be the scoring board)', W.lightStyleIn({ lightStyle: 'scoreboard' }, 'endurance') === 'scoreboard' && W.lightStyleIn({ lightStyle: 'bar' }, 'grandprix') === 'bar');
+ok('...the flags: the race-control chip, the flag on a plate, the painted cloth; pictures and the old text choice keep theirs', W.flagStyleIn({}, 'grandprix') === 'chip' && W.flagStyleIn({}, 'endurance') === 'band' && W.flagStyleIn({}, 'heritage') === 'cloth' && W.flagStyleIn({}, 'nightrace') === 'flags' && W.flagStyleIn({ imageSet: 'x' }, 'heritage') === 'images' && W.flagStyleIn({ flagShow: 'text' }, 'heritage') === 'text' && W.flagStyleIn({ img_red: 'r.png' }, 'heritage') === 'images' && W.flagStyleIn({ flagStyle: 'theme' }, '') === 'flags' && W.flagChoiceOf({}) === 'theme' && W.flagChoiceOf({ flagStyle: 'leds' }) === 'leds');
+ok('...the clocks: the plate, the scoring tile, the scoreboard drums (Heritage can have the enamel plate)', W.clockStyleIn({ type: 'clock', opt: {} }, 'grandprix') === 'gpplate' && W.clockStyleIn({ type: 'clock', opt: {} }, 'endurance') === 'scoring' && W.clockStyleIn({ type: 'clock', opt: {} }, 'heritage') === 'drums' && W.clockStyleIn({ type: 'clock', opt: { style: 'enamel' } }, 'heritage') === 'enamel' && W.clockStyleIn({ type: 'clock', opt: {} }, 'nightrace') === 'classic');
+ok('...and a widget with no theme style is fitted as text (only Digital, Pit Wall and LED board fit as clocks)', W.layoutOfWidget({ type: 'clock', opt: { style: 'drums' } }) !== 'clock' && W.layoutOfWidget({ type: 'clock', opt: { style: 'led' } }) === 'clock');
+const beam = W.lightsHtml(3, null, '#d62828', 'ledbeam', '3 / 5');
+ok('the LED beam: five panels of 25 LEDs, three lit, the count in its header', /slsvg-ledbeam/.test(beam) && (beam.match(/fill="#d62828"/g) || []).length === 3 * 25 + 1 && beam.includes('3 / 5'));
+ok('...the scoring board and the enamel board draw five lamps', ['scoreboard', 'enamel'].every(st => W.lightsHtml(5, null, '#2bff6e', st).includes('slsvg-' + st)));
+ok('...for 3 s after the start: lights out, green, they are off', /AND AWAY WE GO/.test(W.lightsGoHtml('gantry')) && /GREEN · GO/.test(W.lightsGoHtml('ledbeam')) && /THEY'RE OFF/.test(W.lightsGoHtml('enamel')) && W.lightsGoHtml('classic') === '');
+ok('the theme flags say the state and its call', /fl3-chip/.test(W.themeFlagHtml('chip', 'running')) && W.themeFlagHtml('chip', 'running').includes('GREEN') && W.themeFlagHtml('chip', 'yellow', true).includes('SC') && W.themeFlagHtml('band', 'yellow', true).includes('FULL COURSE YELLOW') && W.themeFlagHtml('cloth', 'red').includes('Race stopped') && /fl3-chq/.test(W.themeFlagHtml('chip', 'finished')));
+const ck = (style: string, more: Record<string, unknown> = {}) => W.clockHtml({ type: 'clock', opt: { style } }, '04:51.2', 'running', true, more);
+ok('the theme clocks: big plain figures, and what they count', /ck-gp/.test(ck('gpplate', { share: 0.5 })) && /width:50%/.test(ck('gpplate', { share: 0.5 })) && /Time left/.test(ck('gpplate')) && /To go/.test(ck('scoring')) && (ck('drums').match(/<i>\d<\/i>/g) || []).length === 5 && /ck-en-r"><b>35<\/b><small>of 40/.test(ck('enamel', { lap: 35, laps: 40 })));
 
 console.log(`THEME WIDGETS PASSED: ${checks} checks`);

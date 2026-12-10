@@ -28,7 +28,7 @@ const WidgetViewLib = (function (root: any) {
       (l ? get('WidgetThemes')?.classOf(w, l) || '' : '') +
       (d?.button ? ' btnw' : '') +
       W.alignClassOf(w) +
-      W.clockClassOf(w) +
+      W.clockClassOf(w, l ? get('WidgetThemes')?.of(w, l) || '' : '') +
       (d?.layout === 'chart' ? ' chart-widget' : '') +
       (d?.layout === 'aio' ? ' aio-widget' : '')
     );
