@@ -241,7 +241,7 @@ const RaceOverLib = (function (root: any) {
       const g = gain.get(d.id);
       return g && g.change ? `<span class="ro-plus">+${esc(num(g.change))}</span>` : '<span class="ro-plus none">0</span>';
     };
-    const gapOf = (d: SF.ChampDriverRow) => (d.pos === 1 ? 'Leader' : `−${num(top - d.total)}`);
+    const gapOf = (d: SF.ChampDriverRow) => (d.pos === 1 ? 'Leader' : top - d.total > 0 ? `−${num(top - d.total)}` : 'Level'); // (Level: as many points as the leader, behind on countback)
     const pod = after
       .slice(0, 3)
       .map(
@@ -371,6 +371,9 @@ const RaceOverLib = (function (root: any) {
 
   // ---- the screens ----
   // Race over (a race, or the event of heats when o.event): o = { session, f (figures), kicker, champ: { view, awarded, next, name }, again, announce, saved, laneColor }
+  // what the session was: a practice and a qualifying are not won (the first is the fastest, or on pole)
+  const kindOf = (o: ROOptions): string => String(o.kind || ''); // (o.kind: the setup's session type)
+  const KIND_WORD: Record<string, string> = { qualifying: 'takes pole', practice: 'is fastest' };
   function overHtml(o: ROOptions): string {
     const f = o.f,
       w = f.winner,
@@ -394,7 +397,7 @@ const RaceOverLib = (function (root: any) {
         : '') + esc(o.kicker || '');
     const top = hero({
       kicker,
-      big: o.event ? w.name : `${w.name} wins`,
+      big: o.event ? w.name : `${w.name} ${KIND_WORD[kindOf(o)] || 'wins'}`,
       more: o.event ? 'wins the event' : leads ? '& leads' : '',
       sub: o.eventLine || winLine(f),
       chips: champChip + (o.eventChips || raceChips(f)),
@@ -416,7 +419,7 @@ const RaceOverLib = (function (root: any) {
         ? o.finalCard || ''
         : storyCard(f, o) || card('Highlights', '', `<div class="ro-chips">${raceChips(f)}</div>`);
     const photo = o.event || o.tv ? '' : photoFinish(f, o); // (2.5.3: not on the second screen, its screen has no room to spare)
-    return `<div class="ro-screen${lookCls(o)}">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
+    return `<div class="ro-screen${lookCls(o)}${KIND_WORD[kindOf(o)] ? ' ro-kind-' + esc(kindOf(o)) : ''}">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
   }
   // nothing to show (no driver in the standings): the actions only
   function emptyHtml(o: ROOptions): string {

@@ -3766,6 +3766,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     }
     const opts = {
       f: o.f,
+      kind: setup.ofType || setup.sessionType,
       kicker: `${heats ? 'Event over' : 'Chequered flag'} · ${setup.name} · ${r!.track.name} · ${new Date(o.session.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}`,
       note: limit,
       champ,

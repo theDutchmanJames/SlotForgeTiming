@@ -160,6 +160,17 @@ test('a race of a championship: the title fight as big as the race, the points a
   const big = RO.champCard(champView(30), { awarded: true });
   assert.equal((big.match(/<tr><td><span class="ro-pos sm/g) || []).length, 3);
   assert.match(big, /30 more drivers without points yet/);
+  // level on points with the leader (behind on countback): Level, not −0
+  const tie = champView();
+  tie.after.drivers[1].total = 44;
+  const level = RO.champCard(tie, { awarded: true });
+  assert.match(level, /Level/);
+  assert(!level.includes('−0'));
+  // a qualifying and a practice are not won
+  assert.match(RO.overHtml({ f, kicker: '', kind: 'qualifying' }), /ro-big">Anna takes pole</);
+  assert.match(RO.overHtml({ f, kicker: '', kind: 'practice' }), /ro-big">Anna is fastest</);
+  assert.match(RO.overHtml({ f, kicker: '', kind: 'qualifying' }), /class="ro-screen ro-kind-qualifying"/);
+  assert.match(RO.overHtml({ f, kicker: '', kind: 'race' }), /ro-big">Anna wins</);
 });
 
 test('the break between two heats: the next heat big with its line-up and Start, the heats, the standings with a column per heat', () => {
