@@ -45,9 +45,11 @@ const WxWLib = (function (root: any) {
   const svg = (label: string, cls: string | undefined, view: string, inner: string, style?: string) =>
     `<svg class="${cls}" viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(label)}"${style ? ` style="${style}"` : ''}>${inner}</svg>`;
   // Flat rubber, two compound markings with horizontal cuts, and centred vector letters.
-  function tyreSvg(code: string | undefined, cls?: string) {
+  function tyreSvg(code: string | undefined, cls?: string, theme = '') {
     const t = Wx.tyreOf(code) || Wx.tyreOf(Wx.DEFAULT_TYRE),
       letter = t.code === 'INT' ? 'I' : t.code;
+    // (2026-12) a widget theme's own tyre (Endurance, Heritage, Night Race)
+    if (THEME_TYRE[theme]) return svg(`${t.name} tyres`, cls, '0 0 100 100', THEME_TYRE[theme](t, letterOf(t)));
     return svg(
       `${t.name} tyres`,
       cls,
@@ -65,9 +67,98 @@ const WxWLib = (function (root: any) {
     }).join('')}</g>`;
   const cloud = (extra: string, transform: string) =>
     `<path d="${CLOUD}" fill="#cdd5e0" stroke="#8691a3" stroke-width="1.6" stroke-linejoin="round"${transform ? ` transform="${transform}"` : ''}${extra || ''}/>`;
-  // the weather: the sun (Dry), a cloud (Cloudy), a cloud with rain (Wet), the sun coming out from behind a cloud (Clearing)
-  function stateSvg(state: string, cls: string) {
+
+  // ---- (2026-12) the tyres and the weather of the widget themes: drawn in the theme's way when there is no picture set; Grand Prix TV and
+  // Classic keep the standard tyre; every theme has its weather (read at a glance: big shapes, the letter big) ----
+  const letterOf = (t: { code: string; name?: string }) =>
+    (t.code === 'INT' ? 'I' : /^C_/.test(t.code) ? String(t.name || '?').slice(0, 1) : t.code).toUpperCase();
+  const pt = (r: number, deg: number) => [50 + r * Math.cos((deg * Math.PI) / 180), 50 + r * Math.sin((deg * Math.PI) / 180)];
+  const arcD = (a0: number, a1: number, r: number) => {
+    const [x0, y0] = pt(r, a0),
+      [x1, y1] = pt(r, a1);
+    return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  };
+  const THEME_TYRE: Record<string, (t: { code: string; name: string; color: string }, L: string) => string> = {
+    // Endurance: the GT endurance wheel: the compound colour as two arcs on the sidewall, a ten-spoke centre-lock wheel, the brake disc
+    // glowing at its edge, the letter on the navy centre nut with the gold rim
+    endurance: (t, L) => {
+      let spokes = '';
+      for (let i = 0; i < 5; i++)
+        for (const d of [-9, 9]) {
+          const [x, y] = pt(27, i * 72 - 90 + d);
+          spokes += `<line x1="50" y1="50" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+        }
+      return `<defs><radialGradient id="twe-t" cx=".5" cy=".5" r=".5"><stop offset=".62" stop-color="#2a2d33"/><stop offset=".8" stop-color="#17191d"/><stop offset="1" stop-color="#0e0f12"/></radialGradient><radialGradient id="twe-b" cx=".5" cy=".5" r=".5"><stop offset=".6" stop-color="#23262c"/><stop offset=".86" stop-color="#3a2a22"/><stop offset=".95" stop-color="#ff7a1a" stop-opacity=".45"/><stop offset="1" stop-color="#23262c"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#twe-t)"/><path d="${arcD(-150, -30, 39.5)}" fill="none" stroke="${t.color}" stroke-width="5.5" stroke-linecap="round"/><path d="${arcD(30, 150, 39.5)}" fill="none" stroke="${t.color}" stroke-width="5.5" stroke-linecap="round"/><circle cx="50" cy="50" r="31" fill="#5b616b"/><circle cx="50" cy="50" r="29" fill="url(#twe-b)"/><g stroke="#c9ced6" stroke-width="3.6" stroke-linecap="round">${spokes}</g><circle cx="50" cy="50" r="31" fill="none" stroke="#dfe3e8" stroke-width="2.2"/><circle cx="50" cy="50" r="18" fill="#0c1a2e" stroke="#d8a21a" stroke-width="2.8"/><text x="50" y="51" text-anchor="middle" dominant-baseline="central" font-family="SF Inter,Segoe UI,sans-serif" font-weight="900" font-size="${L.length > 1 ? 16 : 23}" fill="#fff">${esc(L)}</text>`;
+    },
+    // Heritage: the fitter's tag: a buff card tag on its string, a stripe in the compound colour, the letter printed big, the name typed
+    heritage: (t, L) =>
+      `<path d="M50 2c-6 8-4 14 0 20" fill="none" stroke="#7a6a4c" stroke-width="2"/><path d="M30 14h40l12 12v66a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V26z" fill="#f1e2bd" stroke="#b9a173" stroke-width="2"/><circle cx="50" cy="24" r="5" fill="#efe5cf" stroke="#b08d4a" stroke-width="3"/><rect x="18" y="38" width="64" height="12" fill="${t.color}" stroke="#9a8f78" stroke-width="1"/><text x="50" y="67" text-anchor="middle" dominant-baseline="central" font-family="SF Barlow Condensed,Bahnschrift,sans-serif" font-weight="900" font-size="${L.length > 1 ? 26 : 32}" fill="#1d2a44">${esc(L)}</text><text x="50" y="92" text-anchor="middle" font-family="SF Courier Prime,Courier New,monospace" font-weight="700" font-size="8.5" letter-spacing="1" fill="#6d6250"${String(t.name || '').length > 8 ? ' textLength="58" lengthAdjust="spacingAndGlyphs"' : ''}>${esc(
+        String(t.name || '')
+          .toUpperCase()
+          .slice(0, 14)
+      )}</text>`,
+    // Night Race: a glass hexagon edged in neon of the compound colour, the letter glowing
+    nightrace: (t, L) => {
+      const hex = (r: number) =>
+        Array.from({ length: 6 }, (_, i) => pt(r, 60 * i - 90))
+          .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
+          .join(' ');
+      return `<defs><filter id="twn-g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter></defs><polygon points="${hex(44)}" fill="${t.color}" opacity=".18"/><polygon points="${hex(44)}" fill="none" stroke="${t.color}" stroke-width="6" filter="url(#twn-g)" opacity=".9"/><polygon points="${hex(44)}" fill="none" stroke="${t.color}" stroke-width="4"/><polygon points="${hex(44)}" fill="none" stroke="#fff" stroke-width="1.2" opacity=".7"/><polygon points="${hex(36)}" fill="none" stroke="#fff" stroke-width="1" opacity=".25"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="${L.length > 1 ? 30 : 40}" fill="#fff" style="filter:drop-shadow(0 0 4px ${t.color})">${esc(L)}</text>`;
+    }
+  };
+  const CLOUD_W = 'M30 74h44a16 16 0 0 0 2.4-31.8A22 22 0 0 0 33.8 48 14 14 0 0 0 30 74z';
+  const raysW = (cx: number, cy: number, r1: number, r2: number, color: string, w: number, n = 8) =>
+    `<g stroke="${color}" stroke-width="${w}" stroke-linecap="round">${Array.from({ length: n }, (_, i) => {
+      const a = (i * Math.PI * 2) / n,
+        f = (x: number) => x.toFixed(1);
+      return `<line x1="${f(cx + r1 * Math.cos(a))}" y1="${f(cy + r1 * Math.sin(a))}" x2="${f(cx + r2 * Math.cos(a))}" y2="${f(cy + r2 * Math.sin(a))}"/>`;
+    }).join('')}</g>`;
+  // the sun, a cloud, a cloud with rain, the sun behind a cloud, in the colours of a theme (sun, cloud, rain, the outline that cuts the
+  // cloud from the sun)
+  const wxShapes = (state: string, sun: string, cloud: string, rain: string, cut: string, n = 8, rainW = 6) => {
+    const s = (cx: number, cy: number, r: number) =>
+        `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${sun}"/>${raysW(cx, cy, r + 6, r + 14, sun, 5, n)}`,
+      c = (tr: string, extra = '') => `<path d="${CLOUD_W}" fill="${cloud}"${extra} transform="${tr}"/>`;
+    if (state === 'cloudy') return c('translate(-2 -4)');
+    if (state === 'wet')
+      return `${c('translate(-2 -14)')}<g stroke="${rain}" stroke-width="${rainW}" stroke-linecap="round"><path d="M36 72l-5 12M52 72l-5 12M68 72l-5 12"/></g>`;
+    if (state === 'clearing') return `${s(36, 34, 12)}${c('translate(16 12) scale(.8)', ` stroke="${cut}" stroke-width="4"`)}`;
+    return s(50, 50, 18);
+  };
+  const THEME_WX: Record<string, (state: string) => string> = {
+    // Grand Prix TV: plain white pictograms, the rain blue
+    grandprix: st => wxShapes(st, '#fff', '#fff', '#2f7fff', '#15151e'),
+    // Endurance: a navy tile, the state named on a white band with the gold edge
+    endurance: st =>
+      `<rect x="4" y="4" width="92" height="92" rx="8" fill="#16304f"/><g transform="translate(5 -4) scale(.9)">${wxShapes(st, '#ffc83d', '#f3f5f8', '#5fa8ff', '#16304f')}</g><rect x="4" y="80" width="92" height="16" fill="#f3f5f8"/><rect x="4" y="94" width="92" height="2" fill="#d8a21a"/><text x="50" y="88.5" text-anchor="middle" dominant-baseline="central" font-family="SF Inter,Segoe UI,sans-serif" font-style="italic" font-weight="900" font-size="10" letter-spacing="1.4" fill="#0c1a2e">${esc(Wx.stateName(st).toUpperCase())}</text>`,
+    // Heritage: an enamel roundel in a brass rim, the symbol painted
+    heritage: st =>
+      `<circle cx="50" cy="50" r="48" fill="#b08d4a"/><circle cx="50" cy="50" r="44" fill="#1d2a44"/><circle cx="50" cy="50" r="39" fill="none" stroke="#f3e9d2" stroke-width="1.6"/><g transform="translate(9 9) scale(.82)">${wxShapes(st, '#e8b23a', '#f3e9d2', '#8fb6e8', '#1d2a44', 12, 5)}</g>`,
+    // Night Race: the symbols bent from neon tube: the sun gold, the cloud cyan, the rain magenta
+    nightrace: st => {
+      const neon = (d: string, col: string, w = 5) =>
+        `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${col}" stroke-width="${w + 5}" opacity=".35" filter="url(#wxn-b)"/><path d="${d}" stroke="${col}" stroke-width="${w}"/><path d="${d}" stroke="#fff" stroke-width="${Math.max(1.2, w * 0.3)}" opacity=".8"/></g>`;
+      const sunD = (cx: number, cy: number, r: number, R: number) =>
+        `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0` +
+        Array.from({ length: 8 }, (_, i) => {
+          const a = (i * Math.PI) / 4;
+          return `M${(cx + (r + 6) * Math.cos(a)).toFixed(1)} ${(cy + (r + 6) * Math.sin(a)).toFixed(1)}L${(cx + R * Math.cos(a)).toFixed(1)} ${(cy + R * Math.sin(a)).toFixed(1)}`;
+        }).join('');
+      const inner =
+        st === 'cloudy'
+          ? `<g transform="translate(-2 -4)">${neon(CLOUD_W, '#00f0ff')}</g>`
+          : st === 'wet'
+            ? `<g transform="translate(-2 -14)">${neon(CLOUD_W, '#00f0ff')}</g>${neon('M36 72l-5 12M52 72l-5 12M68 72l-5 12', '#ff2bd6')}`
+            : st === 'clearing'
+              ? `${neon(sunD(34, 34, 10, 22), '#ffc83d', 4)}<g transform="translate(16 12) scale(.8)">${neon(CLOUD_W, '#00f0ff', 6)}</g>`
+              : neon(sunD(50, 50, 15, 31), '#ffc83d');
+      return `<defs><filter id="wxn-b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter></defs>${inner}`;
+    }
+  };
+  // the weather: the sun (Dry), a cloud (Cloudy), a cloud with rain (Wet), the sun coming out from behind a cloud (Clearing); a theme draws its own
+  function stateSvg(state: string, cls: string, theme = '') {
     const name = Wx.stateName(state);
+    if (THEME_WX[theme]) return svg(name, cls, '0 0 100 100', THEME_WX[theme](state));
     if (state === 'cloudy') return svg(name, cls, '0 0 48 48', cloud('', 'translate(0 -2)'));
     if (state === 'wet')
       return svg(
@@ -128,7 +219,7 @@ const WxWLib = (function (root: any) {
       () => `<img class="${cls}" src="${esc(link(src))}" alt="${esc(alt)}"${style ? ` style="${style}"` : ''}>`
     );
   // an icon from a picture set when it has the picture, else the drawn one. solo: one picture that fills the widget (the flag widget does the same); else a small icon in a line of text.
-  const icon = (kind: string, key: string, images: Record<string, string> | null | undefined, dir: number, solo: boolean) => {
+  const icon = (kind: string, key: string, images: Record<string, string> | null | undefined, dir: number, solo: boolean, theme = '') => {
     const src = images && images[key],
       cls = solo ? (src ? 'flagimg' : 'flagsvg') : 'wxic',
       rot = kind === 'cond' && key === 'winddir' ? `transform:rotate(${rotationOf(dir)}deg)` : '';
@@ -144,7 +235,7 @@ const WxWLib = (function (root: any) {
               >
             )[key] || '';
     if (src) return pic(src, alt, cls, rot);
-    return kind === 'tyre' ? tyreSvg(key, cls) : kind === 'state' ? stateSvg(key, cls) : condSvg(key, dir, cls);
+    return kind === 'tyre' ? tyreSvg(key, cls, theme) : kind === 'state' ? stateSvg(key, cls, theme) : condSvg(key, dir, cls);
   };
   // the standard picture of a slot of a picture set (the set editor shows it dimmed where there is no picture of your own)
   const slotIcon = (kind: string, key: string) =>
@@ -276,10 +367,11 @@ const WxWLib = (function (root: any) {
   ];
 
   // ---- what the widgets show ----
-  const tyreInner = (code: string, opt: SF.WidgetOptions | null | undefined, solo: boolean) =>
-    icon('tyre', Wx.cleanTyre(code), opt && opt.tyreImages, 0, solo);
+  const tyreInner = (code: string, opt: SF.WidgetOptions | null | undefined, solo: boolean, theme = '') =>
+    icon('tyre', Wx.cleanTyre(code), opt && opt.tyreImages, 0, solo, theme);
   // the Tyres widget: the tyre of the car of the lane (the tyre of its Slotcar until a pit stop changes it); amber, with a word, when the car has to change
-  function tyreContent(opt: SF.WidgetOptions | null | undefined, c: SF.Car, S: { eng: SF.Race }) {
+  // (theme: the widget's theme, for its own tyre picture)
+  function tyreContent(opt: SF.WidgetOptions | null | undefined, c: SF.Car, S: { eng: SF.Race }, theme = '') {
     opt = opt || {};
     const eng = S.eng,
       Wx = globalThis.Wx ? globalThis.Wx.withTyres(eng.cfg?.tyrewear?.tyres) : require!('./weather').withTyres(eng.cfg?.tyrewear?.tyres),
@@ -302,25 +394,25 @@ const WxWLib = (function (root: any) {
       };
     if (show === 'both')
       return {
-        html: `<span class="wxw">${tyreInner(t.icon || code, opt, false)}<span class="wxt">${esc(t.name)}${word}</span></span>`,
+        html: `<span class="wxw">${tyreInner(t.icon || code, opt, false, theme)}<span class="wxt">${esc(t.name)}${word}</span></span>`,
         ...(warn || {})
       };
     return {
       html: todo
-        ? `<span class="wxw">${tyreInner(t.icon || code, opt, false)}<span class="wxt">Change<small>tyres</small></span></span>`
-        : tyreInner(t.icon || code, opt, true),
+        ? `<span class="wxw">${tyreInner(t.icon || code, opt, false, theme)}<span class="wxt">Change<small>tyres</small></span></span>`
+        : tyreInner(t.icon || code, opt, true, theme),
       ...(warn || {})
     };
   }
   // the Weather Forecast widget: the weather now, and (when the forecast decides) the next change and when it comes
-  function forecastContent(opt: SF.WidgetOptions | null | undefined, S: { eng: SF.Race }, t: number) {
+  function forecastContent(opt: SF.WidgetOptions | null | undefined, S: { eng: SF.Race }, t: number, theme = '') {
     opt = opt || {};
     const o = Wx.outlook(S.eng, t) || { state: 'dry', name: Wx.stateName('dry'), next: null },
       show = (['icon', 'text', 'both'] as (string | undefined)[]).includes(opt.show) ? opt.show : 'both';
     const next = opt.showNext !== false && o.next ? o.next.text : '';
-    if (show === 'icon') return { html: icon('state', o.state, opt.stateImages, 0, true) };
+    if (show === 'icon') return { html: icon('state', o.state, opt.stateImages, 0, true, theme) };
     const text = `<span class="wxt">${esc(o.name)}${next ? `<small>${esc(next)}</small>` : ''}</span>`;
-    return { html: show === 'text' ? text : `<span class="wxw">${icon('state', o.state, opt.stateImages, 0, false)}${text}</span>` };
+    return { html: show === 'text' ? text : `<span class="wxw">${icon('state', o.state, opt.stateImages, 0, false, theme)}${text}</span>` };
   }
   // the conditions that belong to the widget now: { units, state, track, air, wind, dir } or null
   function conditionsOf(opt: SF.WidgetOptions | null | undefined, eng: SF.Race) {

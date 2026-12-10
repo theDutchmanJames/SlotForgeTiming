@@ -1350,7 +1350,8 @@ const TimingLib = (function (root: any) {
               rc && ES.fuel && ES.fuel.on
                 ? `${(Math.floor(ES.fuelOf(ri, SS.now) * 10 + 1e-9) / 10).toFixed(1).replace(/\.0$/, '')} L`
                 : '–',
-            tyres: rc && opt.colTyres === true && ES.tyrewear ? Tyw.cellHtml(Tw.view(ES, [rc.lane], SS.now).rows[0]) : '–',
+            tyres:
+              rc && opt.colTyres === true && ES.tyrewear ? Tyw.cellHtml(Tw.view(ES, [rc.lane], SS.now).rows[0], themeOfWidget(w, S)) : '–',
             pace: rc && opt.colPace === true && ES.pushSave ? Pw.rowHtml(ES.psInfo(rc), ES.pushSave, { look: 'cell' }).html : '–',
             gap: x.gap,
             color: lc.color,
@@ -1365,18 +1366,28 @@ const TimingLib = (function (root: any) {
       case 'fuel': {
         const F = S.eng.fuel,
           i = S.eng.cars.indexOf(c!);
-        return { html: F && F.on ? Wd.fuelHtml(S.eng.fuelOf(i, t), S.eng.tankOf ? S.eng.tankOf(i) : F.tank, opt) : '–' };
+        // (a theme's own bar also says about how many laps the fuel lasts)
+        const fuelNow = F && F.on ? S.eng.fuelOf(i, t) : 0;
+        return {
+          html:
+            F && F.on
+              ? Wd.fuelHtml(fuelNow, S.eng.tankOf ? S.eng.tankOf(i) : F.tank, opt, {
+                  theme: themeOfWidget(w, S),
+                  laps: F.perLap > 0 ? Math.floor(fuelNow / F.perLap + 1e-9) : undefined
+                })
+              : '–'
+        };
       }
       case 'tyre':
-        return Ww.tyreContent(opt, c, S); // the tyre of the car (the weather: a pit stop changes it)
+        return Ww.tyreContent(opt, c, S, themeOfWidget(w, S)); // the tyre of the car (the weather: a pit stop changes it); a theme draws its own
       case 'tyrelife':
-        return Tyw.content(opt, c, S, t); // how much life the tyres of the car have left (Tyre Wear)
+        return Tyw.content(opt, c, S, t, themeOfWidget(w, S)); // how much life the tyres of the car have left (Tyre Wear)
       case 'pace':
         return Pw.content(opt, c, S); // how hard the car is driven, and what it does to the tyres and the fuel (Push and Save)
       case 'tyresets':
-        return Tyw.setsContent(opt, c, S, t); // the sets that are left of every tyre (Tyre Wear with sets)
+        return Tyw.setsContent(opt, c, S, t, themeOfWidget(w, S)); // the sets that are left of every tyre (Tyre Wear with sets)
       case 'wxforecast':
-        return Ww.forecastContent(opt, S, t); // the weather now, and what comes next
+        return Ww.forecastContent(opt, S, t, themeOfWidget(w, S)); // the weather now, and what comes next; a theme draws its own
       case 'wxconditions':
         return Ww.conditionsContent(opt, S); // track and air temperature, wind speed and direction
       case 'currentdriver': {

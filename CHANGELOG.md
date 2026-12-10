@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Tyres, fuel and weather of their own for the widget themes.** Without a picture set, the Current Tyres widget, the Weather Forecast and the fuel bar are drawn in the theme's way:
+  - *Tyres:* Endurance the GT endurance wheel (the compound as arcs on the sidewall, the letter on the centre nut), Heritage the fitter's card tag, Night Race a neon glass hexagon. Grand Prix TV and Classic keep the standard tyre.
+  - *Fuel:* a new first choice in *Fuel Bar style*, *The widget theme's own*: Grand Prix TV twenty slim segments (BOX · LOW FUEL), Endurance the white scoring band with ten cells (PIT THIS LAP), Heritage a petrol sight glass with E · ½ · F, Night Race sixteen neon segments (PIT NOW); each says about how many laps the fuel lasts. Classic keeps the Original bar.
+  - *Weather:* Grand Prix TV white pictograms, Endurance navy tiles with the state on a white band, Heritage enamel roundels, Night Race symbols bent from neon tube.
 - **Night Race remade: a neon HUD on clear glass.** Panels with cut corners made of clear glass (a bright rim, a bevel line, glints of light), the neon in each widget's colour bleeding in from the edges, lane rows lit in their lane colour, the place in a neon diamond, figures in Chakra Petch (a new font, also under *Fonts*), and on the live screens a city at night with a neon grid. Switches: *Cut corners*, *Neon edge*, *Neon diamond*, *Glow*, *LEADER*.
   - *Its own start lights, the Neon gate:* five tall glass prisms that flood with red light, the count in the header, then a huge *GO* for 3 seconds.
   - *Its own flag, Flooded glass:* the whole widget fills with the flag colour and one big word (GREEN, YELLOW, SAFETY CAR, RED FLAG, LAST LAP, FINISH), readable from across the room.

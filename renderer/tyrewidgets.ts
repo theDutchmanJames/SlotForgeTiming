@@ -128,6 +128,9 @@ const TyreWidgetsLib = (function (root: any) {
     DEFAULTS[level === 'ok' ? 'okColor' : level === 'warn' ? 'warnColor' : 'critColor'];
   const letterOf = (code: string) => (code === 'INT' ? 'I' : code);
 
+  // (2026-12) the widget's theme rides along with the options (never saved: only the content of a moment gets it)
+  const themeOf = (o: SF.WidgetOptions | null | undefined) => String((o && o._wtTheme) || '');
+  const withTheme = (o: SF.WidgetOptions, theme: string) => (theme ? { ...o, _wtTheme: theme } : o);
   // ---- the pictures ----
   // Flat compound artwork with a separate outer life indicator; the compound markings stay intact.
   function wearSvg(code: string, life: number, cls?: string) {
@@ -153,7 +156,11 @@ const TyreWidgetsLib = (function (root: any) {
   }
   // the tyre picture inside the ring: a picture of your own (picture set) or the drawn tyre
   const inner = (code: string, opt: SF.WidgetOptions | null | undefined) =>
-    opt && opt.tyreImages && opt.tyreImages[code] ? Ww.icon('tyre', code, opt.tyreImages, 0, false) : wearSvg(code, 100, 'twin');
+    opt && opt.tyreImages && opt.tyreImages[code]
+      ? Ww.icon('tyre', code, opt.tyreImages, 0, false)
+      : themeOf(opt)
+        ? Ww.tyreSvg(code, 'twin', themeOf(opt))
+        : wearSvg(code, 100, 'twin');
 
   // ---- the words under the picture ----
   // r: a row of TyreWear.view (shown, level, code, tyre, leftText, effect, effectText, fitting, fitLeft)
@@ -227,7 +234,7 @@ const TyreWidgetsLib = (function (root: any) {
         .join('<br>');
       const content = vert
         ? bar
-        : `<span class="twbarw"><span class="twchip2 tyre-flat">${Ww.tyreSvg(r.icon || r.code, '')}</span>${bar}</span>`;
+        : `<span class="twbarw"><span class="twchip2 tyre-flat">${Ww.tyreSvg(r.icon || r.code, '', themeOf(opt))}</span>${bar}</span>`;
       return {
         html: extra ? `<span class="tt-widgetbar">${content}<small class="twbar-details">${extra}</small></span>` : content,
         ...out
@@ -265,7 +272,7 @@ const TyreWidgetsLib = (function (root: any) {
       .filter(Boolean)
       .map(esc)
       .join('<br>');
-    const icon = optOf(opt, 'showIcon') !== false ? Ww.icon('tyre', r.icon || r.code, opt.tyreImages, 0, false) : '';
+    const icon = optOf(opt, 'showIcon') !== false ? Ww.icon('tyre', r.icon || r.code, opt.tyreImages, 0, false, themeOf(opt)) : '';
     const name = optOf(opt, 'showName') === true ? `<span class="tg-name">${esc(r.tyre)}</span>` : '';
     return W.quantityBarHtml({
       style: ['digital', 'scale'].includes(opt.barStyle as string) ? opt.barStyle : 'original',
@@ -287,11 +294,12 @@ const TyreWidgetsLib = (function (root: any) {
   }
 
   // the content for the car of a lane: c is the car of the race, S the race the widgets are drawn from (S.eng), t the clock
-  function content(opt: SF.WidgetOptions, c: SF.Car | null | undefined, S: { eng?: SF.Race } | null | undefined, t: number) {
+  // (theme: the widget's theme: its own small tyre pictures, 2026-12; the Wear picture with its life ring stays the standard tyre)
+  function content(opt: SF.WidgetOptions, c: SF.Car | null | undefined, S: { eng?: SF.Race } | null | undefined, t: number, theme = '') {
     const eng = S && S.eng;
     if (!eng || !eng.tyrewear || !c) return { html: '–' };
     const v = Tw.view(eng, [c.lane], t);
-    return rowHtml(v.rows[0], opt);
+    return rowHtml(v.rows[0], withTheme(opt, theme));
   }
 
   // ---- the made-up values of the layout editor ----
@@ -389,7 +397,7 @@ const TyreWidgetsLib = (function (root: any) {
       ),
       zero = (t: SF.TyreDef) => !(r.sets![t.code] > 0);
     const pic = (t: SF.TyreDef) =>
-      `<span class="twav-c${ring && t.code === r.code && lk !== 'list' ? ' on' : ''}" style="--tc:${t.color}">${Ww.icon('tyre', t.icon || t.code, opt && opt.tyreImages, 0, false)}</span>`;
+      `<span class="twav-c${ring && t.code === r.code && lk !== 'list' ? ' on' : ''}" style="--tc:${t.color}">${Ww.icon('tyre', t.icon || t.code, opt && opt.tyreImages, 0, false, themeOf(opt))}</span>`;
     let body;
     if (lk === 'number') {
       const n = r.setsTotal,
@@ -413,10 +421,10 @@ const TyreWidgetsLib = (function (root: any) {
     return { html: `<span class="twav${team ? ' withteam' : ''}">${team}${body}</span>` };
   }
   // the content for the car of a lane: the sets of its box (the box of the team when the sets are shared)
-  function setsContent(opt: SF.WidgetOptions, c: SF.Car, S: { eng?: SF.Race } | null | undefined, t: number) {
+  function setsContent(opt: SF.WidgetOptions, c: SF.Car, S: { eng?: SF.Race } | null | undefined, t: number, theme = '') {
     const eng = S && S.eng;
     if (!eng || !eng.tyrewear || !c) return { html: '–' };
-    return setsRowHtml(Tw.view(eng, [c.lane], t).rows[0], opt);
+    return setsRowHtml(Tw.view(eng, [c.lane], t).rows[0], withTheme(opt, theme));
   }
   // made-up values of the layout editor: a Soft on the car, a Supersoft queued, no Wet sets left
   function setsSampleRow(l: number) {
@@ -441,10 +449,10 @@ const TyreWidgetsLib = (function (root: any) {
   const setsSample = (l: number, w: Partial<SF.Widget> | null | undefined) => setsRowHtml(setsSampleRow(l), (w && w.opt) || {}).html;
 
   // ---- one cell in a table: the Driver stats grid and the Leaderboard (a small tyre chip, the life, a mini bar; amber and red follow the warning levels) ----
-  function cellHtml(r: SF.TyreRow | null | undefined) {
+  function cellHtml(r: SF.TyreRow | null | undefined, theme = '') {
     if (!r) return '–';
     const col = colorOf(null, r.level === 'out' ? 'crit' : r.level);
-    return `<span class="twcell tw-${esc(r.level)}"><span class="twchip2 tyre-flat">${Ww.tyreSvg(r.icon || r.code, '')}</span><b style="color:${col}">${r.shown}%</b><span class="twmini"><i style="width:${Math.max(0, Math.min(100, r.life)).toFixed(1)}%;background:${col}"></i></span></span>`;
+    return `<span class="twcell tw-${esc(r.level)}"><span class="twchip2 tyre-flat">${Ww.tyreSvg(r.icon || r.code, '', theme)}</span><b style="color:${col}">${r.shown}%</b><span class="twmini"><i style="width:${Math.max(0, Math.min(100, r.life)).toFixed(1)}%;background:${col}"></i></span></span>`;
   }
   // the text of the cell for a place that wants plain text (a PDF, a text widget): "S 62%", "–" when the race has no tyre wear
   const cellText = (r: SF.TyreRow | null | undefined) => (r ? `${letterOf(r.icon || r.code)} ${r.shown}%` : '–');

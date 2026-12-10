@@ -121,4 +121,14 @@ ok('the flooded glass flag: one big word for each state, its call under it', /fl
 const nr = (more: Record<string, unknown>, remaining = true) => W.clockHtml({ type: 'clock', opt: { style: 'trail' } }, '04:51.2', 'running', remaining, more);
 ok('the light trail clock: big figures and the race as a trail; the laps without a time limit; magenta at the very end', /ck-nr"/.test(nr({ share: 0.25 })) && /width:25%/.test(nr({ share: 0.25 })) && /Time left/.test(nr({})) && !/ck-nr-bar/.test(nr({})) && /Lap 3 \/ 10/.test(nr({ lap: 3, laps: 10 }, false)) && /width:20%/.test(nr({ lap: 3, laps: 10 }, false)) && /ck-nr ck-final/.test(nr({ final: true })) && /width:100%/.test(W.clockHtml({ type: 'clock', opt: { style: 'trail' } }, '04:51.2', 'finished', false, { lap: 10, laps: 10 })));
 
+// ---- (2026-12) the tyres and the weather of the themes (Grand Prix TV and Classic keep the standard tyre)
+const WxW = require('../renderer/weatherwidgets.js');
+ok('the theme tyres: the Endurance wheel, the Heritage tag, the Night Race hexagon; Grand Prix TV and Classic the standard one', WxW.tyreSvg('S', 'x', '') === WxW.tyreSvg('S', 'x', 'grandprix') && /twe-t/.test(WxW.tyreSvg('S', 'x', 'endurance')) && /SOFT/.test(WxW.tyreSvg('S', 'x', 'heritage')) && /<polygon/.test(WxW.tyreSvg('INT', 'x', 'nightrace')) && />I</.test(WxW.tyreSvg('INT', 'x', 'nightrace')));
+ok('...and the weather of every theme', ['grandprix', 'endurance', 'heritage', 'nightrace'].every(t => ['dry', 'cloudy', 'wet', 'clearing'].every(st => WxW.stateSvg(st, 'x', t) !== WxW.stateSvg(st, 'x', ''))) && /CLEARING/.test(WxW.stateSvg('clearing', 'x', 'endurance')));
+ok('...a picture set still wins', /<img/.test(WxW.icon('tyre', 'S', { S: 'a.png' }, 0, true, 'endurance')) && /<img/.test(WxW.icon('state', 'wet', { wet: 'w.png' }, 0, true, 'nightrace')));
+const Tyw = require('../renderer/tyrewidgets.js');
+const tyRow = { code: 'S', icon: 'S', shown: 60, level: 'ok', life: 60 };
+ok('...the tyre cells of the leaderboard and Tyre Life use the theme tyre too', /twe-t/.test(Tyw.cellHtml(tyRow, 'endurance')) && !/twe-t/.test(Tyw.cellHtml(tyRow)));
+const W2 = require('../renderer/widgets.js');
+ok('...an empty tank is low in a theme fuel bar, even with the warning level at 0', /BOX · LOW FUEL/.test(W2.fuelHtml(0, 100, { mode: 'bar', lowAt: 0 }, { theme: 'grandprix' })));
 console.log(`THEME WIDGETS PASSED: ${checks} checks`);

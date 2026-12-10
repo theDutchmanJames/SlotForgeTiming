@@ -38,7 +38,7 @@ test('quantity colours, warning visibility, values and invalid input behave in e
 });
 test('only relevant editor options appear; samples use the shared renderer',()=>{
  const ops=Object.fromEntries(W.def('fuel').options.map((o: SF.WidgetOptionSpec)=>[o.key,o]));
- assert.equal(ops.barStyle.default,'original');assert.equal(ops.barStyle.choices.length,4,'Original, Digital, Scale and the Fuel Strip (2.4.0)');
+ assert.equal(ops.barStyle.default,'theme');assert.equal(ops.barStyle.choices.length,5,"The widget theme's own (2026-12), Original, Digital, Scale and the Fuel Strip (2.4.0)");
  assert(!ops.barStyle.show({mode:'number'}));assert(!ops.segments.show({barStyle:'scale'}));assert(ops.segments.show({barStyle:'digital'}));
  assert(!ops.barValues.show({mode:'bar'}));
  for(const barStyle of ['digital','scale'])assert(W.sampleOf(W.def('fuel'),0,{opt:{barStyle}}).includes('fg-'+barStyle));
@@ -55,3 +55,10 @@ test('live and shared displays use adjusted tank size, preserve options, and nev
  eng.setSystem('fuel',false,0);assert.equal(T.content(w,S).html,'–');
 });
 console.log(`FUEL STYLES PASSED: ${groups} groups`);
+test("2026-12: a bar with no style of its own takes its widget theme's picture; Classic and a style of its own keep theirs",()=>{
+ const th=(theme: string,o: Record<string,unknown>={})=>W.fuelHtml(12,100,{mode:'bar',...o},{theme,laps:2});
+ for(const t of ['grandprix','endurance','heritage','nightrace'])assert.match(th(t),new RegExp('fuelsvg-'+t));
+ assert.match(th('grandprix'),/BOX · LOW FUEL/);assert.match(th('endurance'),/PIT THIS LAP/);assert.match(th('nightrace'),/PIT NOW/);assert.match(th('heritage'),/12% · 2 laps/);
+ assert.doesNotMatch(th(''),/fuelsvg/);assert.doesNotMatch(th('endurance',{barStyle:'digital'}),/fuelsvg/);assert.doesNotMatch(th('endurance',{mode:'number'}),/fuelsvg/);
+ assert.match(W.fuelHtml(72,100,{mode:'bar'},{theme:'grandprix',laps:14}),/≈ 14 LAPS/);
+});
