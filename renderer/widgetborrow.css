@@ -19,6 +19,9 @@
 .lw.wt-b-endurance-tags.wt-b-endurance-tags[data-wt-pit=in]>.lw-val::after{background:#c0262d;color:#fff}
 .lw.wt-b-endurance-tags.wt-b-endurance-tags[data-wt-pit=out]>.lw-val::after{background:#0c1a2e;color:#fff}
 .lw.wt-b-grandprix-tags.wt-b-grandprix-tags[data-wt-pit]>.lw-val::after{background:#fff;color:#15151e;font-family:'SF Titillium','Segoe UI',sans-serif;font-weight:700}
+.lw.wt-b-endurance-posplate.wt-b-endurance-posplate[data-wt-k=position]{background:#1f3d66!important;color:#fff;--ink:#fff}
+.lw.wt-b-endurance-posplate.wt-b-endurance-posplate[data-wt-k=position]>.lw-val{font-style:italic;font-weight:900}
+.lw.wt-b-endurance-posplate.wt-b-endurance-posplate[data-wt-k=position][data-wt-p="1"]{background:#d8a21a!important;color:#0c1a2e;--ink:#0c1a2e}
 .lw.wt-b-endurance-classband.wt-b-endurance-classband[data-wt-k=position][data-wt-class]:not(.rcell):not(.flat):not(.btnw){--wt-shadow:inset .6cqw 0 0 var(--wt-class);box-shadow:var(--wt-shadow)}
 .lw.wt-b-endurance-door.wt-b-endurance-door.wt-b-endurance-plate.wt-b-endurance-plate:is([data-wt-k=name],[data-wt-k=nickname]):not(.widget-error,.wf-crowded)::before{width:3.4cqw;top:12%;bottom:12%;left:.7cqw;background:#fff;color:#0c1a2e;text-shadow:none;font-style:normal;
   border-radius:.5cqw;box-shadow:inset 0 0 0 .3cqw var(--lanec,#8f98a3)}

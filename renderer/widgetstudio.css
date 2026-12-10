@@ -44,6 +44,18 @@
 .wc-standard.lw.wc-part{position:relative;left:auto;top:auto;right:auto;bottom:auto;width:100%;height:100%;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;clip-path:none;transform:none;display:block}
 .wc-touches label.inline{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.35;margin:3px 0}
 /* (the theme's own panel stays off a part unless a touch that draws one is switched on for it: cut corners, the neon edge, the frame, the sheet, the blur, the plate, the leader's white position) */
-.wc-standard.lw.wc-part:not(.wt-x-cut,.wt-x-tubes,.wt-x-frame,.wt-x-sheet,.wt-x-blur,.wt-x-plate,.wt-b-nightrace-cut,.wt-b-nightrace-tubes,.wt-b-heritage-frame,.wt-b-heritage-sheet,.wt-b-grandprix-blur,.wt-b-grandprix-plate,.wt-x-p1[data-wt-p="1"],.wt-b-grandprix-p1[data-wt-p="1"]){background:none!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;clip-path:none!important}
+.wc-standard.lw.wc-part:not(.wt-x-cut,.wt-x-tubes,.wt-x-frame,.wt-x-sheet,.wt-x-blur,.wt-x-plate,.wt-b-nightrace-cut,.wt-b-nightrace-tubes,.wt-b-heritage-frame,.wt-b-heritage-sheet,.wt-b-grandprix-blur,.wt-b-grandprix-plate,.wt-x-p1[data-wt-p="1"],.wt-b-grandprix-p1[data-wt-p="1"],.wt-x-posplate,.wt-b-endurance-posplate){background:none!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;clip-path:none!important}
 .wc-part[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font-size:max(.62em,14px)!important} /* (LEADER as big as the part's text, not the screen's) */
 .wc-part:is(.wt-grandprix.wt-x-p1,.wt-b-grandprix-p1)[data-wt-k=position][data-wt-p="1"]{background:#fff!important;color:#15151e} /* (the leader's position on white, as on the tower) */
+/* (2026-12) a row with a themed part fills the widget's height, so a part with a surface (P1 on white, a plate) is as tall as the row, not a text line */
+.wc-row:has(>.wc-block>.wc-part){align-content:stretch}
+.wc-block:has(>.wc-part){justify-content:stretch}
+.wc-block>.wc-standard.wc-part{flex:1 1 auto;height:auto;min-height:0}
+.wc-standard.wc-part>.lw-val{height:100%}
+/* (the Endurance number plate on a name part: sized by the part's text, not the screen, so it is a plate and not a sliver) */
+.wc-part:is(.wt-endurance.wt-x-plate,.wt-b-endurance-plate):is([data-wt-k=name],[data-wt-k=nickname]){container-type:size}
+.wc-part:is(.wt-endurance.wt-x-plate,.wt-b-endurance-plate):is([data-wt-k=name],[data-wt-k=nickname])::before{width:60cqh!important;font-size:42cqh!important}
+.wc-part:is(.wt-endurance.wt-x-plate,.wt-b-endurance-plate):is([data-wt-k=name],[data-wt-k=nickname])>.lw-val{padding-left:74cqh!important} /* (plate and indent by the part's height: a shrunk long name never slides under the plate) */
+/* (a position part on a plate, P1 on white or the Endurance navy plate: the number sized by the plate's height, so it reads from a distance) */
+.wc-part[data-wt-k=position]:is(.wt-x-posplate,.wt-b-endurance-posplate,.wt-x-p1,.wt-b-grandprix-p1){container-type:size}
+.wc-part[data-wt-k=position]:is(.wt-x-posplate,.wt-b-endurance-posplate,.wt-x-p1,.wt-b-grandprix-p1)>.lw-val{font-size:min(58cqh,70cqw)!important}

@@ -3089,7 +3089,9 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
 - **Widget Studio parts** (2026-12): a standard widget part has **Theme touches**, every theme's touch for its kind, off to begin with
   (`themeExtras['<theme>:<touch>']` on the block, `WidgetThemes.partLook`: `lw wc-part` + the touch classes, in the theme of the widget
   around it). A part is no panel of its own (widgetstudio.css) unless a touch that draws one is on; the live marks (leader, place change,
-  pit, class) reach parts (`decorate`).
+  pit, class) reach parts (`decorate`). A row with a themed part fills the widget's height (`.wc-row:has(>.wc-block>.wc-part)`), so P1 on white and the Endurance
+  plates are as tall as the row; the place on a plate is sized by the plate's height (`58cqh`); the Endurance number plate on a name part is
+  `60cqh` wide, the name indented `74cqh`. New Endurance touch **Position on a navy plate (gold for the leader)** (`posplate`, off to begin with) for parts and borrowers.
 - **Touches from the other themes** (2026-12): any widget (Classic too) can switch on any touch of another theme for its kind
   (`extrasOf` lists them after the theme's own, off to begin with, saved as `themeExtras['<theme>:<touch>'] = true`; the class
   `wt-b-<theme>-<touch>` and `wtb wtb-<theme>`; a Classic widget that borrows gets the theme marks, `data-wt-k`, `--lanec`). Their look is

@@ -162,7 +162,10 @@ const WidgetThemesLib = (function (root: any) {
       // (2026-12) the pit tags, the class band (Multi-Class) and the door-number plate (off to begin with: it changes the plate)
       ['tags', 'IN PIT and OUT LAP after the name', ['name', 'nickname', 'callsign']],
       ['classband', 'Class colour band beside the position (Multi-Class)', ['position']],
-      ['door', 'Door-number plate (white, framed in the lane colour)', ['name', 'nickname'], false]
+      ['door', 'Door-number plate (white, framed in the lane colour)', ['name', 'nickname'], false],
+      // (2026-12) the position on the navy plate of the scoring board, gold for the leader: the theme's own position look, as a switch for a
+      // Widget Studio part or a widget that borrows it (off to begin with: a placed Endurance position has it already)
+      ['posplate', 'Position on a navy plate (gold for the leader)', ['position'], false]
     ],
     nightrace: [
       // (2026-12, the neon HUD on clear glass: cut corners, the neon edge, the place in a diamond; the light trail and the lane wash are Effects)
