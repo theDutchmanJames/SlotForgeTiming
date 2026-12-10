@@ -34,7 +34,7 @@ const SetupWizardLib = (function (root: any) {
     trackmate: 'A Trackmate interface on a USB port.',
     arduino: 'An Arduino running the SlotForge sketch (lap sensors, pit sensors, lights and track power).',
     parallel: 'Sensors wired to a parallel port (LPT).',
-    ds: 'A DS-200 or DS-300 lap counter on a serial or USB port.',
+    ds: 'A DS Electronics lap counter (DS-030, DS-200, DS-200b, DS-300 or DS-300 RC) on a serial or USB port.',
     plugin: 'Another interface, through a timing plugin.'
   };
   const VIRTUAL = { trackmate: () => tmUseVirtual(), arduino: () => abUseVirtual(), ds: () => dscUseVirtual() }; // (the virtual box of each, for this app session)

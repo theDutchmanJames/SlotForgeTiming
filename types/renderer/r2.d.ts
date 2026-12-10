@@ -615,7 +615,8 @@ declare namespace SF {
     kind: string;
     action?: string;
     lane: number;
-    counter: number;
+    /** the box's lap counter; null from a DS-030, which sends none */
+    counter: number | null;
     /** the lap time the box measured (tenths of a ms) */
     timeTicks: number;
     at: number;

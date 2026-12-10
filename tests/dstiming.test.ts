@@ -62,7 +62,7 @@ test('counter rollover is accepted; reset markers and conflicting duplicates are
 test('noise, malformed packets, unsupported types and unknown lanes never reach engine',()=>{
  const h=harness();h.start();const bad=packet();bad[18]^=255;h.link.feed(bad);h.link.feed(Buffer.from([1,2,3]));
  const final=packet();final[7]=28;final[18]=P.checksum(final);h.link.feed(final);h.send(200,{lane:8});assert.equal(h.r.cars[0].laps.length,0);assert.equal(h.faults.length,0);
- for(const model of ['ds030','ds0045','ds200b','ds300rc']){h.link.setConnected(true,model);assert(!h.link.connected);assert.equal(h.link.feed(packet()).length,0);}
+ for(const model of ['ds0045','unknown']){h.link.setConnected(true,model);assert(!h.link.connected);assert.equal(h.link.feed(packet()).length,0);}
 });
 test('new heat resets counter history and disposal detaches race listeners',()=>{
  const h=harness();h.start();h.send(100,{n:9,marker:true});h.replace();h.start();h.send(100,{marker:true});h.send(5100,{n:2});assert.equal(h.r.cars[0].laps.length,1);h.binding.off();h.send(10100,{n:3});h.link.setConnected(false);assert.equal(h.r.status,'running');assert.equal(h.r.cars[0].laps.length,1);
@@ -200,4 +200,18 @@ test('DS laps continue after an endurance driver swap and frozen plugin rules us
  const h=harness({type:'timed',duration:600,endurance:En.clean({sessionType:'endurance',swapMode:'free',swapConfirm:'button'}),rulePlugin,entries:[{lane:0,driverId:'a',teamId:'t',roster:[{id:'a',name:'Alex'},{id:'b',name:'Bea'}]}]});h.start();h.send(100,{marker:true});h.send(5500,{n:2,ticks:50000});
  assert.equal(h.r.pluginTimeOf(h.r.cars[0]),1000);assert.equal(h.r.cars[0].best,5000);
  assert.equal(h.r.swap(0,5600).to,'b');h.send(10700,{n:3,ticks:50000});assert.equal(h.r.cars[0].driverId,'b');assert.deepEqual(h.r.cars[0].laps,[5000,5000]);assert.equal(h.faults.length,0);
+});
+
+// (2.7.1) the DS-030, DS-200b and DS-300 RC race too
+test('DS-030, DS-200b and DS-300 RC are supported with their lane counts',()=>{
+ assert.deepEqual(['ds030','ds200','ds200b','ds300','ds300rc','ds0045'].map(m=>[DS.supported(m),DS.lanes(m)]),[[true,4],[true,2],[true,2],[true,8],[true,8],[false,0]]);
+});
+test('DS-030 laps reach the engine with the box time; no counter means no missed-lap fault',()=>{
+ const Sim=require('../renderer/dssim.js');
+ const link=DS.createLink({now:()=>t});let t=0;link.setConnected(true,'ds030');
+ const e:any[]=[];link.on((x:any)=>e.push(x));
+ link.feed(Sim.ds030({model:'ds030',lane:2,marker:true}));
+ link.feed(Sim.ds030({model:'ds030',lane:2,ms:5234.5}));
+ link.feed(Uint8Array.from([0xa3]));
+ assert.deepEqual(e.map(x=>[x.kind,x.lane,x.timeTicks,x.counter??null,x.action]),[['first-crossing-marker',2,null,null,undefined],['lap',2,52345,null,undefined],['control',undefined,undefined,null,'pause']]);
 });

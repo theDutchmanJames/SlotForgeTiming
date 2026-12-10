@@ -99,7 +99,7 @@ const HardwareLib = (function (root: any) {
     };
   }
   // ---- DS Electronics lap counters ----
-  // Only DS200/300 have a timing decoder. Other variants retain passive capture.
+  // (2.7.1) DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race; the DS-0045 keeps passive capture only.
   // The models are those of Race Coordinator's DS setup screen.
   const DS_TYPES = [
     ['ds030', 'DS-030'],
@@ -130,6 +130,15 @@ const HardwareLib = (function (root: any) {
       return {
         baud: 56000,
         text: 'Start with 56000 baud for DS-300; some units use 4800. Match the working setting of your unit; 56000 and 57600 are different speeds. After connecting, press Start/Stop on the DS box or pass a car over a sensor to produce initial data.'
+      };
+    // (2.7.1) Race Coordinator's DS setup uses 57600 baud for these two
+    if (type === 'ds200b' || type === 'ds300rc')
+      return {
+        baud: 57600,
+        text:
+          'Start with 57600 baud, the speed Race Coordinator uses for the ' +
+          dsTypeName(type) +
+          '. Match a known working setting of your unit. After connecting, press Start/Stop on the DS box or pass a car over a sensor to produce initial data.'
       };
     if (type === 'ds0045')
       return {
@@ -228,7 +237,7 @@ const HardwareLib = (function (root: any) {
     ['arduino', 'Arduino Nano'],
     ['mega', 'SlotForge Mega'],
     ['parallel', 'Parallel Port'],
-    ['ds', 'DS Electronics (DS-200 / DS-300)'],
+    ['ds', 'DS Electronics (DS-030 to DS-300 RC)'],
     ['plugin', 'Plugin interface']
   ];
   const timingChosen = (s: SF.Settings | null | undefined) => {

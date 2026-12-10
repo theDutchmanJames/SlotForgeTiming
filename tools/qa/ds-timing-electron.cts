@@ -15,7 +15,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
  try{
   await until("typeof state!=='undefined'&&state.schema.slotcars");await wait(400);trace('loaded');
   await run(`window.dsErrors=[];addEventListener('error',e=>dsErrors.push(e.message));addEventListener('unhandledrejection',e=>dsErrors.push(String(e.reason)));state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';state.settings.dsType='ds200';await render();`);
-  assert(await run(`return [...document.querySelector('#hw-use').options].some(x=>x.value==='ds');`));
+  assert(await run(`return Hardware.TIMING.some(t=>t[0]==='ds');`)); // (the hardware choice moved to the hardware desk)
   await run(`await setTimingHw('ds');state.settings=await api.setSettings({dsType:'ds200'});renderHardwareArea(document.querySelector('#settingsbox'));`);
   for(const theme of ['dark','light','midnight','forest','sunset','violet','carbon','ocean','custom']) {
    win.setMinimumSize(0,0);win.setContentSize(1400,1000);
@@ -24,8 +24,8 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   }
   win.setContentSize(600,900);await wait(100);assert(await run('return document.documentElement.scrollWidth<=innerWidth+1'));fs.writeFileSync(path.join(out,'setup-600.png'),(await win.webContents.capturePage()).toPNG());trace('themes verified');
   win.setContentSize(1400,1000);
-  await run(`window.sendDs=(lane,n,marker=false,code=null)=>{const b=new Uint8Array(21);b[0]=224;b[1]=n%256;b[2]=21;b[7]=code===null?27:0;b[8]=code||0;b[10]=dscType()==='ds200'?lane:128>>(lane-1);b[12]=n;b[20]=235;if(marker)b.set([0,170,171,170,170],13);else b.set([0,0,0,81,35],13);b[18]=DsProtocol.checksum(b);dsController.enqueue(b);};`);
-  for(const model of ['ds200','ds300']) {
+  await run(`window.sendDs=(lane,n,marker=false,code=null)=>{if(dscType()==='ds030'){dsController.enqueue(Uint8Array.from(code!==null?[code]:marker?[128>>(lane-1),0,238,0]:[128>>(lane-1),0,81,35]));return;}const b=new Uint8Array(21);b[0]=224;b[1]=n%256;b[2]=21;b[7]=code===null?27:0;b[8]=code||0;b[10]=['ds200','ds200b'].includes(dscType())?lane:128>>(lane-1);b[12]=n;b[20]=235;if(marker)b.set([0,170,171,170,170],13);else b.set([0,0,0,81,35],13);b[18]=DsProtocol.checksum(b);dsController.enqueue(b);};`);
+  for(const model of ['ds200','ds300','ds200b','ds300rc','ds030']) {const d30=model==='ds030';
    trace(model+' setup');
    await run(`state.settings=await api.setSettings({dsType:'${model}'});state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';await render();window.dsWritten=0;dsc.dev={open:async()=>{},setSignals:async()=>{},getSignals:async()=>({}),close:async()=>{},readable:new ReadableStream({start(c){window.dsController=c;}}),get writable(){dsWritten++;throw Error('No DS protocol writes');}};await document.querySelector('#ds-conn').onclick();`);
    assert(await run(`return DsTiming.link.connected&&document.querySelector('.tm-headerstate').textContent.includes('Connected for timing');`));
@@ -34,9 +34,9 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    await run('sendDs(1,1,true);sendDs(2,1,true);');await wait(600);await run('sendDs(1,2);sendDs(2,2);');await wait(80);
    assert.deepEqual(await run('return live.engine().cars.map(c=>c.laps);'),[[512.3],[512.3]]);
    assert(await run("return document.querySelector('#tmstatus').textContent.includes('DS Electronics connected')"));
-   await run('sendDs(1,2);');await wait(40);assert.equal(await run('return live.engine().cars[0].laps.length'),1);
+   await run('sendDs(1,2);');await wait(40);assert.equal(await run('return live.engine().cars[0].laps.length'),d30?2:1); // (the DS-030 sends no lap counter: a repeat is a lap)
    fs.writeFileSync(path.join(out,'race-'+model+'.png'),(await win.webContents.capturePage()).toPNG());
-   await run('sendDs(1,3,false,165);');await until("live.phase==='paused'");await run('sendDs(1,3,false,166);');await wait(40);assert.equal(await run('return live.phase'),'paused');
+   await run(`sendDs(1,3,false,${d30?0xa3:165});`);await until("live.phase==='paused'");await run(`sendDs(1,3,false,${d30?0xa1:166});`);await wait(40);assert.equal(await run('return live.phase'),'paused');
    await run('live.actions.pause();');await until("live.phase==='running'");await run('await dscClose();');await until("live.phase==='paused'");
    assert.equal(await run('return dsWritten'),0);
    await run(`live.leave();clearInterval(live.timers);live.alive=false;live.phase='finished';state.race=null;state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';await render();`);trace(model+' complete');
@@ -51,9 +51,9 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    await run("await dscClose();await live.flushTokens();live.leave();clearInterval(live.timers);live.alive=false;live.phase='finished';state.race=null;state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';await render();");trace(model+' token stints verified');
 
   }
-  await run("state.settings.dsType='ds030';renderDsSettings(document.querySelector('#hwbox'));");assert(await run("return document.querySelector('#hwbox').textContent.includes('Capture only')"));
+  await run("state.settings.dsType='ds0045';renderDsSettings(document.querySelector('#hwbox'));");assert(await run("return document.querySelector('#hwbox').textContent.includes('Capture only')"));
   assert.deepEqual(await run('return dsErrors'),[]);trace('PASS');
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,models:['ds200','ds300'],checks:['9 themes','600px layout','real renderer serial input','measured duration','duplicate suppression','unpaid token lanes ignored','fresh token stints reset counters','pause without automatic resume','disconnect pauses','no protocol writes','other models capture-only','no renderer errors']},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,models:['ds200','ds300','ds200b','ds300rc','ds030'],checks:['9 themes','600px layout','real renderer serial input','measured duration','duplicate suppression','unpaid token lanes ignored','fresh token stints reset counters','pause without automatic resume','disconnect pauses','no protocol writes','other models capture-only','no renderer errors']},null,2));
   clearTimeout(timer);require('./qa-completion.cts').complete();app.exit(0);
  }catch(e: unknown){fs.writeFileSync(path.join(out,'failure.txt'),(e as Error).stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
 });});require('../../main');

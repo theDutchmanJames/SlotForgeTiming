@@ -1,4 +1,4 @@
-// DS-200/DS-300 race timing and passive capture diagnostics for other DS models.
+// DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing (2.7.1: all five) and passive capture diagnostics for the DS-0045.
 // No protocol commands are sent. Timing remains the race controller.
 // Settings kept: dsType (the model that was chosen) and dsSerial (2.4.0: the serial settings, remembered like the model).
 let dsc: any = {
@@ -228,6 +228,7 @@ async function dscOpenNow() {
           dscClosing = false;
           dscRedraw();
         }
+        if (!dsc.info.virtual && !dsc.needsClose) dscRetryStart(); // (2.7.1: a cable that came loose: try again until the box is back)
       }
     })();
     return true;
@@ -245,7 +246,59 @@ async function dscOpenNow() {
     return false;
   }
 }
+// (2.7.1) reconnecting by itself after the connection was lost (a cable that came loose, a box switched off and on):
+// every 2 seconds, and at once when a serial port is plugged in, until the same port is back. Disconnect stops it.
+// A race that was running stays paused: the person checks the track and resumes it in Timing.
+let dscRetry: { timer: ReturnType<typeof setInterval> | null; dev: any; info: any; tries: number } | null = null; // any: a Web Serial port and its info
+function dscRetryStop() {
+  if (dscRetry && dscRetry.timer) clearInterval(dscRetry.timer);
+  dscRetry = null;
+}
+function dscRetryStart() {
+  dscRetryStop();
+  dscRetry = { timer: null, dev: dsc.dev, info: { ...dsc.info }, tries: 0 };
+  dscRetry.timer = setInterval(() => void dscRetryNow(), 2000);
+  dscMsg('The connection to the DS box was lost. Timing reconnects by itself as soon as the box is back.');
+}
+// one try -> reconnected?
+async function dscRetryNow() {
+  const r = dscRetry;
+  if (!r) return false;
+  if (dsc.open || (typeof state !== 'undefined' && Hardware.timingChosen(state.settings) !== 'ds')) {
+    dscRetryStop();
+    return false;
+  }
+  if (dscOpening || dscClosing || dscFinding || dscSaving || dsc.needsClose || typeof navigator === 'undefined' || !navigator.serial)
+    return false;
+  r.tries++;
+  let port: any = null; // any: a Web Serial port
+  try {
+    const ports = await navigator.serial.getPorts();
+    const same = (p: any) => {
+      // any: a Web Serial port
+      const i = p.getInfo ? p.getInfo() : {};
+      return r.info.usbVendorId !== undefined && i.usbVendorId === r.info.usbVendorId && i.usbProductId === r.info.usbProductId;
+    };
+    port = ports.find((p: any) => p === r.dev) || ports.find(same) || null; // any: a Web Serial port
+  } catch (_) {
+    return false;
+  }
+  // (the person may have connected, found another port or switched hardware while the ports were listed)
+  if (!port || dscRetry !== r || dsc.open || dscOpening || dscClosing || dscFinding || dscSaving || dsc.needsClose) return false;
+  dsc.dev = port;
+  dsc.info = { ...r.info };
+  const ok = await dscOpen();
+  if (ok && dscRetry === r) {
+    dscRetryStop();
+    dscNote('-- reconnected by itself --');
+    dscMsg('Reconnected to the DS box. A race that was paused stays paused: check the track, then resume it in Timing.');
+  } else if (dscRetry === r) dscMsg('The connection to the DS box was lost. Timing reconnects by itself as soon as the box is back.');
+  return ok;
+}
+if (typeof navigator !== 'undefined' && navigator.serial && navigator.serial.addEventListener)
+  navigator.serial.addEventListener('connect', () => void dscRetryNow());
 async function dscClose() {
+  dscRetryStop(); // (the person disconnected: no reconnecting by itself)
   if (dscOpening || dscClosing || (!dsc.open && !dsc.needsClose)) return;
   const dev = dsc.needsClose || dsc.dev;
   dscClosing = true;
@@ -282,7 +335,7 @@ async function dscUsePort(port: any) {
 // (2.3.0) a virtual box with imaginary cars, for this app session only: never remembered, so a race night never runs on it by mistake. -> connected?
 async function dscUseVirtual() {
   if (dsc.open || dsc.needsClose || dscOpening || dscClosing || !DsTiming.supported(dscType())) return false;
-  const lanes = dscType() === 'ds200' ? 2 : 4;
+  const lanes = Math.min(4, DsTiming.lanes(dscType()));
   dsc.dev = DsSim.createSim({ model: dscType(), lanes }).asPort();
   dsc.info = { portName: 'Virtual DS box (' + lanes + ' imaginary cars)', virtual: true };
   return dscOpen();
@@ -386,7 +439,7 @@ function renderDsSettings(box: HTMLElement) {
         : 'Not connected',
     railTitle: 'Connect and test',
     description:
-      '<strong>DS-200 and DS-300 race timing.</strong> Connect the serial output directly or through a USB-to-serial adapter, then select DS Electronics as the timing hardware in use. Other DS models remain capture-only. Protocol replay tests passed; physical hardware verification is still outstanding.',
+      '<strong>DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing.</strong> Connect the serial output directly or through a USB-to-serial adapter, then select DS Electronics as the timing hardware in use. The DS-0045 remains capture-only. If the connection is lost, Timing reconnects by itself when the box is back. Protocol replay tests passed; physical hardware verification is still outstanding.',
     helpTitle: 'Timing controls the race',
     help: 'Start and resume in Timing. DS stop, pause, abort or a connection fault pauses the race for review. Timing does not control DS track power. Use manual pit controls: DS packets do not report a held pit sensor.',
     sections: [
@@ -410,11 +463,11 @@ function renderDsSettings(box: HTMLElement) {
         id: 'racing',
         title: 'Race timing',
         icon: '⚑',
-        note: 'DS-200: 2 lanes · DS-300: up to 8 lanes',
+        note: 'DS-030: 4 lanes · DS-200 / 200b: 2 · DS-300 / 300 RC: up to 8',
         open: true,
         body:
           `<div class="field" style="max-width:560px"><label for="ds-pause">When the race is paused</label><select id="ds-pause"><option value="stop"${state.settings.dsPause === 'count' ? '' : ' selected'}>Do not count laps driven during the pause</option><option value="count"${state.settings.dsPause === 'count' ? ' selected' : ''}>Keep those laps and add them when the race resumes</option></select><span class="muted hint">A DS cannot switch the track off, so cars may keep driving while Timing is paused. Keep: the laps count, with the lap times the box measured; the race clock, the time limit and the race systems still stand still during the pause.</span></div>` +
-          '<ol class="muted"><li>Choose DS-200 or DS-300, set the serial speed to match the box and connect. Press <em>Connect &amp; use</em> at the top of this page.</li><li>Before racing, check every lane using the live capture. Lane 1 on the DS is lane 1 in Timing, and so on. A connected port alone does not confirm valid packets.</li><li>Prepare the DS box to report crossings, then start the race in Timing. DS start/resume buttons never start Timing automatically.</li><li>First-crossing markers start lap measurement and never set a lap record. Consecutive laps use the DS measured duration. The first lap after a pause uses Timing’s pause-adjusted clock; race elapsed time stays on Timing’s clock.</li><li>A lost connection, counter reset or missing packet pauses Timing for review. No missing laps are invented. Check the results before resuming manually. Stop physical cars separately: Timing sends no DS power commands.</li></ol>'
+          '<ol class="muted"><li>Choose your DS model, set the serial speed to match the box and connect. Press <em>Connect &amp; use</em> at the top of this page.</li><li>Before racing, check every lane using the live capture. Lane 1 on the DS is lane 1 in Timing, and so on. A connected port alone does not confirm valid packets.</li><li>Prepare the DS box to report crossings, then start the race in Timing. DS start/resume buttons never start Timing automatically.</li><li>First-crossing markers start lap measurement and never set a lap record. Consecutive laps use the DS measured duration. The first lap after a pause uses Timing’s pause-adjusted clock; race elapsed time stays on Timing’s clock.</li><li>A lost connection, counter reset or missing packet pauses Timing for review. No missing laps are invented. Check the results before resuming manually. Stop physical cars separately: Timing sends no DS power commands.</li></ol>'
       },
       { id: 'guide', title: 'How to make a capture', icon: '☷', note: 'A guided check · about 5 minutes', body: guideBody },
       {

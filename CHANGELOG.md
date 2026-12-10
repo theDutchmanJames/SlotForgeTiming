@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **DS Electronics: the DS-030, DS-200b and DS-300 RC race too** (before, only the DS-200 and DS-300 counted laps; the others were capture-only). The DS-200b and DS-300 RC send the same 21-byte packets as the DS-200 and DS-300; the DS-030's short messages (a lane code and three time bytes) have their own reader. The DS-030 sends no lap counter, so a missed crossing on it cannot be seen. A two-lane box may also send its lanes as the codes of lanes 1 and 2 instead of 8 and 7. The DS-200b and DS-300 RC get 57600 baud as their suggested speed, as Race Coordinator uses. The virtual DS box plays every model. Only the DS-0045 stays capture-only.
+- **DS Electronics reconnects by itself** when the connection is lost (a cable that came loose, a box switched off and on): every 2 seconds, and at once when a serial port is plugged in, until the same port is back. A race that was running stays paused until it is resumed in Timing; Disconnect stops the reconnecting.
+
 ## 2.7.0 — 2026-12-10
 
 - **Charts and Widget Studio parts in the widget themes.** The Race Chart and saved chart designs have a look in Grand Prix TV, Endurance and Night Race (Heritage keeps its ruled lap chart), and the Chart Editor's preview can be shown in any widget theme. A standard widget inside a Widget Studio widget can switch on any theme's touches for its kind (the Night Race diamond, the Endurance number plate, LEADER in the gap, P1 on white and more), off to begin with; they follow the race like a placed widget's. A themed part fills the height of its row, so the leader's white P1 block and the Endurance plates are as tall as the row with a big number; Endurance has a new touch, *Position on a navy plate (gold for the leader)*.

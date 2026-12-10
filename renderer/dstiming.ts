@@ -3,14 +3,16 @@ const DsTimingLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   'use strict';
   const Protocol = typeof module !== 'undefined' ? require!('./dsprotocol') : root.DsProtocol;
-  const supported = (model?: string) => model === 'ds200' || model === 'ds300';
-  const lanes = (model: string) => (model === 'ds200' ? 2 : model === 'ds300' ? 8 : 0);
+  // (2.7.1) the DS-030, DS-200b and DS-300 RC race too
+  const LANES: Record<string, number> = { ds030: 4, ds200: 2, ds200b: 2, ds300: 8, ds300rc: 8 };
+  const supported = (model?: string) => !!model && Object.prototype.hasOwnProperty.call(LANES, model);
+  const lanes = (model: string) => (supported(model) ? LANES[model] : 0);
   function createLink(options: { now?: () => number; onError?: (error: unknown) => void } = {}) {
     const now = options.now || (() => performance.now()),
       events = new Set<(value: unknown) => void>(),
       statuses = new Set<(value: unknown) => void>(),
       beforeFeed = new Set<(value: unknown) => void>();
-    let parser: InstanceType<typeof DsProtocol.FrameStream> | null = null;
+    let parser: { rejectedCandidates: number; reset(): void; push(bytes: unknown): any[] } | null = null; // any: a decoded DS event
     const link: any = { connected: false, model: '', packets: 0, rejected: 0 }; // any: the link: its methods are added to it one by one below, as on the other hardware links
     const report = options.onError || ((error: unknown) => console.error('DS observer failed:', error));
     const notify = (set: Set<(value: unknown) => void>, value?: unknown) => {
@@ -31,7 +33,7 @@ const DsTimingLib = (function (root: any) {
       return () => beforeFeed.delete(f);
     };
     link.discardPartial = () => {
-      if (parser) parser.pending.length = 0;
+      if (parser) parser.reset();
     };
     link.on = (f: (value: unknown) => void) => {
       events.add(f);
@@ -44,7 +46,7 @@ const DsTimingLib = (function (root: any) {
     link.setConnected = (on: boolean, model = link.model) => {
       link.model = model;
       link.connected = !!on && supported(model);
-      parser = link.connected ? new Protocol.FrameStream(model) : null;
+      parser = link.connected ? Protocol.streamFor(model) : null;
       link.packets = 0;
       link.rejected = 0;
       notify(statuses, link.connected);
@@ -105,7 +107,9 @@ const DsTimingLib = (function (root: any) {
     };
     const offStatus = link.onStatus(() => {
       if (!link.connected || link.model !== model)
-        fault('Connection lost or model changed. Check the DS box and reconnect the same model before resuming manually.');
+        fault(
+          'The connection to the DS box was lost or its model changed. Timing reconnects by itself when the same box is back; check the track, then resume manually.'
+        );
     });
     const offEvent = link.on((e: SF.DsEvent) => {
       if (stopped || !link.connected || link.model !== model) return;
@@ -128,12 +132,13 @@ const DsTimingLib = (function (root: any) {
       if (previous && (previous.car !== c || previous.laps !== c.laps)) seen.delete(e.lane);
       const old = seen.get(e.lane),
         marker = e.kind === 'first-crossing-marker';
-      if (old && e.counter === old.counter) {
+      const counted = e.counter !== null && e.counter !== undefined; // (the DS-030 sends no lap counter)
+      if (counted && old && e.counter === old.counter) {
         if (e.timeTicks !== old.ticks || marker !== old.marker)
           fault('Conflicting DS lap counter on lane ' + e.lane + '. Check the lap history before resuming.');
         return;
       }
-      const sample: { counter: number; ticks: number; marker: boolean; last: number | null; car: SF.Car; laps: number[] } = {
+      const sample: { counter: number | null; ticks: number; marker: boolean; last: number | null; car: SF.Car; laps: number[] } = {
         counter: e.counter,
         ticks: e.timeTicks,
         marker,
@@ -151,7 +156,7 @@ const DsTimingLib = (function (root: any) {
         }
         return;
       } // DS has no power control: cars that keep driving while Timing is paused are counted by the box, not by the race
-      if (old && (marker || (e.counter - old.counter + 10000) % 10000 !== 1)) {
+      if (old && (marker || (counted && (e.counter! - old.counter! + 10000) % 10000 !== 1))) {
         fault('DS counter reset or missed crossing on lane ' + e.lane + '. No missing laps were added; review before resuming.');
         return;
       }

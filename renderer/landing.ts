@@ -71,7 +71,7 @@ async function timingReady(lanes: number) {
     const ok = typeof DsTiming !== 'undefined' && DsTiming.link.connected && lanes <= DsTiming.lanes(DsTiming.link.model);
     if (!ok)
       await Dialog.alert(
-        'Connect a DS-200 (up to 2 lanes) or DS-300 (up to 8 lanes) in App Settings first. Other DS models remain capture-only.',
+        'Connect a DS box in App Settings first: a DS-030 (up to 4 lanes), DS-200 or DS-200b (up to 2) or DS-300 or DS-300 RC (up to 8).',
         {
           title: 'DS Electronics not connected'
         }

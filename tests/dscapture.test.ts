@@ -2,9 +2,9 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const H=require('../renderer/hardware');
 const ui=fs.readFileSync(require('node:path').join(__dirname, '../renderer/dsui.js'),'utf8');
 function harness(){
-  const timers: (() => void)[]=[],ctx=vm.createContext({Hardware:H,DsTiming:require('../renderer/dstiming'),performance:{now:()=>1250},document:{getElementById:()=>null},setTimeout:(fn: () => void)=>{timers.push(fn);return timers.length;},state:{settings:{dsType:'ds300'}}});
+  const timers: (() => void)[]=[],intervals: (() => void)[]=[],ctx=vm.createContext({Hardware:H,DsTiming:require('../renderer/dstiming'),performance:{now:()=>1250},document:{getElementById:()=>null},setTimeout:(fn: () => void)=>{timers.push(fn);return timers.length;},setInterval:(fn: () => void)=>{intervals.push(fn);return intervals.length;},clearInterval:()=>{},state:{settings:{dsType:'ds300'}}});
   vm.runInContext(ui,ctx);
-  return {ctx,timers,run:<T = unknown>(s: string): T=>vm.runInContext(s,ctx)};
+  return {ctx,timers,intervals,run:<T = unknown>(s: string): T=>vm.runInContext(s,ctx)};
 }
 test('reference speeds preserve existing defaults and distinguish 56000 from 57600',()=>{
   assert.equal(H.serialConfig().baud,9600);
@@ -13,9 +13,10 @@ test('reference speeds preserve existing defaults and distinguish 56000 from 576
   assert.equal(H.dsGuidance('ds030').baud,4800);
   assert.equal(H.dsGuidance('ds200').baud,4800);
   assert.equal(H.dsGuidance('ds300').baud,56000);
-  for(const id of ['ds0045','ds200b','ds300rc','unknown'])assert.equal(H.dsGuidance(id).baud,null);
+  for(const id of ['ds0045','unknown'])assert.equal(H.dsGuidance(id).baud,null);
+  for(const id of ['ds200b','ds300rc'])assert.equal(H.dsGuidance(id).baud,57600);
   assert.equal(H.dsTypeName('ds0045'),'DS-0045');
-  assert(H.TIMING.some(([id]: string[])=>id==='ds'),'DS-200 / DS-300 timing can be selected');
+  assert(H.TIMING.some(([id]: string[])=>id==='ds'),'DS timing can be selected');
 });
 test('offline check accepts binary payloads and legacy captures without treating notes as bytes',()=>{
   const bytes=Array.from({length:256},(_,i)=>i),rows=[];
@@ -102,4 +103,20 @@ test('finding ports or saving a model blocks opening with stale selection',async
   assert.equal(await run('dscOpen()'),false);
   run('dscFinding=false;dscSaving=true');assert.equal(await run('dscOpen()'),false);
   assert.equal(opens,0);
+});
+
+// (2.7.1) a lost connection comes back by itself; Disconnect stops it
+test('a lost connection reconnects by itself to the same port, and Disconnect stops trying',async()=>{
+  const {run,ctx,intervals}=harness();let opens=0,ends=0;
+  const reader=()=>({read:async()=>(ends++<1?{done:true}:new Promise(()=>{})),releaseLock:()=>{}});
+  ctx.port={getInfo:()=>({usbVendorId:1,usbProductId:2}),open:async()=>{opens++;},setSignals:async()=>{},getSignals:async()=>({}),close:async()=>{},readable:{getReader:reader}};
+  ctx.navigator={serial:{getPorts:async()=>listed}};let listed: unknown[]=[];
+  run('state.settings.timingHw="ds";dsc.dev=port;dsc.info=port.getInfo()');await run('dscOpen()');await run('dsc.loop');
+  assert.equal(run('dsc.open'),false);assert.equal(intervals.length,1);assert.match(run('dsc.message'),/reconnects by itself/);
+  assert.equal(await run('dscRetryNow()'),false,'the box is not back yet');
+  listed=[ctx.port];assert.equal(await run('dscRetryNow()'),true);assert.equal(opens,2);assert.equal(run('dsc.open'),true);
+  assert.equal(run('dscRetry'),null);assert.match(run('dsc.message'),/Reconnected/);assert.equal(run('DsTiming.link.connected'),true);
+  // the person disconnects: no reconnecting
+  await run('dscClose()');assert.equal(run('dscRetry'),null);
+  run('dscRetryStart()');await run('dscClose()');assert.equal(run('dscRetry'),null);
 });

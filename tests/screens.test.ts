@@ -15744,7 +15744,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     say(
       'the DS Electronics page says it is a listening version that sends nothing, with all six capture models to choose from',
-      html().includes('DS-200 and DS-300 race timing') &&
+      html().includes('DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing') &&
         html().includes('Timing sends no DS power commands') &&
         ['ds030:DS-030', 'ds200:DS-200', 'ds200b:DS-200b', 'ds300:DS-300', 'ds300rc:DS-300 RC', 'ds0045:DS-0045'].every(x =>
           html().includes(`name="dstype" value="${x.split(':')[0]}"> ${x.split(':')[1]}</label>`)

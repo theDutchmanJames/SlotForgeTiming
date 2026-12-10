@@ -18,7 +18,7 @@ const HwDetectLib = (function (root: any) {
     0x10c4: ['Silicon Labs USB serial', null, '']
   };
   const NAMES = { trackmate: 'Trackmate Interface', arduino: 'Arduino Nano', mega: 'SlotForge Mega', ds: 'DS Electronics' };
-  const SHORT = { trackmate: 'Trackmate', arduino: 'Arduino (SlotForge sketch)', mega: 'SlotForge Mega', ds: 'DS-200 / DS-300' }; // (the answers to "what is it?")
+  const SHORT = { trackmate: 'Trackmate', arduino: 'Arduino (SlotForge sketch)', mega: 'SlotForge Mega', ds: 'DS Electronics lap counter' }; // (the answers to "what is it?")
   const KEYS = { trackmate: 'tmDevice', arduino: 'abDevice', mega: 'mgDevice', ds: 'dsDevice' };
   const idOf = (info: SF.UsbInfo | null | undefined) =>
     info && info.usbVendorId !== undefined ? hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) : '';

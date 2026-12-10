@@ -4648,7 +4648,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     }
     if (hardware === 'ds') {
       const ok = !!live.ds && live.ds.ready();
-      if (!ok) ui('msg').textContent = 'Reconnect the same DS-200 / DS-300 covering all race lanes before resuming manually.';
+      if (!ok) ui('msg').textContent = 'Reconnect the same DS box, with enough lanes for the race, before resuming manually.';
       return ok;
     }
     if (live.linkFault && live.linkFault === hardware) {

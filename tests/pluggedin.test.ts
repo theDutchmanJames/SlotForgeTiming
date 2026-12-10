@@ -49,7 +49,7 @@ test('set aside: Undo and Forgotten devices on the card', () => {
 
 test('the app: the use answers ok or the error, the DS model is saved, Undo takes the device off the list, the day it was used is noted', () => {
   const app = code('renderer/app.js');
-  assert(has(app, "if (id === 'ds') patch.dsType = o.ds === 'ds200' ? 'ds200' : 'ds300';"));
+  assert(has(app, "patch.dsType = ['ds030', 'ds200b', 'ds300rc'].includes(cur) ? cur : o.ds === 'ds200' ? 'ds200' : 'ds300';"));
   assert(has(app, 'if (!ok) return { ok: false, error };'));
   assert(has(app, "state.settings = await api.setSettings({ hwIgnored: (state.settings.hwIgnored || []).filter(k => k !== offer.key) });"));
   assert(has(app, 'hwNoteUsed(id).catch(() => {});'));

@@ -413,7 +413,7 @@ function renderCalculationSettings(box: HTMLElement) {
   return CalculationPage.render(box);
 }
 
-// Timing Hardware has a page per kind of hardware: the Trackmate Interface, the Arduino Nano, DS Electronics (DS-200 / DS-300 timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
+// Timing Hardware has a page per kind of hardware: the Trackmate Interface, the Arduino Nano, DS Electronics (DS-030 to DS-300 RC timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
 // At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
 // The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
 async function setTimingHw(id: string): Promise<boolean | void> {
@@ -537,7 +537,11 @@ function mountHwDetect() {
         }
       };
       if (id === 'arduino') patch.abVirtual = false;
-      if (id === 'ds') patch.dsType = o.ds === 'ds200' ? 'ds200' : 'ds300'; // (the model, chosen on the card)
+      // (the model, chosen on the card; 2.7.1: a DS-030, DS-200b or DS-300 RC that was chosen before is kept, as the card offers only the DS-200 and DS-300)
+      if (id === 'ds') {
+        const cur = state.settings.dsType || '';
+        patch.dsType = ['ds030', 'ds200b', 'ds300rc'].includes(cur) ? cur : o.ds === 'ds200' ? 'ds200' : 'ds300';
+      }
       try {
         state.settings = await api.setSettings(patch);
         if ((await setTimingHw(id)) === false) return { ok: true };

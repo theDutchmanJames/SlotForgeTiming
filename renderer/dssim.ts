@@ -1,11 +1,17 @@
-// A virtual DS-200 / DS-300 box (2.3.0), for trying DS race timing without the hardware. It sends what a real box sends on the wire: 21-byte frames,
+// A virtual DS box (2.3.0; 2.7.1: every model that races, the DS-030 with its short messages), for trying DS race timing without the hardware. It sends what a real box sends on the wire: 21-byte frames,
 // a first-crossing marker for each lane, then one frame per lap with the lap counter and the lap time the box measured. Imaginary cars lap with a little
 // noise; it never stops on its own (as a real DS cannot switch off the track). Nothing it is sent changes it: Timing sends the DS no commands.
 // Pure apart from asPort(): tick(now) moves the cars, onData(cb) gets the bytes; asPort() makes it look like a Web Serial port for the DS page.
 const DsSimLib = (function (root: typeof globalThis) {
   const SIZE = 21,
     RESERVED = [0xe0, 0xeb];
-  const LANE_CODES = { ds200: [1, 2], ds300: [128, 64, 32, 16, 8, 4, 2, 1] };
+  const LANE_CODES = {
+    ds200: [1, 2],
+    ds200b: [1, 2],
+    ds300: [128, 64, 32, 16, 8, 4, 2, 1],
+    ds300rc: [128, 64, 32, 16, 8, 4, 2, 1],
+    ds030: [0x80, 0x40, 0x20, 0x10]
+  };
   const bcd = (n: number) => ((Math.floor(n / 10) % 10) << 4) | (n % 10);
   const checksum = (f: Uint8Array) => {
     let sum = f[19];
@@ -19,7 +25,7 @@ const DsSimLib = (function (root: typeof globalThis) {
     f[0] = 0xe0;
     f[1] = o.seq & 255;
     f[2] = SIZE;
-    f[3] = o.model === 'ds200' ? 2 : 3;
+    f[3] = o.model === 'ds200' || o.model === 'ds200b' ? 2 : 3;
     f[7] = 0x1b;
     f[10] = codes[o.lane - 1];
     const n = Math.max(0, Math.floor(o.counter)) % 10000;
@@ -43,11 +49,18 @@ const DsSimLib = (function (root: typeof globalThis) {
     f[20] = 0xeb;
     return f;
   }
+  // (2.7.1) one DS-030 message: the lane code, then the lap time as seconds, hundredths and ten-thousandths (0xEE marks the first crossing)
+  function ds030(o: SF.DsSimFrame) {
+    if (o.marker) return Uint8Array.from([LANE_CODES.ds030[o.lane - 1], 0, 0xee, 0]);
+    const t = Math.min(999999, Math.max(1, Math.round(o.ms! * 10)));
+    return Uint8Array.from([LANE_CODES.ds030[o.lane - 1], bcd(Math.floor(t / 1e4)), bcd(Math.floor(t / 100) % 100), bcd(t % 100)]);
+  }
   const BASE = [5200, 5450, 5050, 5700, 5350, 5900, 5600, 5150];
   function createSim(o: SF.DsSimOptions = {}) {
-    const model = o.model === 'ds200' ? 'ds200' : 'ds300',
+    const model = (o.model && Object.prototype.hasOwnProperty.call(LANE_CODES, o.model) ? o.model : 'ds300') as keyof typeof LANE_CODES,
+      wire = model === 'ds030' ? ds030 : frame,
       max = LANE_CODES[model].length,
-      lanes = Math.max(1, Math.min(max, Math.floor(Number(o.lanes)) || (model === 'ds200' ? 2 : 4))),
+      lanes = Math.max(1, Math.min(max, Math.floor(Number(o.lanes)) || Math.min(max, 4))),
       clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
       rnd = o.random || Math.random,
       listeners = new Set<(bytes: Uint8Array) => void>();
@@ -92,10 +105,10 @@ const DsSimLib = (function (root: typeof globalThis) {
           const ms = lapMs(c);
           if (!c.marked) {
             c.marked = true;
-            send(frame({ model, seq: S.seq, lane: c.lane, counter: 0, marker: true }));
+            send(wire({ model, seq: S.seq, lane: c.lane, counter: 0, marker: true }));
           } else {
             c.counter++;
-            send(frame({ model, seq: S.seq, lane: c.lane, counter: c.counter, ms: c.lastMs }));
+            send(wire({ model, seq: S.seq, lane: c.lane, counter: c.counter, ms: c.lastMs }));
           }
           c.lastMs = ms;
           c.next += ms;
@@ -157,7 +170,7 @@ const DsSimLib = (function (root: typeof globalThis) {
     };
     return S;
   }
-  const api = { createSim, frame };
+  const api = { createSim, frame, ds030 };
   root.DsSim = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

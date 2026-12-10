@@ -77,6 +77,38 @@ test('unknown or combined lane codes rejected', () => {
 test('DS030 and DS0045 are not assumed to use this format', () => {
   for (const model of ['ds030', 'ds0045', undefined]) assert.throws(() => decodeFrame(lap, model), /model/);
 });
+// (2.7.1) the DS-200b and DS-300 RC send the same frames; a two-lane box may use the codes of lanes 1-2 or of lanes 8-7
+test('DS-200b and DS-300 RC frames decode like the DS-200 and DS-300', () => {
+  assert.equal(decodeFrame(lap, 'ds300rc').timeTicks, 105000);
+  assert.equal(decodeFrame(lap, 'ds300rc').lane, 1);
+  assert.equal(decodeFrame(ds200, 'ds200b').lane, 2);
+  assert.equal(decodeFrame(lap, 'ds200').lane, 1);
+  assert.equal(decodeFrame(altered(10, 0x40), 'ds200b').lane, 2);
+  assert.throws(() => decodeFrame(altered(10, 0x20), 'ds200'), /lane/);
+});
+test('DS-030 messages: commands, lane codes with three time bytes, the first-crossing mark and bad digits', () => {
+  const { Ds030Stream, streamFor } = require('../renderer/dsprotocol.js');
+  assert.ok(streamFor('ds030') instanceof Ds030Stream);
+  assert.ok(streamFor('ds300rc') instanceof FrameStream);
+  const s = new Ds030Stream();
+  const out = s.push(Uint8Array.from([0xa0, 0x10, 0x00, 0xee, 0x00, 0x80, 0x05, 0x23, 0x45, 0xa4]));
+  assert.deepEqual(out, [
+    { kind: 'control', code: 0xa0, action: 'start-phase-1' },
+    { kind: 'first-crossing-marker', lane: 4, counter: null, timeTicks: null },
+    { kind: 'lap', lane: 1, counter: null, timeTicks: 52345 },
+    { kind: 'control', code: 0xa4, action: 'end' }
+  ]);
+  // split across chunks
+  assert.deepEqual(s.push(Uint8Array.from([0x40, 0x12])).length, 0);
+  assert.equal(s.push(Uint8Array.from([0x34, 0x56]))[0].timeTicks, 123456);
+  // a bad digit is rejected, then reading goes on
+  assert.equal(s.push(Uint8Array.from([0x20, 0x1f, 0x00, 0x00])).length, 0);
+  assert.equal(s.push(Uint8Array.from([0x07])).length, 0);
+  assert.equal(s.rejectedCandidates, 2);
+  s.push(Uint8Array.from([0x80, 0x01]));
+  s.reset();
+  assert.equal(s.push(Uint8Array.from([0xa5]))[0].action, 'abort');
+});
 test('all serial chunk split positions', () => {
   for (let split = 1; split < lap.length; split++) {
     const stream = new FrameStream('ds300');

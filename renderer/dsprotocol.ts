@@ -1,8 +1,17 @@
-// DS-200/DS-300 21-byte protocol, independently expressed from interoperability research.
+// DS-200/DS-200b/DS-300/DS-300 RC 21-byte protocol and the DS-030's short messages, independently expressed from
+// interoperability research (2.7.1: the DS-200b, DS-300 RC and DS-030 as Race Coordinator reads them).
 // Synthetic replay verified; physical DS hardware qualification is still outstanding.
 const DsProtocolLib = (function (root: typeof globalThis) {
   'use strict';
   const SIZE = 21;
+  // the models that send 21-byte frames, and their lane codes (lane 1 first). A two-lane box may send lanes 1 and 2 as
+  // the codes of lanes 1 and 2 or of lanes 8 and 7 (Race Coordinator reads both)
+  const FRAME_MODELS = ['ds200', 'ds200b', 'ds300', 'ds300rc'];
+  const TWO_LANE = ['ds200', 'ds200b'];
+  const laneOf = (model: string, code: number) => {
+    if (TWO_LANE.includes(model)) return code === 1 || code === 0x80 ? 1 : code === 2 || code === 0x40 ? 2 : 0;
+    return [128, 64, 32, 16, 8, 4, 2, 1].indexOf(code) + 1;
+  };
   const isBytes = (value: unknown): value is Uint8Array =>
     ArrayBuffer.isView(value) && Object.prototype.toString.call(value) === '[object Uint8Array]';
   function checksum(bytes: ArrayLike<number>) {
@@ -17,7 +26,7 @@ const DsProtocolLib = (function (root: typeof globalThis) {
     return hi * 10 + lo;
   }
   function decodeFrame(bytes: unknown, model: unknown) {
-    if (model !== 'ds200' && model !== 'ds300') throw new Error('Unsupported DS timing model');
+    if (!FRAME_MODELS.includes(model as string)) throw new Error('Unsupported DS timing model');
     if (!isBytes(bytes) || bytes.length !== SIZE) throw new Error('Expected 21 bytes');
     if (bytes[0] !== 0xe0 || bytes[20] !== 0xeb || bytes[2] !== SIZE) throw new Error('Invalid framing');
     if (checksum(bytes) !== bytes[18]) throw new Error('Invalid checksum');
@@ -36,8 +45,7 @@ const DsProtocolLib = (function (root: typeof globalThis) {
       return { ...base, kind: 'control', code: bytes[8], action: (names as Record<number, string>)[bytes[8]] || 'unknown' };
     }
     if (bytes[7] !== 0x1b) return { ...base, kind: 'other' };
-    const codes = model === 'ds200' ? [1, 2] : [128, 64, 32, 16, 8, 4, 2, 1];
-    const lane = codes.indexOf(bytes[10]) + 1;
+    const lane = laneOf(model as string, bytes[10]);
     if (!lane) throw new Error('Invalid lane');
     const counter = bcd(bytes[11]) * 100 + bcd(bytes[12]);
     const reaction = [0, 0xaa, 0xab, 0xaa, 0xaa].every((v, i) => bytes[13 + i] === v);
@@ -53,10 +61,14 @@ const DsProtocolLib = (function (root: typeof globalThis) {
     declare pending: number[];
     declare rejectedCandidates: number;
     constructor(model: string) {
-      if (!['ds200', 'ds300'].includes(model)) throw new Error('Unsupported DS timing model');
+      if (!FRAME_MODELS.includes(model)) throw new Error('Unsupported DS timing model');
       this.model = model;
       this.pending = [];
       this.rejectedCandidates = 0;
+    }
+    // a half-received frame is thrown away (a new race or heat)
+    reset() {
+      this.pending.length = 0;
     }
     push(chunk: unknown) {
       if (!isBytes(chunk)) throw new Error('Expected bytes');
@@ -92,7 +104,68 @@ const DsProtocolLib = (function (root: typeof globalThis) {
     }
   }
 
-  const api = { checksum, decodeFrame, FrameStream };
+  // (2.7.1) the DS-030: no frames. One byte is a command (start, pause, end, abort) or a lane code (lanes 1 to 4); a lane
+  // code is followed by three BCD bytes, the lap time in seconds, hundredths and ten-thousandths. 0xEE as the second time
+  // byte marks a car's first crossing. The DS-030 sends no lap counter, so a missed or repeated crossing cannot be seen.
+  const DS030_CONTROL: Record<number, string> = {
+    0xa0: 'start-phase-1',
+    0xa1: 'start-phase-2',
+    0xa2: 'start-phase-3',
+    0xa3: 'pause',
+    0xa4: 'end',
+    0xa5: 'abort'
+  };
+  const DS030_LANES = [0x80, 0x40, 0x20, 0x10];
+  class Ds030Stream {
+    declare model: string;
+    declare pending: number[];
+    declare lane: number;
+    declare rejectedCandidates: number;
+    constructor() {
+      this.model = 'ds030';
+      this.pending = [];
+      this.lane = 0;
+      this.rejectedCandidates = 0;
+    }
+    reset() {
+      this.pending = [];
+      this.lane = 0;
+    }
+    push(chunk: unknown) {
+      if (!isBytes(chunk)) throw new Error('Expected bytes');
+      const events = [];
+      for (const byte of chunk) {
+        if (!this.lane) {
+          const lane = DS030_LANES.indexOf(byte) + 1;
+          if (lane) this.lane = lane;
+          else if (DS030_CONTROL[byte]) events.push({ kind: 'control', code: byte, action: DS030_CONTROL[byte] });
+          else this.rejectedCandidates++;
+          continue;
+        }
+        this.pending.push(byte);
+        if (this.pending.length < 3) continue;
+        const [s, h, t] = this.pending,
+          lane = this.lane;
+        this.pending = [];
+        this.lane = 0;
+        if (h === 0xee) {
+          events.push({ kind: 'first-crossing-marker', lane, counter: null, timeTicks: null });
+          continue;
+        }
+        try {
+          const timeTicks = bcd(s) * 10000 + bcd(h) * 100 + bcd(t);
+          events.push({ kind: 'lap', lane, counter: null, timeTicks });
+        } catch {
+          this.rejectedCandidates++;
+        }
+      }
+      return events;
+    }
+  }
+  // the reader for a model: the DS-030's messages or the 21-byte frames
+  const streamFor = (model: string) => (model === 'ds030' ? new Ds030Stream() : new FrameStream(model));
+
+  const api = { checksum, decodeFrame, FrameStream, Ds030Stream, streamFor, FRAME_MODELS };
   root.DsProtocol = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
