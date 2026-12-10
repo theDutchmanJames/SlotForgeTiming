@@ -1542,7 +1542,9 @@ const TimingLib = (function (root: any) {
             theme: themeOfWidget(w, S),
             share: lim ? S.eng.elapsed(t) / lim : undefined,
             lap: rl.total ? Math.min(rl.most + 1, rl.total) : 0,
-            laps: rl.total || 0
+            laps: rl.total || 0,
+            // (the last 10 seconds of a timed race, the last lap of a lap race)
+            final: lim ? lim - S.eng.elapsed(t) <= 10000 : !!rl.total && rl.most + 1 >= rl.total
           });
         return {
           html,
@@ -1568,7 +1570,7 @@ const TimingLib = (function (root: any) {
           pics = { pick: (i: number, lit: boolean) => Wd.lightPic(imgs, st, i, lit) };
         // (a Light style of its own counts down in red, as the start lights of a grid do)
         const style = Wd.lightStyleIn(opt, themeOfWidget(w, S)),
-          board = ['ledbeam', 'scoreboard'].includes(style);
+          board = ['ledbeam', 'scoreboard', 'neongate'].includes(style);
         if (st === 'countdown')
           return {
             html: Wd.lightsHtml(
@@ -1758,8 +1760,17 @@ const TimingLib = (function (root: any) {
         // the race state as a flag, an LED, text or a picture of a picture set (the widget's Flag style)
         const st = flagStateOf(S),
           style = Wd.flagStyleIn(opt, themeOfWidget(w, S));
-        if (['chip', 'band', 'cloth'].includes(style))
-          return { html: Wd.themeFlagHtml(style, st === 'running' && S.eng.rndSoon ? 'yellow' : st, !!S.eng.safetyCar) };
+        if (['chip', 'band', 'cloth', 'flood'].includes(style)) {
+          const rl = raceLaps(S);
+          return {
+            html: Wd.themeFlagHtml(
+              style,
+              st === 'running' && S.eng.rndSoon ? 'yellow' : st,
+              !!S.eng.safetyCar,
+              !!rl.total && rl.most + 1 >= rl.total
+            )
+          };
+        }
         if (st === 'running' && S.eng.rndSoon) {
           // 1.59.0: a random yellow flag is about to come (the warning of the Safety car system): the yellow flag flashes, twice a second, in whatever the widget shows
           const dim = Math.floor((S.now || 0) / 500) % 2 === 1,

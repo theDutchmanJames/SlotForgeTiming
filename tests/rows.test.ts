@@ -210,7 +210,7 @@ ok('...more drivers than there are sample names still show something in every ce
   const th = Rows.html({ ...D, header: true }, S(), undefined, { theme: 'nightrace' });
   ok('themed rows: the rows and the header are marked with the theme', (th.match(/rrow-wt rrow-wt-nightrace/g) || []).length === 4);
   ok('...every cell has the theme and its kind and lane', (th.match(/class="lw live rcell[^"]* wt wt-nightrace/g) || []).length === 18 && th.includes('data-wt-k="name" data-wt-lane="1"'));
-  ok('...Night Race names have their trail and wash, positions their neon ring (2026-12)', /wt-nightrace[^"]*wfx-trail wfx-wash[^>]*data-wt-k="name"/.test(th) && /wt-x-ring[^>]*data-wt-k="position"/.test(th));
+  ok('...Night Race names have their lane wash, positions their neon diamond (2026-12)', /wt-nightrace[^"]*wfx-wash[^>]*data-wt-k="name"/.test(th) && /wt-x-diamond[^>]*data-wt-k="position"/.test(th));
   ok('...the place, the gap of the leader and one fastest best lap are marked', th.includes('data-wt-p="1"') && (th.match(/data-wt-lead="1"/g) || []).length === 1 && (th.match(/data-wt-fast="1"/g) || []).length === 1 && !th.includes('data-wt-best'));
   ok('...the state colours give way to the theme', !th.includes('background:#b8860b'));
   const classic = Rows.html({ ...D, rowTheme: 'classic' }, S(), undefined, { theme: 'nightrace' });

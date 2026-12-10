@@ -1373,6 +1373,35 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .fl3-cloth{flex-direction:column;align-items:flex-start}
 .fl3-cloth svg{width:4em;height:2em}
 .fl3-cloth small{font:700 .3em/1 'SF Courier Prime','Courier New',monospace;letter-spacing:.12em;text-transform:uppercase;margin:.15em 0 0 .25em}
+/* (2026-12) Night Race: the Light trail clock (big neon figures, the race a light trail filling to the finish; magenta at the very end) */
+.ck-nr small{color:#7fe9ff;opacity:1;font-family:'SF Chakra Petch','Segoe UI',sans-serif;letter-spacing:.3em}
+.ck-nr b{font-family:'SF Chakra Petch','Segoe UI',sans-serif;font-weight:700;color:#fff;text-shadow:0 0 .03em #fff,0 0 .1em #00f0ff,0 0 .28em rgba(0,240,255,.45)}
+.ck-nr .ck-pad{text-shadow:none}
+.ck-nr-bar{display:block;align-self:stretch;height:.09em;margin-top:.16em;background:rgba(0,240,255,.12);box-shadow:inset 0 0 0 .01em rgba(0,240,255,.45);clip-path:polygon(.05em 0,100% 0,calc(100% - .05em) 100%,0 100%)}
+.ck-nr-bar i{display:block;height:100%;background:linear-gradient(90deg,rgba(0,240,255,.15),rgba(0,240,255,.85) 70%,#fff);box-shadow:0 0 .1em #00f0ff}
+.ck-nr.ck-final small{color:#ff8be8}
+.ck-nr.ck-final b{text-shadow:0 0 .03em #fff,0 0 .1em #ff2bd6,0 0 .3em rgba(255,43,214,.6)}
+.ck-nr.ck-final .ck-nr-bar{background:rgba(255,43,214,.12);box-shadow:inset 0 0 0 .01em rgba(255,43,214,.5)}
+.ck-nr.ck-final .ck-nr-bar i{background:linear-gradient(90deg,rgba(255,43,214,.15),rgba(255,43,214,.85) 70%,#fff);box-shadow:0 0 .1em #ff2bd6}
+/* (2026-12) Night Race: the Flooded glass flag; the whole widget fills with the flag colour, one big word, its call under it */
+.fl3-nr{flex-direction:column;align-items:center;text-align:center}
+.fl3-nr b{font:700 2.2em/1 'SF Chakra Petch','Segoe UI',sans-serif;letter-spacing:.05em}
+.fl3-nr small{font:700 .5em/1 'SF Chakra Petch','Segoe UI',sans-serif;letter-spacing:.3em;text-transform:uppercase;margin-top:.4em}
+.lw:has(.fl3-nr){--nrf:#4c9aff;background:linear-gradient(115deg,rgba(255,255,255,.22),transparent 40%),radial-gradient(80% 90% at 50% 50%,color-mix(in srgb,var(--nrf) 80%,#fff),var(--nrf) 75%)!important;
+  box-shadow:inset 0 0 0 max(1.5px,.08cqw) color-mix(in srgb,var(--nrf) 50%,#fff),inset 0 1px 0 rgba(255,255,255,.6)!important}
+.lw:has(.fl3-nr) .fl3-nr{color:#fff}
+.lw:has(.fl3-nr[data-st=running]){--nrf:#19e07a;background:linear-gradient(115deg,rgba(255,255,255,.18),transparent 40%),radial-gradient(80% 90% at 50% 50%,rgba(25,224,122,.6),rgba(25,224,122,.26))!important}
+.lw:has(.fl3-nr[data-st=running]) .fl3-nr{color:#eafff3;text-shadow:0 0 .2em #19e07a,0 0 .5em rgba(25,224,122,.6)}
+.lw:has(.fl3-nr[data-st=running]) .fl3-nr small{color:#9dffcf}
+.lw:has(.fl3-nr[data-st=yellow]){--nrf:#ffc400}
+.lw:has(.fl3-nr[data-st=sc]){--nrf:#ffc400;background:repeating-linear-gradient(-60deg,rgba(255,196,0,.96) 0 .9cqw,rgba(255,196,0,.62) .9cqw 1.8cqw)!important}
+.lw:has(.fl3-nr:is([data-st=yellow],[data-st=sc])) .fl3-nr{color:#1a1200}
+.lw:has(.fl3-nr[data-st=red]){--nrf:#e0102e}
+.lw:has(.fl3-nr[data-st=paused]){--nrf:#6d7586}
+.lw:has(.fl3-nr[data-st=last]){--nrf:#e4e9ff;background:linear-gradient(115deg,rgba(255,255,255,.75),rgba(230,236,255,.45) 40%,rgba(255,255,255,.65) 55%,rgba(220,228,255,.5))!important}
+.lw:has(.fl3-nr[data-st=last]) .fl3-nr{color:#0c0c1e}
+.lw:has(.fl3-nr[data-st=fin]){--nrf:#fff;background:repeating-conic-gradient(rgba(255,255,255,.9) 0 25%,rgba(8,8,20,.6) 0 50%) 0 0/2.6cqw 2.6cqw!important}
+.lw:has(.fl3-nr[data-st=fin]) .fl3-nr b{padding:.12em .35em;background:rgba(8,8,22,.85);color:#fff;text-shadow:0 0 .2em rgba(255,255,255,.6)}
 /* (2026-12) the Endurance Clock and the Stint Timeline */
 .enc{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:.2em .9em;align-items:end;width:100%;line-height:1}
 .enc-h b{font-weight:900;font-size:1.4em}.enc-h small{margin-left:.3em;font-size:.6em;opacity:.7;font-weight:800}

@@ -13,7 +13,8 @@ const WidgetFontsLib = (function (root: any) {
     condensed: { label: 'Barlow Condensed — compact', family: '"SF Barlow Condensed", sans-serif', weights: [400, 700, 900] },
     mono: { label: 'Roboto Mono — timing figures', family: '"SF Roboto Mono", monospace', weights: [100, 200, 300, 400, 500, 600, 700] },
     titillium: { label: 'Titillium Web — broadcast', family: '"SF Titillium", sans-serif', weights: [400, 600, 700, 900] },
-    typewriter: { label: 'Courier Prime — typewriter', family: '"SF Courier Prime", monospace', weights: [400, 700] }
+    typewriter: { label: 'Courier Prime — typewriter', family: '"SF Courier Prime", monospace', weights: [400, 700] },
+    techno: { label: 'Chakra Petch — techno', family: '"SF Chakra Petch", sans-serif', weights: [500, 600, 700] }
   };
   const roles = ['title', 'value', 'support'],
     local = new Map(),

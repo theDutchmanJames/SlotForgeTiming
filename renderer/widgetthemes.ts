@@ -81,22 +81,22 @@ const WidgetThemesLib = (function (root: any) {
       }
     },
     nightrace: {
-      page: '#05060d',
+      page: '#07060d',
       parts: {
         base: {
-          panel: 'rgba(255,255,255,.055)',
-          panelHex: '#15161f',
-          ink: '#e4e5ec',
-          muted: '#8a8c99',
-          line: 'rgba(255,255,255,.13)',
-          accent: '#7c4dff'
+          panel: 'rgba(20,24,48,.32)',
+          panelHex: '#141830',
+          ink: '#e9f6ff',
+          muted: '#7f86a8',
+          line: 'rgba(255,255,255,.12)',
+          accent: '#00f0ff'
         },
-        label: { panel: 'rgba(255,255,255,0)', panelHex: '#05060d', ink: '#77798a', muted: '#77798a', line: 'rgba(255,255,255,0)' },
-        lap: { ink: '#77798a' },
+        label: { panel: 'rgba(255,255,255,0)', panelHex: '#07060d', ink: '#7f86a8', muted: '#7f86a8', line: 'rgba(255,255,255,0)' },
+        lap: { ink: '#8a90b0' },
         laptime: { ink: '#ffffff' },
         name: { ink: '#ffffff' },
         nickname: { ink: '#ffffff' },
-        gap: { ink: '#8ee8ff' }
+        gap: { ink: '#00f0ff' }
       }
     },
     heritage: {
@@ -165,10 +165,11 @@ const WidgetThemesLib = (function (root: any) {
       ['door', 'Door-number plate (white, framed in the lane colour)', ['name', 'nickname'], false]
     ],
     nightrace: [
-      // (the light trail and the outlined position became Effects for every widget: effectsOf; 2026-12 neon glass: the tubes and the ring)
-      ['tubes', 'Neon tubes (all round; a lane widget along its bottom)', []],
-      ['ring', 'Neon ring around the position', ['position']],
-      ['glow', 'Glow (gaps, positions, the fastest lap, the clock, the race info)', []],
+      // (2026-12, the neon HUD on clear glass: cut corners, the neon edge, the place in a diamond; the light trail and the lane wash are Effects)
+      ['cut', 'Cut corners', []],
+      ['tubes', 'Neon edge (all round; a lane widget top and bottom)', []],
+      ['diamond', 'Place in a neon diamond', ['position']],
+      ['glow', 'Glow (the place, names, gaps, the fastest lap, the clock, the race info)', []],
       ['leader', 'LEADER in the gap of the leader', ['gap']]
     ],
     heritage: [
@@ -268,7 +269,7 @@ const WidgetThemesLib = (function (root: any) {
   ];
   // the theme's effects for a kind of widget
   const THEME_FX: Record<string, Record<string, string[]>> = {
-    nightrace: { trail: ['name', 'nickname'], wash: ['name', 'nickname'], outline: [] } // (2026-12: the position is a neon ring now, a touch)
+    nightrace: { trail: [], wash: ['name', 'nickname'], outline: [] } // (2026-12: the lane colour washes into the name; the place is a neon diamond, a touch)
   };
   const themeEffect = (w: SF.Widget, l: SF.WidgetLayout | null | undefined, part: string) => {
     if (!(THEME_FX[of(w, l)]?.[part] || []).includes(w.type)) return false;

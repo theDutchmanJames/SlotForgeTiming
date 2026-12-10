@@ -3011,7 +3011,7 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
 - **Theme touches:** what is the theme's own is a switch of the widget (*Appearance › Theme touches*, `widget.themeExtras`; class
   `wt-x-<touch>`). Most are on to begin with and only `false` is saved; a few start off (`EXTRAS` 4th entry `false`; then only `true` is
   saved). Endurance *Italic*, *Car-number plate*, *LEADER*, *IN PIT / OUT LAP*, *Class band*, *Door-number plate* (off to begin with);
-  Night Race *Neon tubes*, *Neon ring*, *Glow*, *LEADER*; Heritage *Italic race info*, *Number roundel*, *Lane mark*, *Pin-stripe frame*,
+  Night Race *Cut corners*, *Neon edge*, *Neon diamond*, *Glow*, *LEADER*; Heritage *Italic race info*, *Number roundel*, *Lane mark*, *Pin-stripe frame*,
   *WINNING*, *Printed results sheet*, *Typewriter figures*, *Pennant*, *Stopwatch*, *Enamel lights*; Grand Prix TV *Lane bar*, *Leader on
   white*, *Race info plate*, *LEADER*, *IN PIT / OUT LAP*, *Logo tile*, *Place-change flash*, *Banner wipe*, *Glass blur*.
 - **What a theme reads after a paint** (`WidgetThemes.decorate`, 2026-12): on every themed lane widget `data-wt-leadrow` (the leader's lane),
@@ -3027,13 +3027,17 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
 - **Endurance** (GT3 / IMSA broadcasts): daylight rows on a deep navy board; a lane row is one white strip (every other column a shade darker,
   slanted at the end); the position on a navy plate (the leader on gold); the lane number on its lane colour as a car-number plate before the
   name; names in Inter Black italic capitals; times in dark Roboto Mono; the fastest lap on purple; the race info as a white slanted band.
-- **Night Race** (2026-12, *neon glass*): frosted, rounded glass on a wet city street at night (rain, out-of-focus lights, the violet, cyan
-  and pink glows); every widget edged by a **neon tube** in its colour (`--wt-tube`: the clock cyan, the race info violet, the lights red,
-  the flag green; a lane widget a neon line along its bottom in the lane colour, so a row of them reads as one lit row; the leader's row
-  gold); figures that glow like a neon sign; the place a glowing numeral in a **neon ring** of the lane colour; names glowing in the lane
-  colour with the *Lane wash* and *Light trail*; gaps cyan; the fastest lap a violet neon pill. Leaderboard rows are one glass capsule each,
-  edged in the lane colour (`--lanec` on `.rrow`). All-in-One cards: the tube round the card, the place in a ring, Head to Head as two
-  beams. Inter stays its font.
+- **Night Race** (2026-12, *a neon HUD on clear glass*): cut-corner panels (`wt-x-cut`: the top left and bottom right cut, `--nx`/`--ny`,
+  the neon line drawn along the cuts by two gradients) of **clear glass**: a faint haze (`--nr-sheen`), a bright rim with a fainter bevel line
+  inside, glints where the edge catches the light (`--nr-glint`), what is behind brighter and more colourful (`backdrop-filter` blur,
+  saturate, brightness). The **neon edge** in the colour of the widget's kind (`--wt-tube`: the clock cyan #00f0ff, the race info and the
+  fastest lap magenta #ff2bd6, the lights red, the flag green) bleeds into the glass from the edges. Lane widgets are slabs of one row: rims top
+  and bottom in the lane colour, the lane colour rising from the bottom, the position with the lane tube on its left; the leader's row gold.
+  The place a glowing numeral in a **neon diamond** of the lane colour (four corner gradients on the value; gold for P1). Names in capitals
+  with the *Lane wash*; gaps cyan. Chakra Petch (`SF Chakra Petch`, bundled; also under *Fonts* as *Chakra Petch — techno*) for every
+  figure and title. Leaderboard rows one glass slab with cut corners and the lane tube (`.rrow-wt-nightrace`). On the live screens a city at
+  night behind: magenta, cyan and violet haze, out-of-focus lights, light trails, a neon grid along the bottom. All-in-One cards in Chakra
+  Petch. Its start lights, flag and clock are its own (below).
 - **Heritage:** a sixties race programme: cream paper with a printed dot and red and navy stripes along the bottom; enamel header plates with a
   pin-stripe frame (the race info on red); the rows a printed results sheet (a rule under every line, the column names over a double rule);
   the position in a white roundel ringed in the lane colour; names in tall condensed navy capitals; the fastest lap underlined in purple ink.
@@ -3058,8 +3062,12 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
   with the widget's theme). Grand Prix TV: `gantry` lights (then the white *LIGHTS OUT* plate for 3 s, `lightsGoHtml`), the `chip` flag
   (`.fl3-chip`), the `gpplate` clock (`.ck-gp`, the race bar); Endurance: `ledbeam` (5 x 5 LED panels) or `scoreboard` lights with the count
   in the header (3 / 5, HOLD, GREEN), then *GREEN · GO*; the `band` flag (`.fl3-band`); the `scoring` clock (`.ck-sc`); Heritage: the `enamel`
-  lights, then the *THEY'RE OFF!* pennant; the `cloth` flag (`.fl3-cloth`); the `drums` (`.ck-dr`) or `enamel` (`.ck-en`) clock. Classic and
-  Night Race keep the look of before. The theme clocks are text the widget fits (an invisible figure, `.ck-pad`, keeps the plate's edge
+  lights, then the *THEY'RE OFF!* pennant; the `cloth` flag (`.fl3-cloth`); the `drums` (`.ck-dr`) or `enamel` (`.ck-en`) clock; Night Race:
+  the `neongate` lights (five tall glass prisms with cut corners, a lit one flooded with light and a white-hot neon line, the count in the
+  header), then a huge *GO* on green prisms; the `flood` flag (`.fl3-nr`: the whole widget floods with the flag colour, `.lw:has(.fl3-nr)`,
+  one big word and its call: GREEN, YELLOW, SAFETY CAR on yellow bands, RED FLAG, LAST LAP on white light, FINISH on a glowing chequer); the
+  `trail` clock (`.ck-nr`: big neon figures, the race as a light trail filling to the finish, the time or else the laps; magenta,
+  `.ck-final`, in the last 10 seconds or on the last lap). Classic keeps the look of before. The theme clocks are text the widget fits (an invisible figure, `.ck-pad`, keeps the plate's edge
   clear); only Digital, Pit Wall and LED board fit as clocks. Readable at a glance first: no dials.
 - **The Gap Line** (2026-12, any theme; Night Race makes it neon): every car on one line by its gap to the leader (`.gpl`), a car laps
   behind at the end, two cars closer than *Battle* seconds in a bracket with their gap.
@@ -3223,6 +3231,7 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Widget Themes | Changed: Night Race became neon glass (neon tubes, neon ring, glass capsule rows, rain); Heritage the official programme (results sheet with a dotted leader, typed figures, pennant, stopwatch, enamel lights, lap-chart Race Chart); Endurance got pit tags, class band, door plate, Endurance Clock and Stint Timeline; Grand Prix TV the logo tile, place flash, banner wipe, glass blur; new Gap Line |
 | 2026-12 | Widget Themes | New: Grand Prix TV (dark glass, Titillium Web, white plates with a red edge, the fastest lap on purple); the broadcast extras for any theme (lap colours, tyre ring, place arrows, interval, three-letter code, Race Control and Fastest Lap banners, Starting Grid, last five laps, Catch in) and the result card |
 | 2026-12 | Widget Themes | Changed (2.6.1): the Endurance car-number plate's number is dark on a light lane colour (yellow, white, orange, cyan), white on the others; Night Race's gradient on the Race Clock and Race Info stands back when the widget shows a race-state colour (the clock's flag colour) |
+| 2026-12 | Widget Themes | Changed: Night Race became a neon HUD on clear glass (cut corners, the neon edge bleeding in, the place in a neon diamond, Chakra Petch, a city at night with a neon grid) with its own Neon gate lights, Flooded glass flag and Light trail clock |
 | 2026-12 | SlotForge Mega | New: App Settings › Timing Hardware › SlotForge Mega: the connection, Start from the guide (lanes and part checkboxes, the layout's name in a fixed order and its guide step), the board (a Mega seen from the top, every pin coloured by what is on it: sensors teal, buttons amber, relays coral, lights violet; a yellow dot on the fast pins), Find a wire, the pin editor with Test, the light states and the state chips, What is on which pin, Save to the Mega (megaui.css) |
 | 2026-12 | Empty Card | New: an empty list page shows one card (Paint tile, what it adds, a picture of it on the race screen, the one red button) and, for the seven race systems of the Database form, three ready-made starts that open the New form filled in |
 | 2026-12 | Pit Buttons | Changed: a button that makes something new is always *＋ New …* (Race Setup, Database, Customization), and the window it opens says *New …*; *Add …* stays for putting something into a list |

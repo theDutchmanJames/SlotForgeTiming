@@ -205,13 +205,14 @@ const WidgetsLib = (function (root: any) {
     ['tower', 'Tower'],
     ['ledbeam', 'LED beam (Endurance)'],
     ['scoreboard', 'Scoring board (Endurance)'],
-    ['enamel', 'Enamel board (Heritage)']
+    ['enamel', 'Enamel board (Heritage)'],
+    ['neongate', 'Neon gate (Night Race)']
   ];
   // (2026-12) the start lights, flag and clock of each widget theme: a widget that has no style of its own (or "The widget theme's own")
-  // takes its theme's; Classic and Night Race keep the look of before
-  const THEME_LIGHTS: Record<string, string> = { grandprix: 'gantry', endurance: 'ledbeam', heritage: 'enamel' };
-  const THEME_FLAGS: Record<string, string> = { grandprix: 'chip', endurance: 'band', heritage: 'cloth' };
-  const THEME_CLOCKS: Record<string, string> = { grandprix: 'gpplate', endurance: 'scoring', heritage: 'drums' };
+  // takes its theme's; Classic keeps the look of before
+  const THEME_LIGHTS: Record<string, string> = { grandprix: 'gantry', endurance: 'ledbeam', heritage: 'enamel', nightrace: 'neongate' };
+  const THEME_FLAGS: Record<string, string> = { grandprix: 'chip', endurance: 'band', heritage: 'cloth', nightrace: 'flood' };
+  const THEME_CLOCKS: Record<string, string> = { grandprix: 'gpplate', endurance: 'scoring', heritage: 'drums', nightrace: 'trail' };
   const themeStyle = (raw: unknown, theme: string, map: Record<string, string>) =>
     (!raw || raw === 'theme') && map[theme] ? map[theme] : '';
   // ("The widget theme's own" is no look by itself: without a theme it is Original)
@@ -264,6 +265,23 @@ const WidgetsLib = (function (root: any) {
           return `<circle cx="${x}" cy="70" r="33" fill="#6d5426"/><circle cx="${x}" cy="70" r="30" fill="#b08d4a"/><circle cx="${x}" cy="70" r="25" fill="${on ? c : '#2c3c5c'}"${on ? ` style="filter:drop-shadow(0 0 7px ${c})"` : ''}/><circle cx="${x - 8}" cy="61" r="7" fill="#fff" opacity="${on ? '.45' : '.12'}"/>`;
         })
         .join('')}</svg>`,
+    // Night Race: the neon gate, five tall glass prisms with cut corners; a lit light floods its whole prism, a white-hot neon line in it
+    // (read from across the room: blocks of light, not dots); the header counts the lights
+    neongate: (n, c) => {
+      const id = idOf('neongate', c);
+      return `<svg class="slsvg slsvg-neongate" viewBox="0 0 460 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".82"/></linearGradient><filter id="${id}-f" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter><filter id="${id}-c" x="-300%" y="-20%" width="700%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter></defs><text x="14" y="22" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="600" font-size="13" letter-spacing="4" fill="${c}" fill-opacity=".8">START LIGHTS</text><text x="446" y="22" text-anchor="end" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="15" letter-spacing="3" fill="#fff">${esc(lightWord)}</text>${[
+        0, 1, 2, 3, 4
+      ]
+        .map(i => {
+          const x = 12 + i * 90,
+            on = i < n,
+            d = `M${x + 10} 34H${x + 76}V130L${x + 66} 140H${x}V44Z`;
+          return on
+            ? `<path d="${d}" fill="${c}" opacity=".7" filter="url(#${id}-f)"/><path class="sl on" d="${d}" style="fill:url(#${id})" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><path d="M${x + 10} 34H${x + 40}L${x} 74V44Z" fill="#fff" opacity=".16"/><rect x="${x + 35}" y="56" width="6" height="62" rx="3" fill="#fff" filter="url(#${id}-c)"/><rect x="${x + 36}" y="56" width="4" height="62" rx="2" fill="#fff"/>`
+            : `<path class="sl" d="${d}" style="fill:rgba(30,8,20,.5)" stroke="${c}" stroke-opacity=".5" stroke-width="2"/><rect x="${x + 36}" y="56" width="4" height="62" rx="2" fill="${c}" opacity=".22"/>`;
+        })
+        .join('')}</svg>`;
+    },
     gantry: (n, c) => {
       const id = idOf('gantry', c);
       return `<svg class="slsvg slsvg-gantry" viewBox="-6 0 532 176" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Start lights"><defs><radialGradient id="${id}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient><filter id="${id}-f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs><rect x="0" y="6" width="520" height="16" rx="3" fill="#3a414b"/><rect x="0" y="6" width="520" height="5" rx="2" fill="#565f6b"/>${[
@@ -363,7 +381,17 @@ const WidgetsLib = (function (root: any) {
     gantry: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Lights out"><rect width="460" height="140" rx="4" fill="#fff"/><rect width="16" height="140" fill="#e10600"/><text x="40" y="54" font-family="SF Titillium,Segoe UI,sans-serif" font-weight="700" font-size="17" letter-spacing="3" fill="#606066">LIGHTS OUT</text><text x="38" y="104" font-family="SF Titillium,Segoe UI,sans-serif" font-weight="900" font-size="46" fill="#15151e">AND AWAY WE GO</text></svg>`,
     ledbeam: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Green"><rect width="460" height="140" rx="4" fill="#21c25a"/><rect y="134" width="460" height="6" fill="#0b6a2c"/><text x="230" y="90" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-style="italic" font-weight="900" font-size="54" fill="#06210c">GREEN · GO</text></svg>`,
     scoreboard: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Green"><rect width="460" height="140" rx="4" fill="#f3f5f8"/><rect y="134" width="460" height="6" fill="#21c25a"/><text x="230" y="44" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-weight="800" font-size="14" letter-spacing="2.5" fill="#5b6b82">START</text><text x="230" y="102" text-anchor="middle" font-family="SF Inter,Segoe UI,sans-serif" font-style="italic" font-weight="900" font-size="54" fill="#0c1a2e">GREEN · GO</text></svg>`,
-    enamel: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="They're off"><path d="M0 8 H460 L428 70 L460 132 H0 L32 70 Z" fill="#c8322b"/><path d="M14 20 H440 L412 70 L440 120 H14 L42 70 Z" fill="none" stroke="#f7eedb" stroke-width="2"/><text x="230" y="90" text-anchor="middle" font-family="SF Barlow Condensed,Bahnschrift,sans-serif" font-style="italic" font-weight="900" font-size="58" fill="#f7eedb" stroke="#1d2a44" stroke-width="1.5" paint-order="stroke">THEY'RE OFF!</text></svg>`
+    enamel: `<svg class="slsvg slsvg-go" viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" role="img" aria-label="They're off"><path d="M0 8 H460 L428 70 L460 132 H0 L32 70 Z" fill="#c8322b"/><path d="M14 20 H440 L412 70 L440 120 H14 L42 70 Z" fill="none" stroke="#f7eedb" stroke-width="2"/><text x="230" y="90" text-anchor="middle" font-family="SF Barlow Condensed,Bahnschrift,sans-serif" font-style="italic" font-weight="900" font-size="58" fill="#f7eedb" stroke="#1d2a44" stroke-width="1.5" paint-order="stroke">THEY'RE OFF!</text></svg>`,
+    neongate: `<svg class="slsvg slsvg-go" viewBox="0 0 460 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Go"><defs><filter id="sl-ng-go" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs>${[
+      0, 1, 2, 3, 4
+    ]
+      .map(i => {
+        const x = 12 + i * 90;
+        return `<path d="M${x + 10} 34H${x + 76}V130L${x + 66} 140H${x}V44Z" fill="#19e07a" stroke="#c8ffe0" stroke-opacity=".8" stroke-width="2"/>`;
+      })
+      .join(
+        ''
+      )}<text x="230" y="118" text-anchor="middle" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="96" letter-spacing="6" fill="#19e07a" filter="url(#sl-ng-go)">GO</text><text x="230" y="118" text-anchor="middle" font-family="SF Chakra Petch,Segoe UI,sans-serif" font-weight="700" font-size="96" letter-spacing="6" fill="#fff" stroke="#03361b" stroke-width="5" paint-order="stroke">GO</text></svg>`
   };
   const lightsGoHtml = (style: string) => LIGHT_GO[style] || '';
   const lightsHtml = (on: number, pics: SF.StartLightPictures | null | undefined, color?: string, style = 'classic', word = '') => {
@@ -415,7 +443,8 @@ const WidgetsLib = (function (root: any) {
     ['images', 'Image set (made under Customization > Picture sets)'],
     ['chip', 'Race-control chip (Grand Prix TV)'],
     ['band', 'Flag on a plate (Endurance)'],
-    ['cloth', 'Painted cloth flag (Heritage)']
+    ['cloth', 'Painted cloth flag (Heritage)'],
+    ['flood', 'Flooded glass (Night Race)']
   ];
   // What the widget shows. A widget made before there was a choice: a picture set or pictures of its own mean "images", the old "text" choice stays text, the rest is flags.
   const flagStyleOf = (o: SF.WidgetOptions | null | undefined) => {
@@ -448,7 +477,33 @@ const WidgetsLib = (function (root: any) {
   };
   const chequer = (id: string, a: string, b: string, size = 10) =>
     `<pattern id="${id}" width="${size * 2}" height="${size * 2}" patternUnits="userSpaceOnUse"><rect width="${size * 2}" height="${size * 2}" fill="${a}"/><rect width="${size}" height="${size}" fill="${b}"/><rect x="${size}" y="${size}" width="${size}" height="${size}" fill="${b}"/></pattern>`;
-  function themeFlagHtml(style: string, st: string, sc = false) {
+  // (Night Race: the glass floods with the flag colour, one big word; the colour alone tells the state from the back of the room)
+  const FLOOD_WORDS: Record<string, [string, string]> = {
+    ready: ['READY', 'Pre-race'],
+    countdown: ['READY', 'Starting'],
+    running: ['GREEN', 'Track clear'],
+    last: ['LAST LAP', 'One to go'],
+    paused: ['PAUSED', 'Power off'],
+    yellow: ['YELLOW', 'No overtaking'],
+    sc: ['SAFETY CAR', 'Hold position'],
+    red: ['RED FLAG', 'Race stopped'],
+    fin: ['FINISH', '']
+  };
+  function themeFlagHtml(style: string, st: string, sc = false, last = false) {
+    if (style === 'flood') {
+      const key =
+        st === 'between' || st === 'finished'
+          ? 'fin'
+          : st === 'yellow' && sc
+            ? 'sc'
+            : st === 'running' && last
+              ? 'last'
+              : FLOOD_WORDS[st]
+                ? st
+                : 'ready';
+      const [word, call] = FLOOD_WORDS[key];
+      return `<span class="fl3 fl3-nr" data-st="${key}"><b>${esc(word)}</b>${call ? `<small>${esc(call)}</small>` : ''}</span>`;
+    }
     const [word0, call0] = FLAG_WORDS[st] || FLAG_WORDS.ready,
       fin = st === 'between' || st === 'finished',
       word = st === 'yellow' && sc ? (style === 'chip' ? 'SC' : style === 'band' ? 'FULL COURSE YELLOW' : 'YELLOW') : word0,
@@ -757,7 +812,8 @@ const WidgetsLib = (function (root: any) {
     ['gpplate', 'Plate (Grand Prix TV)'],
     ['scoring', 'Scoring tile (Endurance)'],
     ['drums', 'Scoreboard drums (Heritage)'],
-    ['enamel', 'Enamel plate (Heritage)']
+    ['enamel', 'Enamel plate (Heritage)'],
+    ['trail', 'Light trail (Night Race)']
   ];
   // (2026-12) the clock styles drawn by Clock fitting (the others are text that the widget fits as any value)
   const FITTED_CLOCKS = ['digital', 'pitwall', 'led'];
@@ -809,7 +865,7 @@ const WidgetsLib = (function (root: any) {
     time: string,
     state = 'running',
     remaining = false,
-    more: { theme?: string; share?: number; lap?: number; laps?: number } = {}
+    more: { theme?: string; share?: number; lap?: number; laps?: number; final?: boolean } = {}
   ) {
     const style = clockStyleIn(w, more.theme || '');
     if (style === 'classic') return esc(time);
@@ -821,6 +877,17 @@ const WidgetsLib = (function (root: any) {
           ? `<span class="ck-gp-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, more.share as number)) * 100)}%"></i></span>`
           : '';
       return `<span class="ck ck-gp"><small>${say}</small><b>${esc(time)}<s class="ck-pad" aria-hidden="true">0</s></b>${bar}</span>`; // (ck-pad: the fit measures text, so an invisible figure keeps the edge clear)
+    }
+    // Night Race: big neon figures; under them the race as a light trail that fills to the finish (the time, else the laps); magenta in
+    // the last 10 seconds or on the last lap
+    if (style === 'trail') {
+      const lapRace = !remaining && !!more.lap && !!more.laps,
+        // (a finished race: the trail reaches the finish)
+        share = isChequered(state) ? 1 : remaining ? more.share : lapRace ? ((more.lap as number) - 1) / (more.laps as number) : undefined,
+        bar = Number.isFinite(share)
+          ? `<span class="ck-nr-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, share as number)) * 100)}%"></i></span>`
+          : '';
+      return `<span class="ck ck-nr${more.final ? ' ck-final' : ''}"><small>${lapRace ? `Lap ${more.lap} / ${more.laps}` : say}</small><b>${esc(time)}<s class="ck-pad" aria-hidden="true">0</s></b>${bar}</span>`;
     }
     if (style === 'scoring')
       return `<span class="ck ck-sc"><small>${remaining ? 'To go' : 'Elapsed'}</small><b>${esc(time)}<s class="ck-pad" aria-hidden="true">0</s></b></span>`;

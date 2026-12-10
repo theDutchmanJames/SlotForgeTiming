@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- **Start lights, flags and race clocks of their own for Grand Prix TV, Endurance and Heritage.** A widget without a style of its own (or set to *The widget theme's own*) takes its theme's; Classic and Night Race keep the look of before. Every look can also be chosen on its own in the widget's style list.
+- **Night Race remade: a neon HUD on clear glass.** Panels with cut corners made of clear glass (a bright rim, a bevel line, glints of light), the neon in each widget's colour bleeding in from the edges, lane rows lit in their lane colour, the place in a neon diamond, figures in Chakra Petch (a new font, also under *Fonts*), and on the live screens a city at night with a neon grid. Switches: *Cut corners*, *Neon edge*, *Neon diamond*, *Glow*, *LEADER*.
+  - *Its own start lights, the Neon gate:* five tall glass prisms that flood with red light, the count in the header, then a huge *GO* for 3 seconds.
+  - *Its own flag, Flooded glass:* the whole widget fills with the flag colour and one big word (GREEN, YELLOW, SAFETY CAR, RED FLAG, LAST LAP, FINISH), readable from across the room.
+  - *Its own clock, the Light trail:* big neon figures, the race as a trail of light filling to the finish; magenta in the last 10 seconds or on the last lap.
+- **Start lights, flags and race clocks of their own for Grand Prix TV, Endurance and Heritage.** A widget without a style of its own (or set to *The widget theme's own*) takes its theme's; Classic keeps the look of before (Night Race's are above). Every look can also be chosen on its own in the widget's style list.
   - *Grand Prix TV:* the gantry (five pods of two), then *LIGHTS OUT – AND AWAY WE GO* for 3 seconds; the flag as a race-control chip (GREEN · TRACK CLEAR, SC · SAFETY CAR); the clock on a white plate with a red edge and a bar for the race.
   - *Endurance:* two start lights, the *LED beam* (five LED panels) and the *Scoring board* (round lamps on the white board), both counting the lights in their header and turning green at the start; the flag on a plate with its call (FULL COURSE YELLOW for the safety car); the clock on the white scoring band.
   - *Heritage:* the riveted *Enamel board* with brass-rimmed bulbs, then *THEY'RE OFF!*; a painted cloth flag on a wooden pole; the clock as *Scoreboard drums* or an *Enamel plate* with the lap in a red roundel. The stopwatch clock is gone: it did not read at a glance.

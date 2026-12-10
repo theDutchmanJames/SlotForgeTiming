@@ -202,32 +202,35 @@ test("a theme's colours are tokens per part, and the Lane Colour widget is its l
   assert.equal(WT.tokens({ type: 'lanecolor', lane: 0 }, { ...e, laneColors: [{ bg: '#00ff00' }] }).panel, '#00ff00');
   assert.equal(WT.tokens({ type: 'clock' }, {}), null, 'Classic has none');
   const night = WT.tokens({ type: 'laptime', lane: 1 }, { widgetTheme: 'nightrace' });
-  assert.equal(night.panelHex, '#15161f', 'a see-through surface has a plain colour for the automatic text colour');
-  assert.equal(night.page, '#05060d');
+  assert.equal(night.panelHex, '#141830', 'a see-through surface has a plain colour for the automatic text colour');
+  assert.equal(night.page, '#07060d');
   assert.deepEqual(
     WT.extrasOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, { widgetTheme: 'nightrace' }).map(
       (x: { key: string; on: boolean }) => [x.key, x.on]
     ),
     [
+      ['cut', true],
       ['tubes', true],
       ['glow', true]
     ],
-    'the light trail is an Effect now; neon glass (2026-12) has the tubes'
+    'the light trail is an Effect now; the neon HUD on glass (2026-12) has cut corners and the neon edge'
   );
 });
 
 test('Effects: any widget, in any theme, can have a Light trail, a Lane wash and Outlined text, each at its own strength', () => {
   const night = { widgetTheme: 'nightrace' };
-  // Night Race: the trail and the wash on names (its touches of before); the position is a neon ring now (2026-12), not an outline
-  assert.match(WT.classOf({ type: 'name', lane: 0 }, night), / wfx-trail wfx-wash$/);
+  // Night Race: the lane wash on names (the HUD on glass, 2026-12: no light trail); the position is a neon diamond, not an outline
+  assert.match(WT.classOf({ type: 'name', lane: 0 }, night), / wfx-wash$/);
+  assert.doesNotMatch(WT.classOf({ type: 'name', lane: 0 }, night), /wfx-trail/);
   assert.doesNotMatch(WT.classOf({ type: 'position', lane: 0 }, night), /wfx-outline/);
-  assert.match(WT.classOf({ type: 'position', lane: 0 }, night), /wt-x-ring/);
+  assert.match(WT.classOf({ type: 'position', lane: 0 }, night), /wt-x-diamond/);
   assert.doesNotMatch(WT.classOf({ type: 'laptime', lane: 0 }, night), /wfx/);
   // a Night Race trail switched off before this was an Effect stays off, with its wash; a glow switched off takes the outline
   assert.doesNotMatch(WT.classOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, night), /wfx/);
   assert.doesNotMatch(WT.classOf({ type: 'position', lane: 0, themeExtras: { glow: false } }, night), /wfx/);
   // the widget's own switch wins, both ways
-  assert.match(WT.classOf({ type: 'name', lane: 0, effects: { wash: false } }, night), / wfx-trail$/);
+  assert.doesNotMatch(WT.classOf({ type: 'name', lane: 0, effects: { wash: false } }, night), /wfx/);
+  assert.match(WT.classOf({ type: 'name', lane: 0, effects: { trail: true } }, night), / wfx-trail wfx-wash$/);
   const w = {
     type: 'laptime',
     lane: 1,
@@ -275,8 +278,8 @@ test('Effects: any widget, in any theme, can have a Light trail, a Lane wash and
   assert.equal(WT.classOf({ type: 'name', effects: { trail: 'yes' } }, {}), '', 'only true switches an effect on');
   assert.deepEqual(
     WT.extrasOf({ type: 'position', lane: 0 }, night).map((x: { key: string }) => x.key),
-    ['tubes', 'ring', 'glow'],
-    'a position (2026-12 neon glass): the tubes, the neon ring and the glow'
+    ['cut', 'tubes', 'diamond', 'glow'],
+    'a position (2026-12, the neon HUD on glass): cut corners, the neon edge, the diamond and the glow'
   );
 });
 

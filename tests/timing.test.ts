@@ -175,7 +175,7 @@ ok('the flag and LED pictures are named for a screen reader: the state before th
 ok('the flag pictures are safe markup: nothing from outside goes in, all paths are numbers', (() => { const W = require('../renderer/widgets.js'); return ['ready', 'running', 'paused', 'between', 'finished', 'yellow', 'red', 'x"<script>'].every(st => { const h = W.flagHtml(st); return h.startsWith('<svg') && h.endsWith('</svg>') && !/<script|onload|href/i.test(h) && !(h.match(/ d="([^"]*)"/g) || []).some((d: string) => /[^0-9MLZVhv .\-]/.test(d.slice(4, -1))); }); })());
 ok('the Race Flag widget in the palette shows its style as the sample', (() => { const W = require('../renderer/widgets.js'), d = W.def('flag'), sm = (o: TimingWidgetOpt) => W.sampleOf(d, 0, { opt: o });
   return sm({}).includes('flagsvg') && sm({ flagStyle: 'leds' }).includes('<circle') && sm({ flagStyle: 'text' }) === 'Racing' && sm({ flagMirror: true }).includes('matrix(-1 0 0 1 22 0)') && !sm({}).includes('matrix(-1')
-    && d.optsLabel === 'Flag style' && d.options[0].key === 'flagStyle' && d.options[0].default === 'theme' && d.options[0].choices.map((c: string[]) => c[0]).join() === 'theme,flags,leds,text,images,chip,band,cloth'; })());
+    && d.optsLabel === 'Flag style' && d.options[0].key === 'flagStyle' && d.options[0].default === 'theme' && d.options[0].choices.map((c: string[]) => c[0]).join() === 'theme,flags,leds,text,images,chip,band,cloth,flood'; })());
 ok('Flag style: a widget made before the choice keeps its look (pictures: Image set, old text choice: Text, otherwise Flags); a choice made now wins', (() => { const W = require('../renderer/widgets.js'), f = W.flagStyleOf;
   return f({}) === 'flags' && f(undefined) === 'flags' && f({ imageSet: 'S' }) === 'images' && f({ img_red: 'x.png' }) === 'images' && f({ flagShow: 'text' }) === 'text' && f({ flagStyle: 'leds', imageSet: 'S' }) === 'leds' && f({ flagStyle: 'nonsense' }) === 'flags'; })());
 ok('the Flags style can be mirrored: same flag, flying to the left from a pole on the right', (() => { const a = C('flag', null, 16000, undefined, { flagMirror: true }).html, b = C('flag', null, 16000, undefined, {}).html;
@@ -279,7 +279,7 @@ ok('2026-12: a Light style draws the five lights its own way, in the colour of t
   const W = require('../renderer/widgets.js');
   const on = (h: string) => (h.match(/class="sl on"/g) || []).length;
   const g = W.lightsHtml(3, null, '#2ecc40', 'gantry');
-  return W.LIGHT_STYLES.map((x: [string, string]) => x[0]).join() === 'theme,classic,gantry,led,bar,neon,bulbs,tower,ledbeam,scoreboard,enamel' &&
+  return W.LIGHT_STYLES.map((x: [string, string]) => x[0]).join() === 'theme,classic,gantry,led,bar,neon,bulbs,tower,ledbeam,scoreboard,enamel,neongate' &&
     g.includes('slsvg-gantry') && on(g) === 6 && g.includes('#2ecc40') &&
     ['led', 'bar', 'neon', 'bulbs', 'tower'].every(st => { const h = W.lightsHtml(2, null, '#ffd400', st); return h.includes('slsvg-' + st) && on(h) === 2 && (h.match(/class="sl( on)?"/g) || []).length === 5; }) &&
     W.lightsHtml(5, null, 'javascript:x', 'bar').includes('#d62828') && !W.lightsHtml(5, null, 'javascript:x', 'bar').includes('javascript') &&

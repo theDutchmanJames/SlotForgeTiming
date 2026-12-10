@@ -115,59 +115,84 @@
 .lw.wt-endurance.wt-x-door.wt-x-plate:is([data-wt-k=name],[data-wt-k=nickname]):not(.widget-error,.wf-crowded)::before{width:3.4cqw;top:12%;bottom:12%;left:.7cqw;background:#fff;color:#0c1a2e;text-shadow:none;font-style:normal;
   border-radius:.5cqw;box-shadow:inset 0 0 0 .3cqw var(--lanec,#8f98a3)}
 
-/* ---------------------------------------------------------------- Night Race (2026-12, neon glass): frosted, rounded glass on a wet city street
-   at night; every widget edged by a neon tube in its colour (a lane widget: a neon line along its bottom in the lane colour, so a row of them
-   reads as one lit row; the others a tube all round in the colour of their kind); figures that glow like a neon sign; the place a numeral in a
-   neon ring; the fastest lap a violet neon pill; the leader's row lit gold. Touches: Neon tubes, Neon ring, Glow, LEADER. */
-.canvas.live.wt-canvas-nightrace{background:#04050c;background-image:
-  repeating-linear-gradient(104deg,rgba(255,255,255,.03) 0 1px,transparent 1px 1.4cqw),
-  radial-gradient(4cqw 4cqw at 18% 14%,rgba(255,200,120,.22),transparent 70%),radial-gradient(5cqw 5cqw at 80% 8%,rgba(0,220,255,.2),transparent 70%),
-  radial-gradient(38% 55% at 10% 12%,rgba(124,77,255,.5),transparent 70%),radial-gradient(32% 48% at 90% 18%,rgba(0,209,255,.36),transparent 70%),
-  radial-gradient(48% 50% at 60% 112%,rgba(255,61,139,.42),transparent 70%),radial-gradient(30% 40% at 30% 92%,rgba(0,255,170,.14),transparent 70%)}
-.lw.wt-nightrace{--wt-font:'SF Inter','Segoe UI',system-ui,sans-serif;--wt-title-font:'SF Inter','Segoe UI',sans-serif;--wt-weight:600;--wt-leader:'LEADER';--wt-tube:#7c4dff}
-.lw.wt-nightrace[data-wt-k=clock]{--wt-tube:#4cd6ff}
-.lw.wt-nightrace:is([data-wt-k=info],[data-wt-k=racelaps],[data-wt-k=tokenclock]){--wt-tube:#b37bff}
-.lw.wt-nightrace:is([data-wt-k=lights],[data-wt-k=red]){--wt-tube:#ff3d5a}
-.lw.wt-nightrace:is([data-wt-k=flag],[data-wt-k=start]){--wt-tube:#2bd94a}
-.lw.wt-nightrace[data-wt-k=fastlap]{--wt-tube:#b37bff}
-.lw.wt-nightrace[data-wt-lane]{--wt-tube:var(--lanec,#7c4dff)}
-/* the glass: a light top edge and a soft shadow (it goes with the widget's own surface: gone when it is see-through) */
-.lw.wt-nightrace:not(.clock-led):not(.rcell):not(.flat):not(.btnw):not([data-wt-k=textrace]){--wt-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 .6cqw 2cqw rgba(0,0,0,.4);box-shadow:var(--wt-shadow);backdrop-filter:blur(10px)}
-/* touch: the neon tubes (a widget without a lane: all round; a lane widget: along its bottom) */
-.lw.wt-nightrace.wt-x-tubes:not([data-wt-lane]):not(.clock-led):not(.rcell):not(.flat):not(.btnw):not([data-wt-k=textrace]):not([data-wt-own]){--wt-shadow:inset 0 0 0 max(1.5px,.13cqw) var(--wt-tube),0 0 .4cqw var(--wt-tube),0 0 1.4cqw color-mix(in srgb,var(--wt-tube) 55%,transparent),inset 0 0 .9cqw color-mix(in srgb,var(--wt-tube) 35%,transparent);box-shadow:var(--wt-shadow)}
-.lw.wt-nightrace.wt-x-tubes[data-wt-lane]:not(.rcell):not(.flat):not(.btnw):not([data-wt-own]){--wt-shadow:inset 0 calc(-1 * max(1.5px,.16cqw)) 0 var(--wt-tube),0 .35cqw .9cqw calc(-.3cqw) var(--wt-tube),inset 0 1px 0 rgba(255,255,255,.16);box-shadow:var(--wt-shadow)}
-/* the leader's row: lit gold */
-.lw.wt-nightrace.wt-x-tubes[data-wt-leadrow]{--wt-tube:#ffc83d}
-.lw.wt-nightrace>.lw-title{letter-spacing:.2em}
+/* ---------------------------------------------------------------- Night Race (2026-12, a neon HUD on clear glass): cut-corner panels of clear
+   glass (a faint haze, a bright rim with a fainter bevel line inside, glints where the edge catches the light) with the neon bleeding in
+   from the edges in the colour of the widget's kind; lane widgets a glass slab lit in the lane colour (top and bottom rims, the lane colour
+   washing in from the left); the place in a neon diamond; figures in Chakra Petch that glow; the leader's row gold, the fastest lap
+   magenta. On the live screens a city at night behind (haze, out-of-focus lights, a neon grid). Touches: Cut corners, Neon edge, Neon
+   diamond, Glow, LEADER. The start lights, flag and clock are the theme's own (Neon gate, Flooded glass, Light trail: widgets.ts). */
+.canvas.live.wt-canvas-nightrace{background:
+  radial-gradient(1.4cqw 1.4cqw at 8% 30%,rgba(255,210,120,.4),transparent 70%),radial-gradient(2cqw 2cqw at 22% 52%,rgba(0,220,255,.32),transparent 70%),
+  radial-gradient(1.6cqw 1.6cqw at 36% 18%,rgba(255,60,160,.36),transparent 70%),radial-gradient(2.6cqw 2.6cqw at 48% 62%,rgba(140,90,255,.32),transparent 70%),
+  radial-gradient(1.3cqw 1.3cqw at 58% 26%,rgba(255,255,255,.3),transparent 70%),radial-gradient(2.2cqw 2.2cqw at 70% 48%,rgba(255,90,80,.32),transparent 70%),
+  radial-gradient(1.8cqw 1.8cqw at 82% 20%,rgba(0,255,180,.28),transparent 70%),radial-gradient(3cqw 3cqw at 92% 58%,rgba(0,170,255,.28),transparent 70%),
+  linear-gradient(176deg,transparent 0 41%,rgba(255,60,90,.22) 41.3%,transparent 41.8%),linear-gradient(178deg,transparent 0 57%,rgba(120,220,255,.18) 57.2%,transparent 57.6%),
+  repeating-linear-gradient(90deg,rgba(255,43,214,.16) 0 1px,transparent 1px 3.2cqw) left bottom/100% 16% no-repeat,
+  repeating-linear-gradient(0deg,rgba(255,43,214,.16) 0 1px,transparent 1px 1.2cqw) left bottom/100% 16% no-repeat,
+  linear-gradient(0deg,rgba(255,43,214,.12),transparent 24%),
+  radial-gradient(40% 50% at 8% 0%,rgba(255,43,214,.32),transparent 70%),radial-gradient(38% 46% at 96% 12%,rgba(0,240,255,.26),transparent 70%),
+  radial-gradient(50% 40% at 50% 100%,rgba(140,40,255,.35),transparent 70%),#07060d}
+.lw.wt-nightrace{--wt-font:'SF Chakra Petch','Segoe UI',system-ui,sans-serif;--wt-title-font:'SF Chakra Petch','Segoe UI',sans-serif;--wt-weight:700;--wt-leader:'LEADER';--wt-tube:#00f0ff;
+  --nx:min(.95cqw,14%);--ny:min(.95cqw,26%);--nr-lit:color-mix(in srgb,var(--wt-tube) 75%,#fff);
+  --nr-sheen:linear-gradient(115deg,rgba(255,255,255,.07),rgba(255,255,255,.02) 30%,rgba(255,255,255,.075) 46%,rgba(255,255,255,.02) 62%,rgba(255,255,255,.05)),
+    radial-gradient(120% 120% at 0 0,color-mix(in srgb,var(--wt-tube) 13%,transparent),transparent 50%),radial-gradient(110% 110% at 100% 100%,color-mix(in srgb,var(--wt-tube) 8%,transparent),transparent 50%);
+  --nr-glint:radial-gradient(14% max(2px,.12cqw) at 50% 0,#fff,color-mix(in srgb,var(--wt-tube) 80%,transparent) 45%,transparent),
+    radial-gradient(9% max(2px,.1cqw) at 88% 100%,#fff,color-mix(in srgb,var(--wt-tube) 80%,transparent) 45%,transparent)}
+.lw.wt-nightrace[data-wt-k=clock]{--wt-tube:#00f0ff}
+.lw.wt-nightrace:is([data-wt-k=info],[data-wt-k=racelaps],[data-wt-k=tokenclock],[data-wt-k=fastlap]){--wt-tube:#ff2bd6}
+.lw.wt-nightrace:is([data-wt-k=lights],[data-wt-k=red]){--wt-tube:#ff3b5c}
+.lw.wt-nightrace:is([data-wt-k=flag],[data-wt-k=start]){--wt-tube:#19e07a}
+.lw.wt-nightrace[data-wt-lane]{--wt-tube:var(--lanec,#00f0ff)}
+.lw.wt-nightrace[data-wt-leadrow]{--wt-tube:#ffc83d}
+.lw.wt-nightrace[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]){--wt-tube:#ff2bd6}
+/* the glass: clear, a faint haze, a bright rim with a fainter bevel line inside, glints; what is behind it brighter and more colourful */
+.lw.wt-nightrace:not(.clock-led,.rcell,.flat,.btnw):not([data-wt-k=textrace]:not([data-wt-lane])){backdrop-filter:blur(6px) saturate(160%) brightness(1.08);
+  background:var(--nr-glint),var(--nr-sheen),var(--panel);
+  --wt-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 0 0 3px rgba(255,255,255,.035),inset 0 0 0 4px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.5);box-shadow:var(--wt-shadow)}
+/* a lane widget: a slab of the row, the lane colour in the glass from the bottom, its rims top and bottom */
+.lw.wt-nightrace[data-wt-lane]:not(.rcell,.flat,.btnw){background:var(--nr-glint),linear-gradient(0deg,color-mix(in srgb,var(--wt-tube) 12%,transparent),transparent 45%),var(--nr-sheen),var(--panel)}
+/* touch: the neon edge (a widget without a lane: all round, bleeding into the glass; a lane widget: top and bottom) */
+.lw.wt-nightrace.wt-x-tubes:not([data-wt-lane]):not(.clock-led,.rcell,.flat,.btnw,[data-wt-own]):not([data-wt-k=textrace]){--wt-shadow:inset 0 0 0 max(1.5px,.08cqw) var(--nr-lit),inset 0 0 0 4px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.55),
+  inset 0 0 1.4cqw -.55cqw color-mix(in srgb,var(--wt-tube) 60%,transparent),inset 0 0 .3cqw -.1cqw color-mix(in srgb,var(--wt-tube) 50%,#fff);box-shadow:var(--wt-shadow)}
+.lw.wt-nightrace.wt-x-tubes[data-wt-lane]:not(.rcell,.flat,.btnw,[data-wt-own]){--wt-shadow:inset 0 max(1.5px,.07cqw) 0 color-mix(in srgb,var(--wt-tube) 55%,rgba(255,255,255,.6)),inset 0 calc(-1 * max(1.5px,.08cqw)) 0 var(--nr-lit),
+  inset 0 0 1.2cqw -.6cqw color-mix(in srgb,var(--wt-tube) 50%,transparent);box-shadow:var(--wt-shadow)}
+.lw.wt-nightrace.wt-x-tubes[data-wt-k=position][data-wt-lane]:not(.rcell,.flat,.btnw,[data-wt-own]){--wt-shadow:inset max(4px,.3cqw) 0 0 var(--wt-tube),inset 0 max(1.5px,.07cqw) 0 color-mix(in srgb,var(--wt-tube) 55%,rgba(255,255,255,.6)),
+  inset 0 calc(-1 * max(1.5px,.08cqw)) 0 var(--nr-lit),inset 0 0 1.2cqw -.6cqw color-mix(in srgb,var(--wt-tube) 50%,transparent);box-shadow:var(--wt-shadow)}
+/* touch: cut corners (top left, bottom right), the neon line along the cuts too */
+.lw.wt-nightrace.wt-x-cut:not([data-wt-lane]):not(.clock-led,.rcell,.flat,.btnw,.wg-border,.wt-slant-left,.wt-slant-right,.wt-slant-both):not([data-wt-k=textrace]){border-radius:0;
+  clip-path:polygon(var(--nx) 0,100% 0,100% calc(100% - var(--ny)),calc(100% - var(--nx)) 100%,0 100%,0 var(--ny));
+  background:linear-gradient(to bottom right,transparent 50%,var(--nr-lit) 50% calc(50% + 1.5px),transparent calc(50% + 1.5px)) left top/var(--nx) var(--ny) no-repeat,
+    linear-gradient(to bottom right,transparent calc(50% - 1.5px),var(--nr-lit) calc(50% - 1.5px) 50%,transparent 50%) right bottom/var(--nx) var(--ny) no-repeat,
+    var(--nr-glint),var(--nr-sheen),var(--panel)}
+.canvas:not(.live) .lw.sel.wt-x-cut{clip-path:none!important}
+.lw.wt-nightrace>.lw-title{letter-spacing:.3em;font-weight:600}
+.lw.wt-nightrace:not([data-wt-own])>.lw-title{color:color-mix(in srgb,var(--wt-tube) 75%,#fff)}
 .lw.wt-nightrace>.lw-val{font-variant-numeric:tabular-nums}
-/* neon-sign figures: the clock thin and glowing in its tube colour, the race info a light gradient */
-.lw.wt-nightrace[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led){--wt-weight:200}
-.lw.wt-nightrace[data-wt-k=info]{--wt-weight:800}
-.lw.wt-nightrace[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle{fill:rgba(255,255,255,.05);stroke:rgba(255,61,90,.45)}
-.lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:0 0 #0000;box-shadow:none;backdrop-filter:none}
-.lw.wt-nightrace:is([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]){--wt-weight:800}
-.lw.wt-nightrace[data-wt-k=laptime]{--wt-weight:700}
-.lw.wt-nightrace:is([data-wt-k=lastlap],[data-wt-k=bestlap],[data-wt-k=avglap],[data-wt-k=medlap]){--wt-weight:300}
+.lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane]):not(.rcell,.flat,.btnw){--wt-shadow:0 0 #0000;box-shadow:none;backdrop-filter:none;background:transparent}
+.lw.wt-nightrace[data-wt-k=textrace]:not([data-wt-lane])>.lw-val{letter-spacing:.3em;--wt-weight:600}
+.lw.wt-nightrace:is([data-wt-k=lap],[data-wt-k=laps]){--wt-weight:600}
 .lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]){--wt-justify:flex-start;--wt-align:left}
-.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]):not(.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.6cqw)!important}
-.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign])>.lw-val{text-shadow:0 0 1.4cqw color-mix(in srgb,var(--lanec,#7c4dff) 70%,transparent)}
-.lw.wt-nightrace.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:700 1.15cqw/1 'SF Inter','Segoe UI',sans-serif;letter-spacing:.24em;color:#ffd36b}
-/* the fastest lap: a violet neon pill */
-.lw.wt-nightrace[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]){--ink:#ffffff!important;--wt-weight:600;--wt-tube:#b37bff}
-.lw.wt-nightrace[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own]):not(.rcell):not(.flat):not(.btnw){--wt-shadow:inset 0 0 0 max(1.5px,.13cqw) #b37bff,0 0 .5cqw #a66bff,0 0 1.6cqw #7c4dff,inset 0 0 .8cqw rgba(166,107,255,.5);box-shadow:var(--wt-shadow)}
-/* touch: the neon ring, the place as a glowing numeral in a ring of the lane colour */
-.lw.wt-nightrace.wt-x-ring[data-wt-k=position]{overflow:visible}
-.lw.wt-nightrace.wt-x-ring[data-wt-k=position]>.lw-val{aspect-ratio:1;height:76%!important;width:auto!important;inset:12% auto auto 50%!important;transform:translateX(-50%)!important;justify-content:center!important;border-radius:50%;
-  box-shadow:inset 0 0 0 max(1.5px,.15cqw) var(--lanec,#7c4dff),0 0 .5cqw var(--lanec,#7c4dff),0 0 1.4cqw color-mix(in srgb,var(--lanec,#7c4dff) 60%,transparent),inset 0 0 .8cqw color-mix(in srgb,var(--lanec,#7c4dff) 40%,transparent)}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=position]>.lw-val{color:#fff;text-shadow:0 0 .15cqw #fff,0 0 .6cqw var(--lanec,#7c4dff),0 0 1.6cqw var(--lanec,#7c4dff)}
-/* touch: the glow (glowing gaps and fastest lap, the clock and race info as neon signs) */
-.lw.wt-nightrace.wt-x-glow[data-wt-k=gap]>.lw-val{color:#8ee8ff;text-shadow:0 0 .8cqw rgba(142,232,255,.65)}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=bestlap][data-wt-fast]>.lw-val{text-shadow:0 0 .6cqw #a66bff,0 0 1.6cqw #7c4dff}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{text-shadow:0 0 .8cqw rgba(255,190,60,.75)}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led,[data-wt-tint])>.lw-val{color:#fff;text-shadow:0 0 .15cqw #fff,0 0 .7cqw #4cd6ff,0 0 1.8cqw #4cd6ff,0 0 3.6cqw rgba(76,214,255,.5)}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=info]:not([data-wt-tint])>.lw-val{--wg-text-c:#c9b6ff;background:linear-gradient(90deg,#c9b6ff,#fff 45%,#8ee8ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 .8cqw rgba(201,182,255,.45))}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=flag] svg{filter:drop-shadow(0 0 .5cqw rgba(255,255,255,.6))}
-.lw.wt-nightrace.wt-x-glow[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle.on,.lw.wt-nightrace.wt-x-glow[data-wt-k=lights] .slsvg:not([class*='slsvg-']) circle[style*=fill]{filter:drop-shadow(0 0 .6cqw #ff3d5a)}
+.lw.wt-nightrace:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign]):not(.wt-slant-left,.wt-slant-both)>.lw-val{padding-left:calc(var(--ws-padding,0px) + 1.6cqw)!important;text-transform:uppercase;letter-spacing:.04em}
+.lw.wt-nightrace.wt-x-leader[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{font:700 1.15cqw/1 'SF Chakra Petch','Segoe UI',sans-serif;letter-spacing:.24em;color:#ffd36b}
+/* touch: the place as a glowing numeral in a neon diamond of the lane colour */
+.lw.wt-nightrace.wt-x-diamond[data-wt-k=position]>.lw-val{--d:var(--lanec,#00f0ff);--df:color-mix(in srgb,var(--d) 16%,transparent);aspect-ratio:1;height:76%!important;width:auto!important;inset:12% auto auto 50%!important;transform:translateX(-50%)!important;justify-content:center!important;
+  background:linear-gradient(to bottom right,transparent calc(50% - 1px),var(--d) calc(50% - 1px) calc(50% + 1.5px),var(--df) calc(50% + 1.5px)) left top/50.5% 50.5% no-repeat,
+    linear-gradient(to bottom left,transparent calc(50% - 1px),var(--d) calc(50% - 1px) calc(50% + 1.5px),var(--df) calc(50% + 1.5px)) right top/50.5% 50.5% no-repeat,
+    linear-gradient(to top right,transparent calc(50% - 1px),var(--d) calc(50% - 1px) calc(50% + 1.5px),var(--df) calc(50% + 1.5px)) left bottom/50.5% 50.5% no-repeat,
+    linear-gradient(to top left,transparent calc(50% - 1px),var(--d) calc(50% - 1px) calc(50% + 1.5px),var(--df) calc(50% + 1.5px)) right bottom/50.5% 50.5% no-repeat;
+  filter:drop-shadow(0 0 .35cqw color-mix(in srgb,var(--d) 70%,transparent))}
+.lw.wt-nightrace.wt-x-diamond[data-wt-k=position][data-wt-p="1"]>.lw-val{--d:#ffc83d}
+/* touch: the glow (figures that glow like a sign: the place, gaps, the fastest lap, the clock, the race info, the names in their lane colour) */
+.lw.wt-nightrace.wt-x-glow[data-wt-k=position]>.lw-val{color:#fff;text-shadow:0 0 .15cqw #fff,0 0 .6cqw var(--lanec,#00f0ff)}
+.lw.wt-nightrace.wt-x-glow:is([data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign])>.lw-val{text-shadow:0 0 1cqw color-mix(in srgb,var(--lanec,#00f0ff) 55%,transparent)}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=gap]:not([data-wt-tint])>.lw-val{color:#00f0ff;text-shadow:0 0 .7cqw rgba(0,240,255,.5)}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=gap][data-wt-lead]>.lw-val:empty::after{text-shadow:0 0 .8cqw rgba(255,190,60,.7)}
+.lw.wt-nightrace[data-wt-k=bestlap][data-wt-fast]:not([data-wt-own])>.lw-val{color:#fff}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=bestlap][data-wt-fast]>.lw-val{text-shadow:0 0 .5cqw #ff2bd6,0 0 1.4cqw rgba(255,43,214,.6)}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=clock]:not(.clock-digital,.clock-pitwall,.clock-led,[data-wt-tint])>.lw-val{text-shadow:0 0 .15cqw #fff,0 0 .7cqw rgba(0,240,255,.6),0 0 1.6cqw rgba(0,240,255,.3)}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=info]:not([data-wt-tint])>.lw-val{color:#fff;text-shadow:0 0 .15cqw #fff,0 0 .7cqw rgba(255,43,214,.55),0 0 1.6cqw rgba(255,43,214,.25)}
+.lw.wt-nightrace.wt-x-glow[data-wt-k=flag] .flagsvg{filter:drop-shadow(0 0 .5cqw rgba(255,255,255,.5))}
+
 /* ---------------------------------------------------------------- Heritage: a race programme from the sixties */
 .canvas.live.wt-canvas-heritage{background:#efe5cf;background-image:radial-gradient(rgba(60,40,10,.07) 1px,transparent 1.2px),
   linear-gradient(180deg,transparent 0 97.2%,#c8322b 97.2% 98.2%,transparent 98.2% 98.6%,#1d2a44 98.6% 99.6%,transparent 99.6%),
@@ -276,9 +301,12 @@
 .rrow.rrow-wt>.rrow-bg{background:transparent!important}
 .rrow .lw.rcell.wt{background:var(--panel);border-radius:.5cqw;overflow:hidden}
 .rrow .lw.rcell.wt-nightrace{box-shadow:none;background:transparent;backdrop-filter:none}
-.rrow.rrow-wt-nightrace>.rrow-bg{background:linear-gradient(90deg,color-mix(in srgb,var(--lanec,#7c4dff) 22%,rgba(255,255,255,.05)),rgba(255,255,255,.05) 38%,rgba(255,255,255,.035))!important;border-radius:999px!important;
-  box-shadow:inset 0 0 0 max(1.5px,.12cqw) color-mix(in srgb,var(--lanec,#7c4dff) 85%,transparent),0 0 .5cqw color-mix(in srgb,var(--lanec,#7c4dff) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.2)}
-.rrow.rrow-wt-nightrace:has([data-wt-p="1"])>.rrow-bg{--lanec:#ffc83d}
+/* (Night Race: the row one slab of clear glass with cut corners, the lane tube on its left, the lane colour washing in from it; the leader's gold) */
+.rrow.rrow-wt-nightrace>.rrow-bg{--nc:var(--lanec,#00f0ff);border-radius:0!important;clip-path:polygon(0 0,calc(100% - min(1.1cqw,30%)) 0,100% min(1.1cqw,30%),100% 100%,min(1.1cqw,30%) 100%,0 calc(100% - min(1.1cqw,30%)));
+  background:linear-gradient(115deg,rgba(255,255,255,.06),rgba(255,255,255,.015) 30%,rgba(255,255,255,.065) 46%,rgba(255,255,255,.015) 62%,rgba(255,255,255,.04)),radial-gradient(50% 170% at 0 50%,color-mix(in srgb,var(--nc) 24%,transparent),transparent 70%),
+    linear-gradient(0deg,color-mix(in srgb,var(--nc) 9%,transparent),transparent 40%),rgba(20,24,48,.3)!important;backdrop-filter:blur(6px) saturate(160%) brightness(1.08);
+  box-shadow:inset max(4px,.3cqw) 0 0 var(--nc),inset 0 0 0 1px rgba(255,255,255,.3),inset 0 0 0 4px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 1.2cqw -.6cqw color-mix(in srgb,var(--nc) 60%,transparent)}
+.rrow.rrow-wt-nightrace:has([data-wt-p="1"])>.rrow-bg{--nc:#ffc83d}
 .rrow .lw.rcell.wt-heritage{border-radius:.2cqw}
 .rrow.rrow-wt-heritage .lw.rcell.wt-heritage{background:#fbf7ee;border-radius:0;box-shadow:inset 0 -1px 0 #d8ccb0}
 .rrow.rrow-wt-heritage .lw.rcell.wt-heritage:not([data-wt-k=position],[data-wt-k=name],[data-wt-k=nickname],[data-wt-k=callsign])>.lw-val{font-family:'SF Courier Prime','Courier New',monospace;font-weight:700;color:#24314d}

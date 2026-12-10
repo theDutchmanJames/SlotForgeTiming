@@ -16,6 +16,10 @@
 @font-face{font-family:'SF Titillium';src:url('fonts/titilliumweb/TitilliumWeb-Black.ttf') format('truetype');font-weight:900;font-style:normal;font-display:swap}
 @font-face{font-family:'SF Courier Prime';src:url('fonts/courierprime/CourierPrime-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:'SF Courier Prime';src:url('fonts/courierprime/CourierPrime-Bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'SF Chakra Petch';src:url('fonts/chakrapetch/ChakraPetch-Medium.ttf') format('truetype');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'SF Chakra Petch';src:url('fonts/chakrapetch/ChakraPetch-SemiBold.ttf') format('truetype');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:'SF Chakra Petch';src:url('fonts/chakrapetch/ChakraPetch-Bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'SF Chakra Petch';src:url('fonts/chakrapetch/ChakraPetch-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
 .lw[data-wf-title-font]>.lw-title{font-family:var(--wf-title-font)}
 .lw[data-wf-value-font]>.lw-val{font-family:var(--wf-value-font);font-variant-numeric:tabular-nums;font-optical-sizing:auto}
 .lw[data-wf-value-weight]>.lw-val{font-weight:var(--wf-value-weight)!important}
