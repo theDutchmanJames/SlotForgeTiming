@@ -34,8 +34,13 @@ test('a themed widget has its class, kind, lane and lane colour; a Classic one h
   const l = { widgetTheme: 'endurance', laneColors: [{ bg: '#123456' }] };
   const name = { type: 'name', lane: 0 },
     clock = { type: 'clock', lane: null };
-  assert.equal(WT.classOf(name, l), ' wt wt-endurance wt-x-italic wt-x-plate', 'with its touches (italic, the car-number plate) on');
-  assert.equal(WT.classOf({ ...name, themeExtras: { plate: false } }, l), ' wt wt-endurance wt-x-italic', 'a touch switched off');
+  assert.equal(
+    WT.classOf(name, l),
+    ' wt wt-endurance wt-x-italic wt-x-plate wt-x-tags',
+    'with its touches (italic, the car-number plate, the pit tags) on; the door plate is off to begin with'
+  );
+  assert.equal(WT.classOf({ ...name, themeExtras: { plate: false } }, l), ' wt wt-endurance wt-x-italic wt-x-tags', 'a touch switched off');
+  assert.match(WT.classOf({ ...name, themeExtras: { door: true } }, l), / wt-x-door/, 'a touch that is off to begin with, switched on');
   assert.equal(WT.attrText(name, l), ' data-wt-k="name" data-wt-lane="1" data-wt-own="1"', 'on its own lane colour: a look of its own');
   assert.equal(WT.attrText(name, { widgetTheme: 'endurance' }), ' data-wt-k="name" data-wt-lane="1"');
   assert.match(WT.styleText(name, l), /^;--lanec:#123456;/);
@@ -203,16 +208,20 @@ test("a theme's colours are tokens per part, and the Lane Colour widget is its l
     WT.extrasOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, { widgetTheme: 'nightrace' }).map(
       (x: { key: string; on: boolean }) => [x.key, x.on]
     ),
-    [['glow', true]],
-    'the light trail is an Effect now'
+    [
+      ['tubes', true],
+      ['glow', true]
+    ],
+    'the light trail is an Effect now; neon glass (2026-12) has the tubes'
   );
 });
 
 test('Effects: any widget, in any theme, can have a Light trail, a Lane wash and Outlined text, each at its own strength', () => {
   const night = { widgetTheme: 'nightrace' };
-  // Night Race: the trail and the wash on names, the outline on positions (its touches of before)
+  // Night Race: the trail and the wash on names (its touches of before); the position is a neon ring now (2026-12), not an outline
   assert.match(WT.classOf({ type: 'name', lane: 0 }, night), / wfx-trail wfx-wash$/);
-  assert.match(WT.classOf({ type: 'position', lane: 0 }, night), / wfx-outline$/);
+  assert.doesNotMatch(WT.classOf({ type: 'position', lane: 0 }, night), /wfx-outline/);
+  assert.match(WT.classOf({ type: 'position', lane: 0 }, night), /wt-x-ring/);
   assert.doesNotMatch(WT.classOf({ type: 'laptime', lane: 0 }, night), /wfx/);
   // a Night Race trail switched off before this was an Effect stays off, with its wash; a glow switched off takes the outline
   assert.doesNotMatch(WT.classOf({ type: 'name', lane: 0, themeExtras: { trail: false } }, night), /wfx/);
@@ -266,8 +275,8 @@ test('Effects: any widget, in any theme, can have a Light trail, a Lane wash and
   assert.equal(WT.classOf({ type: 'name', effects: { trail: 'yes' } }, {}), '', 'only true switches an effect on');
   assert.deepEqual(
     WT.extrasOf({ type: 'position', lane: 0 }, night).map((x: { key: string }) => x.key),
-    [],
-    "a position's glow is its Outlined text, an Effect"
+    ['tubes', 'ring', 'glow'],
+    'a position (2026-12 neon glass): the tubes, the neon ring and the glow'
   );
 });
 
@@ -275,7 +284,7 @@ test('Neon glow: any widget, in any theme, can glow its text, border and stripe,
   const w = { type: 'laptime', lane: 0, glow: { text: true, border: true, textStrength: 30, borderStrength: 90 } };
   assert.deepEqual(WT.glowOf(w), { text: true, border: true, stripe: false, textStrength: 30, borderStrength: 90, stripeStrength: 60 });
   assert.equal(WT.classOf(w, {}), ' wg-text wg-border', 'also on a Classic widget');
-  assert.match(WT.classOf(w, { widgetTheme: 'heritage' }), / wt wt-heritage wt-x-frame wg-text wg-border$/);
+  assert.match(WT.classOf(w, { widgetTheme: 'heritage' }), / wt wt-heritage wt-x-frame wt-x-sheet wt-x-typewriter wg-text wg-border$/);
   assert.match(WT.styleText(w, {}), /;--wg-text-s:0\.3;;--wg-border-s:0\.9;/);
   assert.doesNotMatch(WT.styleText(w, {}), /--wg-stripe-s/, 'only the parts that glow');
   assert.equal(WT.glowOf({ glow: { stripe: true, stripeStrength: 500 } }).stripeStrength, 100);

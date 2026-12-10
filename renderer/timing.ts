@@ -1621,6 +1621,88 @@ const TimingLib = (function (root: any) {
           html: `<span class="flb"><i class="flb-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></i><span class="flb-t"><small>Fastest lap</small><b>${esc(who)} ${E.fmtTime(f.best)}</b></span></span>`
         };
       }
+      case 'enduroclock': {
+        // (2026-12) the Endurance Clock: the hour of the race (or its minute, under an hour), the time left and a bar from day into night
+        const limit = timeLimitOf(S.setup),
+          el = Math.max(0, S.eng.elapsed(t));
+        if (!limit) {
+          const rl = raceLaps(S);
+          return {
+            html: rl.total
+              ? `<span class="enc"><span class="enc-h"><b>LAP ${Math.min(rl.most + 1, rl.total)}</b><small>OF ${rl.total}</small></span></span>`
+              : '\u2013'
+          };
+        }
+        const hours = limit > 3600000,
+          unit = hours ? 3600000 : 60000,
+          n = Math.min(Math.ceil(limit / unit), Math.floor(el / unit) + 1),
+          of = Math.ceil(limit / unit),
+          left = Math.max(0, limit - el),
+          share = Math.max(0, Math.min(1, el / limit));
+        const clockText = En && En.clock ? En.clock(left) : mmss(left);
+        return {
+          html: `<span class="enc"><span class="enc-h"><b>${hours ? 'HOUR' : 'MINUTE'} ${n}</b><small>OF ${of}</small></span><span class="enc-t"><small>Time left</small><b>${esc(clockText)}</b></span>${opt.daynight !== false ? `<span class="enc-bar"><i style="left:${(share * 100).toFixed(1)}%"></i></span>` : ''}</span>`
+        };
+      }
+      case 'stints': {
+        // (2026-12) the Stint Timeline: per team that swaps drivers, its stints so far (the one at the wheel marked) and who is next
+        if (!S.eng.endurance) return { html: '<span class="stl-none">No driver swaps in this race</span>' };
+        const el = Math.max(0, S.eng.elapsed(t)),
+          span = Math.max(timeLimitOf(S.setup), el, 1);
+        const lines = S.eng.cars
+          .filter((x: SF.Car) => x.en && !x.virtual)
+          .map((x: SF.Car) => {
+            const all = En.stints(x.en, el, x.laps.length),
+              look = swapLook(S, x, t),
+              col = root.Frame?.laneColour?.({ lane: x.lane }, S.layout) || '#8f98a3';
+            const bars = all
+              .map(
+                (s: { d: string; ms: number; now?: boolean }, k: number) =>
+                  `<i class="stl-s${s.now ? ' stl-now' : ''}${k % 2 ? ' stl-alt' : ''}" style="flex:${Math.max(0.5, (s.ms / span) * 100).toFixed(2)}"><span>${esc(rosterName(x, s.d) || '?')}</span></i>`
+              )
+              .join('');
+            const rest = Math.max(0, span - el),
+              next = opt.next !== false && look && look.next ? rosterName(x, look.next) : '';
+            return `<span class="stl-row" style="--c:${esc(col)}"><b class="stl-team">${esc(x.teamName || x.driverName || '')}</b><span class="stl-bars">${bars}${rest > 0 ? `<i class="stl-s stl-rest" style="flex:${((rest / span) * 100).toFixed(2)}"><span>${next ? 'Next: ' + esc(next) : ''}</span></i>` : ''}</span></span>`;
+          });
+        return {
+          html: lines.length ? `<span class="stl">${lines.join('')}</span>` : '<span class="stl-none">No driver swaps in this race</span>'
+        };
+      }
+      case 'gapline': {
+        // (2026-12) the Gap Line: every car placed on one line by its gap to the leader (a car laps behind at the end, with its laps); two
+        // cars closer than opt.battle seconds are marked as a battle
+        const gaps = gapsOf(S),
+          rows = S.eng.cars
+            .map((x: SF.Car, i: number) => ({ c: x, g: gaps[i], p: (S.rowOf(x) || {}).pos || 99 }))
+            .filter((r: { c: SF.Car; g: unknown }) => !r.c.virtual && r.c.laps.length && r.g && !r.c.dq && !r.c.retired) // (a car out of the race is not on the line)
+            .sort((a: { p: number }, b: { p: number }) => a.p - b.p);
+        if (!rows.length) return { html: '\u2013' };
+        const secs = (r: { p: number; g: { lead?: number; down?: number } | null }) =>
+          r.p === 1 ? 0 : r.g && !(r.g.down! > 0) && Number.isFinite(r.g.lead) ? (r.g.lead as number) / 1000 : NaN;
+        const max = Math.max(1, ...rows.map(secs).filter((x: number) => Number.isFinite(x)));
+        const battle = Math.max(0, Math.min(10, Number(opt.battle ?? 1) || 0));
+        let prev: { x: number; s: number } | null = null;
+        const out = rows.map((r: { c: SF.Car; p: number; g: { down?: number } | null }, k: number) => {
+          const s = secs(r as never),
+            x = Number.isFinite(s) ? 3 + (s / max) * 90 : 97,
+            col = root.Frame?.laneColour?.({ lane: r.c.lane }, S.layout) || '#8f98a3',
+            name = opt.code === true ? Wd.codeOf(r.c) : r.c.driverName || '',
+            tag =
+              r.p === 1
+                ? 'Leader'
+                : Number.isFinite(s)
+                  ? '+' + s.toFixed(3)
+                  : `+${r.g?.down || 1} ${(r.g?.down || 1) === 1 ? 'lap' : 'laps'}`;
+          const fight = battle > 0 && prev && Number.isFinite(s) && s - prev.s <= battle && s - prev.s >= 0;
+          const mark = fight
+            ? `<span class="gpl-b" style="left:${prev!.x - 1.5}%;width:${x - prev!.x + 3}%"><small>${(s - prev!.s).toFixed(3)}</small></span>`
+            : '';
+          prev = Number.isFinite(s) ? { x, s } : prev;
+          return `${mark}<span class="gpl-d${r.p === 1 ? ' gpl-lead' : ''}" style="left:${x}%;--c:${esc(col)}"></span><span class="gpl-l${k % 2 && !fight ? ' gpl-up' : ''}" style="left:${x}%"><b>${esc(name)}</b><small>${esc(tag)}</small></span>`;
+        });
+        return { html: `<span class="gpl"><i class="gpl-line"></i>${out.join('')}</span>` };
+      }
       case 'startgrid': {
         // (2026-12) the Starting Grid: the cars in the order they start (their place now, before the start the order of the lanes), two by two
         const rows = S.eng.cars

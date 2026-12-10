@@ -14,7 +14,7 @@ const AllInOneLib = (function (root: any) {
   const DEFINITIONS: [string, string, number, number, string[]][] = [
     ['aiolane', 'Lane Card', 340, 175, ['avatar', 'car', 'gap']],
     ['aiotiming', 'Timing Bar', 440, 145, ['last']],
-    ['aiodriver', 'Driver Dashboard', 450, 360, ['avatar', 'car', 'fuel', 'tyres', 'pace', 'last', 'history']],
+    ['aiodriver', 'Driver Dashboard', 450, 360, ['avatar', 'car', 'fuel', 'tyres', 'pace', 'last', 'history', 'stint']],
     ['aiopit', 'Pit & Service Card', 360, 310, ['repairs', 'penalties', 'mandatory']],
     ['aiorace', 'Race Overview', 620, 185, ['tags', 'track', 'weather', 'leader', 'fastest', 'progress']],
     ['aiostrategy', 'Strategy Card', 380, 260, ['multipliers']],
@@ -45,6 +45,7 @@ const AllInOneLib = (function (root: any) {
     fastest: 'Fastest lap of the race',
     progress: 'Race progress (every car)',
     history: 'Last 5 laps as coloured bars (purple fastest, green personal best, yellow slower)',
+    stint: 'The stint and the next driver swap (Endurance Race)',
     catch: 'Laps until the car behind catches up (while it is closing)'
   };
   function defaults(preset: string) {
@@ -55,11 +56,13 @@ const AllInOneLib = (function (root: any) {
         k,
         k === 'history'
           ? false
-          : ['last', 'points'].includes(k)
-            ? detailed
-            : ['penalties', 'gap', 'leader', 'trend', 'progress', 'catch'].includes(k)
-              ? true
-              : !compact
+          : k === 'stint'
+            ? true
+            : ['last', 'points'].includes(k)
+              ? detailed
+              : ['penalties', 'gap', 'leader', 'trend', 'progress', 'catch'].includes(k)
+                ? true
+                : !compact
       ])
     );
   }
@@ -240,6 +243,13 @@ const AllInOneLib = (function (root: any) {
               : 'yellow'
       );
     if (!['aiodriver', 'aiopit', 'aiostrategy'].includes(type)) return m;
+    // (2026-12) the stint at the wheel and the next swap, in an Endurance Race
+    if (type === 'aiodriver' && physical && c.en && e.endurance && e.enLook) {
+      const l = e.enLook(i, t),
+        En = root.Endurance || (typeof module !== 'undefined' ? require!('./endurance.js') : null),
+        who = (id: string) => ((c.roster || []).find((x: SF.RosterDriver) => x.id === id) || {}).name || '';
+      if (l && En) m.stintInfo = { time: En.clock(l.stintMs), laps: l.stintLaps, next: who(l.next), chip: En.chipOf(e.endurance, l).text };
+    }
     const tw = physical && available(e, 'tyrewear', e.tyrewear) ? Tw.view(e, [c.lane], t).rows[0] : null;
     m.fuel = { value: 'Off', percent: null };
     if (physical && available(e, 'fuel', e.fuel?.on)) {
@@ -411,6 +421,9 @@ const AllInOneLib = (function (root: any) {
         lap() +
         '<div class="aio-rule"></div>' +
         timing() +
+        (o.stint && m.stintInfo
+          ? `<div class="aio-stint"><span><small>Stint</small><b>${esc(m.stintInfo.time)} · ${esc(m.stintInfo.laps)} ${m.stintInfo.laps === 1 ? 'lap' : 'laps'}</b></span>${m.stintInfo.next ? `<span><small>Next</small><b>${esc(m.stintInfo.next)}</b></span>` : ''}<span class="aio-stint-chip">${esc(m.stintInfo.chip)}</span></div>`
+          : '') +
         (o.history && m.history?.length
           ? `<div class="aio-hist"><small>Last ${m.history.length} ${m.history.length === 1 ? 'lap' : 'laps'}</small><span>${m.history.map((k: string) => `<i class="aio-h-${esc(k)}"></i>`).join('')}</span></div>`
           : '') +

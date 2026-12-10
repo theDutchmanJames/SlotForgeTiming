@@ -773,6 +773,23 @@ const WidgetsLib = (function (root: any) {
     { key: 'code', label: 'Show the driver as a three-letter code (SVE)', type: 'checkbox', default: true },
     { key: 'recent', label: 'Only show it for 15 seconds after a new fastest lap', type: 'checkbox', default: false }
   ];
+  // (2026-12) the Gap Line: every car on one line, placed by its gap to the leader; two cars close together are marked as a battle
+  const GAPLINE_OPTIONS = [
+    { key: 'code', label: 'Show the drivers as three-letter codes (SVE)', type: 'checkbox', default: false },
+    {
+      key: 'battle',
+      label: 'Mark a battle when two cars are this close (seconds; 0: never)',
+      type: 'number',
+      default: 1,
+      min: 0,
+      max: 10,
+      step: 0.1
+    }
+  ];
+  // (2026-12) the Endurance Clock: the hour of the race (HOUR 3 OF 6; a race under an hour: its minutes), the time left and a bar from day into
+  // night; the Stint Timeline: the stints of every team that swaps drivers (Endurance Race), the one at the wheel now and who is next
+  const ENDURO_OPTIONS = [{ key: 'daynight', label: 'Bar from day into night', type: 'checkbox', default: true }];
+  const STINTS_OPTIONS = [{ key: 'next', label: 'Show who is next', type: 'checkbox', default: true }];
   const GRID_OPTIONS = [
     { key: 'code', label: 'Show the drivers as three-letter codes (SVE)', type: 'checkbox', default: false },
     {
@@ -1794,6 +1811,7 @@ const WidgetsLib = (function (root: any) {
     T('lights', 'Start Lights', 'Race', { title: 'Start lights', w: 180, options: LIGHTS_OPTIONS }),
     T('flag', 'Race Flag', 'Race', { title: 'Race flag', w: 180, optsLabel: 'Flag style', options: FLAG_OPTIONS }),
     T('info', 'Race Info', 'Race', { title: 'Race info', w: 300 }),
+    T('enduroclock', 'Endurance Clock', 'Race', { title: 'Race clock', w: 460, h: 200, options: ENDURO_OPTIONS }),
     T('rcbanner', 'Race Control Banner', 'Race', { title: 'Race control', w: 620, h: 70, options: RCB_OPTIONS }),
     T('fastlap', 'Fastest Lap Banner', 'Race', { title: 'Fastest lap', w: 340, h: 90, options: FLB_OPTIONS }),
     T('startgrid', 'Starting Grid', 'Race', { title: 'Starting grid', w: 440, h: 280, textSize: 20, options: GRID_OPTIONS }),
@@ -1846,6 +1864,7 @@ const WidgetsLib = (function (root: any) {
     // ---- Team and Swaps ----
     T('teamname', 'Team Name', 'Team and Swaps', { title: 'Team', perLane: true, w: 220, options: [TEAM_OPTION] }),
     T('teampicture', 'Team Picture', 'Team and Swaps', { title: 'Team picture', perLane: true, w: 100, h: 100, options: TEAMPIC_OPTIONS }),
+    T('stints', 'Stint Timeline', 'Team and Swaps', { title: 'Stints', w: 900, h: 220, textSize: 18, options: STINTS_OPTIONS }),
     T('currentdriver', 'Current Driver', 'Team and Swaps', { title: 'Current driver', perLane: true, w: 260, options: CURDRIVER_OPTIONS }),
     T('nextdriver', 'Next Driver', 'Team and Swaps', { title: 'Next driver', perLane: true, w: 260, options: NEXTDRIVER_OPTIONS }),
     T('swaptimer', 'Driver Swap Timer', 'Team and Swaps', { title: 'Swap timer', perLane: true, w: 230, options: SWAPTIMER_OPTIONS }),
@@ -1872,6 +1891,13 @@ const WidgetsLib = (function (root: any) {
       perLane: true,
       w: 200,
       options: Ds.DISTLEFT_OPTIONS
+    }),
+    T('gapline', 'Gap Line', 'Position and Progress', {
+      title: 'Gap to the leader',
+      w: 900,
+      h: 140,
+      textSize: 18,
+      options: GAPLINE_OPTIONS
     }),
     T('champpoints', 'Championship Points', 'Position and Progress', { title: 'Points', perLane: true, w: 150, options: CHAMP_OPTIONS }),
     // ---- Lap Times and Records ----

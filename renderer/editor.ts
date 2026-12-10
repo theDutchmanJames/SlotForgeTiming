@@ -1998,7 +1998,7 @@ function sideHtml() {
     if (typeof WidgetThemes === 'undefined') return '';
     const list = WidgetThemes.extrasOf(w0, TD);
     return list.length
-      ? `<div class="field"><span class="lbl">Theme touches</span>${list.map(x => `<label class="inline"><input type="checkbox" id="s-wtx-${esc(x.key)}" data-wtx="${esc(x.key)}"${sel.every((w: SF.Widget) => !(w.themeExtras && w.themeExtras[x.key] === false)) ? ' checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>`
+      ? `<div class="field"><span class="lbl">Theme touches</span>${list.map(x => `<label class="inline"><input type="checkbox" id="s-wtx-${esc(x.key)}" data-wtx="${esc(x.key)}"${sel.every((w: SF.Widget) => WidgetThemes.extrasOf(w, TD).find(e => e.key === x.key)?.on !== false) ? ' checked' : ''}> ${esc(x.label)}</label>`).join('')}</div>`
       : '';
   })();
   // (a slanted side and its angle, for any widget: the widget's own choice, or empty for the theme's)
@@ -3535,10 +3535,12 @@ function edSideInput({
       const key = t.dataset.wtx,
         on = !!(t as HTMLInputElement).checked;
       sel.forEach((w: SF.Widget) => {
-        if (!WidgetThemes.extrasOf(w, themedDraft(ed)).some(e => e.key === key)) return; // (only the widgets this touch is for)
+        const touch = WidgetThemes.extrasOf(w, themedDraft(ed)).find(e => e.key === key);
+        if (!touch) return; // (only the widgets this touch is for)
         const x = { ...(w.themeExtras || {}) };
-        if (on) delete x[key];
-        else x[key] = false;
+        // (a touch as it is to begin with is not saved: on for most, off for a few such as Endurance's door-number plate)
+        if (on === touch.std) delete x[key];
+        else x[key] = on;
         if (Object.keys(x).length) w.themeExtras = x;
         else delete w.themeExtras;
       });

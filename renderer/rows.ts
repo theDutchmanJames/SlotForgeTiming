@@ -238,7 +238,13 @@ const RowsLib = (function (root: any) {
     stripe?: { cls?: string; css?: string } | null,
     lane?: number
   ) =>
-    `<div class="rrow ${cls}"${Number.isInteger(lane) ? ` data-lap-lane="${lane}"` : ''} style="aspect-ratio:${L.W} / ${s.rowH};margin-top:${(s.gap / L.W) * 100}%;${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) : ''}"><i class="rrow-bg${stripe?.cls || ''}" style="background:${Wd.cssVal(bg) || 'var(--panel)'};border-radius:${Math.round((s.radius * s.rowH * L.k) / 10) / 100}cqw${stripe?.css ? ';' + stripe.css : ''}"></i>${inner}</div>`;
+    `<div class="rrow ${cls}"${Number.isInteger(lane) ? ` data-lap-lane="${lane}"` : ''} style="${laneVar(lane)}aspect-ratio:${L.W} / ${s.rowH};margin-top:${(s.gap / L.W) * 100}%;${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) : ''}"><i class="rrow-bg${stripe?.cls || ''}" style="background:${Wd.cssVal(bg) || 'var(--panel)'};border-radius:${Math.round((s.radius * s.rowH * L.k) / 10) / 100}cqw${stripe?.css ? ';' + stripe.css : ''}"></i>${inner}</div>`;
+  // (2026-12) the lane colour of a row as --lanec, for a widget theme's row look (Night Race edges the row in it)
+  let rowLayout: { laneColors?: { bg?: string }[] } | null | undefined = null;
+  const laneVar = (lane?: number) => {
+    const c = Number.isInteger(lane) ? frameModule()?.laneColour?.({ lane }, rowLayout) : '';
+    return c && /^#[0-9a-f]{3,8}$/i.test(c) ? `--lanec:${c};` : '';
+  };
   const rowStripe = (
     lane: number,
     layout: { laneColors?: { bg?: string }[] } | null | undefined,
@@ -360,7 +366,7 @@ const RowsLib = (function (root: any) {
             base.bg,
             cells,
             L,
-            rowStripe(car.lane, S.layout, s, o),
+            ((rowLayout = S.layout), rowStripe(car.lane, S.layout, s, o)),
             car.virtual ? car.real?.lane : car.lane
           )
         );

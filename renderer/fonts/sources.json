@@ -103,5 +103,20 @@
     "file": "titilliumweb/TitilliumWeb-SemiBold.ttf",
     "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-SemiBold.ttf",
     "sha256": "7c92f15302d7ac1836015cb9cf4068796406667b304a061b75df8e11f1648c81"
+  },
+  {
+    "file": "courierprime/OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/courierprime/OFL.txt",
+    "sha256": "9a755af092b494944c99f471be6fddd19b006a448fefdc4717e4ee0aa09a97b0"
+  },
+  {
+    "file": "courierprime/CourierPrime-Bold.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/courierprime/CourierPrime-Bold.ttf",
+    "sha256": "ff1f38786c849d1c41fa8e447960abdb2bd75fdfb0cfcdeb524fad65a5af3638"
+  },
+  {
+    "file": "courierprime/CourierPrime-Regular.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/courierprime/CourierPrime-Regular.ttf",
+    "sha256": "72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af"
   }
 ]

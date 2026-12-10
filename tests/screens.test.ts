@@ -14729,7 +14729,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the palette lists the Team widgets in the folder Team and Swaps (the team, and for an Endurance Race the driver at the wheel, the next driver, the swap timer and the swap signal)',
       run('Widgets.REGISTRY.filter(d => d.group === "Team and Swaps").map(d => d.type).join()') ===
-        'teamname,teampicture,currentdriver,nextdriver,swaptimer,swapsignal,stinttime'
+        'teamname,teampicture,stints,currentdriver,nextdriver,swaptimer,swapsignal,stinttime'
     );
     run('state.editing.draft.widgets.splice(-2); state.editing.sel = []');
   }

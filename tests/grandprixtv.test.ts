@@ -23,7 +23,7 @@ ok('Grand Prix TV is a widget theme (grandprix), after the others', WT.THEMES.at
 const tk = WT.tokens({ type: 'name', lane: 0 }, { widgetTheme: 'grandprix' });
 ok('...its widgets are dark glass with white text and the red as the accent', tk.panel === 'rgba(21,21,30,.86)' && tk.panelHex === '#15151e' && tk.ink === '#ffffff' && tk.accent === '#e10600');
 const touches = (type: string) => WT.extrasOf({ type }, { widgetTheme: 'grandprix' }).map((x: { key: string }) => x.key);
-ok('...its touches: the lane bar on names, the leader on white, the race info plate, LEADER', touches('name').join() === 'bar' && touches('position').join() === 'p1' && touches('info').join() === 'plate' && touches('gap').join() === 'leader');
+ok('...its touches: the lane bar on names, the leader on white, the race info plate, LEADER', touches('name').includes('bar') && touches('name').includes('tags') && touches('position').includes('p1') && touches('info').includes('plate') && touches('gap').includes('leader') && touches('logo').includes('logo') && touches('rcbanner').includes('wipe'));
 
 // ---- the three-letter code
 ok('the code of a driver is the callsign', W.codeOf({ callsign: 'abc', driverName: 'Sven' }) === 'ABC');

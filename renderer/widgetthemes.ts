@@ -154,15 +154,21 @@ const WidgetThemesLib = (function (root: any) {
     return { ...out, panelHex: out.panelHex || (/^#/.test(out.panel || '') ? out.panel : undefined), page: t.page };
   }
   // the theme's own touches, each one a switch of the widget (on unless it is switched off): theme -> [key, label, the kinds it is for]
-  const EXTRAS: Record<string, [string, string, string[]][]> = {
+  const EXTRAS: Record<string, [string, string, string[], boolean?][]> = {
     endurance: [
       ['italic', 'Italic (names, positions, the clock and the race info)', ['name', 'nickname', 'position', 'clock', 'info']],
       ['plate', 'Car-number plate before the name', ['name', 'nickname']],
-      ['leader', 'LEADER in the gap of the leader', ['gap']]
+      ['leader', 'LEADER in the gap of the leader', ['gap']],
+      // (2026-12) the pit tags, the class band (Multi-Class) and the door-number plate (off to begin with: it changes the plate)
+      ['tags', 'IN PIT and OUT LAP after the name', ['name', 'nickname', 'callsign']],
+      ['classband', 'Class colour band beside the position (Multi-Class)', ['position']],
+      ['door', 'Door-number plate (white, framed in the lane colour)', ['name', 'nickname'], false]
     ],
     nightrace: [
-      // (the light trail and the outlined position became Effects for every widget: effectsOf)
-      ['glow', 'Glow (gaps, the fastest lap, the clock, the race info)', []],
+      // (the light trail and the outlined position became Effects for every widget: effectsOf; 2026-12 neon glass: the tubes and the ring)
+      ['tubes', 'Neon tubes (all round; a lane widget along its bottom)', []],
+      ['ring', 'Neon ring around the position', ['position']],
+      ['glow', 'Glow (gaps, positions, the fastest lap, the clock, the race info)', []],
       ['leader', 'LEADER in the gap of the leader', ['gap']]
     ],
     heritage: [
@@ -170,20 +176,36 @@ const WidgetThemesLib = (function (root: any) {
       ['roundel', 'Number roundel', ['position']],
       ['mark', 'Lane mark after the name', ['name', 'nickname']],
       ['frame', 'Pin-stripe frame', []],
-      ['leader', 'WINNING in the gap of the leader', ['gap']]
+      ['leader', 'WINNING in the gap of the leader', ['gap']],
+      // (2026-12) the official programme: the rows a printed sheet with a dotted leader and typed figures; period objects for the header
+      ['sheet', 'Printed results sheet (white page, dotted leader after the name)', []],
+      ['typewriter', 'Typewriter figures', []],
+      ['pennant', 'Race info on a red pennant', ['info']],
+      ['stopwatch', 'Clock as a stopwatch', ['clock']],
+      ['enamel', 'Start lights as enamel bulbs in brass rims', ['lights']]
     ],
     grandprix: [
       ['bar', 'Lane bar before the name', ['name', 'nickname', 'callsign']],
       ['p1', "The leader's position on white", ['position']],
       ['plate', 'Race info on a white plate with a red edge', ['info']],
-      ['leader', 'LEADER in the gap of the leader', ['gap']]
+      ['leader', 'LEADER in the gap of the leader', ['gap']],
+      ['tags', 'IN PIT and OUT LAP after the name', ['name', 'nickname', 'callsign']],
+      // (2026-12) the styling cues: the logo tile of the tower, a row that flashes when the car gains or loses a place, banners that wipe in,
+      // the glass blurring what is behind it
+      ['logo', 'Logo on a dark tile with a red edge (for the top of the tower)', ['logo']],
+      ['flash', 'Flash green or red when the car gains or loses a place', []],
+      ['wipe', 'Banners wipe in from the left', ['rcbanner', 'fastlap']],
+      ['blur', 'Glass blur (the page behind is blurred)', []]
     ]
   };
   // the touches that apply to this widget (its theme's, for its kind or for every kind), with whether they are on
   const extrasOf = (w: SF.Widget, l: SF.WidgetLayout | null | undefined) =>
     (EXTRAS[of(w, l)] || [])
-      .filter(([key, , kinds]) => (!kinds.length || kinds.includes(w.type)) && !(key === 'glow' && w.type === 'position')) // (a position's glow is the Outlined text Effect)
-      .map(([key, label]) => ({ key, label, on: !(w.themeExtras && w.themeExtras[key] === false) }));
+      .filter(([, , kinds]) => !kinds.length || kinds.includes(w.type))
+      .map(([key, label, , std]) => {
+        const own = w.themeExtras ? w.themeExtras[key] : undefined;
+        return { key, label, std: std !== false, on: own === undefined ? std !== false : own !== false };
+      });
   // Neon glow, for any widget (also Classic): the text, the border and the lane or accent stripe glow in their own colour, at a strength of
   // 10 to 100 (standard 60). widget.glow = { text, border, stripe, strength }.
   const GLOW = { min: 10, max: 100, standard: 60 };
@@ -247,7 +269,7 @@ const WidgetThemesLib = (function (root: any) {
   ];
   // the theme's effects for a kind of widget
   const THEME_FX: Record<string, Record<string, string[]>> = {
-    nightrace: { trail: ['name', 'nickname'], wash: ['name', 'nickname'], outline: ['position'] }
+    nightrace: { trail: ['name', 'nickname'], wash: ['name', 'nickname'], outline: [] } // (2026-12: the position is a neon ring now, a touch)
   };
   const themeEffect = (w: SF.Widget, l: SF.WidgetLayout | null | undefined, part: string) => {
     if (!(THEME_FX[of(w, l)]?.[part] || []).includes(w.type)) return false;
@@ -466,7 +488,11 @@ const WidgetThemesLib = (function (root: any) {
     return m ? Number(m[1] || 0) * 60 + Number(m[2]) : NaN;
   };
   // (a data attribute is only written when it changes: a paint runs many times a second)
-  const mark = (el: HTMLElement, key: 'wtP' | 'wtFast' | 'wtLead', v: string | null) => {
+  const mark = (
+    el: HTMLElement,
+    key: 'wtP' | 'wtFast' | 'wtLead' | 'wtLeadrow' | 'wtFlash' | 'wtSec' | 'wtPit' | 'wtClass',
+    v: string | null
+  ) => {
     if (v === null) {
       if (key in el.dataset) delete el.dataset[key];
     } else if (el.dataset[key] !== v) el.dataset[key] = v;
@@ -475,6 +501,24 @@ const WidgetThemesLib = (function (root: any) {
   // is empty for every car before its first lap, so that alone does not tell) and the fastest Best lap of the race (of all Best lap widgets,
   // marked on the themed ones).
   // S: the race frame of the paint (carByLane, rowOf), when there is one
+  // (2026-12) the place-change flash: a car whose place changed since the last paint (places change when cars cross the line) flashes for
+  // 1.2 s, up for a place gained, down for a place lost (also the car that was passed, at once)
+  const MOVED = new WeakMap<object, { pos: number; until: number; dir: string }>();
+  function flashOf(car: { laps?: unknown[] } | null, pos: number | undefined) {
+    if (!car || !Number.isInteger(pos)) return null;
+    const now = Date.now(),
+      r = MOVED.get(car);
+    if (!r) {
+      MOVED.set(car, { pos: pos as number, until: 0, dir: '' });
+      return null;
+    }
+    if (pos !== r.pos) {
+      r.dir = (pos as number) < r.pos ? 'up' : 'down';
+      r.until = now + 1200;
+      r.pos = pos as number;
+    }
+    return now < r.until ? r.dir : null;
+  }
   function decorate(
     nodes: { w: SF.Widget; el: HTMLElement; val: HTMLElement; layout?: SF.WidgetLayout }[] | null | undefined,
     S?: { carByLane?: (lane: number) => { laps?: unknown[] } | null; rowOf?: (c: never) => { pos?: number } | undefined } | null
@@ -486,6 +530,25 @@ const WidgetThemesLib = (function (root: any) {
       const themed = !!n.el.classList?.contains?.('wt'); // (?.: a stand-in page in the tests may lack it)
       if (n.w.type === 'bestlap') best.push({ el: n.el, s: seconds(n.val.textContent || ''), themed });
       if (!themed) return;
+      // (2026-12) every widget of the leader's lane is marked, for a theme's leader row (Night Race lights it gold); the pit state of the car
+      // (in the pits, or on its out lap) and its class colour (Multi-Class), for the themes' tags and class band
+      if (Number.isInteger(n.w.lane) && S?.carByLane) {
+        const lc = S.carByLane(n.w.lane as number) as
+          ({ laps?: unknown[]; blockAt?: number | null; outlap?: boolean; classColor?: string } & Record<string, unknown>) | null;
+        mark(n.el, 'wtLeadrow', !!lc && !!lc.laps?.length && S?.rowOf?.(lc as never)?.pos === 1 ? '1' : null);
+        mark(n.el, 'wtFlash', flashOf(lc, S?.rowOf?.(lc as never)?.pos));
+        mark(n.el, 'wtPit', !lc ? null : lc.blockAt !== null && lc.blockAt !== undefined ? 'in' : lc.outlap ? 'out' : null);
+        const cc = lc && typeof lc.classColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(lc.classColor) ? lc.classColor : '';
+        mark(n.el, 'wtClass', cc ? '1' : null);
+        if (cc) n.el.style?.setProperty?.('--wt-class', cc);
+      }
+      // (2026-12) the seconds of a Race Clock, for a theme's stopwatch hand
+      if (n.w.type === 'clock') {
+        const m = /(\d{1,2}):(\d{2})(?:[.,]\d)?\s*$/.exec((n.val.textContent || '').trim());
+        mark(n.el, 'wtSec', m ? String(Number(m[2])) : null);
+        if (m) n.el.style?.setProperty?.('--wt-sec', m[2]);
+        else n.el.style?.removeProperty?.('--wt-sec');
+      }
       if (n.w.type === 'position') {
         const p = (n.val.querySelector?.('.pnum')?.textContent ?? n.val.textContent ?? '').trim(); // (the number, not the arrow of places gained)
         mark(n.el, 'wtP', /^\d{1,2}$/.test(p) ? p : null);

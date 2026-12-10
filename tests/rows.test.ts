@@ -27,7 +27,7 @@ ok('no header unless asked', !h.includes('rrow-head'));
 // rounded corners: the colour sits on its own layer; the radius is a % of the row height, in the row's own width units
 ok('corners are rounded by default (25% of the row height)', Rows.settings({}).radius === 25 && h.includes('class="rrow-bg"') && h.includes('border-radius:1.75cqw'));
 ok('...a radius of 0 is square, and it is limited to 50%', Rows.html({ ...D, radius: 0 }, S()).includes('border-radius:0cqw') && Rows.settings({ radius: 90 }).radius === 50 && Rows.settings({ radius: 0 }).radius === 0);
-ok('the colour is on the layer, the text colour on the row', Rows.html({ ...D, states: false, rowBg: '#101010', rowText: '#fafafa' }, S()).includes('style="aspect-ratio:1000 / 70;margin-top:0.6%;color:#fafafa"><i class="rrow-bg" style="background:#101010'));
+ok('the colour is on the layer, the text colour on the row', /style="(--lanec:#[0-9a-f]{3,8};)?aspect-ratio:1000 \/ 70;margin-top:0\.6%;color:#fafafa"><i class="rrow-bg" style="background:#101010/.test(Rows.html({ ...D, states: false, rowBg: '#101010', rowText: '#fafafa' }, S())));
 
 // header
 const hd = Rows.html({ ...D, header: true, headerH: 40, headerBg: '#112233', headerText: '#eeeeee' }, S());
@@ -210,7 +210,7 @@ ok('...more drivers than there are sample names still show something in every ce
   const th = Rows.html({ ...D, header: true }, S(), undefined, { theme: 'nightrace' });
   ok('themed rows: the rows and the header are marked with the theme', (th.match(/rrow-wt rrow-wt-nightrace/g) || []).length === 4);
   ok('...every cell has the theme and its kind and lane', (th.match(/class="lw live rcell[^"]* wt wt-nightrace/g) || []).length === 18 && th.includes('data-wt-k="name" data-wt-lane="1"'));
-  ok('...Night Race names have their trail and wash, positions their outline', /wt-nightrace[^"]*wfx-trail wfx-wash[^>]*data-wt-k="name"/.test(th) && /wfx-outline[^>]*data-wt-k="position"/.test(th));
+  ok('...Night Race names have their trail and wash, positions their neon ring (2026-12)', /wt-nightrace[^"]*wfx-trail wfx-wash[^>]*data-wt-k="name"/.test(th) && /wt-x-ring[^>]*data-wt-k="position"/.test(th));
   ok('...the place, the gap of the leader and one fastest best lap are marked', th.includes('data-wt-p="1"') && (th.match(/data-wt-lead="1"/g) || []).length === 1 && (th.match(/data-wt-fast="1"/g) || []).length === 1 && !th.includes('data-wt-best'));
   ok('...the state colours give way to the theme', !th.includes('background:#b8860b'));
   const classic = Rows.html({ ...D, rowTheme: 'classic' }, S(), undefined, { theme: 'nightrace' });

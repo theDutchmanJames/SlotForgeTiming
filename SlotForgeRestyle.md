@@ -3008,9 +3008,15 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
   - *Outlined text*: the value as a glowing outline (`-webkit-text-stroke` and a `drop-shadow`).
   A switch left out is the theme's: Night Race has the trail and the wash on names and the outline on positions (the standard strength is
   its look of before; a Night Race *Light trail* or *Glow* touch switched off before keeps them off).
-- **Theme touches:** what is the theme's own is a switch of the widget (*Appearance › Theme touches*, `widget.themeExtras`, on unless set
-  to false; class `wt-x-<touch>`): Endurance *Italic*, *Car-number plate*, *LEADER*; Night Race *Glow*, *LEADER*; Heritage
-  *Italic race info*, *Number roundel*, *Lane mark*, *Pin-stripe frame*, *WINNING*.
+- **Theme touches:** what is the theme's own is a switch of the widget (*Appearance › Theme touches*, `widget.themeExtras`; class
+  `wt-x-<touch>`). Most are on to begin with and only `false` is saved; a few start off (`EXTRAS` 4th entry `false`; then only `true` is
+  saved). Endurance *Italic*, *Car-number plate*, *LEADER*, *IN PIT / OUT LAP*, *Class band*, *Door-number plate* (off to begin with);
+  Night Race *Neon tubes*, *Neon ring*, *Glow*, *LEADER*; Heritage *Italic race info*, *Number roundel*, *Lane mark*, *Pin-stripe frame*,
+  *WINNING*, *Printed results sheet*, *Typewriter figures*, *Pennant*, *Stopwatch*, *Enamel lights*; Grand Prix TV *Lane bar*, *Leader on
+  white*, *Race info plate*, *LEADER*, *IN PIT / OUT LAP*, *Logo tile*, *Place-change flash*, *Banner wipe*, *Glass blur*.
+- **What a theme reads after a paint** (`WidgetThemes.decorate`, 2026-12): on every themed lane widget `data-wt-leadrow` (the leader's lane),
+  `data-wt-pit` (`in`, `out`: the out lap), `data-wt-class` with `--wt-class` (the Multi-Class colour), `data-wt-flash` (`up`, `down` for
+  1.2 s after the car gains or loses a place when it crosses the line); on a Race Clock `--wt-sec` (its seconds, for the stopwatch hand).
 - **Slant** (any widget, also Classic): *Appearance › Slant* (`widget.slant`: `left`, `right`, `both`, `none`; empty takes the theme's) and
   *Slant angle* (3–40°, standard 12). The side is cut with `clip-path` (classes `wt-slant-left|right|both`, `--wt-slant` = tan(angle) × h / w
   of the width, layout units being square); the value and title keep clear of it. Endurance slants the position (left), the gap (right) and
@@ -3021,18 +3027,35 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
 - **Endurance** (GT3 / IMSA broadcasts): daylight rows on a deep navy board; a lane row is one white strip (every other column a shade darker,
   slanted at the end); the position on a navy plate (the leader on gold); the lane number on its lane colour as a car-number plate before the
   name; names in Inter Black italic capitals; times in dark Roboto Mono; the fastest lap on purple; the race info as a white slanted band.
-- **Night Race:** frosted glass (`backdrop-filter`) over a dark page lit by violet, cyan and pink glows; the lane colour streams out behind the
-  name as a light trail with a glowing line (the Effects *Lane wash* and *Light trail*); positions as glowing outlines in the lane colour
-  (*Outlined text*); the clock in thin figures fading to ice blue;
-  gaps glowing cyan, the fastest lap violet.
+- **Night Race** (2026-12, *neon glass*): frosted, rounded glass on a wet city street at night (rain, out-of-focus lights, the violet, cyan
+  and pink glows); every widget edged by a **neon tube** in its colour (`--wt-tube`: the clock cyan, the race info violet, the lights red,
+  the flag green; a lane widget a neon line along its bottom in the lane colour, so a row of them reads as one lit row; the leader's row
+  gold); figures that glow like a neon sign; the place a glowing numeral in a **neon ring** of the lane colour; names glowing in the lane
+  colour with the *Lane wash* and *Light trail*; gaps cyan; the fastest lap a violet neon pill. Leaderboard rows are one glass capsule each,
+  edged in the lane colour (`--lanec` on `.rrow`). All-in-One cards: the tube round the card, the place in a ring, Head to Head as two
+  beams. Inter stays its font.
 - **Heritage:** a sixties race programme: cream paper with a printed dot and red and navy stripes along the bottom; enamel header plates with a
   pin-stripe frame (the race info on red); the rows a printed results sheet (a rule under every line, the column names over a double rule);
   the position in a white roundel ringed in the lane colour; names in tall condensed navy capitals; the fastest lap underlined in purple ink.
+  (2026-12, *the official programme*) the lane widgets a white sheet (#fbf7ee) laid on the paper, a **dotted leader** from the name to the
+  figures, the figures **typed** (Courier Prime, `SF Courier Prime`, bundled; figures only: lap times, gaps, laps, distances, points, the
+  delta timers); the race info a **red pennant** with forked ends; the clock a **stopwatch** (a dial with a red hand on the seconds, the time
+  typed beside it); the start lights **enamel bulbs** in brass rims; the flag inked; the Race Chart a hand-ruled lap chart (paper, blue
+  ruled lines, red headings); the Lane Card a line of the entry list between double rules.
 - **Grand Prix TV** (2026-12, a Grand Prix broadcast): dark glass panels (#15151e at 86 %) on a grey broadcast page; upright Titillium
   Web capitals (`SF Titillium`, bundled) with even-width figures, the position and the name Bold, figures SemiBold; the race info a white plate
   with a red (#e10600) edge on the left; the leader's position on white; a thin upright lane bar before the name; the fastest Best lap on
   purple (#a44bf5); the All-in-One headings white plates with the red edge. Touches: *Lane bar*, *Leader on white*, *Race info plate*,
   *LEADER*. The red is only an edge, never text.
+- **Endurance, 2026-12:** *IN PIT* (red) and *OUT LAP* (navy) after the name; a class band in the Multi-Class colour beside the position;
+  the door-number plate (white, framed in the lane colour; off to begin with); the Driver Dashboard's stint and next swap as a pit-wall line
+  (`.aio-stint`); the **Endurance Clock** (`.enc`: *HOUR 3 OF 6* in a race over an hour, else the minute, or the lap in a race over laps; the
+  time left; a bar from day into night) and the **Stint Timeline** (`.stl`: each team's stints, the one at the wheel outlined, who is next).
+- **Grand Prix TV, 2026-12 cues:** the Logo widget as a dark tile with a red edge (the top of the tower, beside the race info plate); a row
+  flashing green or red for 1.2 s when the car gains or loses a place (`data-wt-flash`); the banners wiping in from the left (0.35 s); the
+  glass blurring the page behind it. Motion stops under *reduce motion*.
+- **The Gap Line** (2026-12, any theme; Night Race makes it neon): every car on one line by its gap to the leader (`.gpl`), a car laps
+  behind at the end, two cars closer than *Battle* seconds in a bracket with their gap.
 - **The broadcast extras** (2026-12, for any theme): the lap colours `.llc-purple|green|yellow` (#b36bff, #2bd94a, #ffd600; one lap: the
   widget's text colour), the tyre ring (`svg.tyring`, the tyre's colour as the ring), the place arrow (`.pmv-up` green, `.pmv-down` red, after
   `.pnum`), the Race Control banner (`.rcb`: the state block in its colour, the message on white; last lap white on black), the Fastest Lap
@@ -3189,6 +3212,7 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Editor Panels | Changed: the widget settings in seven folders by task, with summaries, one open at a time, Find a setting, buttons for short choices and one-line effects |
 | 2026-12 | Widget Builder | New: a Look strip over the live preview (widget theme, Light trail, Lane wash, Outlined text, Neon glow, slant) to see a design in each theme; preview only |
 | 2026-12 | Leaderboard Rows | New: row designs take the leaderboard's widget theme (each cell on the theme's surface with its touches; out and pit rows faded, a penalty as an orange edge); Always Classic to opt out; Effects, Neon glow and slant per cell; the Leaderboard Editor previews in any theme and has the settings by task with Find |
+| 2026-12 | Widget Themes | Changed: Night Race became neon glass (neon tubes, neon ring, glass capsule rows, rain); Heritage the official programme (results sheet with a dotted leader, typed figures, pennant, stopwatch, enamel lights, lap-chart Race Chart); Endurance got pit tags, class band, door plate, Endurance Clock and Stint Timeline; Grand Prix TV the logo tile, place flash, banner wipe, glass blur; new Gap Line |
 | 2026-12 | Widget Themes | New: Grand Prix TV (dark glass, Titillium Web, white plates with a red edge, the fastest lap on purple); the broadcast extras for any theme (lap colours, tyre ring, place arrows, interval, three-letter code, Race Control and Fastest Lap banners, Starting Grid, last five laps, Catch in) and the result card |
 | 2026-12 | Widget Themes | Changed (2.6.1): the Endurance car-number plate's number is dark on a light lane colour (yellow, white, orange, cyan), white on the others; Night Race's gradient on the Race Clock and Race Info stands back when the widget shows a race-state colour (the clock's flag colour) |
 | 2026-12 | SlotForge Mega | New: App Settings › Timing Hardware › SlotForge Mega: the connection, Start from the guide (lanes and part checkboxes, the layout's name in a fixed order and its guide step), the board (a Mega seen from the top, every pin coloured by what is on it: sensors teal, buttons amber, relays coral, lights violet; a yellow dot on the fast pins), Find a wire, the pin editor with Test, the light states and the state chips, What is on which pin, Save to the Mega (megaui.css) |

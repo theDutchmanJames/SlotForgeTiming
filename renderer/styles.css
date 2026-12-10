@@ -1338,6 +1338,40 @@ dialog:has(.vcard){width:min(640px,96vw)}
 .sg>b{text-align:center;font-weight:900}
 .sg>i{height:70%;background:var(--sgc,#8f98a3)}
 .sg>span{justify-self:start;text-align:left;padding-left:.5em;overflow:hidden;text-overflow:ellipsis;font-weight:700;text-transform:uppercase}
+/* (2026-12) the Endurance Clock and the Stint Timeline */
+.enc{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:.2em .9em;align-items:end;width:100%;line-height:1}
+.enc-h b{font-weight:900;font-size:1.4em}.enc-h small{margin-left:.3em;font-size:.6em;opacity:.7;font-weight:800}
+.enc-t{text-align:right}.enc-t small{display:block;font-size:.4em;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-bottom:.2em}
+.enc-t b{font-weight:700;font-variant-numeric:tabular-nums}
+.enc-bar{grid-column:1/3;position:relative;height:.3em;margin-top:.35em;border-radius:.1em;background:linear-gradient(90deg,#f6c453 0%,#9fc4ff 42%,#2b3f73 62%,#0b1430 100%)}
+.enc-bar i{position:absolute;top:-.2em;bottom:-.2em;width:.14em;background:#fff;box-shadow:0 0 0 .06em #0c1a2e;transform:translateX(-50%)}
+.stl{display:flex;flex-direction:column;gap:.35em;width:100%;line-height:1}
+.stl-row{display:grid;grid-template-columns:7em 1fr;align-items:center;gap:.6em}
+.stl-team{font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:.25em solid var(--c,#8f98a3);padding-left:.4em}
+.stl-bars{display:flex;gap:.12em;height:1.5em}
+.stl-s{display:flex;align-items:center;min-width:0;padding:0 .4em;background:color-mix(in srgb,var(--c,#8f98a3) 55%,#fff);color:#0c1a2e;font-style:normal;font-weight:800;font-size:.7em;white-space:nowrap;overflow:hidden}
+.stl-s.stl-alt{background:var(--c,#8f98a3);color:#fff}
+.stl-s.stl-now{box-shadow:inset 0 0 0 .18em #fff}
+.stl-s.stl-rest{background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;opacity:.75}
+.stl-s span{overflow:hidden;text-overflow:ellipsis}
+.stl-none{opacity:.6;font-size:.7em}
+.lw.wt-endurance .stl-s{clip-path:polygon(0 0,100% 0,calc(100% - .5em) 100%,0 100%)}
+.lw.wt-endurance .stl-team,.lw.wt-endurance .enc-h b{font-style:italic}
+/* (2026-12) the Gap Line: the cars on one line by their gap to the leader; a battle in a bracket */
+.gpl{position:relative;display:block;width:100%;height:4.2em;line-height:1.05}
+.gpl-line{position:absolute;left:2%;right:2%;top:50%;height:.14em;transform:translateY(-50%);border-radius:9px;background:color-mix(in srgb,currentColor 35%,transparent)}
+.gpl-d{position:absolute;top:50%;width:.8em;height:.8em;border-radius:50%;transform:translate(-50%,-50%);background:var(--c,#8f98a3);box-shadow:0 0 0 .12em color-mix(in srgb,currentColor 80%,transparent)}
+.gpl-d.gpl-lead{width:1em;height:1em}
+.gpl-l{position:absolute;top:calc(50% + 1em);transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:.62em}
+.gpl-l.gpl-up{top:auto;bottom:calc(50% + 1em)}
+.gpl-l b{display:block;font-weight:800}
+.gpl-l small{display:block;opacity:.75;font-variant-numeric:tabular-nums}
+.gpl-b{position:absolute;top:calc(50% - .7em);height:1.4em;border:.1em solid #ff3d8b;border-radius:.7em}
+.gpl-b small{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:.15em;font-size:.5em;color:#ff7fb2;letter-spacing:.08em;white-space:nowrap}
+.lw.wt-nightrace .gpl-line{background:linear-gradient(90deg,#ffc83d,#b37bff 40%,#4cd6ff);box-shadow:0 0 .5em rgba(179,123,255,.8)}
+.lw.wt-nightrace .gpl-d{background:#fff;box-shadow:0 0 0 .14em var(--c,#8f98a3),0 0 .5em var(--c,#8f98a3),0 0 1.2em var(--c,#8f98a3)}
+.lw.wt-nightrace .gpl-l small{color:#8ee8ff;opacity:1;text-shadow:0 0 .5em rgba(142,232,255,.6)}
+.lw.wt-nightrace .gpl-b{box-shadow:0 0 .5em #ff3d8b,inset 0 0 .4em rgba(255,61,139,.4)}
 .llc-purple{color:#b36bff}.llc-green{color:#2bd94a}.llc-yellow{color:#ffd600}
 .pnum+.pmv{font-size:.42em;margin-left:.25em;font-weight:900;vertical-align:.35em}.pmv-up{color:#2bd94a}.pmv-down{color:#ff2d27}
 .wxic{height:1.5em;width:1.5em;flex:none;display:block;object-fit:contain}

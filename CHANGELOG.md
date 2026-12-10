@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The widget themes made their own:**
+  - **Night Race is now neon glass:** frosted, rounded glass edged by neon tubes in each widget's colour, the place glowing in a neon ring, the leader's row lit gold, leaderboard rows as glass capsules, and a rainy city behind. Switches: *Neon tubes*, *Neon ring*, *Glow*.
+  - **Heritage is now the official programme:** the rows a white results sheet with a dotted line from the name to the figures, the figures typed (Courier Prime, a new font, also under *Fonts*), the race info a red pennant, the clock a stopwatch, the start lights enamel bulbs in brass rims, the Race Chart a hand-ruled lap chart. Each is a switch.
+  - **Endurance:** *IN PIT* and *OUT LAP* after the name, a class colour band beside the position (Multi-Class), and a door-number plate (a switch, off to begin with). The Driver Dashboard shows the stint and the next driver swap in an Endurance Race.
+  - **Grand Prix TV:** the Logo widget as the dark tile at the top of the tower, a row that flashes green or red when the car gains or loses a place, banners that wipe in, and glass that blurs what is behind it.
+- **New widgets:** the *Gap Line* (every car on one line by its gap to the leader, battles marked), the *Endurance Clock* (HOUR 3 OF 6, the time left, a bar from day into night) and the *Stint Timeline* (each team's stints and who is next). They work in every theme.
+- **Fixed:** a theme touch that starts off can be switched on in the editor and stays on.
 - **New widget theme: Grand Prix TV.** Dark glass panels as on a Grand Prix broadcast, upright capitals in Titillium Web (a new font, also under *Fonts*), white header plates with a red edge, the leader's position on white and the fastest lap on purple. Its touches: a lane bar before the name, the leader on white, the race info plate and LEADER.
 - **New for any theme:**
   - *Driver Name* can show a three-letter code (the callsign, else the first three letters: SVE).
