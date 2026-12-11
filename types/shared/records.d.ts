@@ -140,8 +140,16 @@ declare namespace SF {
   interface RaceSetup extends RecordBase {
     /** Name */
     name?: string;
+    /** Minutes of each round */
+    shootRounds?: string;
+    /** Lanes */
+    shootLanes?: "keep" | "rotate";
+    /** Break between rounds (seconds) */
+    shootBreak?: Num;
+    /** The start lights begin by themselves when the break is over */
+    shootBreakAuto?: "no" | "yes";
     /** Session type */
-    sessionType?: "practice" | "qualifying" | "race" | "heats" | "endurance" | "tokens" | "solo" | "timed";
+    sessionType?: "practice" | "qualifying" | "shootout" | "race" | "heats" | "endurance" | "tokens" | "solo" | "timed";
     /** Track */
     track?: string;
     /** Time Token profile */

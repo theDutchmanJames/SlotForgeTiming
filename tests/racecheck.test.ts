@@ -89,7 +89,7 @@ test('the button of the main menu and its drop-down', () => {
 test('the Setup Sheet: six kinds, the Race card is one race, Heats and Endurance are kinds; the sections of the rail; Track Call and the lights together', () => {
   assert.deepEqual(
     SW.PICKER.kinds.map((k: string[]) => k[0]),
-    ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens', 'solo']
+    ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance', 'tokens', 'solo']
   ); // (2.5.2: and Solo)
   assert.deepEqual(SW.pick({ sessionType: 'heats' }, { kind: 'race' }), { sessionType: 'race' }, 'Race on a heat setup is one race now');
   assert.equal(SW.pick({ sessionType: 'race' }, { kind: 'heats' }).sessionType, 'heats');
@@ -97,7 +97,7 @@ test('the Setup Sheet: six kinds, the Race card is one race, Heats and Endurance
   const S = require('../schema.js').racesetups;
   assert.deepEqual(
     S.rail.map((r: { id: string; groups: string[] }) => r.id + ':' + r.groups.join('+')),
-    ['race:session+length', 'heats:heats+scoring', 'start:lights+start+call', 'endurance:endurance', 'rules:rules', 'screens:screens', 'service:service', 'advanced:trackmate+box']
+    ['race:session+length', 'rounds:rounds', 'heats:heats+scoring', 'start:lights+start+call', 'endurance:endurance', 'rules:rules', 'screens:screens', 'service:service', 'advanced:trackmate+box']
   );
   const groupOf = (k: string) => S.fields.find((f: SF.SchemaFieldDef) => f.key === k).group;
   assert.deepEqual(['lightsMin', 'lightsMax'].map(groupOf), ['lights', 'lights']);

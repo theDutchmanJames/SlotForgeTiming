@@ -8,6 +8,7 @@ const SetupWordsLib = (function (root: any) {
   const KINDS = [
     ['practice', 'Free practice'],
     ['qualifying', 'Qualifying'],
+    ['shootout', 'Qualy Shootout'],
     ['race', 'Race'],
     ['heats', 'Heat-based race'],
     ['endurance', 'Endurance Race'],
@@ -379,6 +380,7 @@ const SetupWordsLib = (function (root: any) {
     kinds: [
       ['practice', 'Free practice', 'Everyone drives. Ranked by fastest lap.'],
       ['qualifying', 'Qualifying', 'Ranked by fastest lap. The result can seed the heats.'],
+      ['shootout', 'Qualy Shootout', 'Qualifying in rounds. The fastest lap of all rounds counts.'],
       ['race', 'Race', 'Laps and time decide the winner.'],
       ['heats', 'Heats', 'Turns on every lane, the heats added up.'],
       ['endurance', 'Endurance', 'Teams swap drivers in the pits.'],
@@ -393,6 +395,7 @@ const SetupWordsLib = (function (root: any) {
     icons: {
       practice: 'car',
       qualifying: 'timing',
+      shootout: 'layers',
       race: 'racesetups',
       heats: 'layers',
       endurance: 'rotation',
@@ -411,7 +414,8 @@ const SetupWordsLib = (function (root: any) {
       KINDS.map(k => k[0]),
       'race'
     );
-    if (t === 'practice' || t === 'qualifying' || t === 'tokens' || t === 'solo') return { kind: t, format: '', swaps: false };
+    if (t === 'practice' || t === 'qualifying' || t === 'shootout' || t === 'tokens' || t === 'solo')
+      return { kind: t, format: '', swaps: false };
     return {
       kind: 'race',
       format: t === 'heats' || (t === 'endurance' && s.enduranceBy === 'heats') ? 'heats' : 'one',
@@ -505,7 +509,14 @@ const SetupWordsLib = (function (root: any) {
     const make = (rail: string[], row: string[], state: string) => ({ rail: rail.join(' · '), row: cap(row.join(', ')), state });
     // Session: the kind, the format and the swaps (a race), and the track
     const kindName = (
-      { practice: 'Free practice', qualifying: 'Qualifying', tokens: 'Time tokens', solo: 'Solo', race: 'Race' } as Record<string, string>
+      {
+        practice: 'Free practice',
+        qualifying: 'Qualifying',
+        shootout: 'Qualy Shootout',
+        tokens: 'Time tokens',
+        solo: 'Solo',
+        race: 'Race'
+      } as Record<string, string>
     )[p.kind];
     const tn = c.track && text(c.track.name).trim(),
       named = text(s.name).trim() !== '';
@@ -571,6 +582,32 @@ const SetupWordsLib = (function (root: any) {
           )
         : make([], [], 'plain');
     }
+    // (2.7.1) Rounds (a Qualy Shootout): how many, how long, and the lanes
+    {
+      const mins = text(s.shootRounds === undefined || s.shootRounds === null ? '5, 5, 3' : s.shootRounds)
+          .split(/[\s;,]+/)
+          .map(x => Number(x.replace(',', '.')))
+          .filter(x => Number.isFinite(x) && x > 0),
+        total = Math.round(mins.reduce((t, m) => t + m, 0) * 10) / 10,
+        rot = s.shootLanes !== 'keep',
+        br = pos(s.shootBreak);
+      out.rounds =
+        p.kind === 'shootout'
+          ? make(
+              mins.length
+                ? [plural(mins.length, 'round', 'rounds'), `${total} min`, rot ? 'lanes rotate' : 'lanes kept']
+                : ['Set the rounds'],
+              mins.length
+                ? cleanParts([
+                    `${plural(mins.length, 'round', 'rounds')} of ${mins.join(', ')} minutes`,
+                    rot ? 'the lanes rotate every round' : 'every driver keeps a lane',
+                    br ? `a break of ${plural(br, 'second', 'seconds')}` : ''
+                  ])
+                : ['no rounds set yet'],
+              mins.length ? 'ok' : 'todo'
+            )
+          : make([], [], 'plain');
+    }
     // Race Settings: how long it lasts, who wins, and the start / pit / Track Call rules.
     {
       const by = heated ? heatLimitBy(s) : raceLimitBy(s),
@@ -618,6 +655,9 @@ const SetupWordsLib = (function (root: any) {
           cleanParts([limit ? `${limit} per heat` : 'no heat limit set yet', res.toLowerCase(), count, drop]),
           limit ? 'ok' : 'todo'
         );
+      } else if (p.kind === 'shootout') {
+        // (2.7.1) the length is in Rounds: here only what counts
+        out.length = make(['Fastest lap of all rounds'], ['ranked by the fastest lap of all rounds'], 'ok');
       } else if (p.kind === 'qualifying')
         out.length = make(
           [limit || 'Set the time', 'fastest lap'],

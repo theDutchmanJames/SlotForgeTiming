@@ -31,7 +31,7 @@ test('a Solo setup runs as a Free practice that knows it is solo', () => {
   const f = require('../schema.js').racesetups.fields;
   assert.deepEqual(
     f.find((x: SF.SchemaFieldDef) => x.key === 'sessionType').options.map((o: string[]) => o[0]),
-    ['practice', 'qualifying', 'race', 'heats', 'endurance', 'tokens', 'solo']
+    ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance', 'tokens', 'solo']
   );
   const sw = f.find((x: SF.SchemaFieldDef) => x.key === 'soloSwitch');
   assert.equal(sw.default, 'button');
@@ -96,7 +96,7 @@ test('Home, the race, the second screen and the results are wired', () => {
   assert(has(home, 'data-solo-lane="${l}"'), 'the lane it starts on');
   assert(has(home, '...(solo ? { soloLane: soloStart } : {}),'));
   const race = code('renderer/race.js');
-  assert(has(race, 'Solo.effective(Endurance.effective(r.setup))'));
+  assert(has(race, 'Solo.effective(Shootout.effective(Endurance.effective(r.setup)))'));
   assert(has(race, 'if (live.soloSwitch) return live.soloSwitch();'), 'the call button switches the lane');
   assert(has(race, "if (k === 'tab' && live.soloSwitch) {"), 'and Tab');
   assert(has(race, 'if (live.soloLast >= 0) eng.cars[i].started = false;'), 'a lap never runs across a switch');

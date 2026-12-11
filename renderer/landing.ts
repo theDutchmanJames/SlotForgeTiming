@@ -274,7 +274,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const layout = (setup && (layouts || []).find((x: SF.Layout) => x.id === setup.layout)) || null,
     laneHue = (i: number) => HomeStats.laneColor(layout, i); // (the colour of a lane on the race screen, else one of eight)
   const heats = setup?.sessionType === 'heats',
-    tokens = setup?.sessionType === 'tokens';
+    tokens = setup?.sessionType === 'tokens',
+    shoot = setup?.sessionType === 'shootout'; // (2.7.1: a Qualy Shootout takes any number of drivers, in groups when they are more than the lanes)
   const endu = !!(setup && setup.endurance),
     enduSingle = endu && !heats; // (an Endurance Race in one go: every lane is a team, with the driver who starts) // (a Time Token Session: the driver and car of a lane are optional, a lane without a driver is a Guest)
   const lanes = Math.max(0, Math.floor(Number(track?.lanes)) || 0);
@@ -306,7 +307,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const laneCarIds = seats
     ? SwapSeats.laneIds((saved.laneCars || {})[setupId], lanes, (id: string) => cars.some((c: SF.Slotcar) => c.id === id))
     : [];
-  const allowRival = !tokens && !withTeam && !endu && !seats && !solo;
+  const allowRival = !tokens && !withTeam && !endu && !seats && !solo && !shoot; // (2.7.1: a Qualy Shootout races real drivers only; its groups could be all rivals)
   const laneDrivers = allowRival ? allDrivers.filter((d: SF.Driver) => !d.retired) : drivers; // (2.4.0 review: the virtual rivals, but no retired driver)
   if (!withTeam)
     rows.forEach((r: SF.HomeLaneRow) => {
@@ -315,9 +316,9 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const teamOf = (id?: string) => teams.find((t: SF.Team) => t.id === id) || null,
     membersOf = (t: SF.Team | null) =>
       (t && Array.isArray(t.drivers) ? t.drivers : []).map((id: string) => drivers.find((d: SF.Driver) => d.id === id)).filter(Boolean);
-  const wanted = rot ? rot.participants : heats ? Math.max(rows.length, 2) : solo ? 1 : lanes;
+  const wanted = rot ? rot.participants : heats || shoot ? Math.max(rows.length, 2) : solo ? 1 : lanes;
   while (rows.length < wanted) rows.push({ driverId: '', carId: '' });
-  rows = rows.slice(0, heats ? rows.length : solo ? 1 : lanes);
+  rows = rows.slice(0, heats || shoot ? rows.length : solo ? 1 : lanes);
 
   // the winner of the latest qualifying on this track picks their lane first
   let qual = null;
@@ -332,7 +333,15 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0]; // any: a session, its date (perhaps missing) compared as it is; any: the other session, the same
     const w = q && q.standings && q.standings[0];
     const cleared = (saved.qualCleared || {})[track.id] === (q && q.id); // the Race Director cleared this one; a newer qualifying brings the winner back
-    if (w && !cleared && drivers.some((d: SF.Driver) => d.id === w.driverId)) qual = { id: q.id, driverId: w.driverId, name: w.driverName };
+    if (w && !cleared && drivers.some((d: SF.Driver) => d.id === w.driverId)) {
+      // (2.7.1) after a Qualy Shootout the lane choice shows the winner's best lap in every lane
+      const byLane: Record<number, number> = {};
+      (Array.isArray(w.rounds) ? w.rounds : []).forEach((x: { best?: number | null; lane?: number | null } | null) => {
+        if (x && Number.isInteger(x.lane) && Number.isFinite(x.best) && (byLane[x.lane!] === undefined || x.best! < byLane[x.lane!]))
+          byLane[x.lane!] = x.best!;
+      });
+      qual = { id: q.id, driverId: w.driverId, name: w.driverName, shootout: !!q.shootout, byLane };
+    }
   }
   const winRow = qual ? rows.findIndex((r: SF.HomeLaneRow) => r.driverId === qual.driverId) : -1;
 
@@ -358,7 +367,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       ? ''
       : ([...MultiClass.entryIssues(mc, [r], { cars, drivers, teams }), ...MultiClass.validate(mc, [mcRows[i]])][0] || '').replace(
           /^(Entry|Team) 1/,
-          (heats ? (byTeam ? 'Team ' : 'Participant ') : 'Lane ') + (i + 1)
+          (heats || shoot ? (byTeam ? 'Team ' : 'Participant ') : 'Lane ') + (i + 1)
         )
   );
   const mcHtml = mc
@@ -443,7 +452,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     if (distProblem) issues.push(distProblem); // (1.35.0: a race by distance needs the length of the lanes)
     const swapProblem = Distance.swapProblem(setup, track, lanes);
     if (swapProblem && !/no length/.test(distProblem)) issues.push(swapProblem); // (1.35.1: so do driver swaps counted in distance)
-    const label = (i: number) => (heats ? (byTeam ? 'Team ' : 'Participant ') + (i + 1) : 'Lane ' + (i + 1));
+    const label = (i: number) => (heats || shoot ? (byTeam ? 'Team ' : 'Participant ') + (i + 1) : 'Lane ' + (i + 1));
     rotProblems.forEach(t => issues.push(t));
     if (byTeam)
       rows.forEach((r: SF.HomeLaneRow, i: number) => {
@@ -615,6 +624,31 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   // (audit 2026-11) Swap Seats: a car on every lane the heat plan uses (checked here, now the plan is known)
   if (seats)
     issues.push(...SwapSeats.problems(laneCarIds, heatPlan ? new Set(heatPlan.schedule.flat().map((e: SF.HeatSlot) => e.lane)) : null));
+  // (2.7.1) a Qualy Shootout: who drives which lane in every round, and whether every driver drives every lane equally often
+  const shootPlanHtml = (() => {
+    if (!shoot || !track || !lanes || rows.length < 1) return '';
+    const minutes = Shootout.rounds(setup),
+      rotate = Shootout.rotates(setup),
+      plan = Shootout.plan(rows.length, lanes, minutes, rotate),
+      G = Shootout.groupsOf(rows.length, lanes),
+      w = Shootout.words(lanes, minutes, rotate),
+      name = (i: number) => {
+        const d = allDrivers.find((x: SF.Driver) => x.id === rows[i].driverId);
+        return d ? titleOf('drivers', d) : 'Driver ' + (i + 1);
+      };
+    const cell = (p: number, k: number) => {
+      for (let h = k * G; h < (k + 1) * G; h++) {
+        const e = plan[h].find(x => x.p === p);
+        if (e)
+          return `<td><span class="hl-lane" style="--c:${esc(laneHue(e.lane))}">Lane ${e.lane + 1}${G > 1 ? ` <span class="muted">· group ${(h % G) + 1}</span>` : ''}</span></td>`;
+      }
+      return '<td></td>';
+    };
+    return `<div class="card heatplan" style="margin-top:12px"><h4>Rounds</h4><p class="hint2">${esc(w.short)}${G > 1 ? ` · ${G} groups a round` : ''}</p>${w.note ? `<p class="hint2 hpwarn">${esc(w.note)}</p>` : ''}
+      <div class="wrap"><table class="fields heatplan-table"><thead><tr><th>Driver</th>${minutes.map((m, k) => `<th>Round ${k + 1} <span class="muted">${esc(m)} min</span></th>`).join('')}</tr></thead><tbody>${rows
+        .map((_r: SF.HomeLaneRow, i: number) => `<tr><td>${esc(name(i))}</td>${minutes.map((_m, k) => cell(i, k)).join('')}</tr>`)
+        .join('')}</tbody></table></div></div>`;
+  })();
   const heatPlanHtml = !heatPlan
     ? ''
     : (() => {
@@ -713,7 +747,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     const m = new Map();
     rows.forEach((x: SF.HomeLaneRow, k: number) => {
       if (k !== i && !x.absent && x[key] && !m.has(x[key]))
-        m.set(x[key], heats ? `${byTeam ? 'team' : 'participant'} ${k + 1}` : `on lane ${k + 1}`);
+        m.set(x[key], heats || shoot ? `${byTeam ? 'team' : 'participant'} ${k + 1}` : `on lane ${k + 1}`);
     });
     return m;
   };
@@ -752,7 +786,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       ready = rowOk.has(i) ? rowOk.get(i) : true, // (an away row is in no lamp, and has no message: it is never marked)
       who = solo
         ? 'Solo, starts on lane ' + (soloStart + 1)
-        : (heats ? (byTeam ? 'Team ' : 'Participant ') : 'Lane ') + (i + 1) + (rot && rot.names[i] ? ' · ' + rot.names[i] : ''),
+        : (heats || shoot ? (byTeam ? 'Team ' : 'Participant ') : 'Lane ') + (i + 1) + (rot && rot.names[i] ? ' · ' + rot.names[i] : ''),
       li = solo ? soloStart : i; // (Solo: the number and colour of the lane the car starts on)
     const note = [
       seatNote(i),
@@ -781,7 +815,9 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       (rot
         ? `<label class="lane-away"><input type="checkbox" data-absent="${i}"${away(r) ? ' checked' : ''} aria-label="${byTeam ? 'Team' : 'Participant'} ${i + 1} is not here today"> Not here today</label>`
         : '') +
-      (heats && (rot ? rows.length > rot.participants : rows.length > 2) ? `<button class="btn" data-remove="${i}">Remove</button>` : '') +
+      ((heats || shoot) && (rot ? rows.length > rot.participants : rows.length > 2)
+        ? `<button class="btn" data-remove="${i}">Remove</button>`
+        : '') +
       (solo && lanes > 1
         ? `<span class="hs-solostart" role="group" aria-label="The lane the car starts on"><small>Starts on</small>${Array.from({ length: lanes }, (_, l) => `<button type="button" class="btn${l === soloStart ? ' on' : ''}" data-solo-lane="${l}" aria-pressed="${l === soloStart}" style="--c:${esc(laneHue(l))}"${raceOn ? ' disabled' : ''}>${l + 1}</button>`).join('')}</span>`
         : '');
@@ -922,7 +958,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         tokens,
         ready: (r: SF.HomeLaneRow) => (rowMsgs[rows.indexOf(r)] ? false : isRival(r) ? allowRival && !!rivalFor(r) : null)
       },
-      heats ? (byTeam ? 'team' : 'participant') : 'lane',
+      heats || shoot ? (byTeam ? 'team' : 'participant') : 'lane',
       issues.length > 0
     ),
     shown = rows.map((r: SF.HomeLaneRow, i: number) => ({ r, i })).filter(x => !x.r.absent);
@@ -930,11 +966,13 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     ? 'One driver and one car. Switch lane whenever you like.'
     : tokens
       ? 'A lane can have no driver (a Guest) and no car.'
-      : heats
-        ? `${rows.length} ${byTeam ? 'teams' : 'participants'} race on ${lanes} lanes. ${seats ? 'No car to choose: they drive the car of the lane.' : 'Pick who takes part.'}`
-        : enduSingle
-          ? 'Every lane is a team with its starting driver.'
-          : 'Choose a human driver and car, or a Virtual Rival and its replay.';
+      : shoot
+        ? `${rows.length} drivers take part on ${lanes} lanes${Shootout.groupsOf(rows.length, lanes) > 1 ? `: every round runs in ${Shootout.groupsOf(rows.length, lanes)} groups` : ''}. Pick who takes part.`
+        : heats
+          ? `${rows.length} ${byTeam ? 'teams' : 'participants'} race on ${lanes} lanes. ${seats ? 'No car to choose: they drive the car of the lane.' : 'Pick who takes part.'}`
+          : enduSingle
+            ? 'Every lane is a team with its starting driver.'
+            : 'Choose a human driver and car, or a Virtual Rival and its replay.';
   const rowSaid = new Set(Object.values(rowMsgs)),
     otherIssues = issues.filter(x => !rowSaid.has(x) && !(champNow && champNow.bad.includes(x))); // (the list under the rows keeps what is not about one row; the championship band says its own)
   const homeMsg = state.homeMsg && Date.now() - (state.homeMsgAt || 0) < 30000 ? state.homeMsg : ''; // (2.4.0: what the race page says when it sends you here, for half a minute: a race whose data was deleted)
@@ -1124,18 +1162,18 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       ${champHtml}
       ${
         qual && lanes > 1
-          ? `<p class="hint2">🏁 ${esc(qual.name)} won the latest qualifying on this track and picks a lane first. ${
+          ? `<p class="hint2">🏁 ${esc(qual.name)} ${qual.shootout ? 'took pole in the latest Qualy Shootout' : 'won the latest qualifying'} on this track and picks a lane first. ${
               winRow >= 0
-                ? `Starting lane: <select id="winlane" aria-label="Starting lane for ${esc(qual.name)}">${Array.from({ length: lanes }, (_, i) => `<option value="${i}"${i === winRow ? ' selected' : ''}>Lane ${i + 1}</option>`).join('')}</select>`
+                ? `Starting lane: <select id="winlane" aria-label="Starting lane for ${esc(qual.name)}">${Array.from({ length: lanes }, (_, i) => `<option value="${i}"${i === winRow ? ' selected' : ''}>Lane ${i + 1}${qual.byLane && Number.isFinite(qual.byLane[i]) ? ` · best ${RaceEngine.fmtTime(qual.byLane[i])} here` : ''}</option>`).join('')}</select>`
                 : 'Assign them below, then choose their lane here.'
             } <button class="btn" id="clearqual">Clear qualifying result</button></p>`
           : ''
       }
       ${rotHtml}
       ${seats && track && lanes ? laneCarsHtml() : ''}
-      ${track && lanes ? `${heats || tokens || enduSingle || solo ? `<div class="hs-sub"><span class="hs-label hs-muted">${solo ? 'Solo' : heats ? (byTeam ? 'Teams' : 'Participants') : 'Lanes'}</span><span class="muted">${esc(laneSub)}</span></div>` : ''}<div class="hs-lanes" data-cols="${laneCols(rows.length)}" role="group" aria-label="${esc(laneSub)}">${rows.map(rowHtml).join('')}</div>` : ''}
-      ${heats && track && !rot ? `<button class="btn" id="addrow">${byTeam ? 'Add team' : 'Add participant'}</button>` : ''}
-      ${mcHtml}${heatPlanHtml}
+      ${track && lanes ? `${heats || shoot || tokens || enduSingle || solo ? `<div class="hs-sub"><span class="hs-label hs-muted">${solo ? 'Solo' : heats || shoot ? (byTeam ? 'Teams' : 'Participants') : 'Lanes'}</span><span class="muted">${esc(laneSub)}</span></div>` : ''}<div class="hs-lanes" data-cols="${laneCols(rows.length)}" role="group" aria-label="${esc(laneSub)}">${rows.map(rowHtml).join('')}</div>` : ''}
+      ${(heats || shoot) && track && !rot ? `<button class="btn" id="addrow">${byTeam ? 'Add team' : 'Add participant'}</button>` : ''}
+      ${mcHtml}${heatPlanHtml}${shootPlanHtml}
       ${tokens ? '<p class="hint2">A Time Token Session starts with every lane switched off. You add paid time to a lane on the race screen, and can change the driver there too. Here you can already put a driver and a car on a lane.</p>' : ''}
       ${raceOn ? '<p class="hint2" id="raceon">A race is running. <button class="btn" id="gorace">Go to the race</button></p>' : ''}
       ${homeMsg ? `<p class="hint2 hm-msg" role="status">${esc(homeMsg)}</p>` : ''}

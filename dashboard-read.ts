@@ -18,7 +18,7 @@ const CARDS = [
   'milestones',
   'heats'
 ]; // (2.4.0: Lane balance, Grid form, Head to head, Milestones, Heat standings)
-const SESSION = ['id', 'date', 'setupName', 'trackName', 'trackId', 'sessionType', 'resultBy', 'champ', 'standings'];
+const SESSION = ['id', 'date', 'setupName', 'trackName', 'trackId', 'sessionType', 'resultBy', 'champ', 'shootout', 'standings']; // (2.7.1: shootout, a Qualy Shootout)
 const STANDING = [
   'pos',
   'driverId',
@@ -32,7 +32,8 @@ const STANDING = [
   'best',
   'points',
   'dq',
-  'retired'
+  'retired',
+  'rounds' // (2.7.1: the best lap and lane of every round of a Qualy Shootout, for the lane choice of pole on Home)
 ];
 const pick = H.pick;
 function session(row: SF.Session) {

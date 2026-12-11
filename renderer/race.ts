@@ -100,7 +100,15 @@ function raceEntrants({
     heats && SwapSeats.on(setup) && Array.isArray(r.laneCars)
       ? Array.from({ length: lanes }, (_, l) => carBits(r.laneCars[l] || ''))
       : null;
-  const engineType = tokenSession ? 'practice' : heats ? (setup.heatBy === 'time' ? 'timed' : 'race') : setup.sessionType;
+  const engineType = tokenSession
+    ? 'practice'
+    : heats && setup.ofType === 'shootout'
+      ? 'qualifying'
+      : heats
+        ? setup.heatBy === 'time'
+          ? 'timed'
+          : 'race'
+        : setup.sessionType;
   const fuelCfg = RaceEngine.fuelConfig(setup, find(fuelRules, setup.fuelRules), r.track),
     pitMs = fuelCfg.pitHold; // fuel on/off, tank, use per lap, refuel speed and the resolved pace reference; pit stop hold time
   // Balance of Power: only for a race or a timed race with a Fuel System, when the race setup has it on (the settings are those of Race Setup > Balance of Power; the lane lengths are for the lane correction)
@@ -751,9 +759,13 @@ async function renderRace() {
     (Hardware.timingChosen(state.settings) === 'plugin' && typeof pt !== 'undefined' ? TimingPlugin.provenance(pt.identity) : null);
   const speed = state.speed || 1; // only changed by automated tests
   // (2.5.2: a Solo session is a Free practice with solo: true; audit 2026-11: a Time Token Session, like Solo, uses no race system left from another kind)
-  const setup = (s0 => (s0 && s0.sessionType === 'tokens' ? Solo.withoutSystems(s0) : s0))(Solo.effective(Endurance.effective(r.setup))),
+  // (2.7.1) a Qualy Shootout is raced as heats: every round a heat for every group of drivers (heats/shootout.ts)
+  const setup = (s0 => (s0 && s0.sessionType === 'tokens' ? Solo.withoutSystems(s0) : s0))(
+      Solo.effective(Shootout.effective(Endurance.effective(r.setup)))
+    ),
     solo = !!setup.solo,
     heats = setup.sessionType === 'heats',
+    shootout = heats && setup.ofType === 'shootout' ? (setup.shootout as { minutes: number[]; rotate: boolean }) : null,
     tokenSession = setup.sessionType === 'tokens'; // (a Time Token Session: lanes are switched on with paid time, see tokens.js)
   const storageRunId =
     r.resume?.race?.storageRunId ||
@@ -866,8 +878,17 @@ async function renderRace() {
     duration: Number(setup.finalDuration) > 0 ? Number(setup.finalDuration) : setup.duration,
     distance: Number(setup.finalDistance) > 0 ? Number(setup.finalDistance) : setup.distance
   });
-  const lenNow = () => (heat && heat.isFinal() ? finalLen() : { laps: setup.laps, duration: setup.duration, distance: setup.distance });
-  const setupNow = () => (heat && heat.isFinal() ? { ...setup, ...finalLen() } : setup);
+  // (2.7.1) a Qualy Shootout: every round its own minutes
+  const shootGroups = shootout ? Shootout.groupsOf(people.length, lanes) : 1,
+    roundNow = () => (shootout && heat ? Shootout.roundOf(heat.idx, shootGroups) : 0);
+  const lenNow = () =>
+    heat && heat.isFinal()
+      ? finalLen()
+      : shootout
+        ? { laps: 0, duration: shootout.minutes[Math.min(shootout.minutes.length - 1, roundNow())], distance: 0 }
+        : { laps: setup.laps, duration: setup.duration, distance: setup.distance };
+  const setupNow = () =>
+    heat && heat.isFinal() ? { ...setup, ...finalLen() } : shootout ? { ...setup, duration: lenNow().duration } : setup;
   // 1.35.1: swaps counted in distance need the length of every lane (metres) and the unit to say it in (App Settings: metres or feet)
   const laneLens = Array.from({ length: lanes }, (_, l) => Number(Speed.laneLength(r.track || {}, l)) || 0);
   // Freeze Paddock configurations before starting; reconnecting never replaces a raced capture.
@@ -1137,9 +1158,11 @@ async function renderRace() {
       .join(' ');
   };
   if (heats) {
-    const schedule = Heats.fits(r.schedule, people.length, lanes)
-      ? r.schedule
-      : Heats.plan({ count: people.length, lanes, setup, seed: Heats.newSeed() }); // (the plan from the Home tab, when there is one that fits)
+    const schedule = shootout
+      ? Shootout.plan(people.length, lanes, shootout.minutes, shootout.rotate) // (2.7.1: the rounds, every round a heat for every group)
+      : Heats.fits(r.schedule, people.length, lanes)
+        ? r.schedule
+        : Heats.plan({ count: people.length, lanes, setup, seed: Heats.newSeed() }); // (the plan from the Home tab, when there is one that fits)
     if (virtualRows.length && schedule.some((h: { p: number }[]) => !h.some((e: { p: number }) => !people[e.p]?.virtualRival))) {
       await Dialog.alert('Each heat needs at least one human driver. Adjust the heat plan on Home.');
       state.race = null;
@@ -1152,6 +1175,8 @@ async function renderRace() {
       schedule,
       lanes,
       resultBy: setup.resultBy,
+      byBest: !!shootout, // (2.7.1: a Qualy Shootout counts the fastest lap of every driver)
+      ...(shootout ? { rounds: { groups: Shootout.groupsOf(people.length, lanes) } } : {}),
       points: setup.resultBy === 'points' ? pointList : [],
       ...RaceEngine.scoringOf(setup),
       ...RaceEngine.finalsOf(setup)
@@ -1237,19 +1262,21 @@ async function renderRace() {
   const byDist = Distance.compareOn(setup) ? ', compared by distance' : ''; // (1.64.0: a time race whose cars are ranked by the distance they drove)
   const limit = tokenSession
     ? 'paid time per lane'
-    : heats
-      ? `${heat.count} heats, each ${setup.heatBy === 'time' ? setup.duration + ' minutes' + byDist : setup.heatBy === 'distance' ? Distance.lengthText(setup, dUnit) : setup.laps + ' laps'}${finalsNote}`
-      : setup.sessionType === 'race'
-        ? Distance.isOn(setup)
-          ? Distance.lengthText(setup, dUnit)
-          : `${setup.laps} laps`
-        : setup.sessionType === 'timed' || setup.sessionType === 'qualifying'
-          ? `${setup.duration} minutes${setup.sessionType === 'timed' ? byDist : ''}`
-          : 'no limit';
+    : shootout
+      ? `Qualy Shootout: ${shootout.minutes.length} ${shootout.minutes.length === 1 ? 'round' : 'rounds'} of ${shootout.minutes.join(', ')} minutes, the fastest lap counts${shootout.rotate ? ', the lanes rotate' : ''}`
+      : heats
+        ? `${heat.count} heats, each ${setup.heatBy === 'time' ? setup.duration + ' minutes' + byDist : setup.heatBy === 'distance' ? Distance.lengthText(setup, dUnit) : setup.laps + ' laps'}${finalsNote}`
+        : setup.sessionType === 'race'
+          ? Distance.isOn(setup)
+            ? Distance.lengthText(setup, dUnit)
+            : `${setup.laps} laps`
+          : setup.sessionType === 'timed' || setup.sessionType === 'qualifying'
+            ? `${setup.duration} minutes${setup.sessionType === 'timed' ? byDist : ''}`
+            : 'no limit';
   const limitFull = setup.endurance && !tokenSession ? `${limit}, ${Endurance.rulesText(enduCfg)}` : limit; // (an Endurance Race says how it swaps)
   const planHtml = !heats
     ? ''
-    : `<details class="card" id="heatlistcard" style="margin-top:12px" open><summary>Heat list (${heat.count} ${heat.count === 1 ? 'heat' : 'heats'}${finalsOn ? (heat.total - heat.count === 2 ? ' and 2 finals' : ' and a final') : ''})</summary>
+    : `<details class="card" id="heatlistcard" style="margin-top:12px" open><summary>${shootout ? 'Rounds' : 'Heat list'} (${shootout ? `${shootout.minutes.length} ${shootout.minutes.length === 1 ? 'round' : 'rounds'}${heat.rounds && heat.rounds.groups > 1 ? `, ${heat.rounds.groups} groups each` : ''}` : `${heat.count} ${heat.count === 1 ? 'heat' : 'heats'}`}${finalsOn ? (heat.total - heat.count === 2 ? ' and 2 finals' : ' and a final') : ''})</summary>
     <div class="wrap" id="heatlist"></div><div class="row"><button class="btn" id="heatprint" type="button" title="Make a PDF of the heat list, to print or pin up">Print the heat list</button> <span id="heatprintmsg" class="muted" role="status"></span></div></details>`;
   const host = raceHost();
   const rcOn = !tokenSession && typeof RaceControl !== 'undefined'; // (2.4.0: Race Control; a Time Token Session keeps its tool bar)
@@ -1384,7 +1411,9 @@ async function renderRace() {
         ready: 'The Lap, Pit and Call buttons work while the race is running. Press Start (or Space) first.',
         countdown: 'The race is starting. The buttons work when the lights go out.',
         paused: 'The race is paused. Lap and Pit work again when you resume (Space); Call works now.',
-        between: 'Between two heats. The buttons work when the next heat starts.',
+        between: shootout
+          ? 'Between two rounds. The buttons work when the next round starts.'
+          : 'Between two heats. The buttons work when the next heat starts.',
         review: 'The race is over, so the buttons are off.'
       }) as Record<string, string>
     )[live.phase] || '';
@@ -1654,7 +1683,7 @@ async function renderRace() {
       Announcer.create({
         ...audioSet,
         raceName: setup.name,
-        sessionType: setup.ofType || setup.sessionType,
+        sessionType: shootout ? 'qualifying' : setup.ofType || setup.sessionType,
         round: r.champ?.round || '',
         ambient: Announcer.AMBIENT.filter(
           a => audioSet?.calls?.[a.id]?.on !== false && audioSet?.calls?.[a.id]?.lines?.some((l: { file?: string }) => l.file)
@@ -1985,7 +2014,12 @@ async function renderRace() {
   const audioCommon = () => ({
     ...AudioCalls.raceValues(
       eng,
-      { raceName: setup.name, sessionType: setup.ofType || setup.sessionType, trackName: r.track?.name, round: r.champ?.round },
+      {
+        raceName: setup.name,
+        sessionType: shootout ? 'qualifying' : setup.ofType || setup.sessionType,
+        trackName: r.track?.name,
+        round: r.champ?.round
+      },
       { now: now() }
     ),
     record: Number.isFinite(annBase().track) ? Announcer.speakTime(annBase().track, audioSet?.spokenDecimals) : ''
@@ -2564,7 +2598,7 @@ async function renderRace() {
     const STATE = { done: 'Done', current: 'Racing now', next: 'Next', later: '' },
       tmOn = !!heat.scoring.byTime;
     ui('heatlist').innerHTML =
-      `<table class="fields hl"><thead><tr><th>Heat</th><th>Drivers by lane</th><th>Winner</th><th>${byPts ? 'Points' : tmOn ? 'Times' : 'Laps'}</th>${byPts || tmOn ? '<th>Laps</th>' : ''}</tr></thead><tbody>${list
+      `<table class="fields hl"><thead><tr><th>${shootout ? 'Round' : 'Heat'}</th><th>Drivers by lane</th><th>${shootout ? 'Fastest' : 'Winner'}</th><th>${shootout ? 'Best laps' : byPts ? 'Points' : tmOn ? 'Times' : 'Laps'}</th>${byPts || tmOn ? '<th>Laps</th>' : ''}</tr></thead><tbody>${list
         .map(x => {
           const lanes =
             x.drivers
@@ -2576,7 +2610,7 @@ async function renderRace() {
           const res = x.rows
             .map(
               y =>
-                `${esc(y.pos)}. ${esc(y.name)} ${esc(byPts ? y.points || 0 : tmOn ? Heats.rowFigure(y, { time: true }) || y.laps + ' laps' : y.laps + (y.laps === 1 ? ' lap' : ' laps'))}`
+                `${esc(y.pos)}. ${esc(y.name)} ${esc(shootout ? (Number.isFinite(y.best) ? RaceEngine.fmtTime(y.best!) : 'no lap') : byPts ? y.points || 0 : tmOn ? Heats.rowFigure(y, { time: true }) || y.laps + ' laps' : y.laps + (y.laps === 1 ? ' lap' : ' laps'))}`
             )
             .join(' · ');
           return `<tr class="hl-${x.state}"${x.state === 'current' || x.state === 'next' ? ' aria-current="step"' : ''}><td>${esc(x.name)}${x.label ? ` <span class="muted">${esc(x.label)}</span>` : ''}${x.again ? ' <span class="hl-tag hl-again">Run again</span>' : (STATE as Record<string, string>)[x.state] ? ` <span class="hl-tag">${(STATE as Record<string, string>)[x.state]}</span>` : ''}${x.state === 'done' && x.reruns ? ` <span class="hl-tag hl-again">${x.reruns === 1 ? 'Run twice' : 'Run ' + (x.reruns + 1) + ' times'}</span>` : ''}</td><td>${lanes}</td><td>${x.winner ? esc(x.winner.name) : ''}</td><td>${res}</td>${byPts || tmOn ? `<td>${x.rows.map(y => esc(y.laps)).join(' · ')}</td>` : ''}</tr>`;
@@ -2874,7 +2908,11 @@ async function renderRace() {
   };
   // The break between two races: a countdown (when the race setup has a break), and then either the lights start by themselves or the race waits for Start.
   // Space (Start) at any moment ends the break and starts the next race; Stop ends the race. Before a final the race also waits until the drivers have chosen their lanes.
-  const lc = (n: string) => n.replace(/^Heat/, 'heat').replace(/^Final/, 'final'); // "Heat 2" -> "heat 2", "Final A" -> "final A" (inside a sentence)
+  const lc = (n: string) =>
+    n
+      .replace(/^Heat/, 'heat')
+      .replace(/^Final/, 'final')
+      .replace(/^Round/, 'round'); // "Heat 2" -> "heat 2", "Final A" -> "final A" (inside a sentence)
   const picking = () => live.phase === 'between' && !heat.picksDone();
   const betweenMsg = () => {
     if (live.rerunAt === heat.idx) {
@@ -2887,7 +2925,7 @@ async function renderRace() {
       isFinal = heat.isFinal(),
       over = brk.seconds > 0 && live.breakLeft <= 0;
     if (picking()) return `${over ? 'The break is over' : done + ' finished'}. Choose the lanes for ${next} first, then press Space.`;
-    if (!brk.seconds) return `${done} finished. Press Space for ${isFinal ? lc(next) : 'the next heat'}.`;
+    if (!brk.seconds) return `${done} finished. Press Space for ${isFinal ? lc(next) : shootout ? lc(next) : 'the next heat'}.`;
     if (live.breakLeft > 0)
       return `${done} finished. ${next} starts ${brk.auto ? 'by itself' : 'when you press Space'} in ${Heats.clock(live.breakLeft)}${brk.auto ? ' (Space starts it now)' : ' or after the break'}.`;
     return `The break is over. Press Space for ${lc(next)}.`;
@@ -3203,7 +3241,7 @@ async function renderRace() {
       };
     const result = lead
       ? [
-          `${lead.car.driverName} won`,
+          shootout ? `fastest: ${lead.car.driverName}` : `${lead.car.driverName} won`,
           ...st.slice(1, 3).map((x: SF.RaceStanding) => `${x.car.driverName} ${x.car.dq ? 'DQ' : gapOf(x)}`)
         ].join(' · ')
       : 'no laps';
@@ -3276,6 +3314,7 @@ async function renderRace() {
       b.blur();
       if (act === 'home') return ui('back').click();
       if (act === 'stop') return actions.stop();
+      if (act === 'finish') return actions.finishPractice();
       if (act === 'reconnect') return reconnectNow();
       if (act === 'recovery') return recoveryInfo();
       if (['start', 'pause', 'yellow', 'red'].includes(act)) return (actions as any)[act](); // any: dynamic key
@@ -3456,14 +3495,19 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       restarting: !!live.restarting,
       calls,
       lapLine,
-      picking: heats && live.phase === 'between' && !heat.picksDone()
+      picking: heats && live.phase === 'between' && !heat.picksDone(),
+      rounds: !!shootout
     });
     const left = limitLaps ? Math.max(0, limitLaps - ledLaps) : 0;
     const P = RaceControl.parts({
       state: S,
       clock: rcClock(eng.elapsed(t)),
       clockNote: limitLaps ? `${left} ${left === 1 ? 'lap' : 'laps'} to go` : String(limitFull || ''),
-      controls: RaceControl.controlsOf(S, { flag: eng.flag, picking: heats && live.phase === 'between' && !heat.picksDone() }),
+      controls: RaceControl.controlsOf(S, {
+        flag: eng.flag,
+        picking: heats && live.phase === 'between' && !heat.picksDone(),
+        finish: !tokens && !heats && setup.sessionType === 'practice' // (2.7.1: a free practice has no limit; Finish practice ends it with the results)
+      }),
       sim: !!(ui('sim') && ui('sim').checked),
       fix: fixPill(),
       cp: cpPill()
@@ -3537,9 +3581,39 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     });
   };
   // the rows of the standings of the heats: a column per heat, the final, this heat's points, the move since the heat before
+  // (2.7.1) a Qualy Shootout: the best lap and the lane of a participant in every round (a round is one heat per group; a driver races one of them)
+  function shootRoundsOf(p: number) {
+    const G = heat.rounds ? heat.rounds.groups : 1;
+    return shootout!.minutes.map((_, k) => {
+      for (let i = k * G; i < (k + 1) * G; i++) {
+        const row = (heat.results[i]?.rows || []).find((y: SF.HeatResultRow) => y.participant === p);
+        if (row) {
+          const slot = (heat.schedule[i] || []).find((e: SF.HeatSlot) => e.p === p);
+          return { best: Number.isFinite(row.best) ? row.best : null, lane: slot ? slot.lane : null, dq: !!row.dq };
+        }
+      }
+      return null;
+    });
+  }
   function roHeatRows(list: ReturnType<typeof heatListOf>) {
     const heatsOnly = list.filter(x => !x.final),
       lastDone = [...list].reverse().find(x => x.state === 'done');
+    if (shootout)
+      return heat.overall().map((o: SF.HeatOverallRow) => {
+        const was = live.roBefore && live.roBefore.get(o.participant),
+          rs = shootRoundsOf(o.participant),
+          seen = [...rs].reverse().find(x => x && Number.isInteger(x.lane));
+        return {
+          pos: o.pos,
+          name: o.driverName,
+          lane: seen ? seen.lane : null,
+          heats: rs.map(x => (x && Number.isFinite(x.best) ? x.best : null)),
+          final: '',
+          add: null,
+          move: was ? was - o.pos : 0,
+          total: Number.isFinite(o.best) ? o.best : null
+        };
+      });
     return heat.overall().map((o: SF.HeatOverallRow) => {
       const p = o.participant,
         seen = [...list].reverse().find(h => h.state === 'done' && h.rows.some(y => y.participant === p)),
@@ -3583,7 +3657,13 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       // any: a row of the heat list (its best lap is read loosely)
       if (Number(y.best) > 0 && (!fastest || y.best < fastest.time)) fastest = { time: y.best, name: y.name };
     });
-    const won = h.winner ? h.winner.name + ' won' : '';
+    const won = h.winner
+      ? shootout
+        ? h.rows.some((y: { best?: number | null }) => Number(y.best) > 0)
+          ? 'fastest: ' + h.winner.name
+          : ''
+        : h.winner.name + ' won'
+      : '';
     return {
       name: h.name,
       note: [rows[0] && rows[0].laps !== undefined ? `${rows[0].laps} ${rows[0].laps === 1 ? 'lap' : 'laps'}` : '', won]
@@ -3612,6 +3692,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       totals = new Map(heat.overall().map((o: SF.HeatOverallRow) => [o.participant, byPts ? o.points : o.laps]));
     roPark();
     const bo: any = {
+      rounds: !!shootout, // (2.7.1: the break between the rounds of a Qualy Shootout)
       // any: the break screen's options, filled in below (RaceOver.breakHtml)
       kicker: `Break · ${done.length} of ${list.length} done · ${setup.name} · ${r!.track.name}`,
       next: nx && {
@@ -3630,14 +3711,17 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       picks: true,
       track: list,
       standings: RaceOver.heatStandings(roHeatRows(list), {
-        heatNames: list.filter(x => !x.final).map(x => x.name),
+        heatNames: shootout ? shootout.minutes.map((_m, k) => `Round ${k + 1}`) : list.filter(x => !x.final).map(x => x.name),
+        byBest: !!shootout, // (2.7.1: the best lap of every round, and the fastest of all)
         byPoints: byPts,
         finals: finalsOn,
         showAdd: byPts,
         showMove: !!live.roBefore,
         laneColor: roColor
       }),
-      standingsNote: `after ${last ? last.name.toLowerCase() : 'the first heat'} of ${list.length}${scoreNote ? ' · ' + scoreNote : ''}`,
+      standingsNote: shootout
+        ? `after ${last ? last.name.toLowerCase() : 'the first round'} · the fastest lap of all rounds counts`
+        : `after ${last ? last.name.toLowerCase() : 'the first heat'} of ${list.length}${scoreNote ? ' · ' + scoreNote : ''}`,
       last: last ? { ...roHeatOf(last), checked: roChecked(list.indexOf(last)) } : null,
       byPoints: byPts,
       saved: last
@@ -3665,7 +3749,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       RaceOver.tvHtml('break', {
         ...bo,
         foot: {
-          kicker: 'The heats',
+          kicker: shootout ? 'The rounds' : 'The heats',
           items: list.map(h => ({
             text: h.name + (h.state === 'done' ? ' ✓' : h.state === 'next' ? ' next' : ''),
             cls: h.state === 'later' ? 'later' : ''
@@ -3717,7 +3801,49 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     if (!o || !ui('raceover')) return;
     const champ = o.champ && !o.champ.off ? o.champ : null;
     let extra = {};
-    if (heats) {
+    if (shootout) {
+      // (2.7.1) a Qualy Shootout: pole, the lap that took it (its round and lane), and the best lap of every round
+      const list = heatListOf(),
+        rows = roHeatRows(list),
+        pole = heat.overall()[0],
+        second = heat.overall()[1],
+        rs = pole ? shootRoundsOf(pole.participant) : [],
+        k = pole && Number.isFinite(pole.best) ? rs.findIndex(x => x && x.best === pole.best) : -1,
+        at = k >= 0 ? rs[k] : null;
+      extra = {
+        event: true,
+        shootout: true,
+        eventLine:
+          pole && Number.isFinite(pole.best)
+            ? [
+                RaceEngine.fmtTime(pole.best),
+                k >= 0 ? `round ${k + 1}${at && Number.isInteger(at.lane) ? ', lane ' + (at.lane! + 1) : ''}` : '',
+                second && Number.isFinite(second.best)
+                  ? `${((second.best - pole.best) / 1000).toFixed(3)} ahead of ${second.driverName}`
+                  : ''
+              ]
+                .filter(Boolean)
+                .map(esc)
+                .join(' · ')
+            : '',
+        eventChips:
+          `<span class="ro-chip"><small>Rounds</small><b>${shootout.minutes.length} · ${esc(shootout.minutes.join(', '))} min</b></span>` +
+          (o.f.record
+            ? `<span class="ro-chip rec"><small>Track record</small><b>${esc((o.f.record.now / 1000).toFixed(3))} · ${o.f.record.before ? 'new' : 'first'}</b></span>`
+            : '') +
+          `<span class="ro-chip"><small>Laps</small><b>${esc(o.f.laps)}</b></span>`,
+        trackCard: RaceOver.heatTrack(list, true),
+        standingsCard: RaceOver.card(
+          'The rounds',
+          'the fastest lap of each round lit · the fastest of all counts',
+          RaceOver.heatStandings(rows, {
+            heatNames: shootout.minutes.map((m, j) => `Round ${j + 1} · ${m} min`),
+            byBest: true,
+            laneColor: roColor
+          })
+        )
+      };
+    } else if (heats) {
       const list = heatListOf(),
         finalH = [...list].reverse().find(x => x.state === 'done'),
         w = o.f.winner,
@@ -3766,8 +3892,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     }
     const opts = {
       f: o.f,
-      kind: setup.ofType || setup.sessionType,
-      kicker: `${heats ? 'Event over' : 'Chequered flag'} · ${setup.name} · ${r!.track.name} · ${new Date(o.session.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}`,
+      kind: shootout ? 'qualifying' : setup.ofType || setup.sessionType,
+      kicker: `${shootout ? 'Qualy Shootout over' : heats ? 'Event over' : 'Chequered flag'} · ${setup.name} · ${r!.track.name} · ${new Date(o.session.date).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}`,
       note: limit,
       champ,
       again: true,
@@ -3810,7 +3936,11 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
           : {
               kicker: 'Thank you for racing',
               items: club ? [{ text: club }] : [],
-              note: heats ? 'Every heat of this event is in the results' : 'Every lap of this race is in the results'
+              note: shootout
+                ? 'Every round of this shootout is in the results'
+                : heats
+                  ? 'Every heat of this event is in the results'
+                  : 'Every lap of this race is in the results'
             }
       })
     );
@@ -4098,6 +4228,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         points: o.points,
         best: o.best,
         total: null,
+        ...(shootout ? { rounds: shootRoundsOf(o.participant) } : {}), // (2.7.1: the best lap and the lane of every round)
         ...(o.asTeam ? teamStanding(o) : o.teamId ? { teamId: o.teamId, teamName: o.teamName } : {}),
         ...(o.adjMs ? { adjMs: o.adjMs } : {}),
         ...(o.adjLaps ? { adjLaps: o.adjLaps } : {}),
@@ -4232,7 +4363,10 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       ...(resourceState ? { resourceRunId: resourceState.runId, resources: structuredClone(resourceState) } : {}),
       audioSetId: setup.audioSet || '',
       setupName: setup.name,
-      sessionType: setup.ofType || setup.sessionType,
+      sessionType: shootout ? 'qualifying' : setup.ofType || setup.sessionType, // (2.7.1: a Qualy Shootout is saved as a qualifying, so pole, the lane choice, the championships and the records take it as one)
+      ...(shootout
+        ? { shootout: { minutes: shootout.minutes.slice(), rotate: shootout.rotate, groups: heat.rounds ? heat.rounds.groups : 1 } }
+        : {}),
       trackId: r!.track.id,
       trackName: r!.track.name,
       date,
@@ -4294,7 +4428,15 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         }));
       }
     }
-    if (heats) {
+    if (heats && shootout) {
+      // (2.7.1) a Qualy Shootout keeps its rounds (the heats it was raced as); it is ranked by the fastest lap, as a qualifying
+      session.heatResults = heat.results.map((h: any, i: number) => ({
+        heat: h.heat,
+        name: heat.raceName(i), // ("Round 2": the results and the PDF say the round)
+        ...(h.checked ? { checked: h.checked } : {}),
+        rows: h.rows
+      })); // any: a heat result of the engine (untyped)
+    } else if (heats) {
       session.resultBy = heat.scoring.byTime ? 'time' : mc?.pointsMode === 'class' && setup.resultBy === 'points' ? 'laps' : setup.resultBy;
       if (mc) session.classResultBy = heat.scoring.byTime ? 'time' : setup.resultBy;
       const wn = heat.results.map((h: SF.HeatResult) => h.weatherNote || ''),
@@ -4390,7 +4532,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       return {
         session: {
           setupName: setup.name || 'Race',
-          sessionType: setup.ofType || setup.sessionType,
+          sessionType: shootout ? 'qualifying' : setup.ofType || setup.sessionType,
           trackId: r!.track.id,
           trackName: r!.track.name,
           date,
@@ -4426,7 +4568,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
     return {
       session: {
         setupName: (setup.name || 'Race') + (heats ? ' · ' + heat.raceName(heat.idx) : ''),
-        sessionType: setup.ofType || setup.sessionType,
+        sessionType: shootout ? 'qualifying' : setup.ofType || setup.sessionType,
         trackId: r!.track.id,
         trackName: r!.track.name,
         date,
@@ -4836,15 +4978,19 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
           choices: [
             {
               value: 'heat',
-              label: 'End this heat',
-              ok: 'End this heat',
-              note: `${name} ends now with the laps as they stand: you check it, then the break and the next heat. For a car that died on the track, or a heat that cannot finish by itself.`
+              label: shootout ? 'End this round' : 'End this heat',
+              ok: shootout ? 'End this round' : 'End this heat',
+              note: shootout
+                ? `${name} ends now with the laps as they stand: you check it, then the break and the next round.`
+                : `${name} ends now with the laps as they stand: you check it, then the break and the next heat. For a car that died on the track, or a heat that cannot finish by itself.`
             },
             {
               value: 'event',
-              label: 'End the event',
-              ok: 'End the event',
-              note: `${name} is checked, then the event is over: the heats still to come are not raced. The overall result counts the heats raced.`
+              label: shootout ? 'End the shootout' : 'End the event',
+              ok: shootout ? 'End the shootout' : 'End the event',
+              note: shootout
+                ? `${name} is checked, then the shootout is over: the rounds still to come are not driven. The fastest lap of the rounds driven counts.`
+                : `${name} is checked, then the event is over: the heats still to come are not raced. The overall result counts the heats raced.`
             }
           ]
         });
@@ -4855,7 +5001,9 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
           tokens
             ? 'End the session now? Every lane is switched off. You check the results before they are saved.'
             : heats && heat.hasNext()
-              ? 'Stop the event now? The laps so far are saved, and the heats that are still to come are not raced.' // (audit 2026-11: say that it ends the event)
+              ? shootout
+                ? 'End the shootout now? The laps so far are saved, and the rounds that are still to come are not driven.'
+                : 'Stop the event now? The laps so far are saved, and the heats that are still to come are not raced.' // (audit 2026-11: say that it ends the event)
               : 'Stop the race now? The laps so far are saved.',
           { ok: tokens ? 'End the session' : 'Stop the race', cancel: 'Keep racing', danger: true }
         ))
@@ -4871,6 +5019,25 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       live.stopping = true;
       if (live.phase === 'between') return finishAll();
       eng.stop(now());
+      engineFinished();
+    },
+    // (2.7.1) Finish practice: a free practice ends as finished, then the review (the Director's Final Check) and the results screen, as a race that ends by itself
+    async finishPractice(force?: unknown) {
+      if (tokens || heats || setup.sessionType !== 'practice' || !['running', 'paused'].includes(live.phase)) return;
+      if (
+        force !== true &&
+        !(await Dialog.confirm(
+          'The practice ends as finished. You check the laps in the Director’s Final Check, then the results show the fastest laps.',
+          {
+            title: 'Finish the practice?',
+            ok: 'Finish practice',
+            cancel: 'Keep driving'
+          }
+        ))
+      )
+        return;
+      if (!['running', 'paused'].includes(live.phase)) return; // (it may have been stopped while the question was open)
+      eng.finish(now());
       engineFinished();
     },
     // (2.5.2) Retire car: the Race Director takes the car on this lane out of the race (DNF); force: a phone has asked already

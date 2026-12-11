@@ -171,7 +171,8 @@ const RaceEngineHeatsLib = (function (root: any) {
       sc = scoringOf(cfg),
       fin = finalsOf(cfg),
       byTime = sc.byTime,
-      byPoints = !byTime && cfg.resultBy === 'points';
+      byPoints = !byTime && cfg.resultBy === 'points',
+      byBest = !!cfg.byBest; // (2.7.1, Qualy Shootout: the rounds count by the fastest lap of every driver, the second-best round decides a tie)
     const lanes = Math.max(
       1,
       Math.floor(Number(cfg.lanes)) ||
@@ -263,7 +264,17 @@ const RaceEngineHeatsLib = (function (root: any) {
         free: [...Array(lanes).keys()].filter(l => !taken.includes(l))
       };
     };
-    H.raceName = (i: number) => (i < H.count ? 'Heat ' + (i + 1) : i < H.total ? 'Final ' + names[i - H.count] : '');
+    // (2.7.1) a Qualy Shootout (cfg.rounds: { groups }): its heats are rounds, "Round 2" (or "Round 2, group 1" with more drivers than lanes)
+    const R = cfg.rounds && Number(cfg.rounds.groups) >= 1 ? Math.floor(Number(cfg.rounds.groups)) : 0;
+    H.rounds = R ? { groups: R } : null;
+    H.raceName = (i: number) =>
+      i < H.count
+        ? R
+          ? `Round ${Math.floor(i / R) + 1}${R > 1 ? `, group ${(i % R) + 1}` : ''}`
+          : 'Heat ' + (i + 1)
+        : i < H.total
+          ? 'Final ' + names[i - H.count]
+          : '';
     H.isFinal = () => H.idx >= H.count && H.idx < H.total;
     H.picksDone = () => {
       const f = H.finalNow();
@@ -612,6 +623,14 @@ const RaceEngineHeatsLib = (function (root: any) {
             finalLaps: f ? f.laps : null,
             finalPoints: f ? f.points : null,
             wins: counted.filter((h: { dq?: boolean; pos: number }) => !h.dq && h.pos === 1).length,
+            ...(byBest
+              ? {
+                  bests: hs
+                    .filter((h: { best?: number | null }) => Number.isFinite(h.best))
+                    .map((h: { best: number }) => h.best)
+                    .sort((x: number, y: number) => x - y)
+                }
+              : {}),
             time: counted.reduce((t: number, h: { total: number | null }) => t + (h.total ?? Infinity), 0)
           };
         })
@@ -635,18 +654,30 @@ const RaceEngineHeatsLib = (function (root: any) {
               ? -1
               : 1
             : b.scoreLaps - a.scoreLaps || a.incomplete! - b.incomplete! || a.time - b.time) || 0;
-      const chain = [
-        byTime ? byTimeScore : desc(main),
-        ...(lf ? [timeAsc] : []),
-        ...(
-          {
-            default: [other, bestAsc],
-            bestlap: [bestAsc, other],
-            wins: [desc('wins'), other, bestAsc],
-            time: [timeAsc, other, bestAsc]
-          } as Record<string, ((a: SF.HeatOverallTally, b: SF.HeatOverallTally) => number)[]>
-        )[sc.tieBreak]
-      ];
+      // (2.7.1) Qualy Shootout: the fastest lap first, then the second-best round, the third ...; a driver without a lap last
+      const bestsAsc = (a: SF.HeatOverallTally, b: SF.HeatOverallTally) => {
+        const x = (a.bests as number[]) || [],
+          y = (b.bests as number[]) || [];
+        for (let k = 0; k < Math.max(x.length, y.length); k++) {
+          const d = (x[k] ?? 1e12) - (y[k] ?? 1e12);
+          if (d) return d;
+        }
+        return 0;
+      };
+      const chain = byBest
+        ? [bestsAsc, other]
+        : [
+            byTime ? byTimeScore : desc(main),
+            ...(lf ? [timeAsc] : []),
+            ...(
+              {
+                default: [other, bestAsc],
+                bestlap: [bestAsc, other],
+                wins: [desc('wins'), other, bestAsc],
+                time: [timeAsc, other, bestAsc]
+              } as Record<string, ((a: SF.HeatOverallTally, b: SF.HeatOverallTally) => number)[]>
+            )[sc.tieBreak]
+          ];
       // the A final drivers are placed above the B final drivers, and these above everybody else. In a final that is driven, 'places' puts its drivers in the order of that final.
       const tier = (a: { finalName: string | null }) => (a.finalName === 'A' ? 0 : a.finalName === 'B' ? 1 : 2);
       acc.sort((a: SF.HeatOverallTally, b: SF.HeatOverallTally) => {
@@ -663,7 +694,7 @@ const RaceEngineHeatsLib = (function (root: any) {
       return acc.map(({ time, ...a }: SF.HeatOverallTally, i: number) => ({
         ...a,
         pos: i + 1,
-        score: byTime ? a.timeScore : byPoints ? a.scorePoints : lf ? a.scoreM : a.scoreLaps
+        score: byBest ? a.best : byTime ? a.timeScore : byPoints ? a.scorePoints : lf ? a.scoreM : a.scoreLaps
       }));
     };
     if (MC && cfg.multiclass) H.classOverall = (extra: unknown) => MC.heatStandings(H, cfg, extra, createHeatRace);

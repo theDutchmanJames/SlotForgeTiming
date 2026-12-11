@@ -886,6 +886,13 @@ const RaceEngineLib = (function (root: any) {
         end(R.status === 'paused' ? R.pausedAt : t, 'Stopped');
       }
     }; // (a race stopped while it is paused ends where its clock stands: the pause is not racing time)
+    // (2.7.1) Finish practice: a free practice (it has no limit) ends as finished, not stopped; as Stop, a pause is not practice time
+    R.finish = (t: number) => {
+      if (R.status === 'running' || R.status === 'paused') {
+        R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
+        end(R.status === 'paused' ? R.pausedAt : t, 'Practice finished');
+      }
+    };
     R.tick = (t: number) => {
       if (R.status === 'running') R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
       if (R.status === 'running')

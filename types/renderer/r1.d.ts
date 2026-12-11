@@ -232,6 +232,8 @@ declare namespace SF {
     sentence?: string[];
     min?: number | string;
     label?: string;
+    /** (2.7.1) a list in boxes: 'round' for the minutes of the rounds of a Qualy Shootout */
+    boxWord?: string;
   }
   /** the three answers of a race setup's picker (setupwords.ts parts) */
   interface SetupParts {

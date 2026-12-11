@@ -6610,7 +6610,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and every setting of the form is still in it, once, as a field with its own id (including plugin race rules)',
       run<BSchemaField[]>('state.schema.racesetups.fields')
         .filter(f => f.type !== 'trackcallsummary')
-        .every(f => (h.match(new RegExp('id="f-' + f.key + '"', 'g')) || []).length === 1) && (h.match(/data-key="/g) || []).length === 104
+        .every(f => (h.match(new RegExp('id="f-' + f.key + '"', 'g')) || []).length === 1) && (h.match(/data-key="/g) || []).length === 108
     ); // (2.4.0: + the Balance of Power and Time Token profiles; 2.5.0: + The cars, Swap Seats; 2.5.2: + Which lane the car is on, Solo)
     g('f-sessionType').value = 'race';
     g('f-raceBy').value = 'time';
@@ -6886,11 +6886,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       ps = parts(f);
     say(
       'the Race Setup form has its settings in 13 groups that make 8 sections, in this order: The race, Heats, Start and flags, Driver swaps, Race systems, Screen and sound, Pits and service, Timing hardware (2.4.0, Setup Sheet)',
-      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'race,heats,start,endurance,rules,screens,service,advanced' &&
-        sch.groups.length === 13 &&
-        sch.rail.map(r => r.id).join() === 'race,heats,start,endurance,rules,screens,service,advanced' &&
+      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'race,rounds,heats,start,endurance,rules,screens,service,advanced' &&
+        sch.groups.length === 14 &&
+        sch.rail.map(r => r.id).join() === 'race,rounds,heats,start,endurance,rules,screens,service,advanced' &&
         sch.rail.flatMap(r => r.groups).join() ===
-          'session,length,heats,scoring,lights,start,call,endurance,rules,screens,service,trackmate,box'
+          'session,length,rounds,heats,scoring,lights,start,call,endurance,rules,screens,service,trackmate,box'
     );
     say(
       'Start and flags owns the lights, the start and Track Calls, Pits and service the pit sensing; systems and service retain separate sections',
@@ -6909,7 +6909,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       }; // (the group a setting is drawn in: the last group opened before it)
       say(
         'every setting is in its own group, once, and nowhere else (the name is in the header, above the sections)',
-        sch.fields.length === 104 &&
+        sch.fields.length === 108 &&
           sch.fields.every(
             k =>
               (f.match(new RegExp('data-key="' + k.key + '"', 'g')) || []).length === 1 &&
@@ -6931,7 +6931,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'Session, Heats and Ends and winner are open, the others closed (the Heats section is hidden until the session is a heat-based race)',
-      ps.map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0)).join('') === '11100000'
+      ps.map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0)).join('') === '111100000'
     );
     say(
       'the form has a rail instead of Open all and Close all: a row for every section (This setup), Advanced under Only if you need it, and a click on a row goes to its section',
@@ -6978,11 +6978,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         last = ex[ex.length - 1];
       say(
         'a setting that is in no group is not lost: it goes into a last section, More, which the rail lists under Only if you need it',
-        ex.length === 9 &&
+        ex.length === 10 &&
           /^ data-fg="_more"/.test(last) &&
           last.includes('data-key="zzz"') &&
           last.includes('<strong>More</strong>') &&
-          ex.slice(0, 8).every(x => !x.includes('data-key="zzz"')) &&
+          ex.slice(0, 9).every(x => !x.includes('data-key="zzz"')) &&
           E('dlg').innerHTML.indexOf('data-rail="_more"') > E('dlg').innerHTML.indexOf('Only if you need it')
       );
     }
@@ -6990,25 +6990,25 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     openForm_();
     say(
       '...and without such a setting there is no More section',
-      parts(E('dlg').innerHTML).length === 8 && !E('dlg').innerHTML.includes('data-rail="_more"')
+      parts(E('dlg').innerHTML).length === 9 && !E('dlg').innerHTML.includes('data-rail="_more"')
     );
     // opening and closing is remembered for the next time the form is opened
-    const mine: { dataset: { fg: string }; open: boolean; hidden: boolean; ontoggle?: () => void }[] = ['race', 'heats', 'start', 'endurance', 'rules', 'screens', 'service', 'advanced'].map(id => ({
+    const mine: { dataset: { fg: string }; open: boolean; hidden: boolean; ontoggle?: () => void }[] = ['race', 'rounds', 'heats', 'start', 'endurance', 'rules', 'screens', 'service', 'advanced'].map(id => ({
       dataset: { fg: id },
-      open: id === 'race' || id === 'heats' || id === 'start',
+      open: id === 'race' || id === 'rounds' || id === 'heats' || id === 'start',
       hidden: false
     }));
     E('dlg').querySelectorAll = (sel: string) => (sel === '.fgroup' ? mine : []);
     openForm_();
-    mine[4].open = true;
-    mine[4].ontoggle!();
+    mine[5].open = true;
+    mine[5].ontoggle!();
     mine[0].open = false;
     mine[0].ontoggle!();
     openForm_();
     const f2 = parts(E('dlg').innerHTML)
       .map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0))
       .join('');
-    say('a section you opened stays open the next time the form opens, and one you closed stays closed', f2 === '01101000');
+    say('a section you opened stays open the next time the form opens, and one you closed stays closed', f2 === '011101000');
     run('delete formOpen.racesetups');
     openForm_();
     say(
@@ -7016,7 +7016,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       !('zzz' in run<object>('formOpen')) &&
         parts(E('dlg').innerHTML)
           .map(x => (/^ data-fg="\w+"( open)?>/.exec(x)![1] ? 1 : 0))
-          .join('') === '11100000'
+          .join('') === '111100000'
     );
     // a group with nothing to show is hidden: Ends and winner in a free practice
     const reg: Record<string, BFormPart> = {};
@@ -7261,7 +7261,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run("openForm('racesetups', null)");
     say(
       '...but it is not the memory of the Race Setup form',
-      openState(E('dlg').innerHTML) === '110000' || run('Array.from(formOpen.racesetups).join()') === 'race,heats,start'
+      openState(E('dlg').innerHTML) === '110000' || run('Array.from(formOpen.racesetups).join()') === 'race,rounds,heats,start'
     );
     // saving reads the fields in closed groups too
     run('delete formOpen.tracks');
@@ -12087,13 +12087,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'the session types have the Endurance Race, between the heat-based race and the Time Token Session',
       fld('sessionType')
         .options.map((o) => o[0])
-        .join() === 'practice,qualifying,race,heats,endurance,tokens,solo' &&
+        .join() === 'practice,qualifying,shootout,race,heats,endurance,tokens,solo' &&
         fld('sessionType').options.find((o) => o[0] === 'endurance')![1] === 'Endurance Race'
     );
     say(
       'Driver swaps follows Start and flags (2.4.0: its groups Start lights, The first lap and a red flag, Track Call) and retains its 26 settings',
       run<string>('state.schema.racesetups.groups.map(g => g.id).join()').startsWith(
-        'session,length,heats,scoring,lights,start,call,endurance,service'
+        'session,length,rounds,heats,scoring,lights,start,call,endurance,service'
       ) &&
         run("state.schema.racesetups.groups.find(g => g.id === 'endurance').title") === 'Driver swaps' &&
         swapKeys.length === 26

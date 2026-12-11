@@ -3,7 +3,7 @@
 // A field with unit: 'm' or 'mm' holds a length (kept in metres or millimetres). When the distance unit is feet and miles (1.27.0) it is typed in feet or inches; labelFt and hintFt are its words then.
 // type: text | longtext | number | date | choice | country | image | tracklength (metres, with a calculator) | gallery (extra pictures)
 // the kinds of session that are raced (a Time Token Session has no start lights, laps, fuel or penalties)
-const RACING = [{ sessionType: ['practice', 'qualifying', 'race', 'heats', 'endurance'] }];
+const RACING = [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'] }];
 // a heat-based race: a Heat-based race, or an Endurance Race that is heat-based (extra: the other conditions that must match)
 const HEATED = (extra: object = {}) => [
   { sessionType: ['heats'], ...extra },
@@ -607,6 +607,7 @@ module.exports = {
     groups: [
       { id: 'session', title: 'Session', note: 'Name, kind of session and track', open: true, bare: true },
       { id: 'length', title: 'Length', note: 'When the race is over, and who wins', open: true },
+      { id: 'rounds', title: 'Rounds', note: 'How many rounds, how long each is, and who drives which lane', open: true },
       { id: 'heats', title: 'Heats', note: 'Who races, how the heats are planned and when they start', open: true },
       { id: 'scoring', title: 'Points and finals', note: 'How the heats are added up, and the finals after them', open: true },
       { id: 'lights', title: 'Start lights', note: 'All five on, then out after a random wait between these two times', open: true },
@@ -643,6 +644,14 @@ module.exports = {
         icon: 'racesetups',
         open: true,
         groups: ['session', 'length']
+      },
+      {
+        id: 'rounds',
+        title: 'Rounds',
+        ask: 'How many rounds, how long is each, and who drives which lane?',
+        icon: 'layers',
+        open: true,
+        groups: ['rounds']
       },
       {
         id: 'heats',
@@ -689,6 +698,57 @@ module.exports = {
     // showIf: the field is shown when ANY listed condition matches (each condition: all its keys match).
     fields: [
       { key: 'name', group: 'session', label: 'Name', type: 'text', placeholder: 'Name this race setup' },
+      // (2.7.1) Qualy Shootout: qualifying in rounds (renderer/heats/shootout.ts)
+      {
+        key: 'shootRounds',
+        group: 'rounds',
+        label: 'Minutes of each round',
+        ui: 'boxes',
+        boxWord: 'round',
+        type: 'numberlist',
+        default: '5, 5, 3',
+        showIf: [{ sessionType: ['shootout'] }],
+        hint: "One box for each round, the first round first: 5, 5, 3 is three rounds, the last one of three minutes. Use + and - to add or take away a round (up to 10). Each round is a timed qualifying: a car finishes the lap it is on when the time is up. Each driver's fastest lap of all rounds counts."
+      },
+      {
+        key: 'shootLanes',
+        group: 'rounds',
+        label: 'Lanes',
+        ui: 'seg',
+        type: 'select',
+        default: 'rotate',
+        options: [
+          ['keep', 'Every driver keeps a lane'],
+          ['rotate', 'Lanes rotate every round']
+        ],
+        showIf: [{ sessionType: ['shootout'] }],
+        hint: 'Rotate: every round the drivers move one lane on, so on 2 lanes every driver drives each lane equally often with 2, 4 or 6 rounds. With more drivers than lanes, every round runs in groups (6 drivers on 2 lanes: 3 groups a round).'
+      },
+      {
+        key: 'shootBreak',
+        group: 'rounds',
+        label: 'Break between rounds (seconds)',
+        type: 'number',
+        default: 120,
+        min: 0,
+        showIf: [{ sessionType: ['shootout'] }],
+        hint: 'After a round the race screen shows the next round, its lanes and the times so far, and counts down. 0 is no break timer: the next round waits until you press Start. Start (or Space) always starts the next round at once.'
+      },
+      {
+        key: 'shootBreakAuto',
+        group: 'rounds',
+        label: 'The start lights begin by themselves when the break is over',
+        ui: 'switch',
+        on: 'yes',
+        type: 'select',
+        default: 'no',
+        options: [
+          ['no', 'No'],
+          ['yes', 'Yes']
+        ],
+        showIf: [{ sessionType: ['shootout'] }],
+        hint: 'Off: you press Start for the next round. Only used when there is a break (above).'
+      },
       {
         key: 'sessionType',
         group: 'session',
@@ -700,6 +760,7 @@ module.exports = {
         options: [
           ['practice', 'Free practice'],
           ['qualifying', 'Qualifying'],
+          ['shootout', 'Qualy Shootout'],
           ['race', 'Race'],
           ['heats', 'Heat-based race'],
           ['endurance', 'Endurance Race'],
@@ -1828,7 +1889,7 @@ module.exports = {
           ['manual', 'Race Director ends pit stop'],
           ['driver', 'Driver ends pit stop — return car, then drive off']
         ],
-        showIf: [{ sessionType: ['practice', 'qualifying', 'race', 'heats', 'endurance'], serviceStop: ['on'] }]
+        showIf: [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'], serviceStop: ['on'] }]
       },
       {
         key: 'pitServiceWork',
@@ -1841,7 +1902,7 @@ module.exports = {
           ['overlap', 'At the same time — longest timer wins'],
           ['add', 'One after another — add the timers']
         ],
-        showIf: [{ sessionType: ['practice', 'qualifying', 'race', 'heats', 'endurance'], serviceStop: ['on'] }],
+        showIf: [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'], serviceStop: ['on'] }],
         hint: 'Work keeps its actual duration; the timer never speeds it up or slows it down. Fuel is retained as refuelled. Unfinished tyre changes and repairs leave the car unchanged. With no systems enabled, the timer simply gives you time to work on the real car. Penalties always add time after service. Driver swaps keep their own rules.'
       },
       {
@@ -1852,7 +1913,7 @@ module.exports = {
         default: 30,
         min: 1,
         max: 86400,
-        showIf: [{ sessionType: ['practice', 'qualifying', 'race', 'heats', 'endurance'], serviceStop: ['on'] }],
+        showIf: [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'], serviceStop: ['on'] }],
         hint: 'Starts once pit entry is confirmed. Pausing the race pauses this timer. Timer mode ends at the deadline, even with the sensor covered. The Race Director can release at any time. Driver mode ignores this timer: remove the car, return it to the sensor, then drive off. Initial removal does not end the stop. Recorded pit duration also includes pit-entry confirmation time.'
       },
       { key: 'layout', group: 'screens', label: 'Timing Page/Race Screen — Main', type: 'ref', ref: 'layouts', blank: 'Default layout' },

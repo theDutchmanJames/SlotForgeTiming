@@ -86,8 +86,8 @@ const ChampLib = (function (root: any) {
     const t = setup && (setup.ofType || setup.sessionType);
     return t === 'practice'
       ? 'practice'
-      : t === 'qualifying'
-        ? 'qualifying'
+      : t === 'qualifying' || t === 'shootout'
+        ? 'qualifying' // (2.7.1: a Qualy Shootout is a qualifying in rounds, and is saved as one)
         : ['race', 'timed', 'heats', 'endurance'].includes(t)
           ? 'race'
           : '';

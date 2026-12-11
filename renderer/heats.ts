@@ -555,8 +555,9 @@ const HeatsLib = (function (root: any) {
       ? 'What a driver scores in a final is added to the heat result.'
       : 'The finals decide the final places.';
   // The name of a race: "Heat 2", or "Final A" (a saved heat result that has a final field is a final).
-  const raceName = (h: { final?: unknown; heat?: unknown } | null | undefined) =>
-    h && h.final ? `Final ${h.final}` : `Heat ${h ? h.heat : ''}`;
+  // (2.7.1) a round of a Qualy Shootout keeps its name ("Round 2", "Round 2, group 1")
+  const raceName = (h: { final?: unknown; heat?: unknown; name?: unknown } | null | undefined) =>
+    h && typeof h.name === 'string' && h.name ? h.name : h && h.final ? `Final ${h.final}` : `Heat ${h ? h.heat : ''}`;
   // Does every driver count the same number of heats? (the average always does; so does "best N" when nobody has fewer than N heats; dropping the worst heat takes one away from everyone with two or more)
   const countedHeats = (n: number, sc: SF.HeatScoring) => {
     let c = n;

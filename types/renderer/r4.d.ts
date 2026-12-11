@@ -714,6 +714,8 @@ declare namespace SF {
     calls?: { lane: number; name?: string; at?: string }[];
     lapLine?: string;
     picking?: boolean;
+    /** (2.7.1) a Qualy Shootout: the break is between rounds */
+    rounds?: boolean;
   }
   /** a track call that waits for a decision, as the bar shows it (racecontrol.ts callsHtml, from race.ts) */
   interface RaceControlCall {

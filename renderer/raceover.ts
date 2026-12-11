@@ -205,7 +205,7 @@ const RaceOverLib = (function (root: any) {
   }
   const actionsBar = (o: ROOptions, first: string): string =>
     first +
-    (o.again ? btn('again', o.event ? 'Run the event again' : 'Race again') : '') +
+    (o.again ? btn('again', o.shootout ? 'Run the shootout again' : o.event ? 'Run the event again' : 'Race again') : '') +
     btn('print', 'Print the race report') +
     btn('results', 'Open in Results') +
     btn('share', 'Save a result card (PNG)') +
@@ -397,8 +397,8 @@ const RaceOverLib = (function (root: any) {
         : '') + esc(o.kicker || '');
     const top = hero({
       kicker,
-      big: o.event ? w.name : `${w.name} ${KIND_WORD[kindOf(o)] || 'wins'}`,
-      more: o.event ? 'wins the event' : leads ? '& leads' : '',
+      big: o.event && !o.shootout ? w.name : `${w.name} ${KIND_WORD[kindOf(o)] || 'wins'}`, // (2.7.1: a Qualy Shootout is an event of rounds that ends in a pole)
+      more: o.shootout ? (leads ? '& leads' : '') : o.event ? 'wins the event' : leads ? '& leads' : '',
       sub: o.eventLine || winLine(f),
       chips: champChip + (o.eventChips || raceChips(f)),
       picture: pictureOf(w, w.lane),
@@ -416,7 +416,7 @@ const RaceOverLib = (function (root: any) {
     const right = ch
       ? champCard(ch.view, ch)
       : o.event
-        ? o.finalCard || ''
+        ? o.finalCard || card('Highlights', '', `<div class="ro-chips">${raceChips(f)}</div>`)
         : storyCard(f, o) || card('Highlights', '', `<div class="ro-chips">${raceChips(f)}</div>`);
     const photo = o.event || o.tv ? '' : photoFinish(f, o); // (2.5.3: not on the second screen, its screen has no room to spare)
     return `<div class="ro-screen${lookCls(o)}${KIND_WORD[kindOf(o)] ? ' ro-kind-' + esc(kindOf(o)) : ''}">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
@@ -426,11 +426,12 @@ const RaceOverLib = (function (root: any) {
     return `<div class="ro-screen${lookCls(o)}">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', bar: actionsBar({ ...o, again: o.again }, btn('home', 'Back to Home', true)), saved: o.saved })}</div>`;
   }
   // the heats as a strip: done (with the winner), next, later
-  function heatTrack(list: SF.HeatBoardEntry[]): string {
-    return `<section class="ro-card ro-heats"><ul class="ro-trk" aria-label="The heats">${list
+  // fastest (2.7.1): a Qualy Shootout, whose rounds are not won: the fastest of each round
+  function heatTrack(list: SF.HeatBoardEntry[], fastest?: boolean): string {
+    return `<section class="ro-card ro-heats"><ul class="ro-trk" aria-label="${fastest ? 'The rounds' : 'The heats'}">${list
       .map(
         h =>
-          `<li class="${h.state === 'done' ? 'done' : h.state === 'next' || h.state === 'current' ? 'next' : 'later'}"${h.state === 'next' ? ' aria-current="step"' : ''}><b>${esc(h.name)}</b><span>${h.state === 'done' && h.winner ? esc(h.winner.name) + ' won' : h.again ? 'run again' : h.state === 'next' ? 'next' : '&nbsp;'}${h.state === 'done' && h.reruns ? ` <i class="ro-tag">${h.reruns === 1 ? 'Run twice' : 'Run ' + (h.reruns + 1) + ' times'}</i>` : ''}${h.state === 'done' && h.changes ? ` <i class="ro-tag">${h.changes} ${h.changes === 1 ? 'change' : 'changes'}</i>` : ''}</span></li>`
+          `<li class="${h.state === 'done' ? 'done' : h.state === 'next' || h.state === 'current' ? 'next' : 'later'}"${h.state === 'next' ? ' aria-current="step"' : ''}><b>${esc(h.name)}</b><span>${h.state === 'done' && h.winner ? (fastest ? ((h.rows || []).some((y: { best?: number | null }) => Number(y.best) > 0) ? 'fastest: ' + esc(h.winner.name) : 'no lap') : esc(h.winner.name) + ' won') : h.again ? 'run again' : h.state === 'next' ? 'next' : '&nbsp;'}${h.state === 'done' && h.reruns ? ` <i class="ro-tag">${h.reruns === 1 ? 'Run twice' : 'Run ' + (h.reruns + 1) + ' times'}</i>` : ''}${h.state === 'done' && h.changes ? ` <i class="ro-tag">${h.changes} ${h.changes === 1 ? 'change' : 'changes'}</i>` : ''}</span></li>`
       )
       .join('')}</ul></section>`;
   }
@@ -438,6 +439,7 @@ const RaceOverLib = (function (root: any) {
   // rows: [{ pos, name, lane, heats: [pts|null per heat], final, add, move, total }]; o.byPoints, o.heatNames, o.showAdd, o.showMove
   function heatStandings(rows: any[], o: ROOptions = {}) {
     // any: the standings rows race.ts builds (roHeatRows; read by name)
+    if (o.byBest) return bestStandings(rows, o);
     const names = o.heatNames || [],
       tops = names.map((_: string, k: number) =>
         rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && r.heats[k] > m ? r.heats[k] : m), -Infinity)
@@ -461,6 +463,32 @@ const RaceOverLib = (function (root: any) {
       })
       .join('');
     return `<table class="ro-st">${head}${body}</table>`;
+  }
+  // (2.7.1) a Qualy Shootout: the best lap of every round (the fastest of the round lit) and the fastest of all, with the gap to pole
+  function bestStandings(rows: any[], o: ROOptions = {}) {
+    // any: the standings rows race.ts builds (roHeatRows; read by name)
+    const names = o.heatNames || [],
+      tops = names.map((_: string, k: number) =>
+        rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && (m === null || r.heats[k] < m) ? r.heats[k] : m), null as number | null)
+      ),
+      pole = rows.find(r => Number.isFinite(r.total));
+    const head = `<tr><th>Pos</th><th>Driver</th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: string) => `<th class="c">${esc(n)}</th>`).join('')}<th class="r">Best lap</th><th class="r">Gap</th></tr>`;
+    const body = rows
+      .map(r => {
+        const c = colorOf(o, r.lane),
+          mv = !o.showMove
+            ? ''
+            : `<td class="c">${r.move > 0 ? `<span class="ro-mv up">▲ ${r.move}</span>` : r.move < 0 ? `<span class="ro-mv dn">▼ ${-r.move}</span>` : '<span class="ro-mv eq">–</span>'}</td>`,
+          gap = pole && r !== pole && Number.isFinite(r.total) ? '+' + ((r.total - pole.total) / 1000).toFixed(3) : '';
+        return `<tr><td><span class="ro-pos sm p${esc(r.pos)}">${esc(r.pos)}</span></td><td${c ? ` style="--c:${esc(c)}"` : ''}><span class="ro-dot"></span><b>${esc(r.name)}</b></td>${mv}${names
+          .map((_: string, k: number) => {
+            const v = r.heats[k];
+            return `<td class="h${!Number.isFinite(v) ? ' no' : v === tops[k] ? ' top' : ''}">${Number.isFinite(v) ? esc(t(v)) : '–'}</td>`;
+          })
+          .join('')}<td class="r"><b>${Number.isFinite(r.total) ? esc(t(r.total)) : '–'}</b></td><td class="r">${esc(gap)}</td></tr>`;
+      })
+      .join('');
+    return `<table class="ro-st ro-best">${head}${body}</table>`;
   }
   // the result of one heat (or a final) as a result board: the winner in a gold lower third, the others with the gap and the points
   function heatResult(h: any, o: ROOptions = {}): string {
@@ -530,9 +558,9 @@ const RaceOverLib = (function (root: any) {
       : o.startable
         ? `<div class="ro-go"><button type="button" class="btn primary ro-start" data-ro="start">Start ${esc(nx.name.replace(/^Heat/, 'heat').replace(/^Final/, 'final'))}</button><kbd>Space</kbd><span>starts it too</span></div>`
         : `<div class="ro-go"><p class="ro-sub">${esc(o.startNote || 'Choose the lanes of the final first.')}</p></div>`;
-    const top = `<div class="ro-hero brk"><div class="ro-chq" aria-hidden="true"></div><div class="ro-hin"><div class="ro-words"><div class="ro-k">${esc(o.kicker || '')}</div><h2 class="ro-big">${esc(nx.name)} <em>${o.again ? 'run again' : 'next up'}</em></h2>${nx.line ? `<p class="ro-sub">${esc(nx.line)}</p>` : ''}${go}</div>${tiles}</div><div class="ro-bar" role="group" aria-label="The break">${btn('screen', 'Show the race screen')}${btn('heatprint', 'Print the heat list')}<span class="ro-grow"></span><button type="button" class="btn ro-quietdanger" data-ro="endevent">End the event…</button>${o.saved ? `<span class="ro-saved" role="status">${o.saved}</span>` : ''}</div></div>`;
+    const top = `<div class="ro-hero brk"><div class="ro-chq" aria-hidden="true"></div><div class="ro-hin"><div class="ro-words"><div class="ro-k">${esc(o.kicker || '')}</div><h2 class="ro-big">${esc(nx.name)} <em>${o.again ? 'run again' : 'next up'}</em></h2>${nx.line ? `<p class="ro-sub">${esc(nx.line)}</p>` : ''}${go}</div>${tiles}</div><div class="ro-bar" role="group" aria-label="The break">${btn('screen', 'Show the race screen')}${btn('heatprint', o.rounds ? 'Print the rounds' : 'Print the heat list')}<span class="ro-grow"></span><button type="button" class="btn ro-quietdanger" data-ro="endevent">${o.rounds ? 'End the shootout…' : 'End the event…'}</button>${o.saved ? `<span class="ro-saved" role="status">${o.saved}</span>` : ''}</div></div>`;
     const picks = o.picks && !o.tv ? `<div class="ro-picks" id="ro-picks"></div>` : '';
-    return `<div class="ro-screen${lookCls(o)}">${top}${picks}${heatTrack(o.track || [])}<div class="ro-main">${card('Standings', esc(o.standingsNote || ''), o.standings)}${o.aside ? card(o.aside.name, 'set aside · not counted', asideHtml(o.aside), 'ro-againcard') : o.last ? card(o.last.name, esc(o.last.note || ''), heatResult(o.last, o) + (o.last.fastest ? `<div class="ro-chips">${chip('Fastest lap', `${esc(s3(o.last.fastest.time))} · ${esc(o.last.fastest.name)}`, 'fl')}</div>` : '') + checkedHtml(o.last.checked)) : ''}</div>${o.tv ? tvFoot(o.foot) : ''}</div>`;
+    return `<div class="ro-screen${lookCls(o)}">${top}${picks}${heatTrack(o.track || [], !!o.rounds)}<div class="ro-main">${card('Standings', esc(o.standingsNote || ''), o.standings)}${o.aside ? card(o.aside.name, 'set aside · not counted', asideHtml(o.aside), 'ro-againcard') : o.last ? card(o.last.name, esc(o.last.note || ''), heatResult(o.last, o) + (o.last.fastest ? `<div class="ro-chips">${chip('Fastest lap', `${esc(s3(o.last.fastest.time))} · ${esc(o.last.fastest.name)}`, 'fl')}</div>` : '') + checkedHtml(o.last.checked)) : ''}</div>${o.tv ? tvFoot(o.foot) : ''}</div>`;
   }
 
   // (the second screen) the line along the bottom: a small kicker, what comes next in Barlow, and the name of the app on the right

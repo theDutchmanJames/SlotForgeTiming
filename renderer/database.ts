@@ -961,12 +961,14 @@ function openForm(e: string, item?: any, preset?: any) {
     if (d.pbadd !== undefined || d.pbdrop !== undefined) {
       // the points of a list in boxes: one place more, or one less
       const id = d.pbadd !== undefined ? d.pbadd : d.pbdrop,
-        list = places[id];
+        list = places[id],
+        word = byId('pb-' + id)?.dataset.pbword || undefined, // (2.7.1: 'round', the rounds of a Qualy Shootout)
+        max = FormUI.maxOf({ boxWord: word });
       if (!list) return;
-      places[id] = d.pbadd !== undefined ? (list.length >= FormUI.MAX_BOXES ? list : FormUI.addPlace(list)) : FormUI.dropPlace(list);
-      byId('pb-' + id).innerHTML = FormUI.boxRows(id, places[id]);
+      places[id] = d.pbadd !== undefined ? (list.length >= max ? list : FormUI.addPlace(list, word)) : FormUI.dropPlace(list);
+      byId('pb-' + id).innerHTML = FormUI.boxRows(id, places[id], word);
       byId('f-' + id).value = FormUI.joinList(places[id]);
-      byId('pb-add-' + id).disabled = places[id].length >= FormUI.MAX_BOXES;
+      byId('pb-add-' + id).disabled = places[id].length >= max;
       byId('pb-drop-' + id).disabled = places[id].length <= 1;
       refreshShown();
       return;

@@ -421,6 +421,8 @@ declare namespace SF {
     pause(t: number): void;
     resume(t: number): void;
     stop(t: number): void;
+    /** (2.7.1) Finish practice: the practice ends as finished ('Practice finished'), not stopped */
+    finish(t: number): void;
     elapsed(t: number): number;
     lapElapsed(i: number, t: number): number;
     finishByRival(t: number): void;

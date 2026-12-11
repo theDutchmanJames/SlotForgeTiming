@@ -18,7 +18,8 @@ const FormUILib = (function (root: any) {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10 > 3 ? 0 : n % 10]}`; // 1st, 2nd, 3rd, 4th ... 11th, 12th, 21st
-  const MAX_BOXES = 12; // the boxes of a list of numbers: how many positions a person can add (a list that has more is shown whole)
+  const MAX_BOXES = 12;
+  const maxOf = (f?: { boxWord?: string } | null) => (f && f.boxWord === 'round' ? 10 : MAX_BOXES); // (a Qualy Shootout has up to 10 rounds) // the boxes of a list of numbers: how many positions a person can add (a list that has more is shown whole)
 
   // the setting itself, hidden: the form reads it as it reads any select
   const hiddenSelect = (f: SF.FormUISetting, v: string) =>
@@ -82,11 +83,12 @@ const FormUILib = (function (root: any) {
       : String(text === undefined || text === null ? '' : text)
           .split(/[\s;,]+/)
           .filter(Boolean);
-  const boxRows = (id: string, list: string[]) =>
+  // word (2.7.1): 'round' for the minutes of the rounds of a Qualy Shootout ("Round 1"), otherwise the points of the places ("1st")
+  const boxRows = (id: string, list: string[], word?: string) =>
     list
       .map(
         (x: string, i: number) =>
-          `<label class="fu-box"><small>${nth(i + 1)}</small><input type="number" step="any" min="0" data-pbf="${esc(id)}" data-pb="${i}" value="${esc(x)}" aria-label="Points for ${nth(i + 1)} place"></label>`
+          `<label class="fu-box"><small>${word === 'round' ? `Round ${i + 1}` : nth(i + 1)}</small><input type="number" step="any" min="0" data-pbf="${esc(id)}" data-pb="${i}" value="${esc(x)}" aria-label="${word === 'round' ? `Minutes of round ${i + 1}` : `Points for ${nth(i + 1)} place`}"></label>`
       )
       .join('');
   // a list of numbers in boxes: the list is kept in the hidden text field, as it always was ("10, 8, 6, 5")
@@ -95,9 +97,9 @@ const FormUILib = (function (root: any) {
     return wrap(
       f,
       'fu-boxfield full',
-      `${question(f, ctx.label)}<div class="fu-boxes" role="group" aria-labelledby="ql-${esc(f.id)}"><span class="fu-boxlist" id="pb-${esc(f.id)}">${boxRows(f.id, list)}</span>` +
-        `<button type="button" class="btn small" id="pb-add-${esc(f.id)}" data-pbadd="${esc(f.id)}" aria-label="Add a place"${list.length >= MAX_BOXES ? ' disabled' : ''}>+</button>` +
-        `<button type="button" class="btn small" id="pb-drop-${esc(f.id)}" data-pbdrop="${esc(f.id)}" aria-label="Take the last place away"${list.length <= 1 ? ' disabled' : ''}>&minus;</button></div>` +
+      `${question(f, ctx.label)}<div class="fu-boxes" role="group" aria-labelledby="ql-${esc(f.id)}"><span class="fu-boxlist" id="pb-${esc(f.id)}"${f.boxWord ? ` data-pbword="${esc(f.boxWord)}"` : ''}>${boxRows(f.id, list, f.boxWord)}</span>` +
+        `<button type="button" class="btn small" id="pb-add-${esc(f.id)}" data-pbadd="${esc(f.id)}" aria-label="${f.boxWord === 'round' ? 'Add a round' : 'Add a place'}"${list.length >= maxOf(f) ? ' disabled' : ''}>+</button>` +
+        `<button type="button" class="btn small" id="pb-drop-${esc(f.id)}" data-pbdrop="${esc(f.id)}" aria-label="${f.boxWord === 'round' ? 'Take the last round away' : 'Take the last place away'}"${list.length <= 1 ? ' disabled' : ''}>&minus;</button></div>` +
         `<input id="f-${esc(f.id)}" type="text" hidden tabindex="-1" aria-hidden="true" value="${esc(v)}">${hint(f, ctx.hint)}`
     );
   }
@@ -189,13 +191,31 @@ const FormUILib = (function (root: any) {
   }
   // the boxes of a list: the numbers of a list as text, the list as text again, the boxes drawn again after a place is added or taken away
   const joinList = (list: string[]) => list.join(', ');
-  const addPlace = (list: string[]) => {
+  // word 'round': a new round takes the length of the one before it; a new place one point less than the one before it
+  const addPlace = (list: string[], word?: string) => {
     const last = Number(String(list[list.length - 1] === undefined ? '' : list[list.length - 1]).replace(',', '.'));
+    if (word === 'round') return [...list, String(Number.isFinite(last) && last > 0 ? last : 5)];
     return [...list, String(Number.isFinite(last) && last > 0 ? Math.max(0, last - 1) : 0)];
   };
   const dropPlace = (list: string[]) => (list.length > 1 ? list.slice(0, -1) : list);
 
-  const api = { field, has, sync, syncKind, syncUnits, unitSpan, UNIT, boxRows, listOf, joinList, addPlace, dropPlace, nth, MAX_BOXES };
+  const api = {
+    field,
+    has,
+    sync,
+    syncKind,
+    syncUnits,
+    unitSpan,
+    UNIT,
+    boxRows,
+    listOf,
+    joinList,
+    addPlace,
+    dropPlace,
+    nth,
+    MAX_BOXES,
+    maxOf
+  };
   root.FormUI = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

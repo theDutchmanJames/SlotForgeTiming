@@ -53,13 +53,18 @@ const RaceControlLib = (function (root: any) {
       return {
         key: 'between',
         kicker: 'Break',
-        title: 'Between heats',
-        sub: o.picking ? 'Choose the lanes of the final first.' : 'Start the next heat when the drivers are ready.'
+        title: o.rounds ? 'Between rounds' : 'Between heats',
+        sub: o.picking
+          ? 'Choose the lanes of the final first.'
+          : o.rounds
+            ? 'Start the next round when the drivers are ready.'
+            : 'Start the next heat when the drivers are ready.'
       };
     return { key: 'done', kicker: 'Race over', title: 'Chequered flag', sub: '' };
   }
   // the controls for that state: one main action, the flags outlined in their colour (filled while out), Stop as red text
-  function controlsOf(st: ReturnType<typeof stateOf>, o: { flag?: string; picking?: boolean } = {}) {
+  // o.finish (2.7.1): a free practice, which has no limit: Finish practice ends it as finished, with the review and the results screen
+  function controlsOf(st: ReturnType<typeof stateOf>, o: { flag?: string; picking?: boolean; finish?: boolean } = {}) {
     const k = st.key,
       b = (act: string, label: string, key: string, cls?: string | null, dis?: boolean) => ({
         act,
@@ -72,7 +77,13 @@ const RaceControlLib = (function (root: any) {
       b('yellow', 'Yellow', 'Y', 'rc-yellow' + (on === 'yellow' ? ' on' : ''), !['green', 'yellow'].includes(k)),
       b('red', 'Red', 'R', 'rc-redf' + (on === 'red' ? ' on' : ''), !['green', 'yellow', 'red', 'paused'].includes(k))
     ];
-    const stop = b('stop', 'Stop…', 'S', 'rc-stop', !['green', 'yellow', 'red', 'paused', 'between'].includes(k));
+    const stop = b('stop', 'Stop…', 'S', 'rc-stop', !['green', 'yellow', 'red', 'paused', 'between'].includes(k)),
+      fin = o.finish && ['green', 'yellow', 'red', 'paused'].includes(k) ? [b('finish', 'Finish practice', '', 'rc-finish')] : [];
+    if (fin.length) {
+      if (k === 'red') return [b('red', 'Resume', 'R', 'primary'), ...flags('red'), ...fin, stop];
+      if (k === 'paused') return [b('pause', 'Resume', 'Space', 'primary'), ...flags(''), ...fin, stop];
+      return [b('pause', 'Pause', 'Space'), ...flags(o.flag), ...fin, stop];
+    }
     if (k === 'ready') return [b('start', 'Start', 'Space', 'primary'), ...flags(''), b('home', 'Back to Home', '', 'rc-quiet')];
     if (k === 'countdown') return [b('start', 'Start', 'Space', '', true), ...flags(''), stop];
     if (k === 'red') return [b('red', 'Resume', 'R', 'primary'), ...flags('red'), stop];

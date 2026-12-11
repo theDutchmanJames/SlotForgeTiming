@@ -173,6 +173,7 @@ module.exports = [
   ['themewidgets.test.js', 'plain'],
   ['weatherwidgets.test.js', 'plain'],
   ['heats.test.js', 'plain'],
+  ['shootout.test.js', 'plain'], // (2.7.1: Qualy Shootout)
   ['scoring.test.js', 'plain'],
   ['heattime.test.js', 'plain'],
   ['heatlist.test.js', 'plain'],
