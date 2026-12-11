@@ -641,11 +641,6 @@ function renderHardwareArea(box: HTMLElement) {
   return renderTimingDesk(box);
 }
 
-// App Settings > Timing Hardware > oXigen Digital: only a place held for it. Nothing connects, nothing is saved and a race does not use it yet; the page is filled in when the support for oXigen Digital comes.
-function renderOxigenSettings(box: HTMLElement) {
-  box.innerHTML = `<p class="muted"><strong>Coming.</strong> This page is the place for <strong>oXigen Digital</strong> timing. There is nothing to set up here yet: the app does not connect to anything on this page, and a race does not use it.</p>`;
-}
-
 const GENERAL_FOLDERS = ['display', 'names', 'header', 'logo', 'pictures', 'performance', 'updates'];
 // the size of the interface: the window is zoomed (the Live Race window and the pages on phones are not; see UiScale)
 const applyUiScale = () => {
