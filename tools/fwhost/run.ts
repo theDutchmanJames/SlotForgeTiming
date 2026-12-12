@@ -15,6 +15,7 @@ const dir = path.join(os.tmpdir(), 'sfb-fwhost-' + process.pid); fs.mkdirSync(di
 const nano = build('nano', dir);
 if (!nano) { console.log('SKIPPED: no g++ on this machine (the firmware is not run). Install g++ (or build-essential / Xcode command line tools) to run this check.'); process.exit(strict ? 1 : 0); }
 const mega = build('mega', dir)!;
+const uno = build('uno', dir)!;
 
 // ---- small helpers for the scripts ----
 const track = (s: SF.FwhostScript, pins: number, level = 800) => { for (let p = 0; p < pins; p++) s.adc(0, p, level); };           // an empty track: every sensor reads `level`
@@ -243,6 +244,21 @@ for (const [board, exe, firstPin] of [['nano', nano, 7], ['mega', mega, 22]] as 
   s = new Scen(); track(s, 8, 300); s.adc(0, 4, 1023); connect(s); s.rx(3.1e6, '?\n').end(6e6); // a car stands on every lane at this power-up
   const r = throughLink(runBox(nano, s, ee)), o = r.events.filter((e) => e.type === 'option' && e.key === 'pin' && Number(e.values[0]) === 0).pop(), p = o ? o.values.map(Number) : [];
   ok('a new box that was never saved keeps its first calibration over a power-up (a car on the line then does not teach it a wrong level)', p[4] === 680 && p[5] === 480 && r.events.filter((e) => e.type === 'calibrated').length === 0, p.join(' '));
+}
+
+// 15. (1.0.9) an Uno: the Nano's sketch and digital pins, with six analog pins (A0..A5); settings a Nano build left in the EEPROM are not read as an Uno's
+{
+  const pin0 = (events: SF.FwhostEvent[]) => { const o = events.filter((e) => e.type === 'option' && e.key === 'pin' && Number(e.values[0]) === 0).pop(); return o ? o.values.map(Number) : []; };
+  let s = new Scen(); track(s, 6); connect(s); keepAlive(s, 3.2e6, 20e6); s.rx(3.1e6, '?\n'); [5.0e6, 9.5e6, 14.0e6].forEach(t => s.pass(t, 0, 30e3)); s.pass(6.0e6, 3, 30e3); s.end(20e6);
+  let r = throughLink(runBox(uno, s));
+  const v = r.events.find((e) => e.type === 'version');
+  ok('an Uno answers V as an Uno with six analog pins', !!v && v.board === 'uno' && v.pins === 6, v && `${v.version} ${v.board} ${v.pins}`);
+  ok('...counts the laps of lanes 1 and 4 (A0 and A3)', hitsOf(r.events, 0).length === 3 && hitsOf(r.events, 3).length === 1, `${hitsOf(r.events, 0).length} and ${hitsOf(r.events, 3).length}`);
+  ok('...and lists only its six pins', r.events.filter((e) => e.type === 'option' && e.key === 'pin').length === 6);
+  const ee = path.join(dir, 'eeprom-board.bin'); try { fs.unlinkSync(ee); } catch (e) { /* none */ }
+  s = new Scen(); track(s, 8); connect(s); s.rx(3.1e6, 'P0 P1 0\n').rx(3.3e6, 'W\n').end(4e6); runBox(nano, s, '', ee); // a Nano build saves A0 as pit sensor 1
+  s = new Scen(); track(s, 6); connect(s); s.rx(3.1e6, '?\n').end(4e6); r = throughLink(runBox(uno, s, ee)); const p = pin0(r.events);
+  ok('an Uno does not read the settings a Nano build saved: A0 is lane 1 again (the defaults)', p[1] === 1 && p[2] === 1, p.join(' '));
 }
 
 console.log(fails ? `\n${fails} FAILED` : `\nall passed${knownOpen ? ` (${knownOpen} known issue${knownOpen > 1 ? 's' : ''} still open: run with --strict to fail on them)` : ''}`);

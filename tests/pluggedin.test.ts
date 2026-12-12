@@ -12,7 +12,7 @@ const arduino = { key: '2341:0043', info: { usbVendorId: 0x2341, usbProductId: 0
 test('a new device: why it asks, the three answers (the likely one first), the DS model on the card', () => {
   const r = HD.reason({ ...ch340, action: 'ask' });
   assert.equal(r.kicker, 'Plugged in · new to Timing');
-  assert.deepEqual(r.chips, ['CH340 USB serial', '1A86:7523', 'Many Arduino Nano boards use this chip']);
+  assert.deepEqual(r.chips, ['CH340 USB serial', '1A86:7523', 'Many Arduino Nano and Uno boards use this chip']);
   const html = HD.homeHtml([{ ...arduino, action: 'ask', hw: 'arduino' }]);
   assert.match(html, /What is this device\?/);
   assert(html.indexOf('data-detect-use="arduino"') < html.indexOf('data-detect-use="trackmate"'), 'the likely one first');

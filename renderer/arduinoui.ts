@@ -1,4 +1,4 @@
-// App Settings > Timing Hardware > Arduino: the SlotForge box (firmware/SlotForgeBox on a Nano or Mega). The connection (kept while the app runs, used by the race),
+// App Settings > Timing Hardware > Arduino: the SlotForge box (firmware/SlotForgeBox on a Nano, Uno or Mega). The connection (kept while the app runs, used by the race),
 // the pins (what each analog pin is, its live reading and thresholds), the lights, the power relays, the buttons, the monitor, and the download of the sketch.
 // Modelled on hardwareui.js (the Trackmate page); the virtual box (arduinosim.js) is opened through its asPort(), so everything here works on both.
 // Settings kept in the app: abAuto (connect by itself), abDevice ({ vid, pid } of the remembered box), abVirtual (use the virtual box), abLaneMap (sensor letter -> lane).
@@ -353,7 +353,7 @@ function abDownloadSketch() {
   const files = Object.keys(ArduinoSketch.files).map(name => ({ name, text: ArduinoSketch.files[name] }));
   files.push({
     name: 'SlotForgeBox/README.txt',
-    text: `Arduino Nano firmware ${ArduinoSketch.version}\r\n\r\n1. Install the Arduino IDE (arduino.cc) and, for the LED strip lights, the library "Adafruit NeoPixel" (Sketch > Include Library > Manage Libraries).\r\n2. Unzip this file and open SlotForgeBox/SlotForgeBox.ino in the IDE.\r\n3. Tools > Board: Arduino Nano (Processor: ATmega328P, or "Old Bootloader" for most clones) or Arduino Mega 2560. Tools > Port: the board.\r\n4. Upload. The Nano starts in Trackmate mode; SlotForge switches it to its own mode when it connects.\r\n5. In SlotForge: App Settings > Timing Hardware > Arduino Nano > Find the Nano, Connect. Set what each analog pin is, then Calibrate with the track empty, then Save to the Nano.\r\n\r\nWiring: see the Help in SlotForge (Timing Hardware > Arduino Nano) and the pin maps at the top of settings.h.\r\n`
+    text: `Arduino Nano firmware ${ArduinoSketch.version}\r\n\r\n1. Install the Arduino IDE (arduino.cc) and, for the LED strip lights, the library "Adafruit NeoPixel" (Sketch > Include Library > Manage Libraries).\r\n2. Unzip this file and open SlotForgeBox/SlotForgeBox.ino in the IDE.\r\n3. Tools > Board: Arduino Nano (Processor: ATmega328P, or "Old Bootloader" for most clones), Arduino Uno or Arduino Mega 2560. Tools > Port: the board. (An Uno has six analog pins, A0 to A5: the Nano's A6 and A7 are not there.)\r\n4. Upload. The board starts in Trackmate mode; SlotForge switches it to its own mode when it connects.\r\n5. In SlotForge: App Settings > Timing Hardware > Arduino Nano > Find the Nano, Connect. Set what each analog pin is, then Calibrate with the track empty, then Save to the Nano.\r\n\r\nWiring: see the Help in SlotForge (Timing Hardware > Arduino Nano) and the pin maps at the top of settings.h.\r\n`
   });
   const bytes = ZipFile.make(files),
     a = document.createElement('a');
@@ -490,7 +490,11 @@ function renderArduinoSettings(box: HTMLElement) {
     key: 'ab',
     title: 'Arduino Nano',
     icon: '⌁',
-    pills: [t.virtual ? 'Virtual Nano' : 'USB serial', v ? v.board : 'Nano / Mega', v ? 'Firmware ' + v.version : 'SlotForge sketch'],
+    pills: [
+      t.virtual ? 'Virtual Nano' : 'USB serial',
+      v ? ArduinoBox.boardName(v.board) : 'Nano / Uno / Mega',
+      v ? 'Firmware ' + v.version : 'SlotForge sketch'
+    ],
     connected: ab.open,
     status: L.safe ? 'Safe state' : ab.open ? 'Connected' : 'Not connected',
     description:

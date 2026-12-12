@@ -8,7 +8,7 @@
 //
 // When the PC sends "V" the box switches to SLOTFORGE MODE: the Trackmate stream continues unchanged, and extra events arrive in square brackets
 // (never a digit outside brackets except in ticks, so a Trackmate parser that ignores brackets still works):
-//   [V 1.0.0 nano 8]      version, board, number of analog pins (the answer to V)
+//   [V 1.0.0 nano 8]      version, board (nano, uno or mega), number of analog pins (the answer to V)
 //   [P<n>+] [P<n>-]       pit sensor n covered / freed
 //   [K<n>]                call button of lane n
 //   [T<n> <ms>]           lane n's pass is over: it covered the sensor for <ms> (the speed trap)

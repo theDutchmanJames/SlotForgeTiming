@@ -4,7 +4,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define SFB_VERSION "1.0.8"
+#define SFB_VERSION "1.0.9"
 
 // ---- the board ----
 #if defined(__AVR_ATmega2560__)
@@ -12,6 +12,12 @@
   #define SFB_ANALOG_PINS 16            // A0..A15: lanes, pit sensors, the call-button ladder
   #define SFB_LANE_RELAY_PINS { 22, 23, 24, 25, 26, 27, 28, 29 }
   #define SFB_PLAIN_LED_PINS { 30, 31, 32, 33, 34, 35, 36 }   // 5 reds, GO, caution
+#elif defined(ARDUINO_AVR_UNO)
+  // (1.0.9) an Uno has the Nano's chip and digital pins, but only six analog pins: A6 and A7 are not on the board
+  #define SFB_BOARD "uno"
+  #define SFB_ANALOG_PINS 6             // A0..A5
+  #define SFB_LANE_RELAY_PINS { 7, 8, 9, 10, 11, 12, 13, 255 }
+  #define SFB_PLAIN_LED_PINS { 7, 8, 9, 10, 11, 12, 13 }
 #else
   #define SFB_BOARD "nano"
   #define SFB_ANALOG_PINS 8             // A0..A7
@@ -19,7 +25,7 @@
   #define SFB_PLAIN_LED_PINS { 7, 8, 9, 10, 11, 12, 13 }       // (shares D7..D13 with the lane relays: the app refuses both at once)
 #endif
 
-// fixed pins, both boards
+// fixed pins, every board
 #define PIN_START   2   // Start / Pause button (external interrupt)
 #define PIN_CALL    3   // Track call button (external interrupt)
 #define PIN_RELAY   4   // main track power relay
@@ -69,10 +75,15 @@ struct Settings {
   uint8_t ladderPresent;          // 1 = a call-button ladder is on the pin with ROLE_LADDER
 };
 
-#define SETTINGS_MAGIC 0x5FB1
+// (the Uno's settings are shorter, 6 pins: their own magic, so settings a Nano build left in the EEPROM are never read as an Uno's)
+#if defined(ARDUINO_AVR_UNO)
+  #define SETTINGS_MAGIC 0x5FB6
+#else
+  #define SETTINGS_MAGIC 0x5FB1
+#endif
 #define SETTINGS_VERSION 1
 
-// the defaults: 4 lanes on A0..A3 as light sensors, A4..A7 not used (an unwired pin floats and would give phantom pit stops), strip lights with 8 pixels, one main relay, buzzer, power off when the PC is gone
+// the defaults: 4 lanes on A0..A3 as light sensors, the other analog pins (A4..A7, A4..A5 on an Uno) not used (an unwired pin floats and would give phantom pit stops), strip lights with 8 pixels, one main relay, buzzer, power off when the PC is gone
 inline void defaultSettings(Settings &s) {
   s.magic = SETTINGS_MAGIC; s.version = SETTINGS_VERSION;
   for (uint8_t i = 0; i < SFB_ANALOG_PINS; i++) {

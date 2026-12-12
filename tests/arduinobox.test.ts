@@ -91,6 +91,9 @@ function rig(jitter?: number) {
   ok('Nano prevents both directions of shared LED/relay pins',!!B.outputConflict({lights:[2],relay:[0,0]},'lanerelays',1,'nano') && !!B.outputConflict({lights:[0],relay:[0,1]},'lights',2,'nano'));
   ok('Mega has independent output pins and allows eight lane relays',!B.outputConflict({lights:[2],relay:[0,0]},'lanerelays',8,'mega') && B.lightChoices('mega')[2][1].includes('D30..D36'));
   ok('Nano allows strip with relays but has only seven relay pins',!B.outputConflict({lights:[1],relay:[0,0]},'lanerelays',7,'nano') && !!B.outputConflict({lights:[1],relay:[0,0]},'lanerelays',8,'nano'));
+  ok('an Uno has the Nano\'s output pins, and the messages name it',B.outputConflict({lights:[2],relay:[0,0]},'lanerelays',1,'uno').startsWith('On an Uno,') && B.outputConflict({lights:[1],relay:[0,0]},'lanerelays',8,'uno').startsWith('An Uno supports') && !B.outputConflict({lights:[1],relay:[0,0]},'lanerelays',7,'uno') && B.outputConflict({lights:[1],relay:[0,0]},'lanerelays',8,'nano').startsWith('A Nano supports'));
+  ok('board names: nano, uno and mega as the box reports them',B.boardName('nano')==='Nano' && B.boardName('uno')==='Uno' && B.boardName('mega')==='Mega' && B.boardName(undefined)==='Nano');
+  ok('the V answer of an Uno reads as an Uno in the log',B.describeExt('V 1.0.9 uno 6')==='Uno firmware 1.0.9 · 6 analog pins');
   ok('option ranges reject blanks, fractional values, overflow and unknown keys',[['bright',256],['pixels',256],['blackout',-1],['blackout',''],['lanerelays',1.5],['safeoff',2],['unknown',0]].every(([k,v])=>B.optionError({},k,v,'mega')));
   ok('valid range endpoints remain available',!B.optionError({},'blackout',0,'nano')&&!B.optionError({},'blackout',5000,'nano')&&!B.optionError({},'bright',255,'nano')&&!B.optionError({},'lanerelays',8,'mega'));
 }

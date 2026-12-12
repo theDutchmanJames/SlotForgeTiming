@@ -10,9 +10,9 @@ const HwDetectLib = (function (root: any) {
     String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
   const hex4 = (n: unknown) => Number(n).toString(16).padStart(4, '0').toUpperCase();
   const VENDORS = {
-    0x2341: ['Arduino board', 'arduino', 'Probably the Arduino Nano with the SlotForge sketch.'],
-    0x2a03: ['Arduino board', 'arduino', 'Probably the Arduino Nano with the SlotForge sketch.'],
-    0x1a86: ['CH340 USB serial', null, 'Many Arduino Nano boards use this chip.'],
+    0x2341: ['Arduino board', 'arduino', 'Probably an Arduino Nano or Uno with the SlotForge sketch.'],
+    0x2a03: ['Arduino board', 'arduino', 'Probably an Arduino Nano or Uno with the SlotForge sketch.'],
+    0x1a86: ['CH340 USB serial', null, 'Many Arduino Nano and Uno boards use this chip.'],
     0x0403: ['FTDI USB serial', null, ''],
     0x067b: ['Prolific USB serial', null, ''],
     0x10c4: ['Silicon Labs USB serial', null, '']
@@ -110,7 +110,7 @@ const HwDetectLib = (function (root: any) {
   // ctx: { chosen (the timing hardware in use), chosenOn, lastUsed(hw) -> 'd Mon' | '' }
   const SUB = {
     trackmate: 'The Trackmate interface (USB)',
-    arduino: 'The SlotForge sketch on an Arduino Nano or Mega',
+    arduino: 'The SlotForge sketch on an Arduino Nano, Uno or Mega',
     mega: 'An Arduino Mega wired as in the setup guide',
     ds: 'A DS lap counter on a serial cable'
   };

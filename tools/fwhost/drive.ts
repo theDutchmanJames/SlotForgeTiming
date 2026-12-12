@@ -22,7 +22,7 @@ function build(board: string, outDir: string, startUs = 0) { // startUs: where t
   const gpp = spawnSync('g++', ['--version']); if (gpp.error || gpp.status !== 0) return null;
   fs.mkdirSync(outDir, { recursive: true });
   const exe = path.join(outDir, 'host_' + board + (startUs ? '_at' + startUs : '') + (process.platform === 'win32' ? '.exe' : ''));
-  const args = ['-std=gnu++11', '-O1', '-w', `-DINO_PATH="${path.join(FIRMWARE, 'SlotForgeBox.ino').replace(/\\/g, '/')}"`].concat(board === 'mega' ? ['-D__AVR_ATmega2560__'] : [], startUs ? [`-DSIM_START_US=${startUs}ull`] : [], ['-I', path.join(__dirname, 'shim'), '-I', FIRMWARE, '-o', exe, path.join(__dirname, 'host.cpp')]);
+  const args = ['-std=gnu++11', '-O1', '-w', `-DINO_PATH="${path.join(FIRMWARE, 'SlotForgeBox.ino').replace(/\\/g, '/')}"`].concat(board === 'mega' ? ['-D__AVR_ATmega2560__'] : board === 'uno' ? ['-DARDUINO_AVR_UNO'] : [], startUs ? [`-DSIM_START_US=${startUs}ull`] : [], ['-I', path.join(__dirname, 'shim'), '-I', FIRMWARE, '-o', exe, path.join(__dirname, 'host.cpp')]);
   const r = spawnSync('g++', args, { encoding: 'utf8' }); if (r.status !== 0) throw new Error('the firmware did not compile:\n' + r.stderr);
   return exe;
 }

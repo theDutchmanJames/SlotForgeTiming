@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Arduino Uno:** the SlotForge box sketch (Timing Hardware › Arduino Nano) now runs on an Arduino Uno too. An Uno is wired as the Nano, but has six analog pins (A0 to A5) for sensors and the call-button ladder; the page and the log name the board that is connected. **SlotForge box sketch 1.0.9:** download the new sketch from the Arduino Nano page and choose *Arduino Uno* as the board in the Arduino IDE. A Nano or Mega needs no new upload.
+
 ## 2.8.0 — 2026-12-12
 
 - **Qualy Shootout: qualifying in rounds.** A new kind in Race Setup. Under *Rounds* you set the minutes of every round (5, 5, 3 is three rounds, the last of three minutes; up to 10), whether the lanes rotate every round, and the break between rounds. Each round is a timed qualifying, with the break screen between rounds (the next round, its lanes, the best lap of every round so far). Each driver's fastest lap of all rounds counts; a tie goes to the second-best round. With more drivers than lanes, every round runs in groups. Home shows who drives which lane in every round, and says when not every driver drives every lane equally often (on 2 lanes: choose 2, 4 or 6 rounds). The result is saved as a qualifying, so pole picks the starting lane on Home (now with that driver's best lap in each lane), and championships, heat seeding and records take it as any qualifying.

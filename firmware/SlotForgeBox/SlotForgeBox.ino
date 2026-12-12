@@ -1,13 +1,13 @@
 /*
   SlotForge box - an Arduino sensor-and-lights box for analog slot car tracks, driven by SlotForge Timing (the PC is the race controller).
-  Nano or Mega. Lane and pit sensors on the analog pins, a start light tree (WS2812 strip or plain LEDs), track power relays, a buzzer,
+  Nano, Uno or Mega. Lane and pit sensors on the analog pins, a start light tree (WS2812 strip or plain LEDs), track power relays, a buzzer,
   Start/Pause and Track call buttons, and optional call buttons per lane. No race logic in here: laps are counted and timed on the PC.
 
   It speaks the Trackmate protocol at 9600 baud until SlotForge asks for more (see protocol.h), so it also works with the Trackmate page
   of SlotForge and with other race software that knows the Trackmate.
 
   Libraries: Adafruit NeoPixel (only for the strip lights; build with -DSFB_NO_STRIP to leave it out).
-  Board: pick Arduino Nano or Arduino Mega 2560 in the IDE; settings.h reads the board macros.
+  Board: pick Arduino Nano, Arduino Uno or Arduino Mega 2560 in the IDE; settings.h reads the board macros.
   Licence: MIT. (c) SlotForge Timing.
 */
 #include <EEPROM.h>
@@ -67,7 +67,7 @@ void loadSettings() {
   }
   if (freshSettings) defaultSettings(S);
 #if !defined(__AVR_ATmega2560__)
-  // Older settings could assign the same Nano pins to LEDs and lane relays.
+  // Older settings could assign the same Nano (and Uno) pins to LEDs and lane relays.
   if (S.laneRelays > 7) S.laneRelays = 7;
   if (S.laneRelays && S.lightsKind == LIGHTS_PINS) S.lightsKind = LIGHTS_NONE;
 #endif
@@ -145,9 +145,9 @@ void setOption(const char *key, const char *val) {
 #if !defined(__AVR_ATmega2560__)
   if ((!strcmp(key, "lights") && v == LIGHTS_PINS && S.laneRelays) ||
       (!strcmp(key, "lanerelays") && v > 0 && S.lightsKind == LIGHTS_PINS)) {
-    proto.msg("Nano: plain LEDs and lane relays share D7-D13; disable one first"); return;
+    proto.msg(SFB_BOARD ": plain LEDs and lane relays share D7-D13; disable one first"); return;
   }
-  if (!strcmp(key, "lanerelays") && (v < 0 || v > 7)) { proto.msg("Nano supports 0-7 lane relays"); return; }
+  if (!strcmp(key, "lanerelays") && (v < 0 || v > 7)) { proto.msg(SFB_BOARD " supports 0-7 lane relays"); return; }
 #endif
   if (!strcmp(key, "blackout")) S.blackoutMs = (uint16_t)v; else if (!strcmp(key, "lights")) S.lightsKind = (uint8_t)v; else if (!strcmp(key, "pixels")) S.pixels = (uint8_t)v;
   else if (!strcmp(key, "bright")) S.brightness = (uint8_t)v; else if (!strcmp(key, "lanepix")) S.lanePixels = (uint8_t)v; else if (!strcmp(key, "relaync")) S.relayNC = (uint8_t)v;

@@ -27,8 +27,8 @@ button on the Arduino page, as the user asked; no pre-built .hex is produced yet
 - In Trackmate mode there is no keep-alive (Trackmate software sends none).
 
 ## 4. Hardware
-- **Nano** (reference) or **Mega** (same sketch; the board macro picks the pin map in settings.h).
-- Analog pins are a pool: Nano A0–A7 (default: lanes 1–4 on A0–A3, pit sensors 1–4 on A4–A7), Mega A0–A15. Roles: lane n, pit sensor n, the call-button ladder, none.
+- **Nano** (reference), **Uno** or **Mega** (same sketch; the board macro picks the pin map in settings.h). The Uno (1.0.9) has the Nano's chip and digital pins but only A0–A5; its settings carry their own EEPROM magic, so a Nano build's settings are never read as an Uno's.
+- Analog pins are a pool: Nano A0–A7, Uno A0–A5 (default: lanes 1–4 on A0–A3, pit sensors 1–4 on A4–A7), Mega A0–A15. Roles: lane n, pit sensor n, the call-button ladder, none.
 - **Lights**: a WS2812 strip/stick on D6 (pixels 0–4 red, 5 GO, 6 caution, 7+ one status pixel per lane) or plain LEDs on D7–D13 (Nano) / D30–D36 (Mega). A setting (`O lights 1|2`). No MAX7219.
 - **Power**: main relay on D4 (`M0/M1`, `O relaync`); per-lane relays on D7–D13 (Nano: up to 7 pins, shared with the plain LEDs) or D22–D29 (Mega) (`Q<lane><0|1>`, `O lanerelays n`, `O lanerelaysnc`).
 - **Buttons**: Start/Pause D2 and Track call D3 on external interrupts (both are reported as `W`: the race setup's Trackcall choice decides what W does); the ladder: 8 buttons through 0/1k/2.2k/3.9k/6.8k/12k/22k/47k to GND on one analog pin with 1k to 5 V (`[K<lane>]`); buzzer on D5 (`B1` short, `B2` double, `B3` long).

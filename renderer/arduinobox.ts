@@ -37,15 +37,19 @@ const ArduinoBoxLib = (function (root: any) {
     [1, 'LED strip (WS2812) on D6'],
     [2, 'Plain LEDs on D7..D13']
   ];
+  // the board the box reports in its V answer: nano, uno (1.0.9: the Nano's pins without A6/A7) or mega; virtual for the virtual box
+  const boardName = (board?: string) => ({ nano: 'Nano', uno: 'Uno', mega: 'Mega', virtual: 'virtual Nano' })[board || ''] || 'Nano';
   const lightChoices = (board?: string) => LIGHTS.map(([v, label]) => [v, v === 2 && board === 'mega' ? 'Plain LEDs on D30..D36' : label]);
   function outputConflict(options: Record<string, number[] | undefined>, key: string, value: number, board: string) {
     if (board === 'mega') return '';
     const n = Number(value),
       lights = (options.lights || [1])[0],
       relays = (options.relay || [0, 0])[1];
-    if (key === 'lanerelays' && (n < 0 || n > 7)) return 'A Nano supports up to 7 lane relays. Use a Mega for 8.';
+    const on = board === 'uno' ? 'an Uno' : 'a Nano';
+    if (key === 'lanerelays' && (n < 0 || n > 7))
+      return `${on[0].toUpperCase() + on.slice(1)} supports up to 7 lane relays. Use a Mega for 8.`;
     if ((key === 'lights' && n === 2 && relays > 0) || (key === 'lanerelays' && n > 0 && lights === 2))
-      return 'On a Nano, plain LEDs and lane relays share D7–D13. Disable one before enabling the other, or use an LED strip.';
+      return `On ${on}, plain LEDs and lane relays share D7–D13. Disable one before enabling the other, or use an LED strip.`;
     return '';
   }
   const cmd = (text: string) => H.cmd(text); // text + LF, as the Trackmate commands are sent
@@ -176,7 +180,7 @@ const ArduinoBoxLib = (function (root: any) {
     if (!e) return text;
     return (
       {
-        V: `Nano firmware ${e.args.join(' ')}`,
+        V: `${boardName(e.args[1])} firmware ${e.args[0] || ''} · ${e.args[2] || '?'} analog pins`,
         P: `pit sensor ${e.n} ${e.sign === '+' ? 'covered' : 'free'}`,
         K: `call button lane ${e.n}`,
         T: `lane ${e.n} covered for ${e.args[0]} ms`,
@@ -411,6 +415,7 @@ const ArduinoBoxLib = (function (root: any) {
     ROLES,
     KINDS,
     LIGHTS,
+    boardName,
     lightChoices,
     outputConflict,
     optionError,

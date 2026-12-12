@@ -35,7 +35,7 @@ its transistor side between the analog pin and GND with the pin's reading pulled
 ## Flashing
 1. Install the Arduino IDE from arduino.cc. Sketch > Include Library > Manage Libraries: install "Adafruit NeoPixel".
 2. In SlotForge: App Settings > Timing Hardware > Arduino > "Download the Arduino sketch". Unzip; open `SlotForgeBox/SlotForgeBox.ino`.
-3. Tools > Board: Arduino Nano (and the processor) or Arduino Mega 2560. Tools > Port: the board. Upload.
+3. Tools > Board: Arduino Nano (and the processor), Arduino Uno or Arduino Mega 2560. An Uno is wired as the Nano above, but has only A0–A5: no A6/A7. Tools > Port: the board. Upload.
 4. Without the strip library, add `#define SFB_NO_STRIP` at the top of `SlotForgeBox.ino` (plain LEDs only).
 
 ## First run

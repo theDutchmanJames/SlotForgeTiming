@@ -1348,7 +1348,7 @@ const Help = (() => {
           note: 'Build your own timing box with an Arduino Nano',
           body: `
         <ul>
-          <li>The <b>Arduino Nano</b> runs the SlotForge sketch with sensors, lights, relays and buttons (a Mega 2560 works too). Choose it as your timing hardware.</li>
+          <li>The <b>Arduino Nano</b> runs the SlotForge sketch with sensors, lights, relays and buttons (an Uno or a Mega 2560 works too). Choose it as your timing hardware.</li>
           <li>App Settings → Timing Hardware → <b>Arduino Nano</b> → <b>Firmware and sketch</b>: <b>Download the Arduino sketch</b> and upload with the Arduino IDE. <b>Find the Nano</b>, then <b>Connect</b>. Without hardware, try <b>Use the virtual Nano</b>.</li>
           <li>Wire the sensors, press <b>Calibrate</b> with the track empty, then <b>Save to the Nano</b>. Pins that are not wired must be set to Not used, also the lanes a 2- or 3-lane track does not have.</li>
           <li><b>Test the lights</b>, <b>Power on</b>, <b>Power off</b> and <b>Beep</b> check the wiring.</li>
