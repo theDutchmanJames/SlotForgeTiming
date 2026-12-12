@@ -1,6 +1,6 @@
 // Bounded retained-heap probe; this is not an overnight endurance test.
 const {app}=require('electron'),fs=require('fs'),path=require('path');
-const out=path.resolve(__dirname,'../../../outputs/widget-options-review');
+const out=path.resolve(__dirname,'../../../outputs/widget-options-review');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/widget-memory-'+process.pid));app.disableHardwareAcceleration();
 let started=false;setTimeout(()=>app.exit(2),420000).unref();
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));

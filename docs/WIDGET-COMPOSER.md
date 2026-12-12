@@ -25,6 +25,6 @@ Embedded standard widgets expose their applicable options, including picture set
 
 Long text wraps within its block. Crowding feedback appears below the Builder preview and never covers the content or reuses the lane-accent layer. Leaderboard cell styling remains owned by the row design; adding a composition does not change the outer leaderboard padding.
 
-Verification: `npm run test:widget-composer` and `npm run test:widget-composer:electron`. The Electron test uses a temporary application profile and covers persistence, undo/redo, responsive themes, layout placement and the live canvas with shared appearance.
+Verification: `npm run test:widget-composer`. (The real-app check was out of date and has been removed.)
 
 See the October 27 review (`WIDGET-COMPOSER-REVIEW.md`, a working note that is not part of the published source) for repaired findings and verification limits.

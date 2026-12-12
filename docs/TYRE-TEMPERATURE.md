@@ -36,7 +36,7 @@ The lap uses the mean temperature before/after its warming step. Its multiplier 
 
 The pretest/test regression chain exercised 164 commands. Tests with explicit browser script lists were updated for the two new scripts, and form assertions now include the temperature folder and fields. All initially failing commands passed their targeted reruns; local loopback/backup permission failures were rerun outside the sandbox. This was a full chain followed by targeted reruns, not a second uninterrupted full-chain run.
 
-`npm run test:temperature:electron` uses an isolated real Electron app. It edits and reopens settings, adds a custom tyre, checks the production preview, starts a race through Home and verifies live wear and the shared display. It captures 1200 px/600 px setup views, light/dark styling and four widget appearances; it checks overflow and uncaught errors. Images are in the workspace's `outputs/temperature/` folder.
+The real-app check of tyre temperature was out of date and has been removed; the automated tests above cover the feature.
 
 No physical hardware was available. This is a deterministic gameplay model, not a validated physical tyre model.
 

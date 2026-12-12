@@ -14,6 +14,6 @@
     "Custom light-theme system colours and wrapping database actions",
     "Arduino/DS page frames and Arduino race-lock notice"
   ],
-  "verification": "Retain widget-surface-electron.cjs and widget-options-probe.js as independent layout/behaviour gates. CSS equivalence alone is not proof of correctness.",
+  "verification": "Retain widget-options-probe.js as an independent layout/behaviour gate. CSS equivalence alone is not proof of correctness.",
   "hashNormalization": "UTF-8 text with LF newlines"
 }

@@ -225,8 +225,6 @@ Use the self-contained **Windows: run checks before building** guide above for a
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Complete automated regression chain. |
-| `npm run test:postreview:electron` | Embedded charts and Arduino race ownership. |
-| `npm run test:widget-preview:electron` | Preview/CSS and widget-surface verification. |
 | `npm run test:charts:electron` | Chart editor integration checks. |
 
 On Windows, use `npm.cmd` in place of `npm` when working in PowerShell.

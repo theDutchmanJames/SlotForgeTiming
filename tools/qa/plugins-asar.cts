@@ -8,8 +8,8 @@ app.whenReady().then(async()=>{
  try{
   const src=path.join(root,'source'),archive=path.join(root,'app.asar');fs.mkdirSync(src);fs.copyFileSync(path.resolve(__dirname,'../../pluginworker.js'),path.join(src,'pluginworker.js'));
   fs.copyFileSync(path.resolve(__dirname,'../../plugintimingworker.js'),path.join(src,'plugintimingworker.js'));
-  fs.mkdirSync(path.join(src,'renderer'));fs.copyFileSync(path.resolve(__dirname,'../../renderer/plugindisplay.js'),path.join(src,'renderer/plugindisplay.js'));
-  fs.copyFileSync(path.resolve(__dirname,'../../renderer/ruleplugin.js'),path.join(src,'renderer/ruleplugin.js'));
+  // (the renderer files are TypeScript now: a packaged build takes them compiled from app/, which npm run build writes)
+  fs.mkdirSync(path.join(src,'renderer'));for(const f of ['plugindisplay.js','ruleplugin.js'])fs.copyFileSync(path.resolve(__dirname,'../../app/renderer',f),path.join(src,'renderer',f));
   await require('@electron/asar').createPackage(src,archive);
   const store=new Store(path.join(root,'plugins'),'1.99.2');store.install({format:P.FORMAT,apiVersion:1,manifest:{id:'test.asar',name:'ASAR worker',version:'1.0.0',author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node',commands:[{id:'read',label:'Read'}]},entry:'main.cjs',files:{'main.cjs':Buffer.from(`exports.commands={read:()=>42};`).toString('base64')}});
   host=new Runtime(store,(init: {dataDir: string})=>utilityProcess.fork(path.join(archive,'pluginworker.js'),[],{cwd:init.dataDir,stdio:'pipe'}));

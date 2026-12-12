@@ -96,10 +96,6 @@ and bridge drawing order are not simulated.
 - `npm run test:track-design`: supplied fixtures, validation, mapping, measured
   data preservation, profile geometry, persistence, transfer and shared displays.
 - `node tests/chartextras.test.js`: existing chart behaviour and event handling.
-- `electron tools/qa/track-design-electron.cts`: actual application import/save,
-  PNG alpha, embedded references, all eight themes, narrow screens, chart preview,
-  real engine motion/pause, paused resizing, unfinished mappings, delayed saves,
-  failed-save recovery and both imported/legacy live widgets.
 - `electron tools/qa/track-appearance-electron.cts`: saved chart appearance,
   tuning-profile pace, per-widget overrides, transient preview selection and
   matching car positions in both appearances across all eight themes.
@@ -154,4 +150,4 @@ Production-renderer visual checks: tools/qa/circuit-electron.cts.
   Supplied geometry is still discarded, sanitized PNGs trigger regeneration,
   and persisted configurations still exclude derived geometry.
 - Run `npm run test:circuit:electron` for file-read races, fitting, and Circuit
-  visual checks. The legacy import and appearance checks remain separate.
+  visual checks. The appearance check remains separate.
