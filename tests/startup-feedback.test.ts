@@ -32,7 +32,7 @@ test('a Windows launcher hiding the first show request gets a visible second sho
 test('a platform that never paints feedback cannot block startup indefinitely',async (t: import('node:test').TestContext)=>{
  t.mock.timers.enable({apis:['setTimeout']});const {feedback,win}=fixture();t.mock.timers.tick(5000);assert.equal(await feedback.ready,false);assert.equal(win!.shows,0);feedback.dispose();
 });
-function screen(){const win=new EventEmitter();win.webContents=new EventEmitter();win.webContents.mainFrame={};return {win,ipcMain:new EventEmitter(),app:new EventEmitter()};}
+function screen(){const win=new EventEmitter();win.destroyed=false;win.isDestroyed=()=>win.destroyed;win.webContents=new EventEmitter();win.webContents.mainFrame={};win.webContents.isDestroyed=()=>win.destroyed;return {win,ipcMain:new EventEmitter(),app:new EventEmitter()};}
 test('portable extraction uses a small, valid 24-bit branded bitmap',()=>{
  const root=path.join(__dirname,'..'),config=require('../package.json').build.portable;
  const bytes=fs.readFileSync(path.join(root,config.splashImage));
@@ -49,6 +49,11 @@ test('main handoff waits for its own first render and removes listeners',async()
 });
 test('quitting or cancelling while the first screen loads cannot deadlock shutdown',async()=>{
  for(const event of ['quit','closed','cancel']){const c=screen(),w=require('../startup-screen').waitForScreen(c);if(event==='quit')c.app.emit('before-quit');else if(event==='closed')c.win.emit('closed');else w.cancel();await w.ready;assert.equal(c.ipcMain.listenerCount('startup:ready'),0);}
+});
+test('quitting after the window is already destroyed does not throw',async()=>{
+ const c=screen(),w=require('../startup-screen').waitForScreen(c);
+ const destroyed=()=>{throw new TypeError('Object has been destroyed');};c.win.webContents.removeListener=destroyed;c.win.removeListener=destroyed;
+ c.win.destroyed=true;c.app.emit('before-quit');await w.ready;assert.equal(c.ipcMain.listenerCount('startup:ready'),0);
 });
 test('renderer crash and missing first-render signal produce an opening error',async (t: import('node:test').TestContext)=>{
  t.mock.timers.enable({apis:['setTimeout']});

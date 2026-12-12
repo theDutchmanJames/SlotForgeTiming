@@ -13,15 +13,20 @@ function waitForScreen({
   timeout?: number;
 }) {
   let finish: (error?: Error) => void;
+  // Kept from the start: once the window is destroyed (quitting before the first
+  // screen is ready), reading win.webContents or removing its listeners throws.
+  const contents = win.webContents;
   const ready = new Promise<void>((resolve, reject) => {
     let settled = false;
     const clean = () => {
       clearTimeout(timer);
       ipcMain.removeListener('startup:ready', onReady);
       app.removeListener('before-quit', onQuit);
-      win.removeListener('closed', onQuit);
-      win.webContents.removeListener('render-process-gone', onGone);
-      win.webContents.removeListener('preload-error', onPreloadError);
+      if (!win.isDestroyed()) win.removeListener('closed', onQuit);
+      if (!contents.isDestroyed()) {
+        contents.removeListener('render-process-gone', onGone);
+        contents.removeListener('preload-error', onPreloadError);
+      }
     };
     finish = (error?: Error) => {
       if (settled) return;
@@ -30,7 +35,7 @@ function waitForScreen({
       error ? reject(error) : resolve();
     };
     const onReady = (event: import('electron').IpcMainEvent) => {
-      if (event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame) finish();
+      if (event.sender === contents && event.senderFrame === contents.mainFrame) finish();
     };
     const onQuit = () => finish();
     const onGone = () => finish(Error('The application screen stopped before it could open.'));
@@ -40,8 +45,8 @@ function waitForScreen({
     ipcMain.on('startup:ready', onReady);
     app.once('before-quit', onQuit);
     win.once('closed', onQuit);
-    win.webContents.once('render-process-gone', onGone);
-    win.webContents.once('preload-error', onPreloadError);
+    contents.once('render-process-gone', onGone);
+    contents.once('preload-error', onPreloadError);
   });
   return { ready, cancel: () => finish() };
 }
