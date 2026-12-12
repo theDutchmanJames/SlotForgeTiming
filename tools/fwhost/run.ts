@@ -233,7 +233,7 @@ for (const [board, exe, firstPin] of [['nano', nano, 7], ['mega', mega, 22]] as 
   const { events } = throughLink(runBox(mega, s)), h0 = hitsOf(events, 0), h1 = hitsOf(events, 1), opts = events.filter((e) => e.type === 'option');
   ok('a long reply: both cars crossing during the settings list are counted (8 ms passes)', h0.length === 2 && h1.length === 1, `${h0.length} + ${h1.length} hits`);
   ok('...the lap time is right within 10 ms', h0.length === 2 && Math.abs(h0[1] - h0[0] - 1950) <= 10, h0.length === 2 ? (h0[1] - h0[0]).toFixed(1) + ' ms' : '');
-  ok('...and the whole settings list still arrives (16 pins and 6 options)', opts.length === 22, opts.length + ' items');
+  ok('...and the whole settings list still arrives (16 pins and 7 options: 1.1.0 lists the extras)', opts.length === 23, opts.length + ' items');
 }
 
 // 14. (1.0.8) a new box that was never saved calibrates once and saves that: the next power-up does not calibrate again
