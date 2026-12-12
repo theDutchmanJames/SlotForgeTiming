@@ -18,6 +18,7 @@
 #define A0 14
 #endif
 #define constrain(x,a,b) ((x)<(a)?(a):((x)>(b)?(b):(x)))
+#define F(s) (s)   // (the AVR keeps F("...") text in flash; here it is an ordinary string)
 extern uint64_t sim_us;                      // the simulated time
 extern uint32_t sim_extra_us;                // time added by things the shim models (ADC conversions, blocking, show())
 void sim_advance(uint64_t us);

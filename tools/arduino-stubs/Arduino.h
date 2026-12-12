@@ -12,6 +12,7 @@
 #define A0 14
 static unsigned char ADCSRA = 0x87;
 #define constrain(x,a,b) ((x)<(a)?(a):((x)>(b)?(b):(x)))
+#define F(s) (s)
 inline void pinMode(uint8_t, uint8_t) {}
 inline void digitalWrite(uint8_t, uint8_t) {}
 inline int digitalRead(uint8_t) { return 1; }
