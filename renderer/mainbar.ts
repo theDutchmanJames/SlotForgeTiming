@@ -75,6 +75,7 @@ const MainBar = (() => {
         pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
         parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
         virtual: state.settings.abVirtual === true,
+        board: Hardware.boxBoard(state.settings),
         netOn: !!state.settings.netOn,
         libraryWaiting: typeof homeLibraryWaiting !== 'undefined' ? homeLibraryWaiting : 0
       }).filter(c => ['tm', 'library', 'net'].includes(c.key));
@@ -130,6 +131,7 @@ const MainBar = (() => {
         pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
         parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
         virtual: state.settings.abVirtual === true,
+        board: Hardware.boxBoard(state.settings),
         netOn: !!state.settings.netOn,
         libraryWaiting: typeof homeLibraryWaiting !== 'undefined' ? homeLibraryWaiting : 0,
         backupFailed: typeof homeBackupFailed !== 'undefined' ? homeBackupFailed : false,
@@ -194,7 +196,7 @@ const MainBar = (() => {
       if (go === 'connections' && typeof connectionsTab !== 'undefined') connectionsTab = 'paddock';
       if (go === 'hardware' && typeof unusedTimingConnected === 'function') {
         const first = unusedTimingConnected(state.settings)[0];
-        if (first) state.hwSub = first;
+        if (first) state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(first, state.settings) : first; // (SlotForge Uno is its own entry)
       }
     }
     render();

@@ -426,7 +426,8 @@ const SetupWizardLib = (function (root: any) {
         S.guideBack = { step: p.step, title: STEPS[p.step][1] }; // (2.4.0: the pill that brings you back)
         S.tab = 'settings';
         S.settingsSub = 'hardware';
-        S.hwSub = Hardware.timingChosen(S.settings);
+        S.hwSub =
+          typeof HwDesk !== 'undefined' ? HwDesk.deskId(Hardware.timingChosen(S.settings), S.settings) : Hardware.timingChosen(S.settings); // (SlotForge Uno is its own entry)
         return render();
       }
       if (what === 'virtual') {

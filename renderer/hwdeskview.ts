@@ -100,6 +100,7 @@ const DESK_CONNECT = {
       : typeof dscAutoConnect === 'function' && dscAutoConnect(),
   plugin: () => typeof ptConnect === 'function' && ptConnect()
 };
+(DESK_CONNECT as Record<string, () => unknown>).uno = DESK_CONNECT.arduino; // (SlotForge Uno: the same interface as SlotForge Nano)
 const DESK_CLOSE = {
   trackmate: () => typeof tmClose === 'function' && tmClose(),
   arduino: () => typeof abClose === 'function' && abClose(),
@@ -108,30 +109,43 @@ const DESK_CLOSE = {
   ds: () => typeof dscClose === 'function' && dscClose(),
   plugin: () => typeof ptClose === 'function' && ptClose()
 };
+(DESK_CLOSE as Record<string, () => unknown>).uno = DESK_CLOSE.arduino;
+// what is connected, by desk entry: the SlotForge sketch counts for SlotForge Nano or SlotForge Uno, whichever board it is (abBoard)
+function deskConnected(): Record<string, boolean> {
+  const on = timingConnectedNow() as Record<string, boolean>,
+    uno = Hardware.boxBoard(state.settings) === 'uno';
+  return { ...on, arduino: on.arduino && !uno, uno: on.arduino && uno };
+}
 let deskNote = '',
   deskTimer: any = 0; // any: a timer (the tests' Node can unref it)
 // Connect & use: this interface counts the laps from now on, and it connects by itself when it is remembered or plugged in; else its Connection section opens
 async function deskUse(id: string, box: HTMLElement) {
-  if ((await setTimingHw(id)) === false) return;
+  if ((await setTimingHw(HwDesk.hwOf(id))) === false) return;
+  if ((id === 'arduino' || id === 'uno') && Hardware.boxBoard(state.settings) !== (id === 'uno' ? 'uno' : 'nano'))
+    state.settings = await api.setSettings({ abBoard: id === 'uno' ? 'uno' : 'nano' });
   try {
     await (DESK_CONNECT as Record<string, () => unknown>)[id]();
   } catch (x) {
     /* said below */
   }
   await new Promise(r => setTimeout(r, 400));
-  const on = (timingConnectedNow() as Record<string, boolean>)[id];
+  const on = deskConnected()[id];
   deskNote = on ? '' : 'It counts the laps once it is connected: choose its port under Connection.';
   state.hwSub = id;
   renderHardwareArea(box);
 }
 function deskStanding() {
   const s = state.settings || {},
-    chosen = Hardware.timingChosen(s),
-    connected = timingConnectedNow();
+    chosen = HwDesk.deskId(Hardware.timingChosen(s), s),
+    connected = deskConnected();
   const remembered: Record<string, string> = {};
   for (const [id, k] of Object.entries({ trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice', mega: 'mgDevice' }))
     if (s[k]) remembered[id] = 'remembered device';
-  if (s.abVirtual) remembered.arduino = 'virtual Nano';
+  if (s.abVirtual) remembered.arduino = 'virtual board';
+  if (Hardware.boxBoard(s) === 'uno' && remembered.arduino) {
+    remembered.uno = remembered.arduino;
+    delete remembered.arduino;
+  }
   if (s.mgVirtual) remembered.mega = 'virtual Mega';
   return { chosen, connected, remembered };
 }
@@ -240,14 +254,16 @@ function renderTimingDesk(box: HTMLElement) {
     const lanesBox = document.getElementById('hd-lanes');
     if (!lanesBox || !lanesBox.isConnected) return;
     const T = HwLive.tally(),
-      on = ctx.chosen !== 'none' && (timingConnectedNow() as Record<string, boolean>)[ctx.chosen];
-    const html = on ? HwDesk.laneCardsHtml(T, { now: performance.now(), sensors: deskSensors(ctx.chosen, T ? T.hits.length : 4) }) : '';
+      on = ctx.chosen !== 'none' && deskConnected()[ctx.chosen];
+    const html = on
+      ? HwDesk.laneCardsHtml(T, { now: performance.now(), sensors: deskSensors(HwDesk.hwOf(ctx.chosen), T ? T.hits.length : 4) })
+      : '';
     if (lanesBox.innerHTML !== html) lanesBox.innerHTML = html;
   };
   if (state.hwSub === ctx.chosen && (ctx.connected as Record<string, boolean>)[ctx.chosen])
     hero.insertAdjacentHTML('beforeend', '<div id="hd-lanes"></div>');
   // the page follows a connection that changes (a port chosen below, a cable pulled): the big card, the tabs and the lanes are drawn again
-  const sigOf = () => JSON.stringify([Hardware.timingChosen(state.settings), timingConnectedNow()]);
+  const sigOf = () => JSON.stringify([HwDesk.deskId(Hardware.timingChosen(state.settings), state.settings), deskConnected()]);
   const sig = sigOf();
   deskTimer = setInterval(() => {
     if (!hero.isConnected) return clearInterval(deskTimer);
@@ -311,7 +327,7 @@ function renderTimingDesk(box: HTMLElement) {
     state.settings = await api.setSettings({ hwDiagnostics: ev.target.checked });
     renderHardwareArea(box);
   };
-  if (state.hwSub === 'arduino') return renderArduinoSettings(body);
+  if (state.hwSub === 'arduino' || state.hwSub === 'uno') return renderArduinoSettings(body);
   if (state.hwSub === 'mega') return renderMegaSettings(body);
   if (state.hwSub === 'plugin') return renderPluginTimingSettings(body);
   if (state.hwSub === 'parallel') return renderParallelSettings(body);
@@ -341,7 +357,7 @@ async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<a
   if (act === 'test')
     return SensorTest.openDialog({
       lanes: deskLanes().lanes,
-      hw: ctx.chosen,
+      hw: HwDesk.hwOf(ctx.chosen),
       name: (HwDesk.deviceOf(ctx.chosen) || {}).name,
       settings: state.settings
     });
@@ -367,7 +383,7 @@ async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<a
       /* said below */
     }
     await new Promise(r => setTimeout(r, 400));
-    deskNote = (timingConnectedNow() as Record<string, boolean>)[id] ? '' : 'Not connected yet: choose its port under Connection.';
+    deskNote = deskConnected()[id] ? '' : 'Not connected yet: choose its port under Connection.';
     return renderHardwareArea(box);
   }
   if (act === 'connection') {
@@ -427,7 +443,7 @@ function deskOrder(id: string, box: HTMLElement) {
     if ((ev.target as HTMLElement).closest('[data-ok]')) {
       const r = HwDesk.orderResult(W);
       state.settings = await api.setSettings({ [dev.map]: r.map });
-      if (id === 'arduino' && ArduinoBox.link && typeof ArduinoBox.link.setMap === 'function') ArduinoBox.link.setMap(r.map);
+      if (HwDesk.hwOf(id) === 'arduino' && ArduinoBox.link && typeof ArduinoBox.link.setMap === 'function') ArduinoBox.link.setMap(r.map);
       close();
       renderHardwareArea(box);
     }

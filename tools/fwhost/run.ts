@@ -261,6 +261,45 @@ for (const [board, exe, firstPin] of [['nano', nano, 7], ['mega', mega, 22]] as 
   ok('an Uno does not read the settings a Nano build saved: A0 is lane 1 again (the defaults)', p[1] === 1 && p[2] === 1, p.join(' '));
 }
 
+// 16. (1.1.0) the extras on a Nano: the yellow flag button (latching, read by its level) lowers the voltage (Relay B) and lights the yellow lamp at once, then says
+// [Y+] / [Y-]; the flag lamps follow the PC's lights; a call with callcut cuts the track power on the board; a sector line reports [R<lane> <sector>]; an extra's
+// pin is refused to the plain LEDs; settings saved without the extras (1.0.x) keep everything and start with the extras not fitted
+{
+  const level = (o: SF.FwhostRun, pin: number, t: number) => { const w = o.pins.filter((x) => x.pin === pin && x.what === 'write' && x.t <= t).pop(); return w ? w.v : -1; };
+  const extrasOf = (events: SF.FwhostEvent[]) => { const o = events.filter((e) => e.type === 'option' && e.key === 'extras').pop(); return o ? o.values.map(Number) : []; };
+  const setUp = (s: SF.FwhostScript, at: number) => { let t = at; for (const l of ['O yellowpin 9', 'O fullpin 8', 'O flagred 10', 'O flagyellow 11', 'O callcut 1', 'P1 S11 0', 'M1']) { s.rx(t, l + '\n'); t += 0.15e6; } return t; };
+  let s = new Scen(); track(s, 8); connect(s); keepAlive(s, 3.2e6, 16e6); let t = setUp(s, 3.3e6);
+  s.rx(t, 'O lights 2\n').rx(t + 0.15e6, '?\n');
+  s.hold(6.0e6, 9, 2.0e6);                       // the yellow button switched on for 2 s
+  s.rx(9.0e6, 'LY\n').rx(10.0e6, 'LS\n').rx(11.0e6, 'LG\n');
+  s.pass(12.0e6, 1, 30e3);                       // a car over the sector line (A1: end of sector 1, lane 1)
+  s.btn(13.0e6, 3);                              // a track call: the power is cut on the board
+  s.end(16e6);
+  const o = runBox(nano, s), r = throughLink(o);
+  ok('extras: the settings list has them (yellow D9, Relay B D8, red lamp D10, yellow lamp D11, callcut on)', extrasOf(r.events).join(' ') === '9 8 0 10 11 1', extrasOf(r.events).join(' '));
+  ok('...plain LEDs are refused while an extra uses D7..D13', r.events.some((e) => e.type === 'message' && /extra uses/.test(String(e.text))) && (r.events.filter((e) => e.type === 'option' && e.key === 'lights').pop() || { values: ['1'] }).values[0] !== '2');
+  const yOn = r.events.find((e) => e.type === 'yellow' && e.on), yOff = r.events.find((e) => e.type === 'yellow' && !e.on);
+  ok('...the yellow button says [Y+] and, switched off, [Y-]', !!yOn && !!yOff);
+  ok('...while it is on, Relay B is off (reduced voltage) and the yellow lamp is lit; after, full voltage again', level(o, 8, 7.0e6) === 0 && level(o, 11, 7.0e6) === 1 && level(o, 8, 8.8e6) === 1 && level(o, 11, 8.8e6) === 0, `${level(o, 8, 7.0e6)} ${level(o, 11, 7.0e6)} ${level(o, 8, 8.8e6)} ${level(o, 11, 8.8e6)}`);
+  ok('...the lamps follow the lights the PC sends: yellow on LY, red on LS, both off on LG', level(o, 11, 9.5e6) === 1 && level(o, 8, 9.5e6) === 0 && level(o, 10, 10.5e6) === 1 && level(o, 11, 10.5e6) === 0 && level(o, 10, 11.5e6) === 0 && level(o, 8, 11.5e6) === 1);
+  const sec = r.events.find((e) => e.type === 'sector');
+  ok('...a sector line reports the end of sector 1 of lane 1 (and counts no lap)', !!sec && sec.lane === 0 && sec.sector === 1 && hitsOf(r.events, 0).length === 0, JSON.stringify(sec));
+  ok('...with callcut a track call cuts the track power on the board (and is still reported)', level(o, 4, 12.9e6) === 1 && level(o, 4, 13.3e6) === 0 && r.events.some((e) => e.type === 'call'));
+  // settings saved without the extras: the bytes after the old settings hold 0xFF (a 1.0.x box): the rest is kept, the extras start as not fitted
+  const ee0 = path.join(dir, 'eeprom-x0.bin'), ee1 = path.join(dir, 'eeprom-x1.bin');
+  for (const f of [ee0, ee1]) try { fs.unlinkSync(f); } catch (e) { /* none */ }
+  s = new Scen(); track(s, 8); connect(s); s.rx(3.1e6, 'P0 P1 0\n').rx(3.3e6, 'W\n').end(4e6); runBox(nano, s, '', ee0);
+  s = new Scen(); track(s, 8); connect(s); s.rx(3.1e6, 'P0 P1 0\n').rx(3.3e6, 'O yellowpin 9\n').rx(3.5e6, 'W\n').end(4e6); runBox(nano, s, '', ee1);
+  const a0 = fs.readFileSync(ee0), a1 = fs.readFileSync(ee1); let at = -1; for (let i = 0; i < a0.length; i++) if (a0[i] !== a1[i]) { at = i; break; }
+  ok('...the extras are stored after the settings of before (the first byte that differs is the yellow pin)', at > 0 && a1[at] === 9, String(at));
+  if (at > 0) {
+    for (let i = at; i < at + 6; i++) a1[i] = 0xff; fs.writeFileSync(ee1, a1);
+    s = new Scen(); track(s, 8); connect(s); s.rx(3.1e6, '?\n').end(5e6); const r2 = throughLink(runBox(nano, s, ee1));
+    const p0 = r2.events.filter((e) => e.type === 'option' && e.key === 'pin' && Number(e.values[0]) === 0).pop();
+    ok('...settings saved by 1.0.x (0xFF after them) keep the pins and start with the extras not fitted', !!p0 && Number(p0.values[1]) === 2 && extrasOf(r2.events).join(' ') === '0 0 0 0 0 0', `${p0 && p0.values.join(' ')} / ${extrasOf(r2.events).join(' ')}`);
+  }
+}
+
 console.log(fails ? `\n${fails} FAILED` : `\nall passed${knownOpen ? ` (${knownOpen} known issue${knownOpen > 1 ? 's' : ''} still open: run with --strict to fail on them)` : ''}`);
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* the temp folder stays */ }
 process.exit(fails ? 1 : 0);

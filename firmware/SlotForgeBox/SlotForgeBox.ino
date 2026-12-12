@@ -1,13 +1,14 @@
 /*
-  SlotForge box - an Arduino sensor-and-lights box for analog slot car tracks, driven by SlotForge Timing (the PC is the race controller).
-  Nano, Uno or Mega. Lane and pit sensors on the analog pins, a start light tree (WS2812 strip or plain LEDs), track power relays, a buzzer,
+  SlotForge Nano / Uno - the SlotForge sketch for an Arduino Nano or Uno: sensors and lights for analog slot car tracks, driven by SlotForge Timing (the PC is the race controller).
+  Lane and pit sensors on the analog pins, a start light tree (WS2812 strip or plain LEDs), track power relays, a buzzer,
   Start/Pause and Track call buttons, and optional call buttons per lane. No race logic in here: laps are counted and timed on the PC.
 
   It speaks the Trackmate protocol at 9600 baud until SlotForge asks for more (see protocol.h), so it also works with the Trackmate page
   of SlotForge and with other race software that knows the Trackmate.
 
   Libraries: Adafruit NeoPixel (only for the strip lights; build with -DSFB_NO_STRIP to leave it out).
-  Board: pick Arduino Nano, Arduino Uno or Arduino Mega 2560 in the IDE; settings.h reads the board macros.
+  Board: pick Arduino Nano or Arduino Uno in the IDE; settings.h reads the board macros. (An Arduino Mega has its own sketch, SlotForge Mega;
+  this one still builds for a Mega, as it did up to 1.0.9.)
   Licence: MIT. (c) SlotForge Timing.
 */
 #include <EEPROM.h>
@@ -28,6 +29,7 @@
 #include "power.h"
 #include "buttons.h"
 #include "protocol.h"
+#include "extras.h"
 
 Settings S;
 Sensing sensing;
@@ -35,6 +37,7 @@ Lights lights;
 Power power;
 Buttons buttons;
 Protocol proto;
+Extras extras;
 
 uint32_t lastLetterAt = 0, lastReadingAt = 0, lastFromPcAt = 0, loopNow = 0;
 bool readings = false, away = false, started = false, freshSettings = false;
@@ -47,7 +50,7 @@ struct Buffered { uint8_t lane; uint32_t at; } buffered[BUFFERED_LAPS]; uint8_t 
 int8_t listing = -1;           // the next item of the settings list to send (-1 = none)
 uint16_t calibReport = 0;      // pins whose calibration result is still to be sent
 bool saveAfterCalib = false;   // the first calibration of a new box: its thresholds are saved when it ends
-#define LIST_ITEMS (SFB_ANALOG_PINS + 6)
+#define LIST_ITEMS (SFB_ANALOG_PINS + 7)
 // while the buffered laps are still going out, new crossings join the end of the queue (the PC gets them in the order the cars crossed)
 inline bool holding() { return away || bufSent < bufN; }
 
@@ -61,7 +64,7 @@ void loadSettings() {
                S.laneRelaysNC > 1 || S.buzzer > 1 || S.safePowerOff > 1 || S.ladderPresent > 1;
     for (uint8_t i = 0; i < SFB_ANALOG_PINS && !bad; i++) {
       PinSetting &p = S.pins[i];
-      bad = p.role > ROLE_LADDER || p.kind > KIND_CONTACT || p.arm > 1023 || p.trig > 1023 || ((p.role == ROLE_LANE || p.role == ROLE_PIT) && (p.index < 1 || p.index > 8));
+      bad = p.role > ROLE_SECTOR2 || p.kind > KIND_CONTACT || p.arm > 1023 || p.trig > 1023 || (isSensor(p.role) && (p.index < 1 || p.index > 8));
     }
     freshSettings = bad;
   }
@@ -71,6 +74,9 @@ void loadSettings() {
   if (S.laneRelays > 7) S.laneRelays = 7;
   if (S.laneRelays && S.lightsKind == LIGHTS_PINS) S.lightsKind = LIGHTS_NONE;
 #endif
+  // (1.1.0) the extras on their own: settings saved by 1.0.x end before them (the EEPROM holds 0xFF or other old bytes there), so they start as "not fitted"
+  if (S.fullNC > 1 || S.callCut > 1 || !extraPinFree(S, S.yellowPin, 0) || !extraPinFree(S, S.fullPin, 1) || !extraPinFree(S, S.flagRedPin, 2) || !extraPinFree(S, S.flagYellowPin, 3))
+    defaultExtras(S);
 }
 void saveSettings() { EEPROM.put(0, S); }
 
@@ -82,6 +88,7 @@ void onCross(uint8_t pin, uint32_t now) {
     if (holding()) { if (bufN < BUFFERED_LAPS) { buffered[bufN].lane = p.index; buffered[bufN].at = now; bufN++; } return; }
     proto.letter((char)('A' + (p.index - 1)), now); lastLetterAt = now;
   } else if (p.role == ROLE_PIT) proto.pit(p.index, true, now);
+  else if ((p.role == ROLE_SECTOR1 || p.role == ROLE_SECTOR2) && !holding()) proto.laneVal('R', p.index, p.role == ROLE_SECTOR1 ? 1 : 2, now); // (1.1.0) [R<lane> <sector>]
 }
 void onFree(uint8_t pin, uint32_t now, uint32_t dur) {
   PinSetting &p = S.pins[pin];
@@ -105,18 +112,22 @@ void sendCalibrated(uint8_t pin) {
 // ---- the buttons speak ----
 // (loopNow, not millis(): an event stamped later than the loop's own clock would make the next tick negative)
 void onStart() { proto.letter('W', loopNow); }                   // (the Trackmate has one button; Start/Pause is reported as the Track call too, the app decides what W does)
-void onCall() { proto.letter('W', loopNow); }
-void onLaneButton(uint8_t lane1) { proto.lane1('K', lane1, loopNow); }
+// (1.1.0) with callCut on, a call cuts the track power and shows red at once, on the board, as the SlotForge Mega does; the PC is told as before and puts the power back
+void cutForCall() { if (S.callCut) { power.setMain(false); lights.set('S'); } }
+void onCall() { cutForCall(); proto.letter('W', loopNow); }
+void onLaneButton(uint8_t lane1) { cutForCall(); proto.lane1('K', lane1, loopNow); }
+void onYellowButton(bool on) { proto.ev(on ? "Y+" : "Y-", loopNow); } // (the board has already lowered the voltage and lit the yellow lamp: extras.apply)
 
 // ---- commands from the PC ----
 long num(const char *s) { return atol(s); }
-void applyPinRole(uint8_t pin, const char *spec, uint8_t kind) { // spec: L1..L8, P1..P8, K, N
+void applyPinRole(uint8_t pin, const char *spec, uint8_t kind) { // spec: L1..L8, P1..P8, K, N; (1.1.0) S<sector><lane>: S13 = the end of sector 1 of lane 3
   if (pin >= SFB_ANALOG_PINS) return;
   sensing.resetPin(pin, loopNow); // Close the old assignment before changing its role/index.
   PinSetting &p = S.pins[pin]; p.kind = kind;
   if (spec[0] == 'L') { p.role = ROLE_LANE; p.index = (uint8_t)num(spec + 1); }
   else if (spec[0] == 'P') { p.role = ROLE_PIT; p.index = (uint8_t)num(spec + 1); }
   else if (spec[0] == 'K') { p.role = ROLE_LADDER; p.index = 0; }
+  else if (spec[0] == 'S' && (spec[1] == '1' || spec[1] == '2') && spec[2] >= '1' && spec[2] <= '8') { p.role = spec[1] == '1' ? ROLE_SECTOR1 : ROLE_SECTOR2; p.index = (uint8_t)(spec[2] - '0'); }
   else { p.role = ROLE_NONE; p.index = 0; }
 }
 // one item of the settings list (the answer to ?): the pins first, then the options
@@ -128,6 +139,10 @@ void listItem(uint8_t n) {
     case 2: proto.option("relay", S.relayNC, S.laneRelays, S.laneRelaysNC); break;
     case 3: proto.option("buzzer", S.buzzer); break;
     case 4: proto.option("safeoff", S.safePowerOff); break;
+    case 5: { // (1.1.0) [O extras yellowpin fullpin fullnc flagred flagyellow callcut]
+      const uint8_t v[6] = { S.yellowPin, S.fullPin, S.fullNC, S.flagRedPin, S.flagYellowPin, S.callCut };
+      Serial.print(F("[O extras")); for (uint8_t i = 0; i < 6; i++) { Serial.write(' '); Serial.print(v[i]); } Serial.write(']'); break;
+    }
     default: proto.option("ladder", S.ladderPresent); break;
   }
 }
@@ -139,7 +154,8 @@ void setOption(const char *key, const char *val) {
   else if (!strcmp(key, "pixels")) { lo = 7; hi = 60; }
   else if (!strcmp(key, "bright")) hi = 255;
   else if (!strcmp(key, "lanerelays")) hi = MAX_LANES;
-  else if (strcmp(key, "lanepix") && strcmp(key, "relaync") && strcmp(key, "lanerelaysnc") && strcmp(key, "buzzer") && strcmp(key, "safeoff") && strcmp(key, "ladder")) { proto.msg("unknown option"); return; }
+  else if (!strcmp(key, "yellowpin") || !strcmp(key, "fullpin") || !strcmp(key, "flagred") || !strcmp(key, "flagyellow")) hi = 69; // (a pin number: extraPinFree says which)
+  else if (strcmp(key, "fullnc") && strcmp(key, "callcut") && strcmp(key, "lanepix") && strcmp(key, "relaync") && strcmp(key, "lanerelaysnc") && strcmp(key, "buzzer") && strcmp(key, "safeoff") && strcmp(key, "ladder")) { proto.msg("unknown option"); return; }
   char *end; long v = strtol(val, &end, 10);
   if (end == val || *end || v < lo || v > hi) { proto.msg("option outside supported range"); return; }
 #if !defined(__AVR_ATmega2560__)
@@ -148,12 +164,24 @@ void setOption(const char *key, const char *val) {
     proto.msg(SFB_BOARD ": plain LEDs and lane relays share D7-D13; disable one first"); return;
   }
   if (!strcmp(key, "lanerelays") && (v < 0 || v > 7)) { proto.msg(SFB_BOARD " supports 0-7 lane relays"); return; }
+  { // (1.1.0) an extra on D7..D13 keeps the plain LEDs and those lane relays off
+    const uint8_t leds[] = SFB_PLAIN_LED_PINS, relays[] = SFB_LANE_RELAY_PINS;
+    if ((!strcmp(key, "lights") && v == LIGHTS_PINS && extrasOnPins(S, leds, sizeof(leds))) ||
+        (!strcmp(key, "lanerelays") && v > 0 && extrasOnPins(S, relays, (uint8_t)v))) { proto.msg("an extra uses those pins"); return; }
+  }
 #endif
+  {
+    int8_t self = !strcmp(key, "yellowpin") ? 0 : !strcmp(key, "fullpin") ? 1 : !strcmp(key, "flagred") ? 2 : !strcmp(key, "flagyellow") ? 3 : -1;
+    if (self >= 0 && !extraPinFree(S, (uint8_t)v, (uint8_t)self)) { proto.msg("pin not free"); return; }
+  }
   if (!strcmp(key, "blackout")) S.blackoutMs = (uint16_t)v; else if (!strcmp(key, "lights")) S.lightsKind = (uint8_t)v; else if (!strcmp(key, "pixels")) S.pixels = (uint8_t)v;
   else if (!strcmp(key, "bright")) S.brightness = (uint8_t)v; else if (!strcmp(key, "lanepix")) S.lanePixels = (uint8_t)v; else if (!strcmp(key, "relaync")) S.relayNC = (uint8_t)v;
   else if (!strcmp(key, "lanerelays")) S.laneRelays = (uint8_t)v; else if (!strcmp(key, "lanerelaysnc")) S.laneRelaysNC = (uint8_t)v; else if (!strcmp(key, "buzzer")) S.buzzer = (uint8_t)v;
   else if (!strcmp(key, "safeoff")) S.safePowerOff = (uint8_t)v; else if (!strcmp(key, "ladder")) S.ladderPresent = (uint8_t)v;
+  else if (!strcmp(key, "yellowpin")) S.yellowPin = (uint8_t)v; else if (!strcmp(key, "fullpin")) S.fullPin = (uint8_t)v; else if (!strcmp(key, "fullnc")) S.fullNC = (uint8_t)v;
+  else if (!strcmp(key, "flagred")) S.flagRedPin = (uint8_t)v; else if (!strcmp(key, "flagyellow")) S.flagYellowPin = (uint8_t)v; else if (!strcmp(key, "callcut")) S.callCut = (uint8_t)v;
   else { proto.msg("unknown option"); return; }
+  if (!strcmp(key, "yellowpin") || !strcmp(key, "fullpin") || !strcmp(key, "fullnc") || !strcmp(key, "flagred") || !strcmp(key, "flagyellow")) { extras.begin(&S); return; }
   // only what changed is reconfigured, and the track power is left as it is
   if (!strcmp(key, "lights") || !strcmp(key, "pixels") || !strcmp(key, "bright") || !strcmp(key, "lanepix")) lights.begin(&S);
   else if (!strcmp(key, "relaync") || !strcmp(key, "lanerelays") || !strcmp(key, "lanerelaysnc") || !strcmp(key, "buzzer")) power.configure();
@@ -203,6 +231,7 @@ void setup() {
 #endif
   lights.begin(&S); power.begin(&S);
   buttons.begin(&S); buttons.onStart = onStart; buttons.onCall = onCall; buttons.onLane = onLaneButton;
+  extras.begin(&S); extras.onYellow = onYellowButton;
   lights.set('S');
   // Saved thresholds are kept: the box calibrates by itself only when the EEPROM holds no settings yet (the first power-up). An Arduino resets every time
   // the port opens, and a car standing over a sensor at that moment would teach it the wrong empty level. Press Calibrate in the app for a new calibration.
@@ -224,6 +253,7 @@ void loop() {
   // one sensor per pass, round-robin: ~1 kHz per sensor with 8 of them
   sensing.sample(nextPin, now); nextPin = (nextPin + 1) % SFB_ANALOG_PINS;
   buttons.poll(now);
+  extras.poll(now); extras.apply(lights.state); // (Relay B and the flag lamps follow the lights state and the yellow button; only a change is written)
   if (proto.read()) handle(proto.line, now);
   // the Trackmate tick every 200 ms, and the letters of covered lanes every 50 ms
   if ((int32_t)(now - proto.lastTickAt) >= (int32_t)TICK_MS) proto.tick(now); // (a signed difference: it also works when millis() wraps after 49.7 days)
@@ -249,7 +279,7 @@ void loop() {
   if (readings && proto.slotforge && now - lastReadingAt >= READING_GAP_MS && Serial.availableForWrite() >= 12) {
     for (uint8_t n = 0; n < SFB_ANALOG_PINS; n++) {
       uint8_t i = readingPin; readingPin = (readingPin + 1) % SFB_ANALOG_PINS;
-      if (S.pins[i].role == ROLE_LANE || S.pins[i].role == ROLE_PIT) { Serial.print("[Z"); Serial.print(i); Serial.write(' '); Serial.print(sensing.st[i].raw); Serial.write(']'); break; }
+      if (isSensor(S.pins[i].role)) { Serial.print("[Z"); Serial.print(i); Serial.write(' '); Serial.print(sensing.st[i].raw); Serial.write(']'); break; }
     }
     lastReadingAt = now;
   }

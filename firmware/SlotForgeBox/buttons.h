@@ -1,4 +1,4 @@
-// SlotForge box - buttons: Start/Pause and Track call on pins 2 and 3, and the optional call-button ladder: up to 8 buttons on one analog pin through
+// SlotForge Nano / Uno - buttons: Start/Pause and Track call on pins 2 and 3, and the optional call-button ladder: up to 8 buttons on one analog pin through
 // resistors, each giving its own voltage. The ladder pin is the one with ROLE_LADDER.
 // Ladder wiring (the build guide draws it): 5V -> 1k -> pin, and from the pin to GND through a button in series with 0 (button 1), 1k, 2.2k, 3.9k, 6.8k, 12k, 22k, 47k.
 // The reading with no button is 1023; the table below says which button a reading belongs to (midpoints, with 40 counts of slack).

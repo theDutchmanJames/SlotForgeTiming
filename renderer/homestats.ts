@@ -470,9 +470,7 @@ const HomeStatsLib = (function (root: any) {
             : hw === 'parallel'
               ? 'Parallel Port'
               : hw === 'arduino'
-                ? ctx.virtual
-                  ? 'Virtual Arduino Nano'
-                  : 'Arduino Nano'
+                ? (ctx.virtual ? 'Virtual ' : '') + (ctx.board === 'uno' ? 'SlotForge Uno' : 'SlotForge Nano')
                 : hw === 'mega'
                   ? 'SlotForge Mega'
                   : 'Trackmate',

@@ -78,7 +78,7 @@ const eng = () => run<SF.Race>('live.engine()');
   await openRace(setup, store.tracks[0], rows(1, 2));
   const opened = sentNow();
   say('the race screen tells the box what it needs when it opens: the readings stream off, the track power on (the race setup says on) and the lights out', /\bZ0\b/.test(opened) && /\bM1\b/.test(opened) && /\bL0\b/.test(opened), opened);
-  say('...and the status line of the race says the Arduino Nano is connected', String(E('tmstatus').textContent || '').includes('Arduino Nano connected'), String(E('tmstatus').textContent));
+  say('...and the status line of the race says the Arduino Nano is connected', String(E('tmstatus').textContent || '').includes('SlotForge Nano connected'), String(E('tmstatus').textContent));
   hit(0); await wait(20);
   say('a crossing before the start does nothing', eng().cars[0].laps.length === 0);
   key(' '); await until(() => phase() === 'countdown', 3000);
@@ -144,7 +144,7 @@ const eng = () => run<SF.Race>('live.engine()');
   say('...and with the Arduino Nano chosen it is bound again', run('live.box') !== undefined && run('live.box') !== null);
   say('...its status line has no red mark while the box is connected', marks.length > 0 && marks[marks.length - 1] === 'hwwarn:false', marks.join());
   run("ArduinoBox.link.setConnected(false)"); await wait(10);
-  say('...and when the box goes away the status line says so, in red', String(E('tmstatus').textContent).includes('Arduino Nano not connected') && marks[marks.length - 1] === 'hwwarn:true', String(E('tmstatus').textContent) + ' ' + marks.join());
+  say('...and when the box goes away the status line says so, in red', String(E('tmstatus').textContent).includes('SlotForge Nano not connected') && marks[marks.length - 1] === 'hwwarn:true', String(E('tmstatus').textContent) + ' ' + marks.join());
   run('live.leave && live.leave()'); await wait(20);
 
   // ---- 2.2.5: losing the timing hardware mid-race is a timing fault, as it is for DS, Parallel Port and plugins ----

@@ -104,4 +104,18 @@ function rig(jitter?: number) {
   ok('an invalid release duration cannot rearm an occupied lane',r.out.filter(e=>e.type==='hit').length===1);
   r.ext('T1 20');r.letter('A');ok('valid events recover after malformed diagnostics',r.out.filter(e=>e.type==='hit').length===2);
 }
+{ // (1.1.0) sector lines, the yellow flag button and the extras' pins
+  const L = B.createLink({ now: () => 0 }); L.setConnected(true); const out: Record<string, unknown>[] = []; L.on((e: Record<string, unknown>) => out.push(e));
+  const feed = (t: string) => L.feed(Array.from(t, (c: string) => c.charCodeAt(0)));
+  feed('[O pin 2 4 3 0 680 480][O pin 3 5 1 0 680 480][R3 1][Y+][Y-][O extras 9 8 0 10 11 1]');
+  ok('sector roles are read from the settings list (S1 lane 3, S2 lane 1)', L.pins[2].role === 'S1' && L.pins[2].index === 3 && L.pins[3].role === 'S2' && L.pins[3].index === 1);
+  ok('[R3 1] is the end of sector 1 of lane 3 (index 2)', out.some(e => e.type === 'sector' && e.lane === 2 && e.sector === 1));
+  ok('[Y+] and [Y-] are the yellow flag button', out.filter(e => e.type === 'yellow').map(e => e.on).join() === 'true,false' && L.yellow === false);
+  ok('the pin role command of a sector line is S<sector><lane>', String.fromCharCode(...B.C.pinRole(2, 'S1', 3, 0)).trim() === 'P2 S13 0');
+  ok('the extras are listed as an option', (L.options.extras || []).join(' ') === '9 8 0 10 11 1');
+  ok('an extra must be on a free pin of the board: D7..D13 on a Nano', !!B.optionError(L.options, 'flagred', 6, 'nano') && !!B.optionError(L.options, 'flagred', 9, 'nano') && !B.optionError(L.options, 'flagred', 12, 'nano') && !B.optionError(L.options, 'flagred', 10, 'nano'));
+  ok('...and keeps the plain LEDs and those lane relays off', !!B.optionError(L.options, 'lights', 2, 'uno') && !!B.optionError(L.options, 'lanerelays', 3, 'uno') && !B.optionError(L.options, 'lanerelays', 1, 'uno'));
+  ok('...a pin taken by plain LEDs is not offered to an extra', B.pinUse({ lights: [2] }, 'nano')[7] === 'plain LEDs' && !!B.optionError({ lights: [2] }, 'yellowpin', 7, 'nano'));
+  ok('the log describes sector and yellow events', B.describeExt('R3 1') === 'lane 3 passed the end of sector 1' && B.describeExt('Y+') === 'yellow flag button switched on');
+}
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);

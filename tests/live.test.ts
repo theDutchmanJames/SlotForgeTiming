@@ -1810,7 +1810,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
       feed('150\n\rA'); await wait(40); feed('200\n\r56\n\rA'); await wait(40);
       say(`1.39.0: with ${other === 'none' ? 'no timing hardware' : 'the Arduino Nano'} chosen a connected Trackmate counts no laps`, run('live.engine().cars[0].laps.length') === 0 && run('live.engine().cars[1].laps.length') === 0);
       feed('W'); say('...and its Trackcall button does nothing', run('live.engine().flag') === '');
-      say('...the status line names the hardware that was chosen, not the Trackmate', other === 'none' ? E('tmstatus').textContent.includes('No timing hardware chosen') : E('tmstatus').textContent.includes('Arduino Nano not connected'), E('tmstatus').textContent);
+      say('...the status line names the hardware that was chosen, not the Trackmate', other === 'none' ? E('tmstatus').textContent.includes('No timing hardware chosen') : E('tmstatus').textContent.includes('SlotForge Nano not connected'), E('tmstatus').textContent);
       run('live.leave && live.leave()'); await wait(20);
     }
     run('delete state.settings.timingHw; Trackmate.link.setConnected(false); Trackmate.link.setConnected(true)'); // (as before this block: nothing chosen is the Trackmate, connected anew so no sensor is held)

@@ -1,5 +1,5 @@
-// SlotForge box - sensing: the ADC poll loop, two-threshold detection, calibration and the blackout.
-// Every analog pin with a role (lane or pit sensor) is read in turn, about 1000 times a second each. A pass is: the reading drops below `arm`
+// SlotForge Nano / Uno - sensing: the ADC poll loop, two-threshold detection, calibration and the blackout.
+// Every analog pin with a sensor role (lane, pit sensor or sector line) is read in turn, about 1000 times a second each. A pass is: the reading drops below `arm`
 // (the pass is armed, samples are counted), then below `trig` (the car is confirmed: this is the crossing, reported at once), then back above `arm`
 // (the pass is over: its duration is reported). A contact sensor reads 0 or 1023 and goes through the same logic.
 // Light sensors: a car over a reflective sensor makes the reading go UP, over a beam sensor DOWN. The box always works with "lower = car":
@@ -50,7 +50,7 @@ public:
 
   // one reading of one pin; called round-robin from loop()
   void sample(uint8_t pin, uint32_t now) {
-    PinSetting &p = S->pins[pin]; if (p.role != ROLE_LANE && p.role != ROLE_PIT) return;
+    PinSetting &p = S->pins[pin]; if (!isSensor(p.role)) return;
     analogRead(A0 + pin); uint16_t r = analogRead(A0 + pin); // (twice: the first read after another channel can carry that channel's value with a high-impedance sensor)
     if (p.kind == KIND_CONTACT) r = r < 512 ? 0 : 1023;   // a contact: closed = car (wired to pull the input low)
     SensorState &x = st[pin]; x.raw = r;
@@ -89,7 +89,7 @@ public:
     calibrating = false;
     for (uint8_t pin = 0; pin < SFB_ANALOG_PINS; pin++) {
       SensorState &x = st[pin]; PinSetting &p = S->pins[pin];
-      if ((p.role != ROLE_LANE && p.role != ROLE_PIT) || !x.calibN) continue;
+      if (!isSensor(p.role) || !x.calibN) continue;
       x.base = x.calibSum / x.calibN; p.arm = (uint16_t)((uint32_t)x.base * 85 / 100); p.trig = (uint16_t)((uint32_t)x.base * 60 / 100);
       x.armed = false; x.confirmed = false; x.covered = false; x.blocked = false;
       if (onCalibrated) onCalibrated(pin, x.base);

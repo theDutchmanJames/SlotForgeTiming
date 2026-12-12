@@ -22,7 +22,7 @@ test('how an interface stands, and its card', () => {
   assert.match(D.soonCard(), /oXigen Digital.*Coming later/s);
   assert.deepEqual(
     D.DEVICES.map((d: { id: string }) => d.id),
-    ['trackmate', 'arduino', 'mega', 'parallel', 'ds', 'plugin'],
+    ['trackmate', 'arduino', 'uno', 'mega', 'parallel', 'ds', 'plugin'],
     'no Other page, no oXigen page'
   );
   assert.deepEqual(D.deviceOf('ds').diag, ['guide', 'monitor', 'check'], 'the DS capture tools are Diagnostics');
@@ -82,7 +82,7 @@ test('forgotten devices, and the page: the desk in App Settings, section tabs, D
   assert(has(app, 'return renderTimingDesk(box);'));
   assert(!app.includes("['other', 'Other']") && !app.includes('id="hw-use"'), 'no dropdown, no Other page');
   assert(
-    has(view, 'if ((await setTimingHw(id)) === false) return;') && has(view, 'await DESK_CONNECT[id]();'),
+    has(view, 'if ((await setTimingHw(HwDesk.hwOf(id))) === false) return;') && has(view, 'await DESK_CONNECT[id]();'),
     'Connect & use: in use, then connect'
   );
   assert(

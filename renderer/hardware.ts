@@ -234,12 +234,16 @@ const HardwareLib = (function (root: any) {
   const TIMING = [
     ['none', 'None (keys or simulated cars)'],
     ['trackmate', 'Trackmate Interface'],
-    ['arduino', 'Arduino Nano'],
+    ['arduino', 'SlotForge Nano / Uno'],
     ['mega', 'SlotForge Mega'],
     ['parallel', 'Parallel Port'],
     ['ds', 'DS Electronics (DS-030 to DS-300 RC)'],
     ['plugin', 'Plugin interface']
   ];
+  // The SlotForge sketch (firmware/SlotForgeBox) runs on an Arduino Nano or Uno: one interface (timingHw 'arduino'), two names. abBoard says which board it is
+  // (chosen on the Timing Hardware page, and set by the board itself when it connects).
+  const boxBoard = (s: SF.Settings | null | undefined) => (s && s.abBoard === 'uno' ? 'uno' : 'nano');
+  const boxName = (s: SF.Settings | null | undefined) => (boxBoard(s) === 'uno' ? 'SlotForge Uno' : 'SlotForge Nano');
   const timingChosen = (s: SF.Settings | null | undefined) => {
     s = s || {};
     // Removed hardware must not silently select another connected interface.
@@ -251,6 +255,8 @@ const HardwareLib = (function (root: any) {
   const api = {
     TIMING,
     timingChosen,
+    boxBoard,
+    boxName,
     trackmateParser,
     cmd,
     trackmateInit,

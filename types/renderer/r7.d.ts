@@ -87,6 +87,7 @@ declare namespace SF {
     /** (false or null: no plugin, or one that has not said its name) */
     pluginName?: string | false | null;
     virtual?: boolean;
+    board?: string; // the board of the SlotForge sketch: 'nano' or 'uno' (Hardware.boxBoard)
     /** (2026-12) the SlotForge Mega is connected */
     mega?: boolean;
     ds?: unknown;

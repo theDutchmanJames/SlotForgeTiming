@@ -1,4 +1,4 @@
-// SlotForge box - track power: the main relay on PIN_RELAY and up to 8 per-lane relays. "on" always means "the track has power"; whether that is a HIGH
+// SlotForge Nano / Uno - track power: the main relay on PIN_RELAY and up to 8 per-lane relays. "on" always means "the track has power"; whether that is a HIGH
 // or a LOW pin depends on how the relay is wired (normally open or normally closed), which is a setting. The buzzer lives here too (it is an output).
 #pragma once
 #include "settings.h"

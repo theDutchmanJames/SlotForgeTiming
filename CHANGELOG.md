@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- **Arduino Uno:** the SlotForge box sketch (Timing Hardware › Arduino Nano) now runs on an Arduino Uno too. An Uno is wired as the Nano, but has six analog pins (A0 to A5) for sensors and the call-button ladder; the page and the log name the board that is connected. **SlotForge box sketch 1.0.9:** download the new sketch from the Arduino Nano page and choose *Arduino Uno* as the board in the Arduino IDE. A Nano or Mega needs no new upload.
+- **SlotForge Nano and SlotForge Uno.** The SlotForge sketch's timing hardware is now named after its board: Timing Hardware has **SlotForge Nano**, **SlotForge Uno** and **SlotForge Mega** (the Setup Guide one). Nano and Uno share one page; it follows the board that connects, and the sketch download is named after it (SlotForgeNano or SlotForgeUno). An Uno has six analog pins (A0 to A5). The page's buttons now say *Find the board* and *Save to the board*. For an Arduino Mega, use SlotForge Mega.
+- **The SlotForge Mega's extras on a Nano or Uno** (sketch 1.1.0: download it from the page and upload it): a latching **yellow flag button** (the board lowers the voltage and shows yellow at once; the race gets its yellow flag, cleared when the button is switched off), **Relay B** for full or reduced voltage under a yellow flag, **red and yellow flag lamps**, **sector lines** (two more beams per lane; sector times on screen come later), and **a call that cuts the power at once** on the board (it comes back when the race runs green). Each extra goes on a free pin of D7–D13; a pin used by the plain LEDs or a lane relay is not offered. Settings saved on the board before are kept.
 
 ## 2.8.0 — 2026-12-12
 

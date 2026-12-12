@@ -20,6 +20,8 @@
 | WS2812 stick DIN | D6 | stick 5 V and GND; put a 300–500 Ω resistor in DIN and a 1000 µF capacitor across the stick's 5 V/GND if the strip is long |
 | Lane relays 1–4 | D7–D10 | optional; a 4-channel module, IN1..IN4; its contacts in each lane's power feed |
 | Plain LEDs (instead of the stick) | D7–D13 | 5 red, GO green, caution yellow, each with 220 Ω to GND. Not together with lane relays on a Nano. |
+| Extras (1.1.0, optional) | any free pin of D7–D13 | yellow flag button (latching, to GND), Relay B IN (full voltage; reduced under yellow), red and yellow flag lamps (through a relay or transistor for 12 V lamps). Each pin takes one job: choose them on the SlotForge Nano / Uno page. |
+| Sector lines (1.1.0, optional) | free analog pins | two more beams per lane, wired as the lane sensors; their role is *End of sector 1 / 2* of a lane |
 
 Rules: all grounds together (the Nano, the sensors, the relay module, the strip and any extra 5 V supply). Switch only the DC output of the track's supply with
 the relays, never mains. Keep sensor wires away from the motor wires or use shielded wire if the readings jump when cars run.

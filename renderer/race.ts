@@ -331,7 +331,8 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       pluginName: typeof pt !== 'undefined' && pt.identity?.name,
       parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
       mega: typeof SlotMega !== 'undefined' && SlotMega.link.connected,
-      virtual: state.settings.abVirtual === true
+      virtual: state.settings.abVirtual === true,
+      board: Hardware.boxBoard(state.settings)
     });
   const drawTm = () => {
     const e = ui('tmstatus');
@@ -3432,7 +3433,7 @@ async function renderRace() {
       r = { ok: false, why: String((x && (x as Error).message) || x) };
     }
     live.reconnecting = false;
-    const name = id === 'trackmate' ? 'The Trackmate' : id === 'mega' ? 'The SlotForge Mega' : 'The Arduino Nano';
+    const name = id === 'trackmate' ? 'The Trackmate' : id === 'mega' ? 'The SlotForge Mega' : 'The ' + Hardware.boxName(state.settings);
     ui('msg').textContent = r.ok ? `${name} is back. The track power stays off: restart when the track is ready.` : r.why;
     live.rc.quick = '';
     update();
@@ -4820,7 +4821,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       else if (!live.hwKeysOk) {
         live.hwKeysOk = true;
         ui('msg').textContent =
-          (hardware === 'trackmate' ? 'The Trackmate' : 'The Arduino Nano') +
+          (hardware === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.boxName(state.settings)) +
           ' is not connected, so no lap counts by itself. Connect it, or press Start again to race with the keys.';
         return false;
       }
@@ -5355,7 +5356,9 @@ Undo puts it back while the race runs.`,
         if (live.phase !== 'running') return;
         if (eng.flag !== 'yellow' && eng.flag !== 'red') actions.yellow();
         ui('msg').textContent =
-          'The Arduino Nano restarted (a power dip?): the track was without power for a moment. Yellow flag: check the cars, then clear it.';
+          'The ' +
+          Hardware.boxName(state.settings) +
+          ' restarted (a power dip?): the track was without power for a moment. Yellow flag: check the cars, then clear it.';
       },
       // (the box lost contact. When this window itself stood still, for instance behind a dialog, the box gets its keep-alive again at once and switches back on as
       // before; when the keep-alives were sent but did not arrive, the connection is the problem: a timing fault)
@@ -5364,7 +5367,9 @@ Undo puts it back while the race runs.`,
         live.linkFault = 'arduino';
         timingFault(
           'Arduino',
-          'The Arduino Nano lost contact with Timing (its safety switch-off). Reconnect if needed, then restart manually.'
+          'The ' +
+            Hardware.boxName(state.settings) +
+            ' lost contact with Timing (its safety switch-off). Reconnect if needed, then restart manually.'
         );
       }
     }));

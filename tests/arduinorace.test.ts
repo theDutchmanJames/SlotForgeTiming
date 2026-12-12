@@ -49,4 +49,24 @@ function fake(setup: Record<string, unknown>) {
   f.cars[0].dq = true; f.b.sync(); ok('lane power is left alone when the setting says so', !f.sent.some((x: string) => /^Q/.test(x)));
   f.link.emit({ type: 'hit', lane: 0, at: 1 }); ok('ready/countdown aside, a hit counts', f.did.some((d: (string | number)[]) => d[0] === 'cross'));
 }
+{ // (1.1.0) the extras: the yellow flag button, the sector lines, and a call that cut the power on the board
+  const link = B.createLink({ now: () => 1000 }), sent: string[] = [], did: (string | number)[][] = [];
+  link.setConnected(true); link.setSender((b: Uint8Array) => sent.push(s(b)));
+  const st = { phase: 'running', lights: 0, flag: '' };
+  const b = R.bind({ link, cars: () => [{ lane: 0, blockAt: null }, { lane: 1, blockAt: null }], crossCar: () => {}, blockCar: () => {}, unblockCar: () => {},
+    actions: { call: (l: number) => did.push(['call', l]), yellow: () => { st.flag = st.flag === 'yellow' ? '' : 'yellow'; did.push(['yellow', st.flag]); } },
+    trackcall: () => did.push(['trackcall']), phase: () => st.phase, lights: () => st.lights, flag: () => st.flag, setup: { startPower: 'on' }, keepalive: false,
+    onSector: (i: number, sector: number, at: number) => did.push(['sector', i, sector, at]) });
+  link.emit({ type: 'yellow', on: true, at: 1 }); ok('the yellow button raises the race\'s yellow flag', st.flag === 'yellow');
+  link.emit({ type: 'yellow', on: false, at: 2 }); ok('...and switched off it clears the yellow it raised', st.flag === '');
+  st.flag = 'yellow'; b.sync(); link.emit({ type: 'yellow', on: true, at: 3 }); link.emit({ type: 'yellow', on: false, at: 4 });
+  ok('...a yellow the Race Director raised stays when the button is switched off', st.flag === 'yellow');
+  st.flag = ''; b.sync();
+  link.emit({ type: 'sector', lane: 1, sector: 2, at: 77 }); ok('a sector line reaches onSector with the car of its lane', did[did.length - 1].join() === 'sector,1,2,77');
+  link.emit({ type: 'option', key: 'extras', values: [] }); (link.options as Record<string, number[]>).extras = [0, 0, 0, 0, 0, 1];
+  st.flag = 'red'; link.emit({ type: 'call', at: 5 }); b.sync();
+  ok('with callcut, a call is still the Trackcall (the link\'s power is left to the race: its "power" mode toggles it)', link.power === true && did[did.length - 1][0] === 'trackcall');
+  const before = sent.length; st.flag = ''; b.sync();
+  ok('...and once the race runs green again the power the race wants is sent back', sent.slice(before).includes('M1') && link.power === true);
+}
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);

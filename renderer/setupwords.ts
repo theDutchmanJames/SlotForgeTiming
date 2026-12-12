@@ -479,7 +479,7 @@ const SetupWordsLib = (function (root: any) {
   ];
   const ADVANCED: [string, string, string, string[]][] = [
     ['trackmate', 'Timing hardware', 'timing hardware', ['startPower']],
-    ['box', 'Arduino Nano', 'Arduino Nano', ['boxPit', 'boxLanePower', 'boxBeeps', 'boxLaneLights']]
+    ['box', 'SlotForge Nano / Uno', 'SlotForge Nano / Uno', ['boxPit', 'boxLanePower', 'boxBeeps', 'boxLaneLights']]
   ];
   const text = (v?: string | number | null) => (v === undefined || v === null ? '' : String(v));
   const cleanParts = (list: string[]) => list.filter(Boolean);

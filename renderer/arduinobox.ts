@@ -8,6 +8,8 @@
 //   { type: 'pit', pit, in, at }              pit sensor `pit` (0-based) covered or freed
 //   { type: 'button', lane, at }              the call button of a lane (the ladder), lane 0-based
 //   { type: 'trap', lane, ms, at }            the car covered lane's sensor for ms (the speed trap)
+//   { type: 'sector', lane, sector, at }      (1.1.0) a car passed the end of sector 1 or 2 of lane (a sector line)
+//   { type: 'yellow', on, at }                (1.1.0) the yellow flag button was switched on or off (the board lowered the voltage / lit the lamp itself)
 //   { type: 'reading', pin, raw }             a live reading of an analog pin (when the readings stream is on)
 //   { type: 'calibrated', pin, base, arm, trig }
 //   { type: 'version', version, board, pins } the answer to V (the box is now in SlotForge mode)
@@ -26,8 +28,38 @@ const ArduinoBoxLib = (function (root: any) {
     ['N', 'Not used'],
     ['L', 'Lane sensor'],
     ['P', 'Pit sensor'],
-    ['K', 'Call buttons (ladder)']
+    ['K', 'Call buttons (ladder)'],
+    ['S1', 'End of sector 1'], // (1.1.0) sector lines: two more beams per lane, as on the SlotForge Mega; the index is the lane
+    ['S2', 'End of sector 2']
   ];
+  const ROLE_CODES = ['N', 'L', 'P', 'K', 'S1', 'S2']; // the role numbers of the [O pin ...] answer
+  const hasIndex = (role: string) => role === 'L' || role === 'P' || role === 'S1' || role === 'S2';
+  // (1.1.0) the extras, each on a free digital pin (0 = not fitted): the keys of their options, in the order of the [O extras ...] answer
+  const EXTRAS = [
+    ['yellowpin', 'Yellow flag button'],
+    ['fullpin', 'Relay B (full voltage)'],
+    ['fullnc', ''],
+    ['flagred', 'Red flag lamp'],
+    ['flagyellow', 'Yellow flag lamp'],
+    ['callcut', '']
+  ];
+  const EXTRA_PINS = ['yellowpin', 'fullpin', 'flagred', 'flagyellow'];
+  // the digital pins the extras may use on a board: D7..D13 on a Nano or Uno (shared with the plain LEDs and the lane relays), D37..D44 on a Mega
+  const extraPool = (board?: string) => (board === 'mega' ? [37, 38, 39, 40, 41, 42, 43, 44] : [7, 8, 9, 10, 11, 12, 13]);
+  // what each digital pin of the pool does now: { pin: label }; `except`: the extra being chosen (its own pin is free for it)
+  function pinUse(options: Record<string, number[] | undefined>, board?: string, except = '') {
+    const use: Record<number, string> = {},
+      ex = options.extras || [];
+    if (board !== 'mega') {
+      if ((options.lights || [1])[0] === 2) for (let p = 7; p <= 13; p++) use[p] = 'plain LEDs';
+      const relays = (options.relay || [0, 0])[1] || 0;
+      for (let i = 0; i < relays && i < 7; i++) use[7 + i] = 'lane relay ' + (i + 1);
+    }
+    EXTRAS.forEach(([key, label], i) => {
+      if (EXTRA_PINS.includes(key) && key !== except && ex[i]) use[ex[i]] = label;
+    });
+    return use;
+  }
   const KINDS = [
     [0, 'Light sensor'],
     [1, 'Contact (reed, dead strip)']
@@ -41,15 +73,23 @@ const ArduinoBoxLib = (function (root: any) {
   const boardName = (board?: string) => ({ nano: 'Nano', uno: 'Uno', mega: 'Mega', virtual: 'virtual Nano' })[board || ''] || 'Nano';
   const lightChoices = (board?: string) => LIGHTS.map(([v, label]) => [v, v === 2 && board === 'mega' ? 'Plain LEDs on D30..D36' : label]);
   function outputConflict(options: Record<string, number[] | undefined>, key: string, value: number, board: string) {
+    const n0 = Number(value);
+    if (EXTRA_PINS.includes(key) && n0) {
+      if (!extraPool(board).includes(n0)) return `Choose a pin from D${extraPool(board)[0]} to D${extraPool(board).slice(-1)[0]}.`;
+      const taken = pinUse(options, board, key)[n0];
+      if (taken) return `D${n0} is used by the ${taken}. Choose a free pin.`;
+    }
     if (board === 'mega') return '';
     const n = Number(value),
       lights = (options.lights || [1])[0],
       relays = (options.relay || [0, 0])[1];
     const on = board === 'uno' ? 'an Uno' : 'a Nano';
-    if (key === 'lanerelays' && (n < 0 || n > 7))
-      return `${on[0].toUpperCase() + on.slice(1)} supports up to 7 lane relays. Use a Mega for 8.`;
+    if (key === 'lanerelays' && (n < 0 || n > 7)) return `${on[0].toUpperCase() + on.slice(1)} supports up to 7 lane relays.`;
     if ((key === 'lights' && n === 2 && relays > 0) || (key === 'lanerelays' && n > 0 && lights === 2))
       return `On ${on}, plain LEDs and lane relays share D7–D13. Disable one before enabling the other, or use an LED strip.`;
+    const ex = (options.extras || []).filter((v, i) => EXTRA_PINS.includes(EXTRAS[i][0]) && v);
+    if ((key === 'lights' && n === 2 && ex.length) || (key === 'lanerelays' && ex.some(p => p >= 7 && p < 7 + n)))
+      return `An extra (flag button, Relay B or a flag lamp) uses one of those pins. Move it first.`;
     return '';
   }
   const cmd = (text: string) => H.cmd(text); // text + LF, as the Trackmate commands are sent
@@ -66,7 +106,13 @@ const ArduinoBoxLib = (function (root: any) {
         lanerelaysnc: [0, 1],
         buzzer: [0, 1],
         safeoff: [0, 1],
-        ladder: [0, 1]
+        ladder: [0, 1],
+        yellowpin: [0, 69],
+        fullpin: [0, 69],
+        fullnc: [0, 1],
+        flagred: [0, 69],
+        flagyellow: [0, 69],
+        callcut: [0, 1]
       } as Record<string, number[]>
     )[key];
     const n = Number(value);
@@ -188,6 +234,8 @@ const ArduinoBoxLib = (function (root: any) {
         C: `pin ${e.n} calibrated: base ${e.args[0]}, arm ${e.args[1]}, trigger ${e.args[2]}`,
         S: e.sign === '+' ? 'SAFE STATE: no keep-alive' : 'back from the safe state',
         B: `buffered lap, lane ${e.n} at ${e.args[0]} ms`,
+        R: `lane ${e.n} passed the end of sector ${e.args[0]}`,
+        Y: e.sign === '+' ? 'yellow flag button switched on' : 'yellow flag button switched off',
         O: `setting ${e.args.join(' ')}`,
         E: e.args.join(' ')
       }[e.tag] || text
@@ -206,8 +254,7 @@ const ArduinoBoxLib = (function (root: any) {
     lanePixel: (lane0: number, hex: string) => cmd('N' + (lane0 + 1) + ' ' + String(hex).replace('#', '')),
     calibrate: () => cmd('X'),
     thresholds: (pin: number, arm: number, trig: number) => cmd(`H${pin} ${arm | 0} ${trig | 0}`),
-    pinRole: (pin: number, role: string, index: number, kind: number) =>
-      cmd(`P${pin} ${role === 'L' || role === 'P' ? role + index : role} ${kind | 0}`), // role: 'L' | 'P' | 'K' | 'N'
+    pinRole: (pin: number, role: string, index: number, kind: number) => cmd(`P${pin} ${hasIndex(role) ? role + index : role} ${kind | 0}`), // role: 'L' | 'P' | 'K' | 'N' | 'S1' | 'S2' (S13: the end of sector 1 of lane 3)
     option: (key: string, value: string | number) => cmd(`O ${key} ${value}`),
     save: () => cmd('W'),
     list: () => cmd('?'),
@@ -238,6 +285,7 @@ const ArduinoBoxLib = (function (root: any) {
       readings: {},
       pins: {},
       options: {},
+      yellow: false, // (1.1.0) the yellow flag button is switched on
       covered: Array(8).fill(false),
       lit: Array(8).fill(null),
       pitCovered: Array(8).fill(false),
@@ -312,6 +360,7 @@ const ArduinoBoxLib = (function (root: any) {
       L.pins = {};
       L.options = {};
       L.power = null;
+      L.yellow = false;
     };
     // the page installs how bytes reach the box; the race glue and the page send through here
     L.setSender = (f: (bytes: Uint8Array) => void) => {
@@ -386,11 +435,16 @@ const ArduinoBoxLib = (function (root: any) {
           else if (e.tag === 'O') {
             if (e.args[0] === 'pin') {
               const [, pin, role, index, kind, arm, trig] = e.args.map(Number);
-              L.pins[pin] = { role: ['N', 'L', 'P', 'K'][role] || 'N', index, kind, arm, trig };
+              L.pins[pin] = { role: ROLE_CODES[role] || 'N', index, kind, arm, trig };
             } else L.options[e.args[0]] = e.args.slice(1).map(Number);
             emit({ type: 'option', key: e.args[0], values: e.args.slice(1) });
           } else if (e.tag === 'E') emit({ type: 'message', text: e.args.join(' ') });
-          else if (e.tag === '!') {
+          else if (e.tag === 'R' && okN(e.n) && (e.args[0] === '1' || e.args[0] === '2') && L.map[e.n! - 1] !== undefined)
+            emit({ type: 'sector', lane: L.map[e.n! - 1], sector: Number(e.args[0]), at: toPc(hwMs) }); // (1.1.0)
+          else if (e.tag === 'Y' && (e.sign === '+' || e.sign === '-')) {
+            L.yellow = e.sign === '+'; // (1.1.0) the yellow flag button: the board has lowered the voltage already
+            emit({ type: 'yellow', on: L.yellow, at: toPc(hwMs) });
+          } else if (e.tag === '!') {
             L.lastAck = arrival;
             emit({ type: 'ack' });
           }
@@ -413,6 +467,11 @@ const ArduinoBoxLib = (function (root: any) {
     createLink,
     ledsOn,
     ROLES,
+    hasIndex,
+    EXTRAS,
+    EXTRA_PINS,
+    extraPool,
+    pinUse,
     KINDS,
     LIGHTS,
     boardName,

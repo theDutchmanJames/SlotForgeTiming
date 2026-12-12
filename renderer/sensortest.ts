@@ -451,7 +451,7 @@ const SensorTestLib = (function (root: any) {
       if (typeof state !== 'undefined' && typeof render === 'function') {
         state.tab = 'settings';
         state.settingsSub = 'hardware';
-        state.hwSub = o.hw!;
+        state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(o.hw!, state.settings) : o.hw!; // (SlotForge Uno is its own entry)
         render();
       }
     };

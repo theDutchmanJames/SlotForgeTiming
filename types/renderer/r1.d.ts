@@ -369,12 +369,12 @@ declare namespace SF {
   /** what arduinorace.ts bind is given: the box's link, the race screen's own functions, and the race setup's box fields */
   interface ArduinoRaceOptions {
     /** ArduinoBox.link, or a test link */
-    link: { on(f: (e: Record<string, unknown>) => void): () => void; send(bytes: Uint8Array): void; setPower(on: boolean): void };
+    link: { on(f: (e: Record<string, unknown>) => void): () => void; send(bytes: Uint8Array): void; setPower(on: boolean): void; options?: Record<string, number[] | undefined> };
     cars(): (Car | null | undefined)[] | null | undefined;
     crossCar(i: number, at: number): void;
     blockCar(i: number): void;
     unblockCar(i: number): void;
-    actions?: { call?(lane: number): void };
+    actions?: { call?(lane: number): void; yellow?(): void };
     trackcall?(): void;
     phase(): string;
     lights?(): number;
@@ -389,6 +389,7 @@ declare namespace SF {
     };
     onJump?(lane: number, at: number): void;
     onTrap?(lane: number, ms: number): void;
+    onSector?(car: number, sector: number, at: number): void; // (1.1.0) a sector line on the SlotForge Nano / Uno
     onSafe?(o: { stalled: boolean }): void;
     onReboot?(): void;
     keepalive?: boolean;

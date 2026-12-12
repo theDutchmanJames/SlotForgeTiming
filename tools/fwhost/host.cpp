@@ -35,7 +35,7 @@ static void apply_events() {
     Ev &e = evs[evi++];
     if (e.kind == 0) adcv[e.a] = e.b;
     else if (e.kind == 1) { uint64_t t = e.t; for (unsigned char c : e.s) { rxq.push_back({t, c}); t += 1042; } }
-    else if (e.kind == 2) { holds.push_back({e.t, e.t + (uint64_t)e.b, e.a}); if (isr[e.a] && !inIsr) { inIsr = true; isr[e.a](); inIsr = false; } }
+    else if (e.kind == 2) { holds.push_back({e.t, e.t + (uint64_t)e.b, e.a}); if (e.a >= 0 && e.a < 8 && isr[e.a] && !inIsr) { inIsr = true; isr[e.a](); inIsr = false; } }
   }
 }
 void sim_advance(uint64_t us) { sim_us += us; }

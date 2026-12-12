@@ -12792,13 +12792,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (run('Trackmate.link.setConnected(false)'), status().includes(item('bad', 'Trackmate not connected')))
     );
     say(
-      '...the virtual box ticked is the Arduino Nano in use (nothing chosen yet): "Virtual Arduino Nano not connected", red',
-      (await chipAfter({ abVirtual: true })) === 'bad|Virtual Arduino Nano not connected'
+      '...the virtual box ticked is the Arduino Nano in use (nothing chosen yet): "Virtual SlotForge Nano not connected", red',
+      (await chipAfter({ abVirtual: true })) === 'bad|Virtual SlotForge Nano not connected'
     );
     run('ArduinoBox.link.setConnected(true)');
     say(
       '...it turns green when the virtual box connects while Home is open',
-      status().includes(item('ok', 'Virtual Arduino Nano connected'))
+      status().includes(item('ok', 'Virtual SlotForge Nano connected'))
     );
     run('Trackmate.link.setConnected(true)');
     {
@@ -12812,10 +12812,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       );
     }
     run('Trackmate.link.setConnected(false); ArduinoBox.link.setConnected(false)');
-    say('...and it turns red again when the box goes away', status().includes(item('bad', 'Virtual Arduino Nano not connected')));
+    say('...and it turns red again when the box goes away', status().includes(item('bad', 'Virtual SlotForge Nano not connected')));
     say(
       '...a remembered real box is "Arduino Nano"',
-      (await chipAfter({ abVirtual: false, abDevice: { vid: 9025, pid: 67 } })) === 'bad|Arduino Nano not connected'
+      (await chipAfter({ abVirtual: false, abDevice: { vid: 9025, pid: 67 } })) === 'bad|SlotForge Nano not connected'
     );
     say(
       '...a choice made beats what was set up: the Trackmate chosen with the virtual box ticked is the Trackmate',
@@ -13320,12 +13320,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say(
         '...the virtual box is named as such',
         (await attempt({ timingHw: 'arduino', abVirtual: true }, false)) === 'not started' &&
-          asked[0].includes('The virtual Arduino Nano is the timing hardware you chose')
+          asked[0].includes('The virtual SlotForge Nano is the timing hardware you chose')
       );
       say(
         '...a real box too',
         (await attempt({ timingHw: 'arduino', abVirtual: false }, false)) === 'not started' &&
-          asked[0].includes('The Arduino Nano is the timing hardware you chose')
+          asked[0].includes('The SlotForge Nano is the timing hardware you chose')
       );
       run('Trackmate.link.setConnected(true)');
       say(
@@ -15365,8 +15365,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '1.37.0 (2.4.0, Timing Desk): the Timing Hardware sub-tabs are Overview, Trackmate, Arduino Nano, DS Electronics, Forgotten devices (in this order)',
       at('Overview') > -1 &&
         at('Overview') < at('>Trackmate<') &&
-        at('>Trackmate<') < at('>Arduino Nano<') &&
-        at('>Arduino Nano<') < at('DS Electronics') &&
+        at('>Trackmate<') < at('>SlotForge Nano<') &&
+        at('>SlotForge Nano<') < at('DS Electronics') &&
         at('DS Electronics') < at('Forgotten devices')
     );
     run("state.hwSub='arduino'; state.settings.abVirtual=false");
@@ -15374,7 +15374,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const html = () => E('hwbox').innerHTML,
       wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     say(
-      'the Arduino page has Find the Nano, Connect, the virtual Nano, the sketch download, Calibrate, the lights test, Power on and off, Beep and Save to the Nano',
+      'the Arduino page has Find the board, Connect, the virtual Nano, the sketch download, Calibrate, the lights test, Power on and off, Beep and Save to the board',
       [
         'ab-find',
         'ab-conn',
@@ -15388,7 +15388,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         'ab-save',
         'ab-log'
       ].every(i => html().includes(`id="${i}"`)) &&
-        html().includes('Find the Nano') &&
+        html().includes('Find the board') &&
         html().includes('Download the Arduino sketch (' + run('ArduinoSketch.version') + ')')
     );
     say(
@@ -15557,7 +15557,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...Connect & use on the Arduino card saves the choice and shows its page',
       run('state.settings.timingHw') === 'arduino' &&
         run('state.hwSub') === 'arduino' &&
-        hw().includes('<h1>Arduino Nano</h1>') &&
+        hw().includes('<h1>SlotForge Nano</h1>') &&
         hw().includes('Counts the laps')
     );
     await E('hwtabs').onclick({ target: { closest: () => ({ dataset: { id: 'trackmate' } }) } });
@@ -15613,7 +15613,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...nothing chosen yet: the Trackmate is the one in use, and the Arduino page says so',
       run('Hardware.timingChosen(state.settings)') === 'trackmate' &&
-        hw().includes('<h1>Arduino Nano</h1>') &&
+        hw().includes('<h1>SlotForge Nano</h1>') &&
         hw().includes('data-hd-act="use"')
     );
     await E('ab-virtual').onchange({ target: { checked: true } });

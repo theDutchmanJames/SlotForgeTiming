@@ -18,6 +18,8 @@ const HwDeskLib = (function (root: any) {
     trackmate: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
     arduino: (d: number) =>
       ic('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', d),
+    uno: (d: number) =>
+      ic('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', d),
     mega: (d: number) =>
       ic(
         '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 8h.01M9 8h.01M12 8h.01M15 8h.01M18 8h.01M6 16h.01M9 16h.01M12 16h.01M15 16h.01M18 16h.01M8 11h8v2H8z"/>',
@@ -39,19 +41,18 @@ const HwDeskLib = (function (root: any) {
   // the interfaces: id, name, what it is, whether its lanes can be put in order here (a sensor-to-lane map), its developer sections (Diagnostics)
   const DEVICES = [
     { id: 'trackmate', name: 'Trackmate', sub: 'USB serial · up to 8 lanes', map: 'tmLaneMap', diag: ['advanced'] },
-    {
-      id: 'arduino',
-      name: 'Arduino Nano',
-      sub: 'SlotForge sketch · Nano, Uno or Mega · up to 8 lanes',
-      map: 'abLaneMap',
-      diag: ['monitor']
-    },
+    // SlotForge Nano and SlotForge Uno: one interface (timingHw 'arduino', the same sketch and page), two entries; abBoard says which (deskId, hwOf)
+    { id: 'arduino', name: 'SlotForge Nano', sub: 'Arduino Nano · SlotForge sketch · up to 8 lanes', map: 'abLaneMap', diag: ['monitor'] },
+    { id: 'uno', name: 'SlotForge Uno', sub: 'Arduino Uno · SlotForge sketch · up to 6 sensors', map: 'abLaneMap', diag: ['monitor'] },
     { id: 'mega', name: 'SlotForge Mega', sub: 'Arduino Mega · the setup guide · up to 16 lanes', map: '', diag: [] },
     { id: 'parallel', name: 'Parallel port', sub: 'LPT · 4 to 6 lanes', map: '', diag: [] },
     { id: 'ds', name: 'DS Electronics', sub: 'DS-030 to DS-300 RC', map: '', diag: ['guide', 'monitor', 'check'] },
     { id: 'plugin', name: 'Plugin', sub: 'From an installed plugin', map: '', diag: [] }
   ];
   const deviceOf = (id: string) => DEVICES.find(d => d.id === id) || null;
+  // the desk entry of the timing hardware in use (the SlotForge sketch on an Uno is the Uno entry), and the interface of a desk entry
+  const deskId = (chosen: string, s?: SF.Settings | null) => (chosen === 'arduino' && s && s.abBoard === 'uno' ? 'uno' : chosen);
+  const hwOf = (id: string) => (id === 'uno' ? 'arduino' : id);
   // how an interface stands: { tone: 'use' | 'warn' | 'ready' | 'off', text }
   // ctx: { chosen, connected: { id: bool }, remembered: { id: text }, plugins (a plugin with timing is installed) }
   function standing(
@@ -190,6 +191,8 @@ const HwDeskLib = (function (root: any) {
     DEVICES,
     ICON,
     deviceOf,
+    deskId,
+    hwOf,
     standing,
     cardHtml,
     soonCard,

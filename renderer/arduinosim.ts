@@ -43,7 +43,7 @@ const ArduinoSimLib = (function (root: any) {
       pixels: {},
       readings: false,
       blackout: 300,
-      options: { lights: [1, 8, 64, 0], relay: [0, 0, 0], buzzer: [1], safeoff: [1], ladder: [0] },
+      options: { lights: [1, 8, 64, 0], relay: [0, 0, 0], buzzer: [1], safeoff: [1], ladder: [0], extras: [0, 0, 0, 0, 0, 0] }, // (1.1.0 extras: yellowpin fullpin fullnc flagred flagyellow callcut)
       saved: 0,
       beeps: [],
       away: false,
@@ -104,7 +104,7 @@ const ArduinoSimLib = (function (root: any) {
       S.log.push(line);
       if (c === 'V') {
         S.slotforge = true;
-        out('[V 1.0.9 virtual 8]');
+        out('[V 1.1.0 virtual 8]');
       } else if (c === 'G') {
         S.slotforge = false;
         S.readings = false;
@@ -131,8 +131,9 @@ const ArduinoSimLib = (function (root: any) {
         const [pin, spec, kind] = rest.split(/\s+/);
         const p = pins[Number(pin)];
         if (p) {
-          p.role = spec[0];
-          p.index = Number(spec.slice(1)) || 0;
+          const sector = spec[0] === 'S'; // (1.1.0) S13: the end of sector 1 of lane 3
+          p.role = sector ? spec.slice(0, 2) : spec[0];
+          p.index = Number(spec.slice(sector ? 2 : 1)) || 0;
           p.kind = Number(kind) || 0;
         }
       } else if (c === 'O') {
@@ -154,16 +155,20 @@ const ArduinoSimLib = (function (root: any) {
         else if (key === 'buzzer') S.options.buzzer = [v];
         else if (key === 'safeoff') S.options.safeoff = [v];
         else if (key === 'ladder') S.options.ladder = [v];
+        else if (AB.EXTRAS.some((e: string[]) => e[0] === key)) S.options.extras[AB.EXTRAS.findIndex((e: string[]) => e[0] === key)] = v;
       } else if (c === 'W') {
         S.saved++;
         ev(now, 'E saved');
       } else if (c === '?') {
-        pins.forEach((p, i) => out(`[O pin ${i} ${['N', 'L', 'P', 'K'].indexOf(p.role)} ${p.index} ${p.kind} ${p.arm} ${p.trig}]`));
+        pins.forEach((p, i) =>
+          out(`[O pin ${i} ${['N', 'L', 'P', 'K', 'S1', 'S2'].indexOf(p.role)} ${p.index} ${p.kind} ${p.arm} ${p.trig}]`)
+        );
         out(`[O blackout ${S.blackout}]`);
         out(`[O lights ${S.options.lights.join(' ')}]`);
         out(`[O relay ${S.options.relay.join(' ')}]`);
         out(`[O buzzer ${S.options.buzzer[0]}]`);
         out(`[O safeoff ${S.options.safeoff[0]}]`);
+        out(`[O extras ${S.options.extras.join(' ')}]`);
         out(`[O ladder ${S.options.ladder[0]}]`);
       } else if (c === 'Z') S.readings = rest === '1';
       else if (c === '!') {
@@ -267,6 +272,7 @@ const ArduinoSimLib = (function (root: any) {
       out('W');
     };
     S.pressLaneButton = (lane: number) => ev(clock(), `K${lane}`);
+    S.yellowButton = (on: boolean) => ev(clock(), on ? 'Y+' : 'Y-'); // (1.1.0) the latching yellow flag button
     S.reboot = () => {
       S.slotforge = false;
       S.readings = false;

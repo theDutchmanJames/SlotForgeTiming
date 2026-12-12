@@ -1,4 +1,4 @@
-// SlotForge box - the start lights: a WS2812 strip on PIN_STRIP (kind "strip") or plain LEDs on pins (kind "pins"), chosen in the settings.
+// SlotForge Nano / Uno - the start lights: a WS2812 strip on PIN_STRIP (kind "strip") or plain LEDs on pins (kind "pins"), chosen in the settings.
 // States, as the app sends them with the L command: 0 = all off, 1..5 = that many red lights on (the countdown), G = green GO, S = red STOP, Y = yellow caution.
 // On a strip: pixels 0..4 are the five reds, 5 is GO (green), 6 is caution (yellow); pixels 7.. are one status pixel per lane when lanePixels is on
 // (the app sets their colour with the N command). Plain pins: the same seven, one LED each.

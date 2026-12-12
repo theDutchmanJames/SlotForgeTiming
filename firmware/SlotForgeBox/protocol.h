@@ -1,4 +1,4 @@
-// SlotForge box - the serial protocol. 9600 baud, 8N1 (the Trackmate's speed, so the box works wherever a Trackmate works).
+// SlotForge Nano / Uno - the serial protocol. 9600 baud, 8N1 (the Trackmate's speed, so the box works wherever a Trackmate works).
 //
 // The box starts in TRACKMATE MODE and sends exactly what a Trackmate sends:
 //   A..H         a lane's sensor is covered (repeated every 50 ms while it is)
@@ -17,6 +17,8 @@
 //   [S+] [S-]             safe state entered (no keep-alive for 3 s) / left
 //   [B<n> <ms>]           a crossing of lane n buffered while the PC was away, <ms> before the tick sent right before this event (sent when the PC is back; up to 1.0.4 it was the absolute box time)
 //   [O <key> <value...>]  a setting (the answer to ?)
+//   [R<n> <s>]            (1.1.0) a car passed the end of sector <s> (1 or 2) of lane n (a pin with a sector role)
+//   [Y+] [Y-]             (1.1.0) the yellow flag button was switched on / off (the board has already lowered the voltage and lit the yellow lamp)
 //   [E <text>]            a message for the log
 // Commands in SlotForge mode (each a line ending in LF or CR):
 //   !            keep-alive (send every second; answered with [!] so the PC notices a reboot: a rebooted box is back in Trackmate mode and stays silent)
@@ -24,8 +26,9 @@
 //   B<n>         beep 1 short, 2 double, 3 long         M<0|1> main track power off / on
 //   Q<lane><0|1> lane power off / on                    N<lane> <RRGGBB>  status pixel of a lane
 //   X            calibrate (2 s, track empty)           H<pin> <arm> <trig>  thresholds of a pin
-//   P<pin> <role><index> <kind>   pin role: L1..L8 lane, P1..P8 pit sensor, K ladder, N none; kind 0 light, 1 contact
-//   O <key> <value>  option: blackout, lights (0 none 1 strip 2 pins), pixels, bright, lanepix, relaync, lanerelays, lanerelaysnc, buzzer, safeoff, ladder
+//   P<pin> <role><index> <kind>   pin role: L1..L8 lane, P1..P8 pit sensor, K ladder, N none, (1.1.0) S<s><lane> the end of sector s of a lane (S13: sector 1, lane 3); kind 0 light, 1 contact
+//   O <key> <value>  option: blackout, lights (0 none 1 strip 2 pins), pixels, bright, lanepix, relaync, lanerelays, lanerelaysnc, buzzer, safeoff, ladder,
+//                    (1.1.0) yellowpin, fullpin, flagred, flagyellow (a digital pin, 0 = not fitted), fullnc, callcut; listed as [O extras yellowpin fullpin fullnc flagred flagyellow callcut]
 //   W            write the settings to EEPROM          ?      list the settings       Z<0|1>  readings stream off / on
 //   G            back to Trackmate mode
 #pragma once

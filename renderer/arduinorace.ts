@@ -12,6 +12,9 @@
 //   o.setup      the race setup: startPower ('on' | 'off'), trackcall (the Trackmate choices), and the box fields below
 //   o.onJump(lane, at)   optional: a crossing during the countdown (a jump start); without it the crossing is ignored
 //   o.onTrap(lane, ms)   optional: the speed trap figure of a lane
+//   o.onSector(i, sector, at)   optional: (1.1.0) a car passed the end of sector 1 or 2 (a sector line on the board)
+// (1.1.0) The yellow flag button raises the race's yellow flag (the board has lowered the voltage already); switched off, it clears a yellow it raised. With
+// "a call cuts the power" on, the board cut the track and shows red at once on a call: the power comes back here once the race runs green again.
 // Race setup fields (optional): boxPit 'sensor' | 'button' | 'both' (what starts a pit stop; default both), boxLanePower 'off' | 'retired' (cut a lane's power when its car
 // retires or is disqualified; default retired), boxBeeps true (countdown beeps and GO; default true), boxLaneLights true (status pixels in the lane colours; default false).
 const ArduinoRaceLib = (function (root: any) {
@@ -41,13 +44,23 @@ const ArduinoRaceLib = (function (root: any) {
       lastCount = -1,
       lanePowerOff = new Set(),
       autoOff = new Set(), // (the lanes cut because their car retired or was disqualified: a car that is reinstated gets its power back)
-      keep: any = null; // any: the keep-alive timer (stalled() hands it on as a truth value)
+      keep: any = null, // any: the keep-alive timer (stalled() hands it on as a truth value)
+      yellowByButton = false, // (1.1.0) the race's yellow flag was raised by the board's button: switching it off clears it; a flag the Race Director raised stays
+      cutByCall = false; // (1.1.0) the board cut the track power itself on a call (callcut): given back when the race runs green again
+    const callCut = () => !!((L.options && L.options.extras) || [])[5];
     const sync = () => {
       const phase = o.phase(),
         lights = o.lights ? o.lights() : 0,
         flag = o.flag();
       const want = lightsFor(phase, lights, flag);
       let sent = false;
+      if (flag !== 'yellow') yellowByButton = false;
+      if (cutByCall && phase === 'running' && flag !== 'red') {
+        cutByCall = false;
+        L.send(C.mainPower(wantPower));
+        if (L.setPower) L.setPower(wantPower);
+        sent = true;
+      }
       if (want !== lastLights) {
         L.send(C.lights(want));
         sent = true;
@@ -91,10 +104,28 @@ const ArduinoRaceLib = (function (root: any) {
         const i = carOf(Number.isInteger(e.lane) ? e.lane : e.pit);
         if (i >= 0) (e.in ? o.blockCar : o.unblockCar)(i);
       } // (2.4.0 review) the lane chosen for the pit sensor in Lane Check (sensor n is lane n until then), the same as Lane Check shows
-      else if (e.type === 'call') {
-        if (o.trackcall) o.trackcall();
-      } else if (e.type === 'button') {
-        if (o.actions && o.actions.call) o.actions.call(e.lane);
+      else if (e.type === 'call' || e.type === 'button') {
+        // (the board has cut the power and shows red already: the lights are sent again at the next sync, and the power the race wants once it runs green.
+        // The link's own power is left alone: the race's Track Call "power" mode toggles it, and W is also the Start/Pause button, which cuts nothing.)
+        if (callCut()) {
+          cutByCall = true;
+          lastLights = null;
+        }
+        if (e.type === 'call') {
+          if (o.trackcall) o.trackcall();
+        } else if (o.actions && o.actions.call) o.actions.call(e.lane);
+      } else if (e.type === 'yellow') {
+        const flag = o.flag();
+        if (e.on && flag !== 'yellow' && flag !== 'red' && o.phase() === 'running' && o.actions && o.actions.yellow) {
+          yellowByButton = true;
+          o.actions.yellow();
+        } else if (!e.on && flag === 'yellow' && yellowByButton && o.actions && o.actions.yellow) {
+          yellowByButton = false;
+          o.actions.yellow(); // (the engine's yellow toggles: this clears it)
+        }
+      } else if (e.type === 'sector') {
+        const i = carOf(e.lane);
+        if (i >= 0 && o.phase() === 'running' && o.onSector && Number.isFinite(e.at)) o.onSector(i, e.sector, e.at);
       } else if (e.type === 'trap') {
         if (o.onTrap) o.onTrap(e.lane, e.ms);
       } else if (e.type === 'safe' && e.on) {

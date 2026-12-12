@@ -1,6 +1,6 @@
-# SlotForge Timing — Arduino Nano
+# SlotForge Timing — SlotForge Nano / Uno
 
-Current firmware: **1.0.9** (Nano, Uno or Mega). The app calls this interface **Arduino Nano**; the existing `SlotForgeBox` folder, sketch filename, protocol and stored setting keys are retained for compatibility. Download the sketch from Timing and upload it with the Arduino IDE to get firmware fixes; updating the desktop app alone does not flash your board.
+Current firmware: **1.1.0** (Nano or Uno; it still builds for a Mega, but a Mega has its own sketch, SlotForge Mega). The app calls this interface **SlotForge Nano** or **SlotForge Uno** (one interface, `timingHw: 'arduino'`, with `abBoard` saying which board; the board sets it when it connects). 1.1.0 adds the SlotForge Mega's extras: a latching yellow flag button, Relay B (full / reduced voltage), red and yellow flag lamps (each on a free pin of D7–D13), sector lines (two more beams per lane) and a call that cuts the track power on the board; the existing `SlotForgeBox` folder, sketch filename, protocol and stored setting keys are retained for compatibility. Download the sketch from Timing and upload it with the Arduino IDE to get firmware fixes; updating the desktop app alone does not flash your board.
 
 The November 2026 reference review compared this implementation with RCAI's sketch V2.1.0.0. They are not wire-compatible: see the reference review in INTEGRATION.md. The supplied firmware compiles and links with the official Arduino AVR toolchain for Nano and Mega. Sensor/serial simulations and app integration checks pass, but no physical board or track was available.
 
