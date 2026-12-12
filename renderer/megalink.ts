@@ -85,7 +85,7 @@ const SlotMegaLib = (function (root: any) {
     return r.label;
   }
 
-  // ---- the guide's layouts (v1.30): the number of lanes and the parts that are fitted decide every pin ----
+  // ---- the guide's layouts (v1.30, unchanged in v1.39): the number of lanes and the parts that are fitted decide every pin ----
   // parts: { sectors, laneCalls, central, yellow, startLight, flags }
   type Parts = { sectors?: boolean; laneCalls?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
   type PinRole = { role: string; arg: number; flags: number }; // (role: a RoleKey; a string here, so a layout the page edits can be passed as it is)
