@@ -17,6 +17,27 @@ async function fixture(t: import('node:test').TestContext,backend: string,seed: 
  return {client,peer,storage,options,db,worker};
 }
 for(const backend of ['json','sqlite']){
+ test(backend+': (library 1.2.1) Timing\'s results show the races Timing recorded, also after Paddock corrects one, and never a race SlotForge Grid recorded',async (t: import('node:test').TestContext)=>{
+  const {client,peer,db,worker,options}=await fixture(t,backend),base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
+  const raw=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),capture=await client.prepare(['old-car']),status=await peer.status();raw.session.paddockJournal.captures.local=capture.captures['old-car'];
+  const bundle=require('../paddock-rich-mapper').measured(raw.session,raw.laps,status.databaseId).bundle;
+  const grid=await engine.open({application:'SlotForge Grid',installationId:'grid-test',sharedRoot:options.sharedRoot,legacyProfiles:[]});t.after(()=>grid.close());
+  // A: another Timing's race, then corrected in Paddock (Paddock does not race: the race stays Timing's)
+  await peer.adoptSession({databaseId:status.databaseId,recoveryId:status.recoveryId,operationId:'timing-race',sourceId:'other-timing',originalId:raw.session.id,sessionId:raw.session.id,rawOriginal:raw,bundle});
+  const head=await peer.historyRead({kind:'detail',sourceId:'other-timing',sessionId:raw.session.id});
+  await peer.historyWrite({version:1,databaseId:status.databaseId,recoveryId:status.recoveryId,operationId:'paddock-fix',sourceId:'other-timing',sessionId:raw.session.id,action:'replace',expected:head.accepted,editor:{installationId:'paddock-test',application:'SlotForge Paddock',name:'QA'},reason:'Corrected time',bundle});
+  // B: a race SlotForge Grid recorded
+  await grid.adoptSession({databaseId:status.databaseId,recoveryId:status.recoveryId,operationId:'grid-race',sourceId:'grid-source',originalId:raw.session.id,sessionId:raw.session.id,rawOriginal:raw,bundle});
+  const timingRace='shared:'+JSON.stringify(['other-timing',raw.session.id]),gridRace='shared:'+JSON.stringify(['grid-source',raw.session.id]);
+  const rows=(await peer.sources()).rows,app=(id: string)=>(rows.find((r: {sourceId: string})=>r.sourceId===id)||{}).application;
+  assert.equal(app('grid-source'),'SlotForge Grid','the library holds the race Grid recorded');
+  assert.equal(app('other-timing'),'SlotForge Timing','...and the corrected race is still recorded by Timing');
+  const ids=(await records.historyPage('racing')).sessions.items.map((x: {id: string})=>x.id);
+  assert.ok(ids.includes(timingRace),'the Timing race Paddock corrected is in Timing\'s results');
+  assert.ok(!ids.includes(gridRace),'the race Grid recorded is not');
+  const list=(await client.history({kind:'list'})).value;
+  assert.ok(!JSON.stringify(list).includes('grid-source')&&JSON.stringify(list).includes('other-timing'),'Timing\'s history list: the same');
+ });
  test(backend+': shared-only measured sessions respect peer corrections rather than stale native companions',async (t: import('node:test').TestContext)=>{
   const {client,peer,db,worker}=await fixture(t,backend),base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
   const raw=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),capture=await client.prepare(['old-car']),status=await peer.status();raw.session.paddockJournal.captures.local=capture.captures['old-car'];

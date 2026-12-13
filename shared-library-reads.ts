@@ -15,10 +15,15 @@ function decode(v: string) {
     throw Error('Invalid shared history page.');
   }
 }
+// (library 1.2.1) the reads that list races or count them take only the races Timing recorded: SlotForge Grid shares the library and keeps its digital races
+// (up to 39 car slots stored as lanes) apart. Each race is stamped once with the app that recorded it, so a race Paddock corrected stays Timing's.
+// The other kinds refuse the filter.
+const TIMING_ONLY = new Set(['home', 'records', 'carStatistics', 'resultSessions']);
+const TIMING_APP = 'SlotForge Timing';
 async function read(client: SF.SharedLibraryReadClient, options: Record<string, unknown>) {
   try {
     const before = await client.status(),
-      result = await client.handle.timingRead(options);
+      result = await client.handle.timingRead(TIMING_ONLY.has(options.kind as string) ? { ...options, application: TIMING_APP } : options);
     if (result.databaseId !== before.databaseId || result.recoveryId !== before.recoveryId) throw C.stale();
     return result;
   } catch (e: unknown) {

@@ -318,10 +318,13 @@ class SharedLibraryClient {
       return { databaseId: s.databaseId, cursor: s.changeCursor, connected: true, history: { cursor: s.changeCursor }, error: '' };
     const o: { kind: string; carId?: string; [field: string]: unknown } = { ...options, protocol: 'shared', recoveryId: s.recoveryId };
     require('./paddock-history-read-v1').route(o); // Reuse the qualified input rules.
+    const kind = ({ list: 'sessions', head: 'detail' } as Record<string, string>)[o.kind] || o.kind;
     const raw = await this.handle.historyRead({
       ...o,
-      kind: ({ list: 'sessions', head: 'detail' } as Record<string, string>)[o.kind] || o.kind,
-      ...(o.carId ? { carId: this.canonicalId(o.carId) } : {})
+      kind,
+      ...(o.carId ? { carId: this.canonicalId(o.carId) } : {}),
+      // (library 1.2.1) the race lists and statistics are of the races Timing recorded: SlotForge Grid's digital races stay out (detail and laps refuse the filter)
+      ...(kind === 'sessions' || kind === 'statistics' ? { application: 'SlotForge Timing' } : {})
     });
     const value = require('./paddock-history-read-v1').validate(
       raw,
