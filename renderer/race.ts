@@ -2667,8 +2667,10 @@ async function renderRace() {
     const tokenT = tokens ? eng.elapsed(tAt) : 0,
       lateLap = !!tokens && tokens.stateOf(c.lane, tokenT) === 'out'; // after the paid time is up a lap is kept, but does not count
     if (tokens && tokens.stateOf(c.lane, tokenT) === 'idle') return; // a lane nobody paid for: the crossing is ignored
-    const before = c.laps.length;
+    const before = c.laps.length,
+      lapStart = c.last;
     if (!eng.cross(i, tAt, measurement || (held ? { holdDue: true } : undefined))) {
+      if (typeof SectorTimes !== 'undefined') SectorTimes.lap(c, before, lapStart); // (no lap: the sector hits so far are dropped)
       if (eng.status === 'finished') engineFinished();
       else update();
       return;
@@ -2681,6 +2683,7 @@ async function renderRace() {
       if (!lateLap && c.invalid.includes(c.laps.length - 1)) tokens.fixLap(c.lane, c.laps.length - 1, { invalid: true });
       persistTokens(false);
     }
+    if (typeof SectorTimes !== 'undefined') SectorTimes.lap(c, before, lapStart); // (2026-12) the lap's sector times, from the sector sensors' hits
     LapHighlights.record(c, before, live, base, now());
     if (eng.status === 'finished') engineFinished();
     else update();
@@ -2689,8 +2692,10 @@ async function renderRace() {
   const blockCar = (i: number) => {
     if (live.phase === 'running') {
       const car = eng.cars[i],
-        before = car?.laps.length;
+        before = car?.laps.length,
+        lapStart = car?.last;
       eng.block(i, now());
+      if (car && typeof SectorTimes !== 'undefined') SectorTimes.lap(car, before, lapStart);
       if (car) LapHighlights.record(car, before, live, base, now());
       if (eng.status === 'finished') engineFinished();
       else update();
@@ -5282,6 +5287,10 @@ Undo puts it back while the race runs.`,
       lights: () => live.lights,
       flag: () => eng.flag,
       setup,
+      // (2026-12) a sector sensor: the end of sector 1 or 2 (the sector widgets show it at once; the lap's times follow at the line)
+      onSector: (i: number, sector: number, at: number) => {
+        if (typeof SectorTimes !== 'undefined' && SectorTimes.hit(eng.cars[i], sector, at)) update();
+      },
       onNotice: (text: string) => {
         ui('msg').textContent = text;
       },

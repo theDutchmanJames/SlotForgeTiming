@@ -4178,6 +4178,7 @@ function renderEditor() {
     'Position and Progress',
     'Multi-Class',
     'Lap Times and Records',
+    'Sectors',
     'Pit Stops',
     'Delta Timers',
     'Tyres',

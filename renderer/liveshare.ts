@@ -265,7 +265,9 @@ const LiveShare = (() => {
       'pitLaps',
       'resumed',
       'started',
-      'fuelSamples'
+      'fuelSamples',
+      'sectors', // (2026-12: the sector times, for the sector widgets on a second screen)
+      'sectorRun'
     ].forEach(k => {
       if (k in car) o[k] = number((car as unknown as Record<string, unknown>)[k]);
     });

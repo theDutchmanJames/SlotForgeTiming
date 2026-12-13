@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Sector times from the SlotForge Nano, Uno and Mega.** Their sector sensors (two per lane: three sectors a lap) were wired and sent, but Timing did nothing with them. Now every lap gets its three sector times, and new widgets show them: **Sector Bar** (the lap being driven, sector by sector, the sector in progress against the driver's best of it), **Best Sectors** (the best of each sector, the ideal lap and the time still to find) and **Sector Tower** (every car with its sectors), in every widget theme; and a **Sectors** folder with Sector 1-3, Best Sector 1-3 and Ideal Lap as widgets of their own. A sector is purple when it is the fastest of all, green for the driver's own best, yellow when slower.
+- **Timing Colours** in Widget Settings: the purple, green and yellow of the sector widgets, the Driver Dashboard's last-laps bars and the Lap Times List's coloured lap follow the widget theme, or your own four colours, for the whole layout or the widgets you choose.
+
 ## 2.9.0 — 2026-12-13
 
 - **Shared car library 1.2.1** (from Paddock v1.10.4): the library also takes races from **SlotForge Grid**, the digital-racing app, and stamps every race with the app that recorded it. Timing's results, records, statistics and Home cards show only the races Timing recorded, so Grid's digital races (car slots, not lanes) stay out, and a race corrected in Paddock stays in. Timing, Paddock and Grid ship the same library again.

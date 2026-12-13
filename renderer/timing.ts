@@ -267,6 +267,17 @@ const TimingLib = (function (root: any) {
       ...S.eng.cars.filter((x: SF.Car) => !x.virtual).map((x: SF.Car) => (Number.isFinite(x.best) ? (x.best as number) : Infinity))
     );
   }
+  // (2026-12) Timing Colours: the text colour of a coloured time (purple, green or yellow), the widget's own colours when it has them (frame.ts)
+  const TC_TEXT: Record<string, string> = { purple: '#b36bff', green: '#2bd94a', yellow: '#ffd600' };
+  const tcText = (w: SF.TimingWidget, S: SF.TimingFrame, colour: string) => {
+    const a = F?.appearance?.(w, S.layout) as Record<string, unknown> | undefined;
+    const own =
+      a?.tcSource === 'custom'
+        ? ({ purple: a.tcBestColor, green: a.tcPbColor, yellow: a.tcSlowColor } as Record<string, unknown>)[colour]
+        : '';
+    return (typeof own === 'string' && /^#[0-9a-fA-F]{6}$/.test(own) ? own : TC_TEXT[colour]) || '';
+  };
+  const SEC_COLOUR: Record<string, string> = { best: 'purple', pb: 'green', slow: 'yellow' };
   const lapColour = (t: number, best: number | null | undefined, fastest: number) =>
     !Number.isFinite(t)
       ? ''
@@ -860,6 +871,18 @@ const TimingLib = (function (root: any) {
       });
       return { html: Aio.html(w.type, model, opt) };
     }
+    if (w.type === 'aiosectortower') {
+      // (2026-12) every car in race order, with its place and lane colour (a virtual rival has no sensors: left out)
+      const ranked = S.eng.cars
+        .filter((x: SF.Car) => !x.virtual && S.rowOf(x))
+        .sort((x: SF.Car, y: SF.Car) => (S.rowOf(x)!.pos || 99) - (S.rowOf(y)!.pos || 99));
+      const model = Aio.read(w.type, null, S, {
+        cars: ranked,
+        positions: ranked.map((x: SF.Car) => S.rowOf(x)!.pos ?? null),
+        colours: ranked.map((x: SF.Car) => root.Frame?.laneColour?.({ lane: x.lane }, S.layout) || '')
+      });
+      return { html: Aio.html(w.type, model, opt) };
+    }
     if (w.type === 'aiohead') {
       // (the two cars: those in a place and the one behind it, or two lanes; their pictures and lane colours)
       const ranked = S.eng.cars
@@ -1264,9 +1287,27 @@ const TimingLib = (function (root: any) {
           .reverse();
         const html = Wd.lapListHtml(shown, opt.lapsPerColumn, opt.columns, opt.lapNumbers !== false, opt);
         // (one lap: its colour is the widget's text colour, so it is fitted as any other value)
-        return count === 1 && shown[0]?.c
-          ? { html, color: ({ purple: '#b36bff', green: '#2bd94a', yellow: '#ffd600' } as Record<string, string>)[shown[0].c] }
-          : { html };
+        return count === 1 && shown[0]?.c ? { html, color: tcText(w, S, shown[0].c) } : { html };
+      }
+      // (2026-12) the Sectors widgets: a sector's latest time (of the lap being driven once the car has passed it, else of the last lap),
+      // a sector's best, the ideal lap; coloured with Timing Colours
+      case 'sector1':
+      case 'sector2':
+      case 'sector3':
+      case 'bestsector1':
+      case 'bestsector2':
+      case 'bestsector3':
+      case 'ideallap': {
+        const Sec = typeof module !== 'undefined' ? require!('./sectors.js') : root.SectorTimes,
+          v = Sec ? Sec.view(c!, S.eng.cars, t) : null;
+        if (!v) return { html: '–' };
+        if (type === 'ideallap') return { html: v.ideal == null ? '–' : E.fmtTime(v.ideal) };
+        const k = Number(type.slice(-1)) - 1,
+          now = v.now[k],
+          x = type.startsWith('best') ? v.best[k] : now.ms != null && now.kind !== 'run' ? now : v.last?.[k];
+        if (!x || x.ms == null) return { html: '–' };
+        const colour = SEC_COLOUR[x.kind];
+        return colour ? { html: E.fmtTime(x.ms), color: tcText(w, S, colour) } : { html: E.fmtTime(x.ms) };
       }
       case 'avglap':
         return { html: lapStats(S, c!).laps.length ? E.fmtTime(lapStats(S, c!).mean) : '–' };

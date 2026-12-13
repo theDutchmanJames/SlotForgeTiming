@@ -14,6 +14,13 @@ const WidgetDesignLib = (function (root: any) {
     'laptime',
     'lastlap',
     'bestlap',
+    'sector1',
+    'sector2',
+    'sector3',
+    'bestsector1',
+    'bestsector2',
+    'bestsector3',
+    'ideallap',
     'avglap',
     'medlap',
     'recordlap',
@@ -46,7 +53,10 @@ const WidgetDesignLib = (function (root: any) {
     'aiorace',
     'aiostrategy',
     'aioresults',
-    'aiohead'
+    'aiohead',
+    'aiosectors',
+    'aiobestsectors',
+    'aiosectortower'
   ]);
   function formatOptions(raw: any = {}) {
     // any: a number format as stored or as the form gives it (each field is checked here)

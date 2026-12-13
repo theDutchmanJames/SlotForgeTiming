@@ -2790,6 +2790,7 @@ const RaceEngineLib = (function (root: any) {
       if (c.en) En.removeLap(c.en, n, EN?.unit === 'distance' ? enLen(c) : 0);
       const gone = c.laps[n];
       c.laps.splice(n, 1);
+      if (c.sectors && n < c.sectors.length) c.sectors.splice(n, 1); // (2026-12: its sector times go with it, sectors.ts)
       c.bad.splice(n, 1);
       c.paceEligibility!.splice(n, 1);
       if (c.ps) c.ps.splice(n, 1);

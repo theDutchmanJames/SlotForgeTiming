@@ -3121,6 +3121,8 @@ gets, the leader and the fastest lap marked after a paint) and `renderer/widgett
 
 ---
 
+- **The sector cards and Timing Colours** (2026-12, `renderer/allinone.css` *the sector cards*, `renderer/sectors.ts`): **Sector Bar**, **Best Sectors** and **Sector Tower** are All-in-One cards, so each theme's heading, fonts and frame apply. A time is a **chip filled with its colour** (`.aio-sec-t`, `.aio-sec-c`, classes `.aio-tc-best/pb/slow/none/run`), the text black or white on it; the sector being driven is **dashed** with a thin bar in the lane colour for how far it is against the driver's best of it. Night Race lights the time in its colour (a glowing outline), Heritage prints a pale chip with an ink underline (a darker yellow, `#e0a800`), Grand Prix TV and Endurance square the chips. **Timing Colours** (Widget Settings, beside Lap Highlights): `--tc-best` purple `#a44bf5`, `--tc-pb` green `#2bd94a`, `--tc-slow` yellow `#ffd600`, `--tc-none`; *My colours* puts the four on the widget (`Frame.timingColours`, with `-ink` text colours) and wins over a theme's. The Driver Dashboard's last-laps bars use them too.
+
 ## Change log
 
 Add a line here for every style change, so the other apps can follow.
@@ -3287,3 +3289,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Control | New: *Finish practice* in a free practice, a calm green outlined button before Stop's divider; the break of a Qualy Shootout says *Between rounds* |
 | 2026-12 | Chequered Flag | New: a Qualy Shootout's break and result show *The rounds*: the best lap of every round (the fastest of each lit), the best lap of all and the gap to pole; the strip of rounds says *fastest: name*; the hero says *… takes pole* with the lap, its round and lane |
 | 2026-12 | SlotForge Nano and Uno | The SlotForge Mega page, for an Arduino Nano or Uno (one page for the three boards, the guide's sketch): the board as an Uno R3 (the digital header D13 to D0 along the top, A0 to A5 along the bottom) or a Nano V3 (two rows as on the board; 3V3, REF, A6 and A7 greyed, not clickable), the same pin colours and editor; Start from the guide offers up to 8 lanes and greys out the parts layout B has no pins for (megaui.ts mgBoardHtml, the existing mg-board styles; no new CSS) |
+| 2026-12 | Sector cards, Timing Colours | New: Sector Bar, Best Sectors and Sector Tower (All-in-One) with coloured sector chips per theme; the Sectors widgets; Timing Colours (purple, green, yellow, or your own) in Widget Settings, also for the last-laps bars |

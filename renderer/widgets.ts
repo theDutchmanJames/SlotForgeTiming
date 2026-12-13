@@ -2154,6 +2154,10 @@ const WidgetsLib = (function (root: any) {
     T('recordlap', 'Personal Best Lap', 'Lap Times and Records', { title: 'Record lap time', perLane: true }),
     T('sessionrecord', 'Session Record Lap', 'Lap Times and Records', { title: 'Session record lap', w: 220, options: RECORD_OPTIONS }),
     T('trackrecord', 'Track Record', 'Lap Times and Records', { title: 'Track record (ever set)', w: 220, options: RECORD_OPTIONS }),
+    // ---- Sectors ---- (2026-12: from the sector sensors of a SlotForge Nano, Uno or Mega; sectors.ts)
+    ...[1, 2, 3].map(n => T('sector' + n, 'Sector ' + n, 'Sectors', { title: 'Sector ' + n, perLane: true, w: 150 })),
+    ...[1, 2, 3].map(n => T('bestsector' + n, 'Best Sector ' + n, 'Sectors', { title: 'Best sector ' + n, perLane: true, w: 150 })),
+    T('ideallap', 'Ideal Lap', 'Sectors', { title: 'Ideal lap', perLane: true, w: 150 }),
     // ---- Delta Timers ----
     // Delta Timers: the ordinary widget's time on the left and, on the right, a green (faster) or red (slower) badge with the difference (see delta.js)
     ...Object.keys(Dl.KINDS).map(type => {
@@ -2244,7 +2248,7 @@ const WidgetsLib = (function (root: any) {
   REGISTRY.unshift(
     ...Aio.DEFINITIONS.map(([type, label, w, h]: [string, string, number, number]) =>
       T(type, label, 'All-in-One', {
-        perLane: type !== 'aiorace' && type !== 'aiohead',
+        perLane: !['aiorace', 'aiohead', 'aiosectortower'].includes(type),
         layoutOnly: true,
         w,
         h,

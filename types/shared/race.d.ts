@@ -46,6 +46,9 @@ declare namespace SF {
     sector: number | null;
     secOrder: number | null;
     secAt: string;
+    /** (2026-12) sector times from the sector sensors (sectors.ts): per lap [s1, s2, s3] in ms or null, as laps; and the lap being driven */
+    sectors?: ((number | null)[] | null)[];
+    sectorRun?: { start: number; at: (number | null)[] } | null;
     fuel: number;
     outOfFuel: boolean;
     bop: number;

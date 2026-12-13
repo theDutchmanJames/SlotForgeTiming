@@ -976,6 +976,19 @@ const Help = (() => {
         </ul>`
         },
         {
+          id: 'sectortimes',
+          title: 'Sector times and Timing Colours',
+          note: 'Sector widgets from the sector sensors of a SlotForge board',
+          body: `
+        <ul>
+          <li>A <b>SlotForge Nano, Uno or Mega</b> with sector sensors (Timing Hardware: the sector parts of the wiring) splits every lap in three: sector 1 from the timing line to the first sensor, sector 2 to the second, sector 3 back to the line. The times appear when the car crosses the line; a sensor that missed the car leaves its sector empty.</li>
+          <li><b>All-in-One</b>: <b>Sector Bar</b> (a lane: the three sectors of the lap being driven, with the sector in progress dashed and a bar against the driver's best of it; the last lap and its gap to the best), <b>Best Sectors</b> (a lane: the best of each sector, the ideal lap they add up to and how much is still to find) and <b>Sector Tower</b> (every car in race order with the sectors of its lap).</li>
+          <li>The <b>Sectors</b> folder: <b>Sector 1, 2, 3</b> (the latest time of that sector), <b>Best Sector 1, 2, 3</b> and <b>Ideal Lap</b>, each on its own.</li>
+          <li>The colours, as on a Grand Prix timing screen: <b>purple</b> the fastest of all in that sector, <b>green</b> the driver's own best, <b>yellow</b> slower. Too slow, invalid and removed laps never set a best. <b>Widget Settings → Timing Colours</b>: each widget theme's own shades, or <b>My colours</b> (pick the four), for the whole layout or the widgets you selected. The Driver Dashboard's last-laps bars and the Lap Times List's coloured lap use them too.</li>
+          <li>The <b>Sectors</b> of a track in the Database are another thing: where a car that did not finish was last seen, chosen in the review.</li>
+        </ul>`
+        },
+        {
           id: 'allinonesettings',
           title: 'All-in-One settings',
           note: 'Readable sizes, optional fields and system availability',

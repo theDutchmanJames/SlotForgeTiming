@@ -92,6 +92,15 @@ const WidgetPreviewLib = (function (root: any) {
       car.bop = [-20, 0, 15][lane % 3];
       if (lane % 4 && !playing) eng.addDamage(lane, [0, 3, 9, 10][lane % 4], history ? 949000 : 60000);
     });
+    // (2026-12) sector times for the sector widgets: every lap in three, a little different each lap and lane; the lap being driven is in sector 2
+    eng.cars.forEach((car: SF.Car, lane: number) => {
+      car.sectors = car.laps.map((t: number, k: number) => {
+        const a = Math.round(t * (0.322 + ((k + lane) % 3) * 0.009)),
+          b = Math.round(t * (0.351 - ((k * 2 + lane) % 3) * 0.007));
+        return [a, b, t - a - b];
+      });
+      car.sectorRun = { start: car.last, at: [car.last + Math.round(3300 + lane * 25), null] };
+    });
     const now = playing ? T : history ? 950000 : scenario === 'swap-soon' ? 1770000 : scenario === 'swap-due' ? 1812000 : 83000;
     if (playing) {
       if (moment === 'yellow') eng.setFlag('yellow', Math.max(0, T - 1));
