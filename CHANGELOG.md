@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.9.0 — 2026-12-13
 
 - **Shared car library 1.2.1** (from Paddock v1.10.4): the library also takes races from **SlotForge Grid**, the digital-racing app, and stamps every race with the app that recorded it. Timing's results, records, statistics and Home cards show only the races Timing recorded, so Grid's digital races (car slots, not lanes) stay out, and a race corrected in Paddock stays in. Timing, Paddock and Grid ship the same library again.
 - **SlotForge Nano, SlotForge Uno and SlotForge Mega: one sketch, as the Setup Guide wires them.** Timing Hardware has an entry per board. The Nano and the Uno now follow the guide's chapter *The Arduino Uno R3 or Nano V3 instead of the Mega* (guide v1.42): the same sketch, page and race behaviour as the SlotForge Mega, on the board's own pins. *Start from the guide* offers the guide's **layout A** (1-2 lanes, everything of parts 1 and 2: lanes on A0/A1, sectors on D4-D7, lane calls on A2/A3, central call and yellow button on D2/D3, Relays A and B on A4/A5, the start light bridge on D4-D10, flag lights on D11/D12) and **layout B** (3-8 lanes: lanes on A0-A5, D8, D9, relays on D6/D7, with the track call, yellow flag and flag lights). Each page draws its own board, and the sketch download is named after it (SlotForgeNano, SlotForgeUno, SlotForgeMega).
