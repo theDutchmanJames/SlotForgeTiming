@@ -440,11 +440,6 @@ async function setTimingHw(id: string): Promise<boolean | void> {
       /* already gone */
     }
     try {
-      if (old === 'arduino' && typeof ab !== 'undefined' && ab.open && typeof abClose === 'function') await abClose();
-    } catch (x) {
-      /* already gone */
-    }
-    try {
       if (old === 'mega' && typeof mg !== 'undefined' && mg.open && typeof mgClose === 'function') await mgClose();
     } catch (x) {
       /* already gone */
@@ -459,9 +454,6 @@ async function setTimingHw(id: string): Promise<boolean | void> {
 const TIMING_NAMES = {
   ds: 'DS Electronics',
   trackmate: 'Trackmate Interface',
-  get arduino() {
-    return typeof Hardware !== 'undefined' ? Hardware.boxName(state.settings) : 'SlotForge Nano';
-  },
   get mega() {
     return typeof Hardware !== 'undefined' ? Hardware.megaName(state.settings) : 'SlotForge Mega';
   },
@@ -471,7 +463,6 @@ const TIMING_NAMES = {
 };
 const timingConnectedNow = () => ({
   trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link?.connected,
-  arduino: typeof ArduinoBox !== 'undefined' && !!ArduinoBox.link?.connected,
   mega: typeof SlotMega !== 'undefined' && !!SlotMega.link?.connected,
   parallel: typeof ParallelPort !== 'undefined' && !!ParallelPort.link?.connected,
   plugin: typeof pt !== 'undefined' && !!pt.link?.connected,
@@ -485,14 +476,13 @@ function unusedTimingConnected(settings = state.settings) {
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
   trackmate: (p: unknown) => tmUsePort(p),
-  arduino: (p: unknown) => abUsePort(p),
   mega: (p: unknown) => mgUsePort(p),
   ds: (p: unknown) => dscUsePort(p)
 };
 // (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
 // remembered device. { ok, why }
 async function reconnectTiming(id: string) {
-  if ((id === 'trackmate' && hw.open) || (id === 'arduino' && ab.open) || (id === 'mega' && mg.open)) return { ok: true };
+  if ((id === 'trackmate' && hw.open) || (id === 'mega' && mg.open)) return { ok: true };
   if (!(hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id])
     return { ok: false, why: 'This timing hardware connects on its page in App Settings.' };
   const serial = typeof navigator !== 'undefined' && navigator.serial;
@@ -502,10 +492,9 @@ async function reconnectTiming(id: string) {
   } catch (x) {
     /* none */
   }
-  const cur = id === 'trackmate' ? hw.dev : id === 'arduino' ? ab.dev : id === 'mega' ? mg.dev : null;
+  const cur = id === 'trackmate' ? hw.dev : id === 'mega' ? mg.dev : null;
   try {
-    if (cur && ports.includes(cur) && (id === 'trackmate' ? await tmOpen(true) : id === 'mega' ? await mgOpen() : await abOpen()))
-      return { ok: true };
+    if (cur && ports.includes(cur) && (id === 'trackmate' ? await tmOpen(true) : await mgOpen())) return { ok: true };
     const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
       port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
         const i = x.getInfo ? x.getInfo() : {};
@@ -540,7 +529,6 @@ function mountHwDetect() {
           at: new Date().toISOString()
         }
       };
-      if (id === 'arduino') patch.abVirtual = false;
       // (the model, chosen on the card; 2.7.1: a DS-030, DS-200b or DS-300 RC that was chosen before is kept, as the card offers only the DS-200 and DS-300)
       if (id === 'ds') {
         const cur = state.settings.dsType || '';
@@ -1575,7 +1563,6 @@ function bootFailed(e?: Error) {
     addEventListener('beforeunload', stop, { once: true });
   }
   if (api.onHwChoose && typeof tmAutoConnect === 'function') tmAutoConnect(); // the remembered Trackmate, if it is plugged in
-  if (typeof abAutoConnect === 'function') abAutoConnect(); // the remembered SlotForge box, or the virtual one when that is chosen
   if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
   if (typeof ppAutoConnect === 'function') ppAutoConnect();
   if (typeof dscAutoConnect === 'function') await dscAutoConnect(); // (2.3.0: the remembered DS interface)

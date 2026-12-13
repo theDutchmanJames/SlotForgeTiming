@@ -369,11 +369,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'tmmonitor.js',
   'hardwareui.js',
   'zipfile.js',
-  'arduinosketch.js',
-  'arduinobox.js',
-  'arduinosim.js',
-  'arduinorace.js',
-  'arduinoui.js',
+  'trackmatesim.js',
   'megalink.js',
   'megasim.js',
   'megarace.js',
@@ -12802,13 +12798,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (run('Trackmate.link.setConnected(false)'), status().includes(item('bad', 'Trackmate not connected')))
     );
     say(
-      '...the virtual SlotForge board ticked is the board in use (nothing chosen yet), named by its board: "SlotForge Nano not connected", red',
-      (await chipAfter({ mgVirtual: true, mgBoard: 'nano' })) === 'bad|SlotForge Nano not connected'
+      '...the virtual SlotForge board ticked is the board in use (nothing chosen yet), named by its board: "Virtual SlotForge Nano not connected", red',
+      (await chipAfter({ mgVirtual: true, mgBoard: 'nano' })) === 'bad|Virtual SlotForge Nano not connected'
     );
     run('SlotMega.link.setConnected(true)');
     say(
       '...it turns green when the board connects while Home is open',
-      status().includes(item('ok', 'SlotForge Nano connected'))
+      status().includes(item('ok', 'Virtual SlotForge Nano connected'))
     );
     run('Trackmate.link.setConnected(true)');
     {
@@ -12822,7 +12818,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       );
     }
     run('Trackmate.link.setConnected(false); SlotMega.link.setConnected(false)');
-    say('...and it turns red again when the board goes away', status().includes(item('bad', 'SlotForge Nano not connected')));
+    say('...and it turns red again when the board goes away', status().includes(item('bad', 'Virtual SlotForge Nano not connected')));
     say(
       '...a remembered real board is named by its board: "SlotForge Uno"',
       (await chipAfter({ mgVirtual: false, mgBoard: 'uno', mgDevice: { vid: 9025, pid: 67 } })) === 'bad|SlotForge Uno not connected'

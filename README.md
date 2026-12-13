@@ -190,7 +190,7 @@ Choose the active interface in **App Settings → Timing Hardware**. One interfa
 | Interface | Support in this version |
 | --- | --- |
 | Trackmate | Serial connection, lane mapping, track calls and supported relay control. |
-| Arduino Nano | SlotForge firmware for compatible Nano/Mega boards, sensors, pits, lights, relays and buttons. A virtual box is available for simulation. |
+| SlotForge Nano, Uno and Mega | An Arduino Nano, Uno or Mega wired as in the Slotcar Timing Setup Guide, with the SlotForge sketch: IR beams timed to 0.001 s, calls, the yellow flag, relays and lights. A virtual board is available for simulation. |
 | Parallel Port | Windows native LPT/compatible expansion hardware through a separately installed compatible InpOut driver. A USB printer adapter does not provide the required direct pin access. |
 | DS Electronics | DS-030 (4 lanes), DS-200 and DS-200b (2 lanes) and DS-300 and DS-300 RC (up to 8 lanes) race timing, with capture diagnostics and reconnecting by itself. Timing controls starts and resumes; no DS power control. Replay-tested; physical hardware verification is outstanding. Other DS models remain capture-only. |
 | oXigen Digital | Reserved interface page; not implemented yet. |
@@ -200,7 +200,7 @@ Choose the active interface in **App Settings → Timing Hardware**. One interfa
 Parallel Port support has been tested in software with simulated inputs. Physical hardware compatibility and timing accuracy have not been verified for this implementation. Check the interface documentation before connecting a track:
 
 - [Parallel Port setup and requirements](docs/PARALLEL-PORT.md)
-- [Arduino Nano documentation](docs/arduino-box/)
+- [SlotForge Mega, Nano and Uno: the serial protocol](docs/slotforge-mega/PROTOCOL.md) (the sketch: `firmware/SlotForge`)
 - [Service Stop behaviour](docs/SERVICE-STOP.md)
 
 ## How to install
@@ -217,7 +217,7 @@ Open the **[latest release](https://github.com/theDutchmanJames/SlotForgeTiming/
 ### Windows: try Portable, then install if you like it
 
 1. Download the file ending in **Portable-x64.exe**. If supplied inside a ZIP, extract it first.
-2. Double-click it and explore Timing without installing. Choose **None** under Timing Hardware, or use the Arduino virtual box to try simulated inputs.
+2. Double-click it and explore Timing without installing. Choose **None** under Timing Hardware, or use a virtual SlotForge board to try simulated inputs.
 3. If you like the app and want to use it long term, download **Setup-x64.exe**, run it and follow the installation wizard. Use the installed shortcut for everyday racing.
 
 Windows downloads are unsigned. If Windows displays a security prompt, check that the file came from this repository before choosing any option to run it. Hardware may require its own drivers or libraries.
@@ -247,7 +247,7 @@ The **[complete source guide](docs/BUILDING-FROM-SOURCE.md)** explains Node.js i
 ### Your first race
 
 1. Open **Database** and add your track, drivers and slotcars. Set a car's **Race Class** if you plan to use Multi-Class racing.
-2. Open **App Settings → Timing Hardware**, choose the interface and check its lane sensors. To explore without hardware, choose **None** or the Arduino virtual box.
+2. Open **App Settings → Timing Hardware**, choose the interface and check its lane sensors. To explore without hardware, choose **None** or a virtual SlotForge board.
 3. Create a **Race Setup**, select the track and session type, and choose the finish rule. Add optional Race Systems as needed.
 4. On **Home → Start a Race**, assign drivers and cars to lanes. For a Virtual Rival driver, the car selector becomes the saved replay-setup selector.
 5. Start the session. After it ends, review the laps and classification on the director's finalize-results page before saving the results.

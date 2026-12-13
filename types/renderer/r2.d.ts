@@ -455,7 +455,7 @@ declare namespace SF {
     /** the question of the main process: which device (res: its id, '' for none, null when it was dropped) */
     pick?: { list: HwPickDevice[]; res(id: string | null | undefined): void } | null;
   }
-  /** a section of a timing interface's page (hardwareui.ts HardwarePage: arduinoui.ts, dsui.ts) */
+  /** a section of a timing interface's page (hardwareui.ts HardwarePage: dsui.ts) */
   interface InterfaceSection {
     id: string;
     title: string;

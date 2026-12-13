@@ -167,6 +167,15 @@ async function mgUsePort(port: any) {
   mg.info = port.getInfo ? port.getInfo() : {};
   return mgOpen();
 }
+// a virtual board of the board in use, for this app session (the setup guide's "Try a virtual one")
+async function mgUseVirtual() {
+  if (mg.open) return false;
+  const t = mgSettings(),
+    board = SlotMega.boardOf(typeof state !== 'undefined' && state.settings ? state.settings.mgBoard : '');
+  mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, board), board }).asPort();
+  mg.info = mg.dev.getInfo();
+  return mgOpen();
+}
 async function mgAutoConnect(force = false) {
   try {
     const t = mgSettings();

@@ -1,5 +1,5 @@
-// A small zip writer (files stored, not compressed) so the app can hand out the Arduino sketch as one .zip without a library or the main process.
-// make([{ name, text }]) -> Uint8Array of a zip file that every unzipper opens. Names use '/' for folders ("SlotForgeBox/SlotForgeBox.ino").
+// A small zip writer (files stored, not compressed) so the app can hand out the SlotForge sketch as one .zip without a library or the main process.
+// make([{ name, text }]) -> Uint8Array of a zip file that every unzipper opens. Names use '/' for folders ("SlotForgeMega/SlotForgeMega.ino").
 const ZipFileLib = (function (root: any) {
   // any: the page's window or Node's globalThis
   const CRC = (() => {

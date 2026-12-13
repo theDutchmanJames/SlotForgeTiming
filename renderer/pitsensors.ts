@@ -18,12 +18,6 @@ const PitSensorsLib = (function (root: any) {
     };
     const levels = () => {
       if (!link.connected || o.disabled) return o.eng().cars.map((c: SF.Car) => ({ lane: c.lane, on: null, direct: true }));
-      // (audit 2026-11) sensor n is the lane chosen for it in Lane Check (link.pitMap), the same lane the stop itself uses (arduinorace.js)
-      if (o.hardware === 'arduino')
-        return (link.pitCovered || []).map((on: boolean, pit: number) => ({
-          lane: Number.isInteger((link.pitMap || [])[pit]) ? link.pitMap[pit] : pit,
-          on
-        }));
       return link.sensorLevels ? link.sensorLevels() : [];
     };
     const seed = () =>
@@ -34,13 +28,7 @@ const PitSensorsLib = (function (root: any) {
           r.pitSensor(i, null, o.now());
         } else observe(e);
       });
-    if (o.hardware === 'arduino')
-      offs.push(
-        link.on((e: { type: string; lane?: number; pit: number; in: boolean; at?: number }) => {
-          if (e.type === 'pit') observe({ lane: Number.isInteger(e.lane) ? e.lane! : e.pit, on: e.in, at: e.at });
-        })
-      );
-    else if (link.onSensor) offs.push(link.onSensor(observe));
+    if (link.onSensor) offs.push(link.onSensor(observe));
     if (link.onStatus) offs.push(link.onStatus(seed));
     return {
       sync() {

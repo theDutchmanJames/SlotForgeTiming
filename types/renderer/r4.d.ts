@@ -682,27 +682,7 @@ declare namespace SF {
     end?: (changed: boolean) => void;
   }
 }
-// The virtual SlotForge box (arduinosim.ts)
 declare namespace SF {
-  /** an imaginary car of the virtual box: its lane, how it laps, covers the sensor and stops in the pits (arduinosim.ts DEFAULT_CARS) */
-  interface ArduinoSimCarSpec {
-    lane: number;
-    lapMs: number;
-    noise: number;
-    coverMs: number;
-    pitEvery: number;
-    pitMs: number;
-  }
-  /** an imaginary car while the virtual box runs: when it crosses next, how long it covers the sensor, its laps and pit stop (arduinosim.ts createSim) */
-  interface ArduinoSimCar extends ArduinoSimCarSpec {
-    nextCross: number | null;
-    coveredUntil: number;
-    laps: number;
-    inPitUntil: number;
-    pitOn: boolean;
-    /** when it reaches the pit sensor (0 once it is there) */
-    pitInAt?: number;
-  }
 }
 // Race Control, the bar of the race window (racecontrol.ts)
 declare namespace SF {

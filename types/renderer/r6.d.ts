@@ -340,25 +340,6 @@ declare namespace SF {
     okDanger?: boolean;
     read?: (d: HTMLDialogElement) => unknown;
   }
-  /** the Arduino page's connection (arduinoui.ts ab): the port and what it says it is, the monitor's lines, the lane lights of the page, a port choice
-   * that is open; the port, its writer and its reader come from Web Serial (or the virtual box), which has no DOM types yet */
-  interface ArduinoPage {
-    dev: any; // any: a Web Serial port, or the virtual box's asPort()
-    info: { usbVendorId?: number; usbProductId?: number };
-    open: boolean;
-    lines: string[];
-    t0: number;
-    keep: ReturnType<typeof setInterval> | null;
-    hide: boolean;
-    gen: number;
-    pins: Record<string, unknown>;
-    lit: any[]; // any: when each lane light lit (ms), or null (arduinobox.ts ledsOn takes null[], typed from how the list starts)
-    ledTimers: ReturnType<typeof setTimeout>[];
-    calib: unknown;
-    pick: { list: HwPickDevice[]; res: (id: string | undefined) => void } | null;
-    writer?: any; // any: the port's stream writer (Web Serial)
-    reader?: any; // any: the port's stream reader (Web Serial)
-  }
   /** a lane's track card that the Lane Desk takes into its lane card (race.ts trkCards): the Lap / Pit / Call buttons, and Retire car, DNF and Undo */
   interface RaceDeckTrackCard {
     lane: number;

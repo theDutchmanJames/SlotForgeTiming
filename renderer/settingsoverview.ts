@@ -166,7 +166,7 @@ const SettingsOverview = (() => {
     const plugins = await safe(() => (api.pluginsList ? api.pluginsList() : null));
     const packs = await safe(() => (api.packsList ? api.packsList() : null));
     return {
-      hw: { id, name: hwName, device: !!(S.tmDevice || S.abDevice || S.dsPort) },
+      hw: { id, name: hwName, device: !!(S.tmDevice || S.mgDevice || S.dsPort) },
       cards: typeof LaneCards === 'undefined' || LaneCards.on(S),
       backups: await safe(() => (api.backupList ? api.backupList() : null)),
       when: typeof bvWhen === 'function' ? bvWhen : null,

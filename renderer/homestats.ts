@@ -454,7 +454,7 @@ const HomeStatsLib = (function (root: any) {
   }
 
   // ---- the chips of the welcome band ----
-  // ctx: { hardware ('none', 'trackmate' or 'arduino': the timing hardware that was chosen; missing = trackmate), trackmate (connected), arduino (connected), virtual (the virtual box is the Arduino Nano),
+  // ctx: { hardware ('none', 'trackmate', 'mega', ...: the timing hardware that was chosen; missing = trackmate), trackmate (connected), mega (connected), mgBoard, virtual (the virtual SlotForge board is in use), (the old SlotForge box, 'arduino', is retired) ano),
   //   netOn, netError, hasSetup, audioName (the audio set of the selected setup, '' = none), drivers, cars, tracks (how many) }
   // -> [{ key, text, state }]  state: 'on' (green light), 'off' (dim light), 'warn' (red light), '' (no light)
   // The first chip is the timing hardware that was chosen (one at a time): green when it is connected, red when it is chosen and not connected, dim when none is chosen.
@@ -469,11 +469,11 @@ const HomeStatsLib = (function (root: any) {
             ? ctx.pluginName || 'Plugin interface'
             : hw === 'parallel'
               ? 'Parallel Port'
-              : hw === 'arduino'
-                ? (ctx.virtual ? 'Virtual ' : '') + (ctx.board === 'uno' ? 'SlotForge Uno' : 'SlotForge Nano')
-                : hw === 'mega'
-                  ? 'SlotForge ' + (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
-                  : 'Trackmate',
+              : hw === 'mega'
+                ? (ctx.virtual ? 'Virtual ' : '') +
+                  'SlotForge ' +
+                  (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
+                : 'Trackmate',
       on =
         hw === 'ds'
           ? !!ctx.ds
@@ -481,12 +481,10 @@ const HomeStatsLib = (function (root: any) {
             ? !!ctx.plugin
             : hw === 'parallel'
               ? !!ctx.parallel
-              : hw === 'arduino'
-                ? !!ctx.arduino
-                : hw === 'mega'
-                  ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
-                    !!(ctx.mega ?? root.SlotMega?.link?.connected)
-                  : !!ctx.trackmate;
+              : hw === 'mega'
+                ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
+                  !!(ctx.mega ?? root.SlotMega?.link?.connected)
+                : !!ctx.trackmate;
     return { key: 'tm', text: name + (on ? ' connected' : ' not connected'), state: on ? 'on' : 'warn' };
   }
   function chips(ctx: SF.HomeChipsContext) {

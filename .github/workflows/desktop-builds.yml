@@ -62,10 +62,7 @@ jobs:
       - run: npm ci
       - name: Regression tests
         run: npm test
-      - name: Arduino firmware regressions (Nano and Mega)
-        if: runner.os == 'Linux'
-        run: npm run fwtest
-      - name: SlotForge Mega sketch (host test)
+      - name: SlotForge sketch, Mega and Nano / Uno (host test)
         if: runner.os == 'Linux'
         run: npm run megatest
       - name: Install Linux desktop test dependencies

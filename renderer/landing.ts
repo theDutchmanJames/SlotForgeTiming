@@ -101,20 +101,14 @@ async function timingReady(lanes: number) {
       ? typeof ParallelPort !== 'undefined' && !!ParallelPort.link.connected
       : hw === 'trackmate'
         ? typeof Trackmate !== 'undefined' && !!Trackmate.link.connected
-        : hw === 'mega'
-          ? typeof SlotMega !== 'undefined' && !!SlotMega.link.connected
-          : typeof ArduinoBox !== 'undefined' && !!ArduinoBox.link.connected;
+        : hw === 'mega' && typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
   if (on || unused) return true; // (with unused hardware connected the person was just asked, and chose to start anyway)
   const name =
     hw === 'parallel'
       ? 'The Parallel Port'
       : hw === 'trackmate'
         ? 'The Trackmate Interface'
-        : hw === 'mega'
-          ? state.settings.mgVirtual === true
-            ? 'The virtual ' + Hardware.megaName(state.settings)
-            : 'The ' + Hardware.megaName(state.settings)
-          : (state.settings.abVirtual === true ? 'The virtual ' : 'The ') + Hardware.boxName(state.settings);
+        : (state.settings.mgVirtual === true ? 'The virtual ' : 'The ') + Hardware.megaName(state.settings);
   return Dialog.confirm(
     `${name} is the timing hardware you chose, and it is not connected.\n\nStart anyway: laps can still be counted with the keys or simulated cars.\nDo not start: connect it first (App Settings, Timing Hardware).`,
     { title: 'Timing hardware not connected', ok: 'Start anyway', cancel: 'Do not start' }
@@ -946,7 +940,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const audio = setup && (audiosets || []).find((x: SF.AudioSet) => x.id === setup.audioSet),
     audioName = audio ? audio.name || '(unnamed)' : '';
   // the timing hardware chip: the hardware that was chosen (App Settings, Timing Hardware), one at a time, and whether it is connected
-  const abLink = typeof ArduinoBox !== 'undefined' && ArduinoBox.link ? ArduinoBox.link : null;
   const today = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   const lt = HomeStats.lights(
       rows,
@@ -1916,15 +1909,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     if (homeOffAb) {
       homeOffAb();
       homeOffAb = null;
-    }
-    if (abLink && abLink.onStatus) {
-      const off = abLink.onStatus(() => {
-        if (run !== homeRun || !setChips({ netError })) {
-          off();
-          if (homeOffAb === off) homeOffAb = null;
-        }
-      });
-      homeOffAb = off;
     }
 
     if (homeOffDs) {

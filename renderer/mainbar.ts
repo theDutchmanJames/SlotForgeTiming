@@ -65,17 +65,14 @@ const MainBar = (() => {
     if (!el || typeof HomeStats === 'undefined' || typeof state === 'undefined') return;
     let list: SF.StatusChip[] = [];
     try {
-      const ab = typeof ArduinoBox !== 'undefined' && ArduinoBox.link ? ArduinoBox.link : null;
       list = HomeStats.chips({
         hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
         ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
         trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        arduino: !!(ab && ab.connected),
         plugin: typeof pt !== 'undefined' && pt.link.connected,
         pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
         parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
-        virtual: state.settings.abVirtual === true,
-        board: Hardware.boxBoard(state.settings),
+        virtual: state.settings.mgVirtual === true,
         mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn,
         libraryWaiting: typeof homeLibraryWaiting !== 'undefined' ? homeLibraryWaiting : 0
@@ -127,12 +124,10 @@ const MainBar = (() => {
         hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
         ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
         trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        arduino: !!(typeof ArduinoBox !== 'undefined' && ArduinoBox.link && ArduinoBox.link.connected),
         plugin: typeof pt !== 'undefined' && pt.link.connected,
         pluginName: typeof pt !== 'undefined' && pt.identity && pt.identity.name,
         parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
-        virtual: state.settings.abVirtual === true,
-        board: Hardware.boxBoard(state.settings),
+        virtual: state.settings.mgVirtual === true,
         mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn,
         libraryWaiting: typeof homeLibraryWaiting !== 'undefined' ? homeLibraryWaiting : 0,

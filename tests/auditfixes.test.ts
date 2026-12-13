@@ -48,25 +48,6 @@ test('Resume asks the timing hardware about the lanes of the race that was inter
   );
 });
 
-test('the Arduino pit sensor works on the lane chosen for it in Lane Check, for the stop and for the hold', () => {
-  (global as { window?: unknown }).window = undefined;
-  const P = require('../renderer/pitsensors.js');
-  const seen: [number, boolean][] = [];
-  const listeners: ((m: Record<string, unknown>) => void)[] = [];
-  const link = { connected: true, pitCovered: [true, false], pitMap: [1, 0], on: (f: (m: Record<string, unknown>) => void) => (listeners.push(f), () => {}) };
-  const eng = { cars: [{ lane: 0 }, { lane: 1 }], pitSensor: (i: number, on: boolean) => seen.push([i, on]) };
-  const ps = (P.bind || ((globalThis as { PitSensors?: { bind: unknown } }).PitSensors && (globalThis as { PitSensors?: { bind: unknown } }).PitSensors!.bind))({
-    link,
-    hardware: 'arduino',
-    eng: () => eng,
-    now: () => 1,
-    map: () => [0, 1]
-  });
-  listeners[0]({ type: 'pit', pit: 0, lane: 1, in: true, at: 1 });
-  assert.deepEqual(seen.at(-1), [1, true], 'sensor 0 set to lane 2: the car on lane 2');
-  if (ps && ps.sync) ps.sync();
-});
-
 test('two copies of the app share the backup folder: each keeps its own newest automatic backups and leaves the other one alone', async () => {
   const AB = require('../auto-backup.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
@@ -156,10 +137,9 @@ test('hardware: power off when the device comes back in a fault, at the finish a
   assert(has(race, "if (live.phase === 'paused' && eng.flag !== 'red') power(false);"), 'and during a pause');
   assert(has(race, 'if (speed === 1 && pressAt - callLast < 120) return;'), 'Track Call debounce');
   assert(has(race, 'The Trackmate did not take the power'));
-  assert(has(race, 'onReboot: () => {') && has(code('renderer/arduinorace.js'), 'if (o.onReboot) o.onReboot();'));
+  assert(has(race, 'onReboot: () => {') && has(code('renderer/megarace.js'), 'if (o.onReboot && now() - boundAt > 3000) o.onReboot();'));
   assert(has(race, 'No data for a few seconds: the interface stopped sending.'));
   assert(has(code('renderer/trackmate.js'), 'L.lastDataAt ='));
-  assert(has(code('renderer/arduinorace.js'), 'L.setPower(wantPower); // (audit 2026-11'));
   assert(has(code('renderer/hardwareui.js'), "const tmLocked = () => typeof raceKept === 'function' && raceKept();"));
   assert(
     has(

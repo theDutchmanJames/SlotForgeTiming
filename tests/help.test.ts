@@ -34,8 +34,6 @@ const src =
     'renderer/hwdesk.js',
     'renderer/hwdeskview.js',
     'renderer/dsui.js',
-    'renderer/arduinoui.js',
-    'renderer/arduinobox.js',
     'renderer/megaui.js',
     'renderer/megalink.js',
     'renderer/transferui.js',

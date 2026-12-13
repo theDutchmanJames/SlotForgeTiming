@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0 review: timing hardware fixes. Connect presses connect also with "connect when the app starts" off, a plugged-in device respects that choice, the Plugin Interface page does not edit the saved lane map,
-// a port question survives a redraw, the Arduino start-up commands and late bytes belong to their own connection, and a Disconnect during a
+// a port question survives a redraw, the SlotForge board's start-up commands and late bytes belong to their own connection, and a Disconnect during a
 // parallel-port connect is no error.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -12,11 +12,11 @@ test('Timing Desk Connect connects also when "connect when the app starts" is of
   const desk = code('renderer/hwdeskview.js');
   assert(has(desk, 'ppAutoConnect(true)'));
   assert(has(desk, 'tmAutoConnect(true)'));
-  assert(has(desk, 'abAutoConnect(true)'));
+  assert(has(desk, 'mgAutoConnect(true)'));
   assert(has(desk, "plugin: () => typeof ptConnect === 'function' && ptConnect()"));
   assert(has(code('renderer/parallelclient.js'), '(!ppSettings().autoConnect && !force)'));
   assert(has(code('renderer/hardwareui.js'), '(!t.auto && !force)'));
-  assert(has(code('renderer/arduinoui.js'), '(!t.auto && !force)'));
+  assert(has(code('renderer/megaui.js'), '(!t.auto && !force)'));
 });
 
 test('a remembered device is not connected by itself when its auto-connect is off', () => {
@@ -47,10 +47,10 @@ test('the port question of the Trackmate and DS pages is kept for a redraw, and 
   for (const c of [tm, ds]) assert(has(c, 'if (id !== null) api.hwChosen(id);'));
 });
 
-test('Arduino start-up commands and bytes read after Disconnect belong to their own connection', () => {
-  const ab = code('renderer/arduinoui.js');
-  assert(has(ab, 'if (!ab.open || ab.gen !== gen) return;'));
-  assert(has(ab, 'if (ab.open && ab.gen === gen && value && value.length) abReceive(value);'));
+test('SlotForge board start-up commands and bytes read after Disconnect belong to their own connection', () => {
+  const mg = code('renderer/megaui.js');
+  assert(has(mg, 'if (!mg.open || mg.gen !== gen) return;'));
+  assert(has(mg, 'if (mg.open && mg.gen === gen && value && value.length) L.feed(value);'));
   assert(has(code('renderer/hardwareui.js'), 'if (hw.open && value && value.length) tmReceive(value);'));
 });
 

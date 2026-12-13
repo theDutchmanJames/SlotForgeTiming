@@ -28,7 +28,7 @@ omitted explicitly; they do not justify publishing unverified Mac downloads.
 
 ## Signing and hardware
 
-The Linux build also runs `npm run fwtest` with its desktop C++ compiler. This executes the actual Nano and Mega sketch against simulated ADC, serial and relay-pin behavior. Missing compiler support fails this strict check. It supplements the application suite; it is not an AVR compilation or physical hardware test. When changing firmware, also compile it for the supported boards with Arduino CLI/IDE and regenerate the embedded download using `npm run sketch`.
+The Linux build also runs `npm run megatest` with its desktop C++ compiler: the SlotForge sketch's logic (`firmware/SlotForge/slotforge_core.h`), built once as a Mega and once as a Nano / Uno, against a fake board. It supplements the application suite; it is not an AVR compilation or physical hardware test. When changing the firmware, also compile it for the Mega, Uno and Nano with Arduino CLI/IDE and repack the embedded download with `node tools/pack-mega-sketch.ts`.
 
 The Mac app uses an ad-hoc signature so its universal binary has a valid local signature. It is **not Apple Developer ID signed or notarized**; macOS may require approval in System Settings → Privacy & Security. Do not describe it as notarized. Windows downloads are also unsigned. Developer certificates and notarization can be added later.
 

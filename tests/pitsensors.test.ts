@@ -1,4 +1,4 @@
-const assert = require('assert/strict'), E = require('../renderer/engine'), PS = require('../renderer/pitsensors'), TM = require('../renderer/trackmate'), PP = require('../renderer/parallel'), AB = require('../renderer/arduinobox'), AR = require('../renderer/arduinorace'), PR = require('../renderer/parallelrace');
+const assert = require('assert/strict'), E = require('../renderer/engine'), PS = require('../renderer/pitsensors'), TM = require('../renderer/trackmate'), PP = require('../renderer/parallel'), PR = require('../renderer/parallelrace');
 /** What a timing link reports for a lane: a crossing or a pit sensor (type), or a presence sample (on) (renderer/trackmate, renderer/parallel). */
 interface PitSensorLinkEvent {
   type?: string;
@@ -45,16 +45,6 @@ const tick = () => new Promise(r => setImmediate(r));
     const sample = (at: number, on: boolean) => link.feed({ at, status: on ? 0xc0 : 0x80, control: 0x0b });
     sample(0, false); sample(100, true); sample(110, false); sample(200, true); sample(220, true); sample(230, false); sample(260, false); sample(280, false);
     assert.deepEqual(seen.map(e => [e.on, e.at]), [[false, 0], [true, 220], [false, 280]]);
-  });
-  await test('Arduino pit messages and normal race binding share the hold, with lap triggers suppressed', () => {
-    let at = 0; const link = AB.createLink({ now: () => at }), r = mk(); link.setConnected(true);
-    const sensor = PS.bind({ eng: () => r, now: () => at, hardware: 'arduino', link }); sensor.sync();
-    const binding = AR.bind({ link, setup: { boxPit: 'both' }, keepalive: false, cars: () => r.cars, phase: () => r.status, flag: () => '', lights: () => 0,
-      crossCar: (i: number, t: number) => r.cross(i, t), blockCar: (i: number) => r.block(i, at), unblockCar: (i: number) => r.unblock(i, at), trackcall() {} });
-    const feed = (ms: number, text = '') => { at += ms; link.feed(Buffer.from(ms + '\n\r' + text)); r.tick(at); };
-    feed(1000, '[P1+]'); feed(1000); assert.ok(r.cars[0].pitHold); feed(500, '[P1-]'); assert.ok(r.cars[0].pitHold);
-    feed(3000, '[P1+]A'); feed(500, '[P1-]'); assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].laps.length, 1);
-    binding.off(); sensor.off();
   });
   await test('authenticated release commands validate lane bounds and require director password', async () => {
     const { createServer } = require('../server'), http = require('http'), path = require('path'), commands = [];

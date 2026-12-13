@@ -1323,7 +1323,7 @@ const Help = (() => {
           <li><b>Test the sensors</b> (also on Home) asks for the lanes one at a time: when lane 3 lights lane 4, <b>Swap 3 and 4</b> fixes the order. It also checks the pit lane, the Track call button and the track power, and has <b>Connect</b> when the hardware is not connected.</li>
           <li>Every interface is a card. <b>Connect &amp; use</b> makes it the one that counts the laps and connects it (a remembered or plugged-in device connects by itself; else its Connection opens). Only one counts the laps at a time.</li>
           <li>An interface page has the same big card on top and its parts as tabs (Connection, Lane sensors, …). <b>Diagnostics</b> at the bottom shows the developer tools: raw data, the HID finder, sending bytes, DS captures.</li>
-          <li><b>Find the lane order</b> (Trackmate and Arduino, when connected): drive one car over the sensor of lane 1, then lane 2, and so on. Timing says which lanes were swapped and fixes the order when you press Use this order.</li>
+          <li><b>Find the lane order</b> (the Trackmate, when connected): drive one car over the sensor of lane 1, then lane 2, and so on. Timing says which lanes were swapped and fixes the order when you press Use this order.</li>
           <li><b>Forgotten devices</b> lists the USB devices you said are not timing hardware. <b>Ask again</b> lets Timing offer them again when they are plugged in.</li>
           <li>The DS Electronics model and serial settings are remembered when the app restarts.</li>
         </ul>`
@@ -1331,7 +1331,7 @@ const Help = (() => {
         {
           id: 'hardware',
           title: 'Timing hardware',
-          note: 'Trackmate, Arduino, Parallel Port and hardware status',
+          note: 'Trackmate, SlotForge boards, Parallel Port and hardware status',
           body: `
         <ul>
           <li>App Settings, <b>Timing Hardware</b>: the Overview says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, <b>SlotForge Nano</b>, <b>Uno</b> or <b>Mega</b>, <b>Parallel Port</b>, <b>DS Electronics</b> or a <b>Plugin interface</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one connects by itself, counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
@@ -1366,23 +1366,11 @@ const Help = (() => {
         </ul>`
         },
         {
-          id: 'arduinoracelock',
-          title: 'Arduino during a race',
-          note: 'Race ownership, diagnostics and emergency power off',
-          body: `<ul>
-          <li>While a race is open, configuration and output tests are locked, including calibration and lane mapping. Finish or leave the race before changing them. Opening a race cancels a running light test.</li>
-          <li><b>Power off</b> remains available. It cancels a countdown or stops a running race under red, without resuming an existing red flag. Restart manually from the race screen.</li>
-          <li>The monitor and logs remain available. If the connection is lost, you can reconnect the same remembered board without changing its configuration.</li>
-        </ul>`
-        },
-        {
           id: 'interfacepages',
           title: 'Arduino and DS interface pages',
           note: 'Side rails, settings folders and capture logs',
           body: `<ul>
           <li>The side rail opens the matching folder. Open folders stay open while connection or pin information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
-          <li>Arduino separates <b>Connection</b>, <b>Pins and calibration</b>, <b>Lane sensors</b> and <b>Live monitor</b>. Optional folders contain <b>Start lights</b>, <b>Track power</b>, <b>Buttons and buzzer</b> and <b>Firmware and sketch</b>.</li>
-          <li>App preferences and lane mapping save automatically. Pin, threshold and output changes go to the connected Arduino; <b>Save to the board</b> stores them for the next power-on.</li>
           <li>DS Electronics supports the <b>DS-030 (4 lanes), DS-200 and DS-200b (2 lanes) and DS-300 and DS-300 RC (up to 8 lanes)</b>. The DS-0045 is capture-only. A lost connection comes back by itself. Choose its model and COM port, then check <b>Serial settings</b>. Disconnect before changing model, baud, parity, data or stop bits. DTR and RTS control the serial signal lines.</li>
           <li><b>How to make a capture</b> walks through the checks. In <b>Live capture</b>, add notes before sensor passes or button presses, then <b>Save log</b>. Choose DS Electronics as the timing hardware in use to count laps. Start and resume in Timing; DS stop/pause/abort signals pause the race for review. Timing sends no DS power commands. Physical hardware verification is outstanding.</li>
         </ul>`

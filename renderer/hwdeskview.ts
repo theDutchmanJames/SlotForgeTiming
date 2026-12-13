@@ -17,7 +17,7 @@ const HwLive = (() => {
       src = chosen === 'none' ? null : SensorTest.source(chosen, state.settings),
       on = !!(src && src.connected()),
       n = lanes(),
-      k = [chosen, on, n, JSON.stringify(state.settings.tmLaneMap || ''), JSON.stringify(state.settings.abLaneMap || '')].join('|');
+      k = [chosen, on, n, JSON.stringify(state.settings.tmLaneMap || '')].join('|');
     if (k === key) return;
     key = k;
     if (off) off();
@@ -85,10 +85,6 @@ const DESK_CONNECT = {
     typeof hw !== 'undefined' && hw.dev && !hw.open && typeof tmOpen === 'function'
       ? tmOpen(hw.kind === 'serial')
       : typeof tmAutoConnect === 'function' && tmAutoConnect(true),
-  arduino: () =>
-    typeof ab !== 'undefined' && ab.dev && !ab.open && typeof abOpen === 'function'
-      ? abOpen()
-      : typeof abAutoConnect === 'function' && abAutoConnect(true),
   mega: () =>
     typeof mg !== 'undefined' && mg.dev && !mg.open && typeof mgOpen === 'function'
       ? mgOpen()
@@ -105,7 +101,6 @@ const DESK_CONNECT = {
 (DESK_CONNECT as Record<string, () => unknown>).uno = DESK_CONNECT.mega;
 const DESK_CLOSE = {
   trackmate: () => typeof tmClose === 'function' && tmClose(),
-  arduino: () => typeof abClose === 'function' && abClose(),
   mega: () => typeof mgClose === 'function' && mgClose(),
   parallel: () => typeof ppClose === 'function' && ppClose(),
   ds: () => typeof dscClose === 'function' && dscClose(),
@@ -142,9 +137,8 @@ function deskStanding() {
     chosen = HwDesk.deskId(Hardware.timingChosen(s), s),
     connected = deskConnected();
   const remembered: Record<string, string> = {};
-  for (const [id, k] of Object.entries({ trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice', mega: 'mgDevice' }))
+  for (const [id, k] of Object.entries({ trackmate: 'tmDevice', ds: 'dsDevice', mega: 'mgDevice' }))
     if (s[k]) remembered[id] = 'remembered device';
-  delete remembered.arduino; // (the old SlotForge Nano / Uno sketch is retired)
   if (s.mgVirtual) remembered.mega = 'virtual board';
   if (Hardware.megaBoard(s) !== 'mega' && remembered.mega) {
     remembered[Hardware.megaBoard(s)] = remembered.mega;
@@ -408,8 +402,8 @@ function deskOrder(id: string, box: HTMLElement) {
   d.className = 'appdlg hd-win';
   d.innerHTML = `<div class="hd-whd"><div><span class="hd-k">${esc(dev.name)} · lanes</span><h2>Find the lane order</h2></div></div><div class="hd-wb"><p class="muted">Drive one car over the sensor of each lane, in order: lane 1 first. Timing listens and sets which sensor counts for which lane.</p><div data-steps></div><div data-say role="status"></div></div><div class="row appdlg-buttons"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn primary" data-ok disabled>Use this order</button></div>`;
   document.body.appendChild(d);
-  // the raw sensor of a crossing: the Trackmate sends its sensor; the Arduino Nano sends its lane, so its own map is turned back
-  const link = id === 'trackmate' ? Trackmate.link : ArduinoBox.link;
+  // the raw sensor of a crossing: the Trackmate sends its sensor (the only interface with a lane map here)
+  const link = Trackmate.link;
   const draw = () => {
     d.querySelector('[data-steps]').innerHTML = HwDesk.orderStepsHtml(W);
     const r = HwDesk.orderResult(W);
@@ -427,7 +421,7 @@ function deskOrder(id: string, box: HTMLElement) {
     const now = performance.now();
     if (now - lastAt < 250) return; // (one car on one sensor sends more than one crossing)
     lastAt = now;
-    const sensor = id === 'trackmate' ? e.lane : oldMap.indexOf(e.lane);
+    const sensor = e.lane;
     if (HwDesk.orderHit(W, sensor)) draw();
   });
   const close = () => {
@@ -445,7 +439,6 @@ function deskOrder(id: string, box: HTMLElement) {
     if ((ev.target as HTMLElement).closest('[data-ok]')) {
       const r = HwDesk.orderResult(W);
       state.settings = await api.setSettings({ [dev.map]: r.map });
-      if (HwDesk.hwOf(id) === 'arduino' && ArduinoBox.link && typeof ArduinoBox.link.setMap === 'function') ArduinoBox.link.setMap(r.map);
       close();
       renderHardwareArea(box);
     }

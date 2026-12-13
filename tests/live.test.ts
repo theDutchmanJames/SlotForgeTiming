@@ -2041,11 +2041,6 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     run('live.engine().cars[0].last=performance.now()-1000');key('1');
     say('red-flag coasting lap is shorter but automatically invalid', eng().cars[0].laps.length===2 && eng().cars[0].laps[1]<before && eng().cars[0].invalid.includes(1));
     say('automatic red invalidation preserves records and uses only an ordinary confirmation pulse', run<number>('live.bestAll')===before && run('JSON.stringify([...live.bestBy])')===personal && run('live.flash.get(live.engine().cars[0]).kind')==='' && run<number>('live.flash.get(live.engine().cars[0]).at')>=flash);
-    run('globalThis.hardwareStopWrites=[];live.box={power:on=>hardwareStopWrites.push(on),sync(){},off(){}};live.actions.hardwareStop()');
-    say('Arduino emergency off pauses the engine under red and switches its race binding off',phase()==='paused'&&eng().flag==='red'&&run('hardwareStopWrites.at(-1)')===false);
-    run('live.actions.hardwareStop()');
-    say('repeated Arduino emergency off does not restart a paused red flag',phase()==='paused'&&eng().flag==='red');
-    run('live.box=null');
     key('s');await wait(30);store.laps=keepLaps;
   }
   console.log(fails ? fails + ' LIVE PAGE TESTS FAILED'  : 'ALL LIVE PAGE TESTS PASSED'); process.exit(fails ? 1 : 0);

@@ -1950,7 +1950,7 @@ module.exports = {
         transient: true,
         hint: 'Set its behaviour in Race Settings. The same setting is used by Trackmate, Parallel Port and the SlotForge boards.'
       },
-      // SlotForge Nano / Uno: read by renderer/arduinorace.js. The track power at the start and the call buttons are the Trackmate choices above (they serve both).
+      // (retired in 1.1.0 with the old SlotForge Nano / Uno sketch: the 'box' group is not in the form; these keys stay so saved setups keep their values)
       {
         key: 'boxPit',
         group: 'box',

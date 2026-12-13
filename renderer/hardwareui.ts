@@ -418,11 +418,11 @@ async function tmUsePort(port: any) {
   hw.stop = 1;
   return tmOpen(true);
 }
-// (2.3.0) a virtual Trackmate: the virtual SlotForge box speaks the Trackmate's language until it is told otherwise. For this app session only, never remembered.
+// (2.3.0) a virtual Trackmate (trackmatesim.ts). For this app session only, never remembered.
 async function tmUseVirtual() {
   if (hw.open) return false;
   hw.kind = 'serial';
-  hw.dev = ArduinoSim.createSim().asPort();
+  hw.dev = TrackmateSim.createSim().asPort();
   hw.info = { portName: 'Virtual Trackmate (4 imaginary cars)', virtual: true };
   hw.baud = 9600;
   hw.data = 8;

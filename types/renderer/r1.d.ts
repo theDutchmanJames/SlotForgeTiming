@@ -320,9 +320,6 @@ declare namespace SF {
     note?(type: string, r: unknown): void;
   }
 
-  /** a message read from the SlotForge box's byte stream (arduinobox.ts parser): the messages of a Trackmate (a lane letter, the call button,
-   * a clock tick, other bytes), or an [extended] event; raw: its bytes, always there */
-  type BoxMessage = (TrackmateMessage & { raw: number[] }) | { type: 'ext'; text: string; raw: number[] };
 
   /** the big band of the Timing hardware desk (hwdesk.ts heroHtml): the device, its state, its facts and its buttons */
   interface HwHero {
@@ -366,34 +363,6 @@ declare namespace SF {
     | { type: 'call'; raw?: number[] }
     | { type: 'other'; raw?: number[] };
 
-  /** what arduinorace.ts bind is given: the box's link, the race screen's own functions, and the race setup's box fields */
-  interface ArduinoRaceOptions {
-    /** ArduinoBox.link, or a test link */
-    link: { on(f: (e: Record<string, unknown>) => void): () => void; send(bytes: Uint8Array): void; setPower(on: boolean): void; options?: Record<string, number[] | undefined> };
-    cars(): (Car | null | undefined)[] | null | undefined;
-    crossCar(i: number, at: number): void;
-    blockCar(i: number): void;
-    unblockCar(i: number): void;
-    actions?: { call?(lane: number): void; yellow?(): void };
-    trackcall?(): void;
-    phase(): string;
-    lights?(): number;
-    flag(): string;
-    setup?: {
-      boxPit?: string;
-      boxLanePower?: string;
-      boxBeeps?: boolean;
-      boxLaneLights?: boolean;
-      startPower?: string;
-      [field: string]: unknown;
-    };
-    onJump?(lane: number, at: number): void;
-    onTrap?(lane: number, ms: number): void;
-    onSector?(car: number, sector: number, at: number): void; // (1.1.0) a sector line on the SlotForge Nano / Uno
-    onSafe?(o: { stalled: boolean }): void;
-    onReboot?(): void;
-    keepalive?: boolean;
-  }
 
   /** a driver of the line-up of the next heat on the break screen (race.ts roBreak, raceover.ts breakHtml): no lane yet in a final before the lanes are chosen */
   interface RaceBreakDriver {

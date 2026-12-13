@@ -243,9 +243,6 @@ const HardwareLib = (function (root: any) {
   const megaBoard = (s: SF.Settings | null | undefined): 'mega' | 'nano' | 'uno' =>
     s && (s.mgBoard === 'nano' || s.mgBoard === 'uno') ? s.mgBoard : 'mega';
   const megaName = (s: SF.Settings | null | undefined) => 'SlotForge ' + { mega: 'Mega', nano: 'Nano', uno: 'Uno' }[megaBoard(s)];
-  // (retired in 1.1.0: the old SlotForge Nano / Uno sketch, firmware/SlotForgeBox, timingHw 'arduino'; its code stays until it is removed)
-  const boxBoard = (s: SF.Settings | null | undefined) => (s && s.abBoard === 'uno' ? 'uno' : 'nano');
-  const boxName = (s: SF.Settings | null | undefined) => (boxBoard(s) === 'uno' ? 'SlotForge Uno' : 'SlotForge Nano');
   const timingChosen = (s: SF.Settings | null | undefined) => {
     s = s || {};
     // Removed hardware must not silently select another connected interface.
@@ -257,8 +254,6 @@ const HardwareLib = (function (root: any) {
   const api = {
     TIMING,
     timingChosen,
-    boxBoard,
-    boxName,
     megaBoard,
     megaName,
     trackmateParser,

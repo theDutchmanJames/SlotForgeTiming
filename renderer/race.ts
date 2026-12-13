@@ -140,14 +140,6 @@ function raceLetGoAndBase() {
     Sound.stop();
     if (live.offTm) live.offTm();
     if (live.pitSensors) live.pitSensors.off();
-    if (live.boxWait) {
-      live.boxWait();
-      live.boxWait = null;
-    }
-    if (live.box) {
-      live.box.off();
-      live.box = null;
-    }
     if (live.megaWait) {
       live.megaWait();
       live.megaWait = null;
@@ -185,7 +177,6 @@ function raceLetGoAndBase() {
 // the live state of the race screen, and the Time Token session
 function raceLiveState({ base, lanes, r, tokenSession, tokenSource }: any) {
   // any: renderRace's locals, passed in by name
-  if (typeof abCancelTests === 'function') abCancelTests();
   live = {
     rvChanges: [], // (2.4.0, SlotForgeRestyle.md "Finalize Review") the changes made in the review of the race (or heat) that is reviewed now
     reruns: {}, // a heat race: the runs of a race that were set aside with Run again, by race index: [{ at, result, changes }]
@@ -319,20 +310,17 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
   live.reviewCommand = reviewCommand; // (for the automated tests)
   // ---- the Trackmate: sensor hits count laps, the Trackcall button flags the race ----
   // One timing hardware at a time: the one chosen in App Settings, Timing Hardware. Only it counts laps and is told about the lights and the power; the status line names it, red when it is not connected.
-  const hwUse = Hardware.timingChosen(state.settings),
-    abLinkNow = () => (typeof ArduinoBox !== 'undefined' ? ArduinoBox.link : null);
+  const hwUse = Hardware.timingChosen(state.settings);
   const tmWord = () =>
     HomeStats.timing({
       hardware: hwUse,
       ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
       trackmate: Trackmate.link.connected,
-      arduino: !!(abLinkNow() && abLinkNow().connected),
       plugin: typeof pt !== 'undefined' && pt.link.connected,
       pluginName: typeof pt !== 'undefined' && pt.identity?.name,
       parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
       mega: typeof SlotMega !== 'undefined' && SlotMega.link.connected,
-      virtual: state.settings.abVirtual === true,
-      board: Hardware.boxBoard(state.settings),
+      virtual: state.settings.mgVirtual === true,
       mgBoard: Hardware.megaBoard(state.settings)
     });
   const drawTm = () => {
@@ -352,25 +340,20 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
     }
   };
   drawTm();
-  // (audit 2.2.5) The Trackmate or the SlotForge box that times this race goes away mid-race: as with the other interfaces, a red flag, the power off and a manual restart
+  // (audit 2.2.5) The Trackmate or the SlotForge board that times this race goes away mid-race: as with the other interfaces, a red flag, the power off and a manual restart
   const mgLinkOn = () => typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
   let tmWas = Trackmate.link.connected,
-    abWas = !!(abLinkNow() && abLinkNow().connected),
     mgWas = mgLinkOn();
   const linkLost = () => {
     const tm = Trackmate.link.connected,
-      ab = !!(abLinkNow() && abLinkNow().connected),
       busy = ['countdown', 'running', 'paused'].includes(live.phase);
     const tmLost = hwUse === 'trackmate' && tmWas && !tm && busy,
-      abLost = hwUse === 'arduino' && abWas && !ab && busy,
       mgOn = mgLinkOn(),
       mgLost = hwUse === 'mega' && mgWas && !mgOn && busy,
       back =
         (hwUse === 'trackmate' && !tmWas && tm && live.linkFault === 'trackmate') ||
-        (hwUse === 'arduino' && !abWas && ab && live.linkFault === 'arduino') ||
         (hwUse === 'mega' && !mgWas && mgOn && live.linkFault === 'mega');
     tmWas = tm;
-    abWas = ab;
     mgWas = mgOn; // (first: switching the power off tells the status listeners again)
     // (audit 2026-11) back during a fault: the power goes off at once (a reconnect sends no power command, and the relay may still be on); the race stays
     // stopped until the manual restart
@@ -378,10 +361,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
     if (tmLost) {
       live.linkFault = 'trackmate';
       timingFault('Trackmate', 'Disconnected. Reconnect, then restart manually.');
-    }
-    if (abLost) {
-      live.linkFault = 'arduino';
-      timingFault('Arduino', 'Disconnected. Reconnect, then restart manually.');
     }
     if (mgLost) {
       live.linkFault = 'mega';
@@ -421,12 +400,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
         drawTm();
         linkLost();
       }),
-      offA = abLinkNow()
-        ? abLinkNow().onStatus(() => {
-            drawTm();
-            linkLost();
-          })
-        : null,
       offP = typeof ParallelPort !== 'undefined' ? ParallelPort.link.onStatus(drawTm) : null,
       offM =
         typeof SlotMega !== 'undefined'
@@ -440,7 +413,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       if (offDs) offDs();
       if (offPt) offPt();
       offT();
-      if (offA) offA();
       if (offP) offP();
       if (offM) offM();
     };
@@ -453,7 +425,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
         if (ok === false && ui('msg'))
           ui('msg').textContent = `The Trackmate did not take the power ${on ? 'on' : 'off'} command. Check the track power by hand.`;
       });
-    if (live.box) live.box.power(on);
     if (live.mega) live.mega.power(on);
     if (live.parallel) live.parallel.power(on && (!live.hardwareRecoverPower || live.phase === 'running'));
     if (live.plugin) live.plugin.power(on && (!live.hardwareRecoverPower || live.phase === 'running'));
@@ -490,7 +461,7 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
   if (typeof tmUseLanes === 'function') tmUseLanes(hwUse === 'trackmate' ? lanes : 0);
   if (hwUse === 'trackmate' && Trackmate.link.connected && typeof tmSetup === 'function')
     tmSetup(lanes).then(() => power(setup.startPower !== 'off'));
-  return { abLinkNow, hwUse, power, trackCall };
+  return { hwUse, power, trackCall };
 }
 // (2.4.0 review) a dialog of the app is open (or has the key): the race keys wait
 const dialogOpen: (ev?: any) => boolean = ev => {
@@ -638,14 +609,6 @@ function raceShowAndLeave({ syncPerfLine, update }: any) {
         live[k] = null;
       }
     });
-    if (live.boxWait) {
-      live.boxWait();
-      live.boxWait = null;
-    }
-    if (live.box) {
-      live.box.off();
-      live.box = null;
-    }
     if (live.megaWait) {
       live.megaWait();
       live.megaWait = null;
@@ -1967,13 +1930,9 @@ async function renderRace() {
               ? typeof ParallelPort !== 'undefined'
                 ? ParallelPort.link
                 : null
-              : id === 'arduino'
-                ? typeof ArduinoBox !== 'undefined'
-                  ? ArduinoBox.link
-                  : null
-                : id === 'trackmate'
-                  ? Trackmate.link
-                  : null;
+              : id === 'trackmate'
+                ? Trackmate.link
+                : null;
     return link
       ? {
           id,
@@ -1982,7 +1941,6 @@ async function renderRace() {
               ds: 'DS Electronics',
               plugin: 'Plugin interface',
               parallel: 'Parallel Port',
-              arduino: 'SlotForge hardware',
               trackmate: 'Trackmate'
             } as Record<string, string>
           )[id],
@@ -2265,7 +2223,6 @@ async function renderRace() {
     const ph = (typeof PerfUI !== 'undefined' && PerfUI.phases()) || (() => {}); // (how long each part of an update takes: only while the Performance line or report is shown, 1.60.1)
     checkpoint();
     ph('save point');
-    if (live.box) live.box.sync();
     if (live.mega) live.mega.sync();
     if (live.ds) live.ds.sync();
     // (2.2.5) After a Trackmate or box fault and a manual restart, the power follows the race again: it is switched on, and later flags switch it as usual
@@ -3415,18 +3372,13 @@ async function renderRace() {
   // (2.5.2) Reconnect: the race lost the Trackmate or the Arduino Nano, and it is not back
   function fixPill() {
     const id = live && live.linkFault;
-    if (!['trackmate', 'arduino', 'mega'].includes(id)) return null;
-    const on =
-      id === 'trackmate'
-        ? Trackmate.link.connected
-        : id === 'mega'
-          ? typeof SlotMega !== 'undefined' && SlotMega.link.connected
-          : !!(abLinkNow() && abLinkNow().connected);
+    if (!['trackmate', 'mega'].includes(id)) return null;
+    const on = id === 'trackmate' ? Trackmate.link.connected : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
     return on ? null : { busy: !!live.reconnecting };
   }
   async function reconnectNow() {
     const id = live.linkFault;
-    if (live.reconnecting || typeof reconnectTiming !== 'function' || !['trackmate', 'arduino', 'mega'].includes(id)) return;
+    if (live.reconnecting || typeof reconnectTiming !== 'function' || !['trackmate', 'mega'].includes(id)) return;
     live.reconnecting = true;
     live.rc.quick = '';
     rcDraw();
@@ -3437,12 +3389,7 @@ async function renderRace() {
       r = { ok: false, why: String((x && (x as Error).message) || x) };
     }
     live.reconnecting = false;
-    const name =
-      id === 'trackmate'
-        ? 'The Trackmate'
-        : id === 'mega'
-          ? 'The ' + Hardware.megaName(state.settings)
-          : 'The ' + Hardware.boxName(state.settings);
+    const name = id === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.megaName(state.settings);
     ui('msg').textContent = r.ok ? `${name} is back. The track power stays off: restart when the track is ready.` : r.why;
     live.rc.quick = '';
     update();
@@ -4804,33 +4751,26 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       return ok;
     }
     if (live.linkFault && live.linkFault === hardware) {
-      // (2.2.5: after a disconnect or the box's safe state, a restart waits until the same hardware is back)
+      // (2.2.5: after a disconnect or the board's safe state, a restart waits until the same hardware is back)
       const back =
         hardware === 'trackmate'
           ? Trackmate.link.connected && !(live.tmSilent && live.tmSilent())
-          : hardware === 'mega'
-            ? typeof SlotMega !== 'undefined' && SlotMega.link.connected && !SlotMega.link.safe
-            : !!(abLinkNow() && abLinkNow().connected && !abLinkNow().safe);
+          : hardware === 'mega' && typeof SlotMega !== 'undefined' && SlotMega.link.connected && !SlotMega.link.safe;
       if (!back) {
         ui('msg').textContent =
-          (hardware === 'trackmate' ? 'Trackmate' : hardware === 'mega' ? Hardware.megaName(state.settings) : 'Arduino') +
+          (hardware === 'trackmate' ? 'Trackmate' : hardware === 'mega' ? Hardware.megaName(state.settings) : 'The timing hardware') +
           ' is not connected. Reconnect it in App Settings, then restart manually.';
         return false;
       }
     }
-    if ((hardware === 'trackmate' || hardware === 'arduino' || hardware === 'mega') && !live.linkFault) {
+    if ((hardware === 'trackmate' || hardware === 'mega') && !live.linkFault) {
       // (audit 2026-11) the next heat or a restart with the timing hardware unplugged: said once, a second Start races on with the keys
-      const on =
-        hardware === 'trackmate'
-          ? Trackmate.link.connected
-          : hardware === 'mega'
-            ? typeof SlotMega !== 'undefined' && SlotMega.link.connected
-            : !!(abLinkNow() && abLinkNow().connected);
+      const on = hardware === 'trackmate' ? Trackmate.link.connected : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
       if (on) live.hwKeysOk = false;
       else if (!live.hwKeysOk) {
         live.hwKeysOk = true;
         ui('msg').textContent =
-          (hardware === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.boxName(state.settings)) +
+          (hardware === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.megaName(state.settings)) +
           ' is not connected, so no lap counts by itself. Connect it, or press Start again to race with the keys.';
         return false;
       }
@@ -4898,15 +4838,11 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     if (live.parallel) live.parallel.power(false);
     live.pwWant = false; // (the power is off now: when the race is restarted, the flag rules switch it on again)
     if (live.plugin) live.plugin.power(false);
-    if (live.box) live.box.power(false);
     if (live.mega) live.mega.power(false);
     update();
     ui('msg').textContent = name + ': ' + message;
   }
   const actions = {
-    hardwareStop() {
-      timingFault('Arduino', 'Track power switched off in App Settings. Restart manually.');
-    },
     system(key: string, enabled: boolean) {
       if (!tokens && eng.setSystem(key, enabled, now())) {
         update();
@@ -5213,7 +5149,7 @@ Undo puts it back while the race runs.`,
       syncPhase();
     }
   };
-  const { abLinkNow, hwUse, power, trackCall } = raceHardwareSetup({
+  const { hwUse, power, trackCall } = raceHardwareSetup({
     actions,
     annBase,
     finalize,
@@ -5242,9 +5178,7 @@ Undo puts it back while the race runs.`,
           ? pt.link
           : hwUse === 'parallel' && typeof ParallelPort !== 'undefined'
             ? ParallelPort.link
-            : hwUse === 'arduino'
-              ? abLinkNow()
-              : Trackmate.link;
+            : Trackmate.link;
       return power(!!l && l.power === false);
     } // switches the relay of the timing hardware in use, in any phase of the race screen
     if (!['running', 'paused'].includes(live.phase) || mode === 'none') return;
@@ -5281,18 +5215,16 @@ Undo puts it back while the race runs.`,
         ? pt.link
         : hwUse === 'trackmate'
           ? Trackmate.link
-          : hwUse === 'arduino'
-            ? abLinkNow()
-            : hwUse === 'parallel' && typeof ParallelPort !== 'undefined'
-              ? ParallelPort.link
-              : null;
+          : hwUse === 'parallel' && typeof ParallelPort !== 'undefined'
+            ? ParallelPort.link
+            : null;
     if (link)
       live.pitSensors = PitSensors.bind({
         eng: () => eng,
         now,
         link,
         hardware: hwUse,
-        disabled: hwUse === 'arduino' && setup.boxPit === 'button',
+        disabled: false,
         map: () => Trackmate.laneMap(state.settings.tmLaneMap)
       });
   }
@@ -5338,62 +5270,6 @@ Undo puts it back while the race runs.`,
       onHeld: dsHeld,
       onNotice: dsNotice
     });
-  // (2.4.0) a box that connects later (auto-connect still busy, or plugged in after Start anyway) is bound when it connects
-  const bindBox = () =>
-    (live.box = ArduinoRace.bind({
-      link: ArduinoBox.link,
-      cars: () => eng.cars,
-      crossCar,
-      blockCar,
-      unblockCar,
-      actions,
-      trackcall,
-      phase: () => live.phase,
-      lights: () => live.lights,
-      flag: () => eng.flag,
-      setup: { ...setup, boxBeeps: setup.boxBeeps !== 'no', boxLaneLights: setup.boxLaneLights === 'yes' }, // (the race setup form has Yes/No choices, no tick boxes: the box wants true/false)
-      onJump: (_lane: unknown, _at: unknown) => {
-        /* a crossing during the countdown: the jump-start handling is not built yet */
-      },
-      onTrap: (lane: number, ms: number) => {
-        const i = eng.cars.findIndex((c: SF.Car) => c.lane === lane);
-        if (i >= 0) eng.cars[i].trapMs = ms;
-      },
-      // (audit 2026-11) the box started again during the race (a power dip): the track was dead for a few seconds. A yellow flag and a word, so the Race
-      // Director checks the cars; the box itself is set up again by arduinorace.js
-      onReboot: () => {
-        if (live.phase !== 'running') return;
-        if (eng.flag !== 'yellow' && eng.flag !== 'red') actions.yellow();
-        ui('msg').textContent =
-          'The ' +
-          Hardware.boxName(state.settings) +
-          ' restarted (a power dip?): the track was without power for a moment. Yellow flag: check the cars, then clear it.';
-      },
-      // (the box lost contact. When this window itself stood still, for instance behind a dialog, the box gets its keep-alive again at once and switches back on as
-      // before; when the keep-alives were sent but did not arrive, the connection is the problem: a timing fault)
-      onSafe: ({ stalled }: { stalled?: boolean } = {}) => {
-        if (stalled || !['countdown', 'running', 'paused'].includes(live.phase)) return;
-        live.linkFault = 'arduino';
-        timingFault(
-          'Arduino',
-          'The ' +
-            Hardware.boxName(state.settings) +
-            ' lost contact with Timing (its safety switch-off). Reconnect if needed, then restart manually.'
-        );
-      }
-    }));
-  if (hwUse === 'arduino' && typeof ArduinoRace !== 'undefined') {
-    if (ArduinoBox.link.connected) bindBox();
-    else if (ArduinoBox.link.onStatus) {
-      const raceNow = live.raceRef;
-      live.boxWait = ArduinoBox.link.onStatus((on: boolean) => {
-        if (!on || live.box || !live.alive || live.raceRef !== raceNow) return;
-        if (live.boxWait) live.boxWait();
-        live.boxWait = null;
-        bindBox();
-      });
-    }
-  }
   // ---- (2026-12) the SlotForge Mega: laps (and sector beams) in, its calls and yellow button raise the race's flags; the flags, the countdown and the
   // phase drive its track power, its voltage and its lights (megarace.ts). The Mega has already cut the track or slowed it when a button is pressed. ----
   const bindMega = () =>

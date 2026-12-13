@@ -27,17 +27,17 @@ const SetupWizardLib = (function (root: any) {
     ['Broadcast', 'Everything, like TV: gaps, battles, pit stops and records.', 'Chris is three tenths behind Anna, and closing!']
   ];
   // (2.4.0) connect a port chosen in the guide: as the hardware page does
-  const USE_PORT = { trackmate: (p: unknown) => tmUsePort(p), arduino: (p: unknown) => abUsePort(p), ds: (p: unknown) => dscUsePort(p) };
+  const USE_PORT = { trackmate: (p: unknown) => tmUsePort(p), mega: (p: unknown) => mgUsePort(p), ds: (p: unknown) => dscUsePort(p) };
   const TEST_LAPS = 3;
   const HW_WORDS = {
     none: 'No hardware: you count laps with the keyboard, or let simulated cars drive.',
     trackmate: 'A Trackmate interface on a USB port.',
-    arduino: 'An Arduino running the SlotForge sketch (lap sensors, pit sensors, lights and track power).',
+    mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide, running the SlotForge sketch (lap sensors, calls, flags, lights and track power).',
     parallel: 'Sensors wired to a parallel port (LPT).',
     ds: 'A DS Electronics lap counter (DS-030, DS-200, DS-200b, DS-300 or DS-300 RC) on a serial or USB port.',
     plugin: 'Another interface, through a timing plugin.'
   };
-  const VIRTUAL = { trackmate: () => tmUseVirtual(), arduino: () => abUseVirtual(), ds: () => dscUseVirtual() }; // (the virtual box of each, for this app session)
+  const VIRTUAL = { trackmate: () => tmUseVirtual(), mega: () => mgUseVirtual(), ds: () => dscUseVirtual() }; // (the virtual box of each, for this app session)
 
   // settings; counts: { setups } -> show the guide on Home?
   function shouldShow(settings: SF.Settings | null | undefined, counts: { setups?: number } = {}) {
@@ -138,7 +138,7 @@ const SetupWizardLib = (function (root: any) {
     const hue = (i: number) => (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
     const laneTile = (i: number) => `<i class="wz-lane" style="--c:${esc(hue(i))}" aria-hidden="true">${i + 1}</i>`;
     const ico = (id: string, size = 18) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(id) ? Icons.svg(id, { size }) : '');
-    const HW_ICON = { none: 'car', trackmate: 'timing', arduino: 'bolt', parallel: 'parallel', ds: 'gauge', plugin: 'layers' };
+    const HW_ICON = { none: 'car', trackmate: 'timing', mega: 'bolt', parallel: 'parallel', ds: 'gauge', plugin: 'layers' };
     const STEP_ICON = ['', 'pin', 'users', 'car', 'bolt', 'check', '', 'flag'];
     let body = '';
     if (step === 'welcome')
@@ -209,7 +209,7 @@ const SetupWizardLib = (function (root: any) {
         ([id, nm]) =>
           `<label class="wz-hwopt${id === chosen ? ' wz-on' : ''}"><input type="radio" name="wzhw" value="${id}"${id === chosen ? ' checked' : ''}><span class="wz-hwico">${ico((HW_ICON as Record<string, string>)[id] || 'timing', 20)}</span><span><b>${esc(nm)}</b><small>${esc((HW_WORDS as Record<string, string>)[id] || '')}</small></span></label>`
       ).join('')}</div>`;
-      const remembered = ({ trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice' } as Record<string, string>)[chosen];
+      const remembered = ({ trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice' } as Record<string, string>)[chosen];
       const port =
         !!(USE_PORT as Record<string, (p: unknown) => unknown>)[chosen] && typeof navigator !== 'undefined' && !!navigator.serial;
       const how =
@@ -219,7 +219,7 @@ const SetupWizardLib = (function (root: any) {
               'Choose its port: Windows lists it as USB Serial (COM3, COM4…).',
               'The guide sees it connect and goes on to the lanes.'
             ]
-          : chosen === 'arduino'
+          : chosen === 'mega'
             ? [
                 'Plug the Arduino into a USB port (the SlotForge sketch on it).',
                 'Choose its port: Windows lists it as USB Serial or Arduino (COM…).',

@@ -40,9 +40,7 @@ const HwDetectLib = (function (root: any) {
     if (!info || info.usbVendorId === undefined || info.virtual) return { action: 'none' };
     const known = rememberedFor(settings, info, ctx.chosen);
     // (2.4.0 review) "connect automatically" switched off on its page: the device is left alone
-    const auto =
-      ({ trackmate: settings.tmAuto, arduino: settings.abAuto, mega: settings.mgAuto } as Record<string, unknown>)[known as string] !==
-      false;
+    const auto = ({ trackmate: settings.tmAuto, mega: settings.mgAuto } as Record<string, unknown>)[known as string] !== false;
     // (audit 2026-11) ctx.faulted: the race lost exactly this device: plugging it back in connects it again (the restart stays manual)
     if (known && known === ctx.chosen)
       return ctx.open || (ctx.racing && !ctx.faulted) || !auto ? { action: 'none' } : { action: 'connect', hw: known };

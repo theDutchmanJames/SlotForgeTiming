@@ -92,8 +92,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
     };
   };
   const tm = link(),
-    ab: ReturnType<typeof link> & { map?: number[] } = link();
-  ab.map = [1, 0, 2, 3];
+    mg = link();
   const g = {
     Trackmate: {
       link: tm,
@@ -102,8 +101,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
       swapLane: () => []
     },
     tmPower: async () => true,
-    ArduinoBox: { link: ab, C: { mainPower: (on: boolean) => [on ? 1 : 0] } },
-    abSend: async () => true
+    SlotMega: { link: mg }
   };
   const t = ST.source('trackmate', { tmLaneMap: [1, 0] }, g);
   assert.equal(t.map.key, 'tmLaneMap');
@@ -116,16 +114,16 @@ test('the source says what the hardware has: pit sensors, the call button, power
   tm.emit({ type: 'block', lane: 0, at: 2 });
   tm.emit({ type: 'call', at: 3 });
   assert.deepEqual(got, [['hit', 1, 0], ['pit', 1], ['call']], 'the Trackmate: its sensor, mapped to the lane');
-  const a = ST.source('arduino', {}, g);
-  assert.equal(a.map.key, 'abLaneMap');
-  const pits: number[] = [];
-  a.pits((l: number) => pits.push(l));
-  ab.emit({ type: 'pit', pit: 0, lane: 1, in: true });
-  ab.emit({ type: 'pit', pit: 0, lane: 1, in: false });
-  ab.emit({ type: 'pit', pit: 2, in: true });
-  // (2.4.0 review, Pit Lights) the lane the box gives the pit sensor (chosen in Lane Check), else sensor n = lane n, the same as the race
-  assert.deepEqual(pits, [1, 2], 'the Arduino Nano: a covered pit sensor, on its lane');
-  assert.equal(a.pitSensors.key, 'abPitMap');
+  const m = ST.source('mega', {}, g);
+  assert(m.calls && !m.pits && !m.power && !m.map, 'the SlotForge board: the finish line and the call button');
+  const megaGot: (string | number)[][] = [];
+  m.listen((lane: number, _at: number, _ms: number | undefined, sensor: number) => megaGot.push(['hit', lane, sensor]));
+  m.calls(() => megaGot.push(['call']));
+  mg.emit({ type: 'hit', lane: 1, sector: 0, at: 1 });
+  mg.emit({ type: 'hit', lane: 1, sector: 1, at: 2 }); // (a sector beam is not the line)
+  mg.emit({ type: 'call', at: 3 });
+  assert.deepEqual(megaGot, [['hit', 1, 1], ['call']], 'the SlotForge board: its finish-line beams and its call button');
+  assert.equal(ST.source('arduino', {}, g), null, 'the retired SlotForge box: nothing to test');
   const ds = ST.source('ds', {}, { DsTiming: { link: link() } });
   assert(!ds.pits && !ds.calls && !ds.power && !ds.map, 'DS: the lanes only');
 });

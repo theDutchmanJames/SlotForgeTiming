@@ -2159,7 +2159,12 @@ function startUpdateCheck() {
         })),
         timing: await safe(() => {
           const s = lifecycle.settings();
-          return { inUse: s.timingHw || 'trackmate (default)', dsModel: s.dsType || '', arduinoVirtual: !!s.abVirtual };
+          return {
+            inUse: s.timingHw || 'trackmate (default)',
+            dsModel: s.dsType || '',
+            slotforgeVirtual: !!s.mgVirtual,
+            slotforgeBoard: s.mgBoard || 'mega'
+          };
         }),
         network: await net,
         library: await safe(async () =>

@@ -75,23 +75,24 @@ test('every timing interface reports a crossing in the same shape: lane from 0',
     const fs = new Set<(e: unknown) => void>();
     return { connected: true, on: (f: (e: unknown) => void) => (fs.add(f), () => fs.delete(f)), emit: (e: unknown) => fs.forEach(f => f(e)), count: () => fs.size };
   };
-  const g = { Trackmate: { link: link(), laneMap: (m?: number[]) => m || [0, 1] }, ArduinoBox: { link: link() }, DsTiming: { link: link() } };
+  const g = { Trackmate: { link: link(), laneMap: (m?: number[]) => m || [0, 1] }, SlotMega: { link: link() }, DsTiming: { link: link() } };
   const seen: (string | number)[][] = [];
   const offT = ST.source('trackmate', { tmLaneMap: [1, 0] }, g).listen((lane: number, at: number) => seen.push(['tm', lane, at]));
   g.Trackmate.link.emit({ type: 'hit', lane: 0, at: 10 });
   g.Trackmate.link.emit({ type: 'block', lane: 0, at: 11 }); // (not a crossing)
-  const offA = ST.source('arduino', {}, g).listen((lane: number, at: number) => seen.push(['ab', lane, at]));
-  g.ArduinoBox.link.emit({ type: 'hit', lane: 2, at: 20 });
+  const offA = ST.source('mega', {}, g).listen((lane: number, at: number) => seen.push(['mg', lane, at]));
+  g.SlotMega.link.emit({ type: 'hit', lane: 2, sector: 0, at: 20 });
+  g.SlotMega.link.emit({ type: 'hit', lane: 2, sector: 1, at: 21 }); // (a sector beam is not a crossing of the line)
   const offD = ST.source('ds', {}, g).listen((lane: number, at: number, ms: number) => seen.push(['ds', lane, at, ms]));
   g.DsTiming.link.emit({ kind: 'lap', lane: 3, at: 30, timeTicks: 51230 });
   g.DsTiming.link.emit({ kind: 'control', action: 'pause', at: 31 });
   assert.deepEqual(seen, [
     ['tm', 1, 10],
-    ['ab', 2, 20],
+    ['mg', 2, 20],
     ['ds', 2, 30, 5123]
   ]);
   [offT, offA, offD].forEach(f => f());
-  assert.equal(g.Trackmate.link.count() + g.ArduinoBox.link.count() + g.DsTiming.link.count(), 0, 'closing stops listening');
+  assert.equal(g.Trackmate.link.count() + g.SlotMega.link.count() + g.DsTiming.link.count(), 0, 'closing stops listening');
   assert.equal(ST.source('none', {}, g), null, 'no hardware: nothing to test');
 });
 
