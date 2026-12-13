@@ -13,9 +13,9 @@ test('a new device: why it asks, the three answers (the likely one first), the D
   const r = HD.reason({ ...ch340, action: 'ask' });
   assert.equal(r.kicker, 'Plugged in · new to Timing');
   assert.deepEqual(r.chips, ['CH340 USB serial', '1A86:7523', 'Many Arduino Nano and Uno boards use this chip']);
-  const html = HD.homeHtml([{ ...arduino, action: 'ask', hw: 'arduino' }]);
+  const html = HD.homeHtml([{ ...arduino, action: 'ask', hw: 'mega' }]);
   assert.match(html, /What is this device\?/);
-  assert(html.indexOf('data-detect-use="arduino"') < html.indexOf('data-detect-use="trackmate"'), 'the likely one first');
+  assert(html.indexOf('data-detect-use="mega"') < html.indexOf('data-detect-use="trackmate"'), 'the likely one first');
   assert.match(html, /<em>Likely<\/em>/);
   assert.match(html, /data-detect-ds="ds300" aria-pressed="true"/, 'DS-300 unless DS-200 is chosen');
   assert.match(HD.homeHtml([{ ...ch340, action: 'ask', hw: null, ds: 'ds200' }]), /data-detect-ds="ds200" aria-pressed="true"/);
@@ -23,12 +23,12 @@ test('a new device: why it asks, the three answers (the likely one first), the D
 });
 
 test('a remembered device: what races use now, and when it was last used', () => {
-  const ctx = { chosen: 'trackmate', chosenOn: false, names: { trackmate: 'Trackmate Interface' }, lastUsed: (id: string) => (id === 'arduino' ? '12 Nov' : '') };
-  const r = HD.reason({ ...arduino, action: 'switch', hw: 'arduino' }, ctx);
-  assert.deepEqual(r.chips, ['Races use: Trackmate Interface (not connected)', 'SlotForge Nano / Uno last used 12 Nov']);
-  const html = HD.homeHtml([{ ...arduino, action: 'switch', hw: 'arduino' }], ctx);
-  assert.match(html, /The SlotForge Nano \/ Uno is here/);
-  assert.match(html, /Use SlotForge Nano \/ Uno for races/);
+  const ctx = { chosen: 'trackmate', chosenOn: false, names: { trackmate: 'Trackmate Interface' }, lastUsed: (id: string) => (id === 'mega' ? '12 Nov' : '') };
+  const r = HD.reason({ ...arduino, action: 'switch', hw: 'mega' }, ctx);
+  assert.deepEqual(r.chips, ['Races use: Trackmate Interface (not connected)', 'SlotForge board last used 12 Nov']);
+  const html = HD.homeHtml([{ ...arduino, action: 'switch', hw: 'mega' }], ctx);
+  assert.match(html, /The SlotForge board is here/);
+  assert.match(html, /Use SlotForge Mega, Nano or Uno for races/);
   assert.match(html, /Keep the Trackmate/);
 });
 
@@ -37,7 +37,7 @@ test('a failed connect stays on the card, in plain words, with Try again and It 
   assert.match(html, /Could not connect the Trackmate/);
   assert.match(html, /The port is in use by another program/);
   assert(html.includes('data-detect-use="trackmate"') && html.includes('data-detect-other') && html.includes('data-detect-page="trackmate"'));
-  assert.match(HD.failText('arduino', 'no answer'), /did not answer as a SlotForge Nano \/ Uno/);
+  assert.match(HD.failText('mega', 'no answer'), /did not answer as a SlotForge board/);
   assert.match(HD.failText('ds', ''), /did not open as a DS Electronics/);
 });
 

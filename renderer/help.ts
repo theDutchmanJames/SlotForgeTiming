@@ -1334,28 +1334,23 @@ const Help = (() => {
           note: 'Trackmate, Arduino, Parallel Port and hardware status',
           body: `
         <ul>
-          <li>App Settings, <b>Timing Hardware</b>: the Overview says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, <b>SlotForge Nano</b> or <b>Uno</b>, <b>Parallel Port</b>, <b>DS Electronics</b> or a <b>Plugin interface</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one connects by itself, counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
+          <li>App Settings, <b>Timing Hardware</b>: the Overview says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, <b>SlotForge Nano</b>, <b>Uno</b> or <b>Mega</b>, <b>Parallel Port</b>, <b>DS Electronics</b> or a <b>Plugin interface</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one connects by itself, counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
           <li>Below that, Timing Hardware has a page per kind of hardware. On <b>Trackmate Interface</b> you connect the box by USB, check the sensors (the lights show which one is seen) and choose the lane of each. The <b>Track Call</b> light flashes green when its button is pressed, so you can check it without a race.</li>
           <li><b>Live monitor</b>: each lane's light and the time between two passes, and the Trackcall button, without a race. <b>Track power</b>: is the track on, a switch, and what a race does with it (set in the race setup).</li>
-          <li><b>SlotForge Nano</b> and <b>Uno</b> are boards you build yourself (next folder). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only. <b>oXigen Digital</b> is a card on the Overview: it is not supported yet.</li>
-          <li>The Monitor shows what the box sends, to find out why a lap did not count.</li>
+          <li><b>SlotForge Nano</b>, <b>Uno</b> and <b>Mega</b> are boards you build yourself (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only. <b>oXigen Digital</b> is a card on the Overview: it is not supported yet.</li>
+          <li>The Monitor shows what the box sends.</li>
           <li>No hardware? Use the number keys, or <b>Simulated cars</b>.</li>
         </ul>`
         },
         {
           id: 'arduino',
           title: 'SlotForge Nano and Uno',
-          note: 'Build your own timing with an Arduino Nano or Uno',
+          note: 'An Arduino Nano or Uno wired as in the setup guide',
           body: `
         <ul>
-          <li>An Arduino Nano or Uno runs the SlotForge sketch with sensors, lights, relays and buttons. Choose <b>SlotForge Nano</b> or <b>SlotForge Uno</b> as your timing hardware.</li>
-          <li>App Settings → Timing Hardware → <b>SlotForge Nano</b> → <b>Firmware and sketch</b>: <b>Download the Arduino sketch</b> and upload with the Arduino IDE. <b>Find the board</b>, then <b>Connect</b>. Without hardware, try <b>Use a virtual board</b>.</li>
-          <li>Wire the sensors, press <b>Calibrate</b> with the track empty, then <b>Save to the board</b>. Pins that are not wired must be set to Not used, also the lanes a 2- or 3-lane track does not have.</li>
-          <li><b>Test the lights</b>, <b>Power on</b>, <b>Power off</b> and <b>Beep</b> check the wiring.</li>
-          <li>In a race the start lights, the flags and the track power follow the race. The rest is set in the race setup, folder <b>SlotForge Nano / Uno</b>.</li>
-          <li>Without a word from the app for 3 seconds the board cuts the track power by itself (you can change that). <b>Blackout</b> prevents another lap for the chosen time after the sensor releases; the default is 300 ms.</li>
-          <li>D7–D13 take one job each: plain LEDs, lane relays, or the extras from the SlotForge Mega (a latching yellow flag button, Relay B for reduced voltage, red and yellow flag lamps). Sector lines are a pin use; a call can cut the power on the board.</li>
-          <li>Use the supplied sketch; other sketches speak another protocol.</li>
+          <li>An Arduino Nano V3 or Uno R3 wired as in the guide's chapter <b>The Arduino Uno R3 or Nano V3 instead of the Mega</b>: the parts and the sketch of the SlotForge Mega, on fewer pins. Choose <b>SlotForge Nano</b> or <b>SlotForge Uno</b>, <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Nano or Arduino Uno), then <b>Find the Nano</b> or <b>Find the Uno</b>.</li>
+          <li><b>Start from the guide</b>: 1 or 2 lanes is the guide's layout A (sectors and the start light bridge share D4-D7: one or the other); 3 to 8 lanes is layout B (track call, yellow flag and flag lights).</li>
+          <li>The rest works as on the SlotForge Mega (next folder): Find a wire, Test, Save, and what the board does in a race.</li>
         </ul>`
         },
         {
@@ -1364,7 +1359,7 @@ const Help = (() => {
           note: 'An Arduino Mega wired as in the setup guide',
           body: `
         <ul>
-          <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with its own sketch (not SlotForge Nano / Uno). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
+          <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with the SlotForge sketch (the same as SlotForge Nano and Uno). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
           <li><b>Start from the guide</b>: the lanes and the parts you have fill in every pin. <b>Find a wire</b>: break a beam or press a button and its pin lights up; click a pin to change it. <b>Test</b> lights a lamp or pulls in a relay (Relay A powers the track: Timing asks first). <b>Save to the Mega</b> keeps the layout on the board.</li>
           <li>In a race the Mega acts first: a call cuts the track and lights the reds (red flag); the yellow button lowers the voltage and shows yellow (yellow flag, cleared on release). Flags raised in Timing switch the same relays and lights.</li>
           <li>The start light counts down one red a second, all out for the start, then greens. While the central call is pushed in the track stays off. Three seconds without Timing, the Mega stops the track.</li>

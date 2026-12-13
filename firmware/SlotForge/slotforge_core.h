@@ -1,9 +1,10 @@
-// SlotForge Mega - the logic of the sketch (docs/slotforge-mega/PROTOCOL.md, protocol 1).
+// SlotForge Mega, Nano and Uno - the logic of the sketch (docs/slotforge-mega/PROTOCOL.md, protocol 1), the same on the three boards.
 //
 // Pure C++: no Arduino.h, no AVR registers, no heap, no String. It talks to the board only through sfm::Hw (a struct of function pointers), so the same
-// code runs on the Mega (mega_hal.h fills Hw) and on a desktop (tools/megahost/test.cpp fills it with a simulated clock, pins and EEPROM).
+// code runs on a Mega (board_mega.h fills Hw), on an Uno or Nano (board_uno.h) and on a desktop (tools/megahost/test.cpp fills it with a simulated clock,
+// pins and EEPROM). (1.1.0) The board is chosen before this file is included: SFM_BOARD_UNO for an Uno or Nano (the ATmega328P), else a Mega.
 //
-// What is in here: the pin table (D0-D53 = 0-53, A0-A15 = 54-69, the Mega's digital numbers), the roles, the layout saved in the EEPROM, the command
+// What is in here: the pin table (the board's digital numbers: on a Mega D0-D53 = 0-53, A0-A15 = 54-69; on an Uno or Nano D0-D13 = 0-13, A0-A5 = 14-19), the roles, the layout saved in the EEPROM, the command
 // parser, the state machine (Timing's wishes M/V/L, the central call, the lane call latch, the yellow button, the safe state, the outputs and the light
 // state with its overlays, Q on every change), the passes of the sensors with a blackout per pin, the debounce of the buttons, finder mode, the output test,
 // the 250 ms tick and the "ms.uuu" timestamps of a 64-bit microsecond clock.
@@ -14,16 +15,43 @@
 
 #include <stdint.h>
 #include <string.h>
+#if defined(__AVR__)
+#include <avr/pgmspace.h>
+#endif
 
-#define SFMEGA_FW_VERSION "1.0.1"
+#define SFMEGA_FW_VERSION "1.1.0"
 #define SFMEGA_PROTO_VERSION 1
 
 namespace sfm {
 
+// (1.1.0) Text the sketch sends is kept in flash on the boards (an Uno or Nano has 2 KB of RAM, and a literal string would be copied into it); on a desktop
+// it is an ordinary string. SFM_F("...") marks such a text; LineBuf::str, emit, emitAt and emitError take it.
+struct FlashStr;
+#if defined(__AVR__)
+#define SFM_F(s) (reinterpret_cast<const sfm::FlashStr*>(PSTR(s)))
+inline char flashByte(const char* p) { return (char)pgm_read_byte(p); }
+#else
+#define SFM_F(s) (reinterpret_cast<const sfm::FlashStr*>(s))
+inline char flashByte(const char* p) { return *p; }
+#endif
+
 // ---- the pins ----
+#if defined(SFM_BOARD_UNO)
+// an Uno or Nano: D0..D13 are 0..13, A0..A5 are 14..19 (the Nano's A6 and A7 read analog only: not used). Eight lanes at most (the guide's layout B).
+static const uint8_t SFM_NPINS = 20;
+static const uint8_t SFM_PIN_A0 = 14;
+static const uint8_t SFM_MAX_LANE = 8;
+static const uint8_t SFM_MAX_D = 13, SFM_MAX_A = 5;
+#ifndef SFM_BOARD_NAME
+#define SFM_BOARD_NAME "uno"
+#endif
+#else
 static const uint8_t SFM_NPINS = 70;  // D0..D53 are 0..53, A0..A15 are 54..69
 static const uint8_t SFM_PIN_A0 = 54;
 static const uint8_t SFM_MAX_LANE = 16;
+static const uint8_t SFM_MAX_D = 53, SFM_MAX_A = 15;
+#define SFM_BOARD_NAME "mega"
+#endif
 
 inline bool pinIsSerial(uint8_t p) { return p < 2; }  // D0/D1: the USB serial port
 // D13: the bootloader drives it and blinks its LED for about a second after every reset (and every port open), so a relay or a lamp there would pulse: no output on it
@@ -31,9 +59,23 @@ inline bool pinNoOutput(uint8_t p) { return p == 13; }
 // (1.0.1) a sensor pass counts only once the pin has stayed active this long (its time is still the first edge): a spike on a long sensor wire, from a relay
 // or a motor, is not a lap or a jump start. A guide blade through a beam is active for milliseconds.
 static const uint32_t SFM_GLITCH_US = 100;
-// the fast pins: a pin-change or external interrupt timestamps their edges (PCINT0: D10-D13, D50-D53; PCINT1: D14, D15; PCINT2: A8-A15; INT: D2, D3, D18-D21)
+// the fast pins: a pin-change or external interrupt timestamps their edges (Mega - PCINT0: D10-D13, D50-D53; PCINT1: D14, D15; PCINT2: A8-A15; INT: D2, D3,
+// D18-D21. Uno or Nano: every pin, D2-D13 and A0-A5, has a pin-change interrupt)
 inline bool pinIsFast(uint8_t p) {
+#if defined(SFM_BOARD_UNO)
+  return p >= 2 && p < SFM_NPINS;
+#else
   return p == 2 || p == 3 || (p >= 10 && p <= 15) || (p >= 18 && p <= 21) || (p >= 50 && p <= 53) || (p >= 62 && p <= 69);
+#endif
+}
+// the pins the guide puts its relay modules on: while Find a wire listens, a free pin gets its pull-up so buttons and beams to GND can be heard, never these
+// (a pull-up on a relay module's input could pull the relay in). Mega: D24, D25. Uno or Nano: A4, A5 (layout A) and D6, D7 (layout B).
+inline bool pinIsGuideRelay(uint8_t p) {
+#if defined(SFM_BOARD_UNO)
+  return p == 18 || p == 19 || p == 6 || p == 7;
+#else
+  return p == 24 || p == 25;
+#endif
 }
 
 // ---- numbers and timestamps ----
@@ -98,8 +140,8 @@ inline bool parsePin(const char* s, uint8_t& p) {
   if (c >= 'a' && c <= 'z') c = (char)(c - 32);
   uint32_t n;
   if ((c != 'D' && c != 'A') || !parseU32(s + 1, n)) return false;
-  if (c == 'D') { if (n > 53) return false; p = (uint8_t)n; }
-  else { if (n > 15) return false; p = (uint8_t)(SFM_PIN_A0 + n); }
+  if (c == 'D') { if (n > SFM_MAX_D) return false; p = (uint8_t)n; }
+  else { if (n > SFM_MAX_A) return false; p = (uint8_t)(SFM_PIN_A0 + n); }
   return true;
 }
 
@@ -164,7 +206,7 @@ struct Layout {
   uint8_t flash;             // 1: the yellow lights flash at 2 Hz
   uint8_t check;             // a checksum of every byte before it (must stay the last field)
 };
-static_assert(sizeof(Layout) == 222, "the EEPROM image must have the same size everywhere");
+static_assert(sizeof(Layout) == 12 + 3 * SFM_NPINS, "the EEPROM image must have the same size everywhere (222 bytes on a Mega, 72 on an Uno or Nano)");
 inline uint8_t layoutCheck(const Layout& l) {
   const uint8_t* b = (const uint8_t*)&l;
   uint8_t s = 0x5A;
@@ -206,6 +248,7 @@ struct LineBuf {
   LineBuf() : n(0) { b[0] = 0; }
   void ch(char c) { if (n < (uint8_t)(sizeof(b) - 1)) { b[n++] = c; b[n] = 0; } }
   void str(const char* s) { while (*s) ch(*s++); }
+  void str(const FlashStr* f) { const char* p = reinterpret_cast<const char*>(f); for (char c = flashByte(p); c; c = flashByte(++p)) ch(c); }
   void num(uint32_t v) { char t[11]; fmtU32(v, t); str(t); }
   void time(uint64_t us) { char t[25]; fmtTime(us, t); str(t); }
   void pin(uint8_t p) { char t[5]; pinName(p, t); str(t); }
@@ -231,7 +274,11 @@ class Core {
 
  private:
   enum { ST_LVL = 1, ST_CLEAR = 2, ST_PASSED = 4, ST_CAND = 8, ST_STABLE = 16, ST_FLVL = 32, ST_CAPT = 64, ST_PEND = 128 };
+#if defined(SFM_BOARD_UNO)
+  enum { NTESTS = 4, OUTQ = 256, LINEMAX = 48 };  // (an Uno or Nano: 2 KB of RAM. 256 bytes are eight lanes crossing at once; the settings list waits for room)
+#else
   enum { NTESTS = 4, OUTQ = 384, LINEMAX = 48 };
+#endif
   struct Test {
     uint8_t pin;   // 0xFF = free
     uint8_t bare;  // a pin without a role, made an output for the test only
@@ -279,8 +326,10 @@ class Core {
   uint16_t queueUsed() const { return (uint16_t)((qHead + OUTQ - qTail) % OUTQ); }
   uint16_t queueFree() const { return (uint16_t)(OUTQ - 1 - queueUsed()); }
   void emit(const char* s);
-  void emitAt(const char* prefix, uint64_t t) { LineBuf b; b.str(prefix); b.sp(); b.time(t); emit(b.b); }
-  void emitError(const char* a, const char* b = 0) { LineBuf l; l.str("E "); l.str(a); if (b) l.str(b); emit(l.b); }
+  void emit(const FlashStr* f) { LineBuf b; b.str(f); emit(b.b); }
+  void emitAt(const FlashStr* prefix, uint64_t t) { LineBuf b; b.str(prefix); b.sp(); b.time(t); emit(b.b); }
+  void emitError(const FlashStr* a, const char* b = 0) { LineBuf l; l.str(SFM_F("E ")); l.str(a); if (b) l.str(b); emit(l.b); }
+  void emitError(const char* a, const FlashStr* b) { LineBuf l; l.str(SFM_F("E ")); l.str(a); l.str(b); emit(l.b); }
   void emitQ();
   void flush();
 
@@ -297,8 +346,8 @@ class Core {
   void finderScan(uint64_t now);
   bool finderPin(uint8_t p) const { return !pinIsSerial(p) && !roleIsOutput(L.role[p]) && testSlot(p) < 0; }
   // the mode of a pin with no role: a plain input (no pull-up: a pull-up on the input of a relay module can pull it in, and Relay A is the track power).
-  // Only while Find a wire listens does a free pin get its pull-up, so buttons and beams to GND can be heard, never D24/D25: the guide's relay pins.
-  uint8_t freeMode(uint8_t p) const { return finder && p != 24 && p != 25 ? MODE_IN_PULLUP : MODE_IN; }
+  // Only while Find a wire listens does a free pin get its pull-up, so buttons and beams to GND can be heard, never the guide's relay pins (pinIsGuideRelay).
+  uint8_t freeMode(uint8_t p) const { return finder && !pinIsGuideRelay(p) ? MODE_IN_PULLUP : MODE_IN; }
   void freePins();
   void compute(uint64_t now);
   bool outputOn(uint8_t p, uint8_t r) const;
@@ -330,10 +379,11 @@ inline void Core::begin(const Hw* h) {
   refresh();
   nextTick = now + SFM_TICK_US;
   LineBuf b;
-  b.str("HELLO SFMEGA " SFMEGA_FW_VERSION " ");
+  b.str(SFM_F("HELLO SFMEGA " SFMEGA_FW_VERSION " "));
   b.num(SFMEGA_PROTO_VERSION);
+  b.str(SFM_F(" " SFM_BOARD_NAME));  // (1.1.0) the board: mega, uno or nano
   emit(b.b);
-  if (eeEmpty) emit("E EEPROM empty");
+  if (eeEmpty) emit(SFM_F("E EEPROM empty"));
   flush();
 }
 
@@ -422,7 +472,7 @@ inline void Core::sensorPass(uint8_t p, uint64_t t) {
   tl[p] = t;
   uint8_t r = L.role[p];
   LineBuf b;
-  b.str("X ");
+  b.str(SFM_F("X "));
   b.num(L.arg[p]);
   b.sp();
   b.num((uint32_t)(r - ROLE_FINISH));  // finish 0, end of sector 1 -> 1, end of sector 2 -> 2
@@ -444,7 +494,7 @@ inline void Core::buttonPoll(uint8_t p, uint64_t now) {
         laneLatch |= (uint16_t)(1u << (lane - 1));
         stopTrack();
         LineBuf b;
-        b.str("C ");
+        b.str(SFM_F("C "));
         b.num(lane);
         b.sp();
         b.time(tl[p]);
@@ -466,13 +516,13 @@ inline void Core::updateHeld(uint64_t t) {
   }
   if (c != centralHeld) {
     centralHeld = c;
-    if (c) { centralLatch = true; stopTrack(); emitAt("C 0", t); }
-    else emitAt("c 0", t);  // (the track stays off: centralLatch holds it until R)
+    if (c) { centralLatch = true; stopTrack(); emitAt(SFM_F("C 0"), t); }
+    else emitAt(SFM_F("c 0"), t);  // (the track stays off: centralLatch holds it until R)
     dirty = true;
   }
   if (y != yellowHeld) {
     yellowHeld = y;
-    emitAt(y ? "Y 1" : "Y 0", t);
+    emitAt(y ? SFM_F("Y 1") : SFM_F("Y 0"), t);
     dirty = true;
   }
 }
@@ -517,7 +567,7 @@ inline void Core::finderScan(uint64_t now) {
     if (queueFree() < 12) return;  // (the rest next time)
     st[p] ^= ST_FLVL;
     LineBuf b;
-    b.str("F ");
+    b.str(SFM_F("F "));
     b.pin(p);
     b.sp();
     b.num(lv);
@@ -598,7 +648,7 @@ inline void Core::flush() {
 }
 inline void Core::emitQ() {
   LineBuf b;
-  b.str("Q ");
+  b.str(SFM_F("Q "));
   b.num(effPower);
   b.sp();
   b.num(effFull);
@@ -620,7 +670,7 @@ inline void Core::dumpStep() {
       uint8_t p = (uint8_t)dumpAt++;
       if (L.role[p] == ROLE_NONE && L.flags[p] == 0) continue;
       LineBuf b;
-      b.str("P ");
+      b.str(SFM_F("P "));
       b.pin(p);
       b.sp();
       b.num(L.role[p]);
@@ -633,11 +683,11 @@ inline void Core::dumpStep() {
     }
     LineBuf b;
     switch (dumpAt - SFM_NPINS) {
-      case 0: b.str("O blackout "); b.num(L.blackoutMs); break;
-      case 1: b.str("O safe "); b.num(L.safeMs); break;
-      case 2: b.str("O debounce "); b.num(L.debounceMs); break;
-      case 3: b.str("O flash "); b.num(L.flash); break;
-      default: b.str("D."); break;
+      case 0: b.str(SFM_F("O blackout ")); b.num(L.blackoutMs); break;
+      case 1: b.str(SFM_F("O safe ")); b.num(L.safeMs); break;
+      case 2: b.str(SFM_F("O debounce ")); b.num(L.debounceMs); break;
+      case 3: b.str(SFM_F("O flash ")); b.num(L.flash); break;
+      default: b.str(SFM_F("D.")); break;
     }
     emit(b.b);
     dumpAt = (dumpAt - SFM_NPINS >= 4) ? -1 : (int16_t)(dumpAt + 1);
@@ -648,7 +698,7 @@ inline void Core::dumpStep() {
 inline void Core::tick(uint64_t now) {
   if (now < nextTick || qTail != qHead || hw->txFree() < 24) return;
   LineBuf b;
-  b.str("T ");
+  b.str(SFM_F("T "));
   b.time(now);
   hw->printLine(b.b);
   nextTick += SFM_TICK_US;
@@ -674,7 +724,7 @@ inline void Core::poll() {
   if (kaSeen && !safe && L.safeMs && now - lastKa >= (uint64_t)L.safeMs * 1000) {
     safe = true;
     stopTrack();
-    emit("S 1");
+    emit(SFM_F("S 1"));
   }
   for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].pin != 0xFF && now >= tests[i].end) endTest(i);
   if (finder && now >= nextFinder) finderScan(now);
@@ -684,13 +734,14 @@ inline void Core::poll() {
   if (wantHello) {
     wantHello = false;
     LineBuf b;
-    b.str("HELLO SFMEGA " SFMEGA_FW_VERSION " ");
+    b.str(SFM_F("HELLO SFMEGA " SFMEGA_FW_VERSION " "));
     b.num(SFMEGA_PROTO_VERSION);
+    b.str(SFM_F(" " SFM_BOARD_NAME));
     emit(b.b);
     emitQ();
   } else if (!qValid || qPower != effPower || qFull != effFull || qLights != effLights || qCause != effCause) emitQ();
-  if (capLost && queueFree() > 40) { capLost = false; emit("E capture buffer full: edges lost"); }
-  if (outLost && queueFree() > 40) { outLost = false; emit("E serial queue full: lines lost"); }
+  if (capLost && queueFree() > 40) { capLost = false; emit(SFM_F("E capture buffer full: edges lost")); }
+  if (outLost && queueFree() > 40) { outLost = false; emit(SFM_F("E serial queue full: lines lost")); }
   dumpStep();
   flush();
   tick(now);
@@ -701,7 +752,7 @@ inline void Core::onByte(char c) {
   if (c == '\r') return;
   if (c != '\n' && (c < 0x20 || c > 0x7E)) return;  // (1.0.1: a NUL or other control byte, from a board that did not reset when the port opened, never spoils a command)
   if (c == '\n') {
-    if (lineBad) emit("E line too long");
+    if (lineBad) emit(SFM_F("E line too long"));
     else if (lineLen) { line[lineLen] = 0; command(hw->nowUs()); }
     lineLen = 0;
     lineBad = false;
@@ -720,7 +771,7 @@ inline void Core::command(uint64_t now) {
   while (*s) {
     while (*s == ' ') s++;
     if (!*s) break;
-    if (nf == 7) { emitError("too many fields"); return; }
+    if (nf == 7) { emitError(SFM_F("too many fields")); return; }
     f[nf++] = s;
     while (*s && *s != ' ') s++;
     if (*s) *s++ = 0;
@@ -740,22 +791,22 @@ inline void Core::command(uint64_t now) {
     case '!':
       kaSeen = true;
       lastKa = now;
-      if (safe) { safe = false; emit("S 0"); dirty = true; }
-      emit("K");
+      if (safe) { safe = false; emit(SFM_F("S 0")); dirty = true; }
+      emit(SFM_F("K"));
       break;
     case 'M':
-      if (!v01) { emitError("bad value: M 0|1"); break; }
-      if (v && stopped()) { emitError(centralHeld ? "refused: the central call is pushed in" : safe ? "refused: safe state" : "refused: track stopped, send R first"); break; }
+      if (!v01) { emitError(SFM_F("bad value: M 0|1")); break; }
+      if (v && stopped()) { emitError(centralHeld ? SFM_F("refused: the central call is pushed in") : safe ? SFM_F("refused: safe state") : SFM_F("refused: track stopped, send R first")); break; }
       wantPower = (uint8_t)v;
       break;
     case 'V':
-      if (!v01) { emitError("bad value: V 0|1"); break; }
+      if (!v01) { emitError(SFM_F("bad value: V 0|1")); break; }
       wantFull = (uint8_t)v;
       break;
     case 'L': {
       char l = na == 1 && !a[0][1] ? a[0][0] : 0;
       if (l >= 'a' && l <= 'z') l = (char)(l - 32);
-      if (!((l >= '0' && l <= '5') || l == 'G' || l == 'Y' || l == 'S' || l == 'A')) { emitError("bad value: L 0-5|G|Y|S|A"); break; }
+      if (!((l >= '0' && l <= '5') || l == 'G' || l == 'Y' || l == 'S' || l == 'A')) { emitError(SFM_F("bad value: L 0-5|G|Y|S|A")); break; }
       wantLights = l;
       break;
     }
@@ -765,7 +816,7 @@ inline void Core::command(uint64_t now) {
       dirty = true;
       break;
     case 'F':
-      if (!v01) { emitError("bad value: F 0|1"); break; }
+      if (!v01) { emitError(SFM_F("bad value: F 0|1")); break; }
       finder = v != 0;
       freePins();  // (the free pins get their pull-ups while the finder listens, and lose them after)
       if (finder) { finderInit(); nextFinder = now; }
@@ -779,7 +830,7 @@ inline void Core::command(uint64_t now) {
       L.check = layoutCheck(L);
       hw->eeWrite(0, (const uint8_t*)&L, sizeof(L));
       eeEmpty = false;
-      emit("E saved");
+      emit(SFM_F("E saved"));
       break;
     case 'D': dumpAt = 0; break;
     case 'Z':
@@ -796,7 +847,7 @@ inline void Core::command(uint64_t now) {
     case 'O': cmdOption(a, na); break;
     default: {
       char t[2] = {cmd, 0};
-      emitError("unknown command ", t);
+      emitError(SFM_F("unknown command "), t);
     }
   }
 }
@@ -805,13 +856,13 @@ inline void Core::command(uint64_t now) {
 inline void Core::cmdPin(char** a, uint8_t na, uint64_t now) {
   uint8_t p, arg;
   uint32_t role, argIn, flags = 0;
-  if (na < 3 || na > 4) { emitError("bad command: P <pin> <role> <arg> <flags>"); return; }
-  if (!parsePin(a[0], p)) { emitError("bad pin ", a[0]); return; }
-  if (pinIsSerial(p)) { emitError(a[0], " is the serial port"); return; }
-  if (pinNoOutput(p) && parseU32(a[1], role) && role <= 255 && roleIsOutput((uint8_t)role)) { emitError(a[0], " blinks while the Mega starts: no relay or light on it"); return; }
-  if (!parseU32(a[1], role) || role > 255 || !roleIsValid((uint8_t)role)) { emitError("bad role ", a[1]); return; }
-  if (!parseU32(a[2], argIn) || !roleArg((uint8_t)role, argIn, arg)) { emitError("bad arg ", a[2]); return; }
-  if (na == 4 && (!parseU32(a[3], flags) || flags > 255)) { emitError("bad flags ", a[3]); return; }
+  if (na < 3 || na > 4) { emitError(SFM_F("bad command: P <pin> <role> <arg> <flags>")); return; }
+  if (!parsePin(a[0], p)) { emitError(SFM_F("bad pin "), a[0]); return; }
+  if (pinIsSerial(p)) { emitError(a[0], SFM_F(" is the serial port")); return; }
+  if (pinNoOutput(p) && parseU32(a[1], role) && role <= 255 && roleIsOutput((uint8_t)role)) { emitError(a[0], SFM_F(" blinks while the board starts: no relay or light on it")); return; }
+  if (!parseU32(a[1], role) || role > 255 || !roleIsValid((uint8_t)role)) { emitError(SFM_F("bad role "), a[1]); return; }
+  if (!parseU32(a[2], argIn) || !roleArg((uint8_t)role, argIn, arg)) { emitError(SFM_F("bad arg "), a[2]); return; }
+  if (na == 4 && (!parseU32(a[3], flags) || flags > 255)) { emitError(SFM_F("bad flags "), a[3]); return; }
   flags &= 1;
   if (L.role[p] == role && L.arg[p] == arg && L.flags[p] == flags) return;  // (unchanged: Relay A is not touched)
   int8_t t = testSlot(p);
@@ -829,19 +880,19 @@ inline void Core::cmdPin(char** a, uint8_t na, uint64_t now) {
 inline void Core::cmdTest(char** a, uint8_t na, uint64_t now) {
   uint8_t p;
   uint32_t ms;
-  if (na != 2) { emitError("bad command: t <pin> <ms>"); return; }
-  if (!parsePin(a[0], p)) { emitError("bad pin ", a[0]); return; }
-  if (pinIsSerial(p)) { emitError(a[0], " cannot be tested (serial port)"); return; }
+  if (na != 2) { emitError(SFM_F("bad command: t <pin> <ms>")); return; }
+  if (!parsePin(a[0], p)) { emitError(SFM_F("bad pin "), a[0]); return; }
+  if (pinIsSerial(p)) { emitError(a[0], SFM_F(" cannot be tested (serial port)")); return; }
   uint8_t r = L.role[p];
-  if (roleIsInput(r)) { emitError(a[0], " is an input: not tested"); return; }
-  if (!parseU32(a[1], ms)) { emitError("bad value ", a[1]); return; }
-  if (r == ROLE_RELAY_A && stopped()) { emitError(a[0], " is Relay A and the track is stopped: not tested"); return; }
+  if (roleIsInput(r)) { emitError(a[0], SFM_F(" is an input: not tested")); return; }
+  if (!parseU32(a[1], ms)) { emitError(SFM_F("bad value "), a[1]); return; }
+  if (r == ROLE_RELAY_A && stopped()) { emitError(a[0], SFM_F(" is Relay A and the track is stopped: not tested")); return; }
   if (ms < SFM_TEST_MIN_MS) ms = SFM_TEST_MIN_MS;
   if (ms > SFM_TEST_MAX_MS) ms = SFM_TEST_MAX_MS;
   int8_t i = testSlot(p);
   if (i < 0) {
     for (uint8_t k = 0; k < NTESTS; k++) if (tests[k].pin == 0xFF) { i = (int8_t)k; break; }
-    if (i < 0) { emitError("busy: too many tests at once"); return; }
+    if (i < 0) { emitError(SFM_F("busy: too many tests at once")); return; }
     tests[i].pin = p;
     tests[i].bare = r == ROLE_NONE;
     if (tests[i].bare) {
@@ -857,13 +908,13 @@ inline void Core::cmdTest(char** a, uint8_t na, uint64_t now) {
 // O <key> <value>
 inline void Core::cmdOption(char** a, uint8_t na) {
   uint32_t v;
-  if (na != 2) { emitError("bad command: O <key> <value>"); return; }
+  if (na != 2) { emitError(SFM_F("bad command: O <key> <value>")); return; }
   bool ok = parseU32(a[1], v);
-  if (!strcmp(a[0], "blackout")) { if (!ok || v > SFM_BLACKOUT_MAX) { emitError("bad value ", a[1]); return; } L.blackoutMs = (uint16_t)v; }
-  else if (!strcmp(a[0], "safe")) { if (!ok || (v != 0 && (v < SFM_SAFE_MIN || v > SFM_SAFE_MAX))) { emitError("bad value ", a[1]); return; } L.safeMs = (uint16_t)v; }
-  else if (!strcmp(a[0], "debounce")) { if (!ok || v > SFM_DEBOUNCE_MAX) { emitError("bad value ", a[1]); return; } L.debounceMs = (uint16_t)v; }
-  else if (!strcmp(a[0], "flash")) { if (!ok || v > 1) { emitError("bad value ", a[1]); return; } L.flash = (uint8_t)v; }
-  else { emitError("unknown option ", a[0]); return; }
+  if (!strcmp(a[0], "blackout")) { if (!ok || v > SFM_BLACKOUT_MAX) { emitError(SFM_F("bad value "), a[1]); return; } L.blackoutMs = (uint16_t)v; }
+  else if (!strcmp(a[0], "safe")) { if (!ok || (v != 0 && (v < SFM_SAFE_MIN || v > SFM_SAFE_MAX))) { emitError(SFM_F("bad value "), a[1]); return; } L.safeMs = (uint16_t)v; }
+  else if (!strcmp(a[0], "debounce")) { if (!ok || v > SFM_DEBOUNCE_MAX) { emitError(SFM_F("bad value "), a[1]); return; } L.debounceMs = (uint16_t)v; }
+  else if (!strcmp(a[0], "flash")) { if (!ok || v > 1) { emitError(SFM_F("bad value "), a[1]); return; } L.flash = (uint8_t)v; }
+  else { emitError(SFM_F("unknown option "), a[0]); return; }
   optionsChanged();
 }
 

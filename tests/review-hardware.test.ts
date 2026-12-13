@@ -25,7 +25,7 @@ test('a remembered device is not connected by itself when its auto-connect is of
     dev = { vid: 0x2341, pid: 0x43 };
   assert.equal(D.decide({ tmDevice: dev }, info, { chosen: 'trackmate' }).action, 'connect');
   assert.equal(D.decide({ tmDevice: dev, tmAuto: false }, info, { chosen: 'trackmate' }).action, 'none');
-  assert.equal(D.decide({ abDevice: dev, abAuto: false }, info, { chosen: 'arduino' }).action, 'none');
+  assert.equal(D.decide({ mgDevice: dev, mgAuto: false }, info, { chosen: 'mega' }).action, 'none'); // (1.1.0: a SlotForge board; the retired box's abDevice is not offered)
   assert.equal(D.decide({ dsDevice: dev }, info, { chosen: 'ds' }).action, 'connect');
 });
 

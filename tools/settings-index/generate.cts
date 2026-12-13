@@ -21,7 +21,9 @@ const SUBS = {
   dealership: 'Dealership Mode',
   library: 'Shared Library',
   trackmate: 'Trackmate Interface',
-  arduino: 'SlotForge Nano / Uno',
+  nano: 'SlotForge Nano',
+  uno: 'SlotForge Uno',
+  mega: 'SlotForge Mega',
   parallel: 'Parallel Port',
   ds: 'DS Electronics',
   plugin: 'Plugin interface'

@@ -1,7 +1,7 @@
-// SlotForge Mega (2026-12, docs/slotforge-mega/PROTOCOL.md): an Arduino Mega 2560 wired as in the Slotcar Timing Setup Guide, with its own sketch
-// (firmware/SlotForgeMega). This module is the Timing side of the line protocol, pure so it can be tested: the Mega's pins, the roles, the guide's pin
-// layouts (lanes + the parts that are fitted), the line parser, the link (events with the PC clock, the state the Mega reports) and the command builders.
-// It is not SlotForge Nano / Uno (arduinobox.ts): another board, another protocol.
+// SlotForge Mega, Nano and Uno (2026-12, docs/slotforge-mega/PROTOCOL.md): an Arduino Mega 2560, Nano V3 or Uno R3 wired as in the Slotcar Timing Setup
+// Guide, with its own sketch (firmware/SlotForge: one sketch, the board picks its pins). This module is the Timing side of the line protocol, pure so it can be
+// tested: the boards' pins, the roles, the guide's pin layouts (lanes + the parts that are fitted; the Uno and Nano have the guide's layouts A and B), the line
+// parser, the link (events with the PC clock, the state the board reports) and the command builders. Most functions take the board ('mega' by default).
 //
 // Link events (link.on(f)):
 //   { type: 'hit', lane, sector, at }      a car broke a beam: lane 0-based, sector 0 = finish line, 1/2 = the end of sector 1/2; at = PC clock (ms)
@@ -10,14 +10,14 @@
 //   { type: 'yellow', on, at }              the yellow button was pushed in / released
 //   { type: 'state', q }                    the outputs changed (q: { power, full, lights, cause })
 //   { type: 'finder', pin, level }          finder mode: an input pin changed
-//   { type: 'hello', version, proto }       the Mega started or answered '?'
+//   { type: 'hello', version, proto, board } the board started or answered '?' (board: 'mega', 'uno' or 'nano'; a sketch before 1.1.0 says none: a Mega)
 //   { type: 'layout', pins, options }       the end of a dump: the saved layout
 //   { type: 'safe', on }                    the Mega's safe state (no keep-alive)
 //   { type: 'message', text }               E <text>
 //   { type: 'ack' }                         the answer to a keep-alive
 const SlotMegaLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.0.1',
+  const VERSION = '1.1.0',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -55,6 +55,17 @@ const SlotMegaLib = (function (root: any) {
   // D13: the Mega's bootloader blinks it for about a second after every reset and port open, so it takes no relay or light (1.0.1 refuses it)
   const NO_OUTPUT = new Set(['D13']);
   const isPin = (p: unknown) => typeof p === 'string' && PINS.includes(p);
+  // (1.1.0) the boards. An Uno R3 and a Nano V3 (the ATmega328P): D0-D13 and A0-A5 (the Nano's A6/A7 read analog only), every pin a fast pin, 8 lanes at most
+  type Board = 'mega' | 'uno' | 'nano';
+  const UNO_PINS = [...Array.from({ length: 14 }, (_, i) => 'D' + i), ...Array.from({ length: 6 }, (_, i) => 'A' + i)];
+  const UNO_FAST = new Set(UNO_PINS.filter(p => !SERIAL.has(p)));
+  const boardOf = (b: unknown): Board => (b === 'uno' || b === 'nano' ? b : 'mega');
+  const BOARD_NAMES: Record<Board, string> = { mega: 'Arduino Mega 2560', uno: 'Arduino Uno R3', nano: 'Arduino Nano V3' };
+  const SHORT_NAMES: Record<Board, string> = { mega: 'Mega', uno: 'Uno', nano: 'Nano' };
+  const pinsOf = (b?: unknown) => (boardOf(b) === 'mega' ? PINS : UNO_PINS);
+  const fastOf = (b?: unknown) => (boardOf(b) === 'mega' ? FAST : UNO_FAST);
+  const maxLanesOf = (b?: unknown) => (boardOf(b) === 'mega' ? MAX_LANES : 8);
+  const isPinOf = (p: unknown, b?: unknown) => typeof p === 'string' && pinsOf(b).includes(p);
 
   // ---- roles (the codes are the protocol's) ----
   type RoleKey = 'none' | 'finish' | 'sector1' | 'sector2' | 'central' | 'yellow' | 'lanecall' | 'power' | 'full' | 'greens' | 'yellows' | 'red' | 'flagred' | 'flagyellow';
@@ -98,14 +109,60 @@ const SlotMegaLib = (function (root: any) {
     if (parts.sectors && lanes > 2) return 'sectors';
     return 'standard';
   }
-  // what cannot be built: sectors need fast pins, which 9-16 lanes have none of
-  function problemsOf(lanes: number, parts: Parts) {
+  // what cannot be built: sectors need fast pins, which 9-16 lanes have none of; (1.1.0) on an Uno or Nano the guide's layouts A and B and their 18 pins
+  function problemsOf(lanes: number, parts: Parts, board?: unknown) {
     const out: string[] = [];
+    if (boardOf(board) !== 'mega') {
+      const n = SHORT_NAMES[boardOf(board)];
+      if (!(lanes >= 1 && lanes <= 8)) out.push(`Choose 1 to 8 lanes: an ${n === 'Uno' ? 'Uno' : n} has 18 pins.`);
+      else if (lanes <= 2) {
+        if (parts.sectors && parts.startLight) out.push(`On an ${n === 'Uno' ? 'Uno' : n} the sector sensors (D4-D7) and the start light bridge (D4-D10) share pins: choose one. The guide's steps 6B and 8B need a Mega.`);
+      } else {
+        const missing = [parts.sectors && 'sectors', parts.laneCalls && 'lane calls', parts.startLight && 'the start light bridge'].filter(Boolean);
+        if (missing.length) out.push(`With more than 2 lanes (the guide's layout B) an ${n === 'Uno' ? 'Uno' : n} has no pins for ${missing.join(', ')}: use a Mega.`);
+      }
+      return out;
+    }
     if (!(lanes >= 1 && lanes <= MAX_LANES)) out.push('Choose 1 to 16 lanes.');
     if (parts.sectors && lanes > 8) out.push('Sector timing works up to 8 lanes: every fast pin of the Mega is in use then.');
     return out;
   }
-  function layout(lanesIn: number, parts: Parts = {}): Record<string, PinRole> {
+  // (1.1.0) an Uno or Nano, as the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega" wires it. Layout A (1-2 lanes): lanes A0, A1; sectors
+  // D4, D5 (lane 1) and D6, D7 (lane 2); lane calls A2, A3; central call D2, yellow D3; Relay A A4, Relay B A5; start light bridge D4-D10; flags D11, D12.
+  // Layout B (3-8 lanes): lanes A0-A5, D8, D9; central call D2, yellow D3; Relay A D6, Relay B D7; flags D11, D12 (no sectors, lane calls or start light).
+  function unoLayout(lanesIn: number, parts: Parts): Record<string, PinRole> {
+    const lanes = Math.max(1, Math.min(8, Math.floor(Number(lanesIn)) || 2)),
+      a = lanes <= 2,
+      out: Record<string, PinRole> = {},
+      set = (pin: string, role: RoleKey, arg = 0) => {
+        out[pin] = { role, arg, flags: 0 };
+      };
+    const FIN = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'D8', 'D9'];
+    for (let n = 1; n <= lanes; n++) {
+      set(FIN[n - 1], 'finish', n);
+      if (a && parts.laneCalls) set('A' + (1 + n), 'lanecall', n);
+      if (a && parts.sectors && !parts.startLight) {
+        set('D' + (2 + n * 2), 'sector1', n);
+        set('D' + (3 + n * 2), 'sector2', n);
+      }
+    }
+    if (parts.central) set('D2', 'central');
+    if (parts.yellow) set('D3', 'yellow');
+    if (parts.central || (a && parts.laneCalls)) set(a ? 'A4' : 'D6', 'power');
+    if (parts.yellow) set(a ? 'A5' : 'D7', 'full');
+    if (a && parts.startLight) {
+      set('D4', 'greens');
+      set('D5', 'yellows');
+      for (let r = 1; r <= 5; r++) set('D' + (5 + r), 'red', r);
+    }
+    if (parts.flags) {
+      set('D11', 'flagred');
+      set('D12', 'flagyellow');
+    }
+    return out;
+  }
+  function layout(lanesIn: number, parts: Parts = {}, board?: unknown): Record<string, PinRole> {
+    if (boardOf(board) !== 'mega') return unoLayout(lanesIn, parts);
     const lanes = Math.max(1, Math.min(MAX_LANES, Math.floor(Number(lanesIn)) || 2)),
       v = variantOf(lanes, parts),
       out: Record<string, PinRole> = {},
@@ -155,9 +212,18 @@ const SlotMegaLib = (function (root: any) {
     return bits.join(', ');
   }
   // the guide's step for a choice, when it draws one (else '')
-  function guideStep(lanes: number, parts: Parts = {}) {
+  function guideStep(lanes: number, parts: Parts = {}, board?: unknown) {
     const p = (k: keyof Parts) => !!parts[k],
       key = ['sectors', 'laneCalls', 'central', 'yellow', 'startLight', 'flags'].map(k => (p(k as keyof Parts) ? 1 : 0)).join('');
+    if (boardOf(board) !== 'mega') {
+      // (1.1.0) the Uno and Nano chapter: layout A on two lanes (steps 1-4, 6, 8 and 2B, 3B), layout B on eight lanes (three drawings)
+      if (lanes === 2) {
+        const a: Record<string, string> = { '000000': 'A, step 1', '001000': 'A, step 2', '101000': 'A, step 2B', '001100': 'A, step 3', '101100': 'A, step 3B', '011100': 'A, step 4', '011110': 'A, step 6', '011111': 'A, step 8' };
+        return a[key] || '';
+      }
+      if (lanes === 8) return ({ '000000': 'B, timing only', '001100': 'B, race control', '001101': 'B, flag lights' } as Record<string, string>)[key] || '';
+      return '';
+    }
     if (lanes === 2) {
       const two: Record<string, string> = {
         '000000': '1',
@@ -181,16 +247,16 @@ const SlotMegaLib = (function (root: any) {
     if (lanes === 16 && key === '011111') return '10 and 11 (expert)';
     return '';
   }
-  // a saved or reported layout, cleaned: only real pins and known roles; a lane is 1..16, a red 1..5
-  function cleanLayout(x: unknown): Record<string, PinRole> {
+  // a saved or reported layout, cleaned: only the board's pins and known roles; a lane is 1..16 (1..8 on an Uno or Nano), a red 1..5
+  function cleanLayout(x: unknown, board?: unknown): Record<string, PinRole> {
     const out: Record<string, PinRole> = {};
     if (!x || typeof x !== 'object') return out;
     Object.entries(x as Record<string, any>).forEach(([pin, v]) => {
       // any: a stored entry, checked field by field
-      if (!isPin(pin) || SERIAL.has(pin) || !v || typeof v !== 'object') return;
+      if (!isPinOf(pin, board) || SERIAL.has(pin) || !v || typeof v !== 'object') return;
       const r = roleOf(String(v.role));
       if (r.key === 'none' || (r.kind === 'output' && NO_OUTPUT.has(pin))) return;
-      const max = r.arg === 'lane' ? MAX_LANES : r.arg === 'red' ? 5 : 0,
+      const max = r.arg === 'lane' ? maxLanesOf(board) : r.arg === 'red' ? 5 : 0,
         arg = max ? Math.floor(Number(v.arg)) : 0;
       if (max && !(arg >= 1 && arg <= max)) return;
       out[pin] = { role: r.key, arg, flags: Number(v.flags) & 1 };
@@ -198,7 +264,7 @@ const SlotMegaLib = (function (root: any) {
     return out;
   }
   // what is wrong with a layout: the same lane twice on one role, a sensor on a slow pin, a lane without a finish sensor
-  function check(lay: Record<string, PinRole>) {
+  function check(lay: Record<string, PinRole>, board?: unknown) {
     const warn: string[] = [],
       seen = new Map<string, string>();
     Object.entries(lay).forEach(([pin, p]) => {
@@ -208,7 +274,7 @@ const SlotMegaLib = (function (root: any) {
         if (seen.has(k)) warn.push(`${roleLabel(p)} is on ${seen.get(k)} and ${pin}.`);
         else seen.set(k, pin);
       }
-      if (r.kind === 'input' && ['finish', 'sector1', 'sector2'].includes(p.role) && !FAST.has(pin))
+      if (r.kind === 'input' && ['finish', 'sector1', 'sector2'].includes(p.role) && !fastOf(board).has(pin))
         warn.push(`${pin} is not a fast pin: ${roleLabel(p).toLowerCase()} is timed less exactly there.`);
     });
     const finish = new Set(Object.values(lay).filter(p => p.role === 'finish').map(p => p.arg));
@@ -240,7 +306,7 @@ const SlotMegaLib = (function (root: any) {
     option: (key: string, value: number) => enc(`O ${key} ${Math.max(0, Math.round(value) || 0)}`)
   };
   // the commands that set a whole layout on the Mega: Z, one P per pin with a role (W saves it)
-  const layoutCommands = (lay: Record<string, PinRole>) => [C.clear(), ...Object.entries(cleanLayout(lay)).map(([pin, p]) => C.pin(pin, p))];
+  const layoutCommands = (lay: Record<string, PinRole>, board?: unknown) => [C.clear(), ...Object.entries(cleanLayout(lay, board)).map(([pin, p]) => C.pin(pin, p))];
 
   // ---- the parser: bytes in, lines out ----
   function lineReader() {
@@ -270,7 +336,7 @@ const SlotMegaLib = (function (root: any) {
     const int = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? Number(s) : NaN);
     switch (t) {
       case 'HELLO':
-        return f[1] === 'SFMEGA' ? { type: 'hello', version: f[2] || '', proto: int(f[3]) } : null;
+        return f[1] === 'SFMEGA' ? { type: 'hello', version: f[2] || '', proto: int(f[3]), board: boardOf(f[4]) } : null;
       case 'T':
         return Number.isFinite(ms(f[1])) ? { type: 'tick', ms: ms(f[1]) } : null;
       case 'X': {
@@ -321,7 +387,7 @@ const SlotMegaLib = (function (root: any) {
     const L: any = {
       // any: the link: its state and its methods, added below
       connected: false,
-      version: null as null | { version: string; proto: number },
+      version: null as null | { version: string; proto: number; board?: string },
       q: null as null | { power: boolean; full: boolean; lights: string; cause: string },
       safe: false,
       layout: {} as Record<string, PinRole>,
@@ -475,10 +541,10 @@ const SlotMegaLib = (function (root: any) {
           return;
         }
         if (m.type === 'hello') {
-          L.version = { version: m.version, proto: m.proto };
+          L.version = { version: m.version, proto: m.proto, board: m.board };
           recent = [];
           offset = null;
-          emit({ type: 'hello', version: m.version, proto: m.proto });
+          emit({ type: 'hello', version: m.version, proto: m.proto, board: m.board });
         } else if (m.type === 'hit') {
           L.hits++;
           emit({ type: 'hit', lane: m.lane, sector: m.sector, at: toPc(m.ms) });
@@ -519,6 +585,14 @@ const SlotMegaLib = (function (root: any) {
     MAX_LANES,
     PINS,
     FAST,
+    UNO_PINS,
+    boardOf,
+    BOARD_NAMES,
+    SHORT_NAMES,
+    pinsOf,
+    fastOf,
+    maxLanesOf,
+    isPinOf,
     SERIAL,
     NO_OUTPUT,
     ROLES,

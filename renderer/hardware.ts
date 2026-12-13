@@ -229,27 +229,29 @@ const HardwareLib = (function (root: any) {
   const dsFileName = (id?: string) => `ds-electronics-${DS_TYPES.some(t => t[0] === id) ? id : 'unit'}-log.txt`;
 
   // ---- which timing hardware the app uses: one at a time ----
-  // The setting timingHw is the choice. Before anything was chosen it follows what was set up: before the Arduino Nano existed the only hardware was the Trackmate, so that stays the answer,
-  // except when the virtual box is ticked, or a box is remembered and no Trackmate is.
+  // The setting timingHw is the choice. Before anything was chosen it follows what was set up: the Trackmate (the first hardware), unless a virtual SlotForge
+  // board is ticked, or a SlotForge board is remembered and no Trackmate is.
   const TIMING = [
     ['none', 'None (keys or simulated cars)'],
     ['trackmate', 'Trackmate Interface'],
-    ['arduino', 'SlotForge Nano / Uno'],
-    ['mega', 'SlotForge Mega'],
+    ['mega', 'SlotForge Mega, Nano or Uno'],
     ['parallel', 'Parallel Port'],
     ['ds', 'DS Electronics (DS-030 to DS-300 RC)'],
     ['plugin', 'Plugin interface']
   ];
-  // The SlotForge sketch (firmware/SlotForgeBox) runs on an Arduino Nano or Uno: one interface (timingHw 'arduino'), two names. abBoard says which board it is
-  // (chosen on the Timing Hardware page, and set by the board itself when it connects).
+  // (1.1.0) SlotForge Mega, Nano and Uno: the guide's boards, one interface (timingHw 'mega', the SlotForge sketch), three names. mgBoard says which board it is.
+  const megaBoard = (s: SF.Settings | null | undefined): 'mega' | 'nano' | 'uno' =>
+    s && (s.mgBoard === 'nano' || s.mgBoard === 'uno') ? s.mgBoard : 'mega';
+  const megaName = (s: SF.Settings | null | undefined) => 'SlotForge ' + { mega: 'Mega', nano: 'Nano', uno: 'Uno' }[megaBoard(s)];
+  // (retired in 1.1.0: the old SlotForge Nano / Uno sketch, firmware/SlotForgeBox, timingHw 'arduino'; its code stays until it is removed)
   const boxBoard = (s: SF.Settings | null | undefined) => (s && s.abBoard === 'uno' ? 'uno' : 'nano');
   const boxName = (s: SF.Settings | null | undefined) => (boxBoard(s) === 'uno' ? 'SlotForge Uno' : 'SlotForge Nano');
   const timingChosen = (s: SF.Settings | null | undefined) => {
     s = s || {};
     // Removed hardware must not silently select another connected interface.
-    if (s.timingHw === 'phidget') return 'none';
+    if (s.timingHw === 'phidget' || s.timingHw === 'arduino') return 'none'; // (the old SlotForge Nano / Uno sketch is retired: SlotForge Nano / Uno now run the guide's sketch)
     if (TIMING.some(t => t[0] === s.timingHw)) return s.timingHw as string;
-    return s.abVirtual === true || (s.abDevice && !s.tmDevice) ? 'arduino' : 'trackmate';
+    return s.mgVirtual === true || (s.mgDevice && !s.tmDevice) ? 'mega' : 'trackmate';
   };
 
   const api = {
@@ -257,6 +259,8 @@ const HardwareLib = (function (root: any) {
     timingChosen,
     boxBoard,
     boxName,
+    megaBoard,
+    megaName,
     trackmateParser,
     cmd,
     trackmateInit,

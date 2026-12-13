@@ -90,6 +90,7 @@ declare namespace SF {
     board?: string; // the board of the SlotForge sketch: 'nano' or 'uno' (Hardware.boxBoard)
     /** (2026-12) the SlotForge Mega is connected */
     mega?: boolean;
+    mgBoard?: string; // (1.1.0) the board of the guide's sketch: 'mega', 'nano' or 'uno' (Hardware.megaBoard)
     ds?: unknown;
     plugin?: unknown;
     parallel?: unknown;

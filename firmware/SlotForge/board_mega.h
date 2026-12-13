@@ -1,5 +1,5 @@
-// SlotForge Mega - the board side (AVR, Arduino Mega 2560 only): the 64-bit clock, the edge capture of the fast pins, the pins, the serial port and the
-// EEPROM, handed to the core (mega_core.h) as an sfm::Hw.
+// SlotForge Mega - the board side of an Arduino Mega 2560: the 64-bit clock, the edge capture of the fast pins, the pins, the serial port and the
+// EEPROM, handed to the core (slotforge_core.h) as an sfm::Hw. (An Uno or Nano: board_uno.h.)
 //
 // Edge capture: an interrupt takes micros() and the pin's level and puts them in a ring buffer (64 entries, lock-free: the interrupts write the head, the
 // loop reads the tail; AVR interrupts do not nest, so there is one writer at a time). The loop hands the edges to the core with their 64-bit time.
@@ -15,7 +15,7 @@
 #include <EEPROM.h>
 #include <avr/interrupt.h>
 #include <avr/io.h>
-#include "mega_core.h"
+#include "slotforge_core.h"
 
 #if !defined(__AVR_ATmega2560__)
 #error "SlotForge Mega: choose the board Arduino Mega or Mega 2560 (Tools > Board)"

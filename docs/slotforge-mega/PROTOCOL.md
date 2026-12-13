@@ -1,10 +1,14 @@
-# SlotForge Mega — the serial protocol (version 1)
+# SlotForge Mega, Nano and Uno — the serial protocol (version 1)
 
-The SlotForge Mega is an Arduino Mega 2560 wired as in the *Slotcar Timing Setup Guide* (v1.39; the pins are the same as in v1.30): IR break-beam sensors at the finish line (and optionally
+(1.1.0) The same sketch and protocol run on three boards: SlotForge **Mega** (an Arduino Mega 2560), SlotForge **Nano** and SlotForge **Uno** (an Arduino Nano V3
+or Uno R3, as in the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega": pins D2–D13 and A0–A5, lanes 1–8, the guide's layouts A and B).
+Pin names below are the Mega's; a Nano or Uno has the same names for the pins it has. Everything else is the same.
+
+The SlotForge Mega is an Arduino Mega 2560 wired as in the *Slotcar Timing Setup Guide* (v1.42; the Mega's pins are the same as in v1.30): IR break-beam sensors at the finish line (and optionally
 two sector sensors per lane), a latching central call button (1 NO + 1 NC, the NC is a hard cut of Relay A's coil), a latching yellow flag button,
 momentary lane call buttons, Relay A (track power), Relay B (full or reduced voltage through a buck), a start light bridge (greens, yellows, reds 1–5)
-on a driver board, and red and yellow flag lights on two MOSFET modules. It is **not** the Arduino Nano (`firmware/SlotForgeBox`, `renderer/arduino*.ts`):
-its own sketch (`firmware/SlotForgeMega`), its own link, page and race glue.
+on a driver board, and red and yellow flag lights on two MOSFET modules. Its sketch is `firmware/SlotForge`
+(`slotforge_core.h`, `board_mega.h`, `board_uno.h`), its link, page and race glue `renderer/mega*.ts`. (The old SlotForge Nano / Uno sketch, `firmware/SlotForgeBox`, is retired.)
 
 The Mega times every crossing itself (micros(), pin-change and external interrupts, 0.001 s) and reacts to the buttons itself (a call cuts the track and shows
 red at once, the yellow button lowers the voltage and shows yellow at once), then tells Timing. Timing's own flags (screen, phones) drive the same relays and lights.
@@ -19,7 +23,7 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 
 | Line | Meaning |
 |---|---|
-| `HELLO SFMEGA <fw> <proto>` | After reset and in answer to `?`. `<fw>` e.g. `1.0.0`, `<proto>` is `1`. |
+| `HELLO SFMEGA <fw> <proto> <board>` | After reset and in answer to `?`. `<fw>` e.g. `1.1.0`, `<proto>` is `1`, `<board>` (1.1.0) `mega`, `uno` or `nano` (a sketch before 1.1.0 sends none: a Mega). |
 | `T <ms>` | Clock tick every 250 ms (`<ms>` with three decimals). Timing maps the Mega clock to its own with the lowest (arrival − tick) of recent ticks. |
 | `X <lane> <s> <ms>` | A car broke a beam: lane 1–16, s = 0 finish line, 1 end of sector 1, 2 end of sector 2. Sent once per pass (the beam must be clear again and the pin's blackout over before that pin counts again). Since 1.0.1 the beam must stay broken 0.1 ms to count (a spike on the wire is not a pass); `<ms>` is still the moment it broke. |
 | `C <n> <ms>` | A call: n = 0 the central call (pushed in), 1–16 the lane call of that lane. The Mega has already cut the track and lit red. |

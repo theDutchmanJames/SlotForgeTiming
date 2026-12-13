@@ -332,7 +332,8 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
       mega: typeof SlotMega !== 'undefined' && SlotMega.link.connected,
       virtual: state.settings.abVirtual === true,
-      board: Hardware.boxBoard(state.settings)
+      board: Hardware.boxBoard(state.settings),
+      mgBoard: Hardware.megaBoard(state.settings)
     });
   const drawTm = () => {
     const e = ui('tmstatus');
@@ -384,7 +385,10 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
     }
     if (mgLost) {
       live.linkFault = 'mega';
-      timingFault('SlotForge Mega', 'Disconnected: the Mega has stopped the track. Reconnect, then restart manually.');
+      timingFault(
+        Hardware.megaName(state.settings),
+        `Disconnected: the ${Hardware.megaName(state.settings).replace('SlotForge ', '')} has stopped the track. Reconnect, then restart manually.`
+      );
     }
   };
   // (audit 2026-11) a Trackmate that stays connected but sends nothing (a hung interface or USB adapter: it ticks every 200 ms): after 2.5 s in a running race
@@ -3433,7 +3437,12 @@ async function renderRace() {
       r = { ok: false, why: String((x && (x as Error).message) || x) };
     }
     live.reconnecting = false;
-    const name = id === 'trackmate' ? 'The Trackmate' : id === 'mega' ? 'The SlotForge Mega' : 'The ' + Hardware.boxName(state.settings);
+    const name =
+      id === 'trackmate'
+        ? 'The Trackmate'
+        : id === 'mega'
+          ? 'The ' + Hardware.megaName(state.settings)
+          : 'The ' + Hardware.boxName(state.settings);
     ui('msg').textContent = r.ok ? `${name} is back. The track power stays off: restart when the track is ready.` : r.why;
     live.rc.quick = '';
     update();
@@ -4804,7 +4813,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
             : !!(abLinkNow() && abLinkNow().connected && !abLinkNow().safe);
       if (!back) {
         ui('msg').textContent =
-          (hardware === 'trackmate' ? 'Trackmate' : hardware === 'mega' ? 'SlotForge Mega' : 'Arduino') +
+          (hardware === 'trackmate' ? 'Trackmate' : hardware === 'mega' ? Hardware.megaName(state.settings) : 'Arduino') +
           ' is not connected. Reconnect it in App Settings, then restart manually.';
         return false;
       }
@@ -5405,14 +5414,16 @@ Undo puts it back while the race runs.`,
         if (live.phase !== 'running') return;
         if (eng.flag !== 'yellow' && eng.flag !== 'red') actions.yellow();
         ui('msg').textContent =
-          'The SlotForge Mega restarted (a power dip?): the track was without power for a moment. Yellow flag: check the cars, then clear it.';
+          'The ' +
+          Hardware.megaName(state.settings) +
+          ' restarted (a power dip?): the track was without power for a moment. Yellow flag: check the cars, then clear it.';
       },
       onSafe: () => {
         if (!['countdown', 'running', 'paused'].includes(live.phase)) return;
         live.linkFault = 'mega';
         timingFault(
-          'SlotForge Mega',
-          'The Mega lost contact with Timing and stopped the track (its safety switch-off). Reconnect if needed, then restart manually.'
+          Hardware.megaName(state.settings),
+          `The ${Hardware.megaName(state.settings).replace('SlotForge ', '')} lost contact with Timing and stopped the track (its safety switch-off). Reconnect if needed, then restart manually.`
         );
       }
     }));

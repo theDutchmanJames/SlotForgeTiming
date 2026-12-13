@@ -413,7 +413,7 @@ function renderCalculationSettings(box: HTMLElement) {
   return CalculationPage.render(box);
 }
 
-// Timing Hardware has a page per kind of hardware: the Trackmate Interface, SlotForge Nano and SlotForge Uno (one page), SlotForge Mega, DS Electronics (DS-030 to DS-300 RC timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
+// Timing Hardware has a page per kind of hardware: the Trackmate Interface, SlotForge Nano, Uno and Mega (one page: the guide's sketch), DS Electronics (DS-030 to DS-300 RC timing), oXigen Digital (a place held for it, nothing to set up yet) and Other (empty for now).
 // At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
 // The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
 async function setTimingHw(id: string): Promise<boolean | void> {
@@ -462,7 +462,9 @@ const TIMING_NAMES = {
   get arduino() {
     return typeof Hardware !== 'undefined' ? Hardware.boxName(state.settings) : 'SlotForge Nano';
   },
-  mega: 'SlotForge Mega',
+  get mega() {
+    return typeof Hardware !== 'undefined' ? Hardware.megaName(state.settings) : 'SlotForge Mega';
+  },
   parallel: 'Parallel Port',
   plugin: 'Plugin interface',
   none: 'None (keys or simulated cars)'
@@ -581,7 +583,7 @@ Timing will not ask about it again. You can bring it back under App Settings, Ti
     open(id: string) {
       state.tab = 'settings';
       state.settingsSub = 'hardware';
-      state.hwSub = id;
+      state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(id, state.settings) : id; // (SlotForge Nano and Uno are entries of their own)
       render();
     },
     forgotten() {

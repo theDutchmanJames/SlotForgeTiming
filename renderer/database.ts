@@ -11,6 +11,12 @@ function openForm(e: string, item?: any, preset?: any) {
     ...(e === 'slotcars' ? [...CAR_STATS, CAR_TRACKS] : []),
     ...(state.custom[e] || []).map((f: SF.DbCustomField) => ({ ...f, custom: true }))
   ];
+  // (1.1.0) a retired group (the old SlotForge Nano / Uno sketch's 'box') is not in the form at all: not drawn and not read on save, so the values a record
+  // already has are kept as they are (the save keeps the keys the form does not have)
+  const retired = new Set(
+    (Array.isArray(s.groups) ? s.groups : []).filter((g: { retired?: boolean }) => g.retired).map((g: { id: string }) => g.id)
+  );
+  for (let i = fields.length - 1; i >= 0; i--) if (!fields[i].custom && retired.has(fields[i].group as string)) fields.splice(i, 1);
   if (e === 'racesetups') {
     const f = fields.find(f => f.key === 'rulePlugin');
     if (f) {
@@ -210,11 +216,13 @@ function openForm(e: string, item?: any, preset?: any) {
           partner: f.with && fieldOf(f.with) ? { f: fieldOf(f.with), v: val(fieldOf(f.with)) } : null
         })) + frameBlock(f);
   // a schema with groups: the fields in collapsible sections with a coloured header, in the order of the groups (fields without a group of their own, such as your own fields, go last)
-  const defs: Omit<SF.DbFormGroup, 'fields'>[] | null = Array.isArray(s.groups) && s.groups.length ? s.groups : null;
+  const live = fields; // (a retired group's fields are already out of the form, above)
+  const defs: Omit<SF.DbFormGroup, 'fields'>[] | null =
+    Array.isArray(s.groups) && s.groups.length ? s.groups.filter((g: { retired?: boolean }) => !g.retired) : null;
   const groups: SF.DbFormGroup[] | null = defs
     ? [
-        ...defs.map(g => ({ ...g, fields: fields.filter(f => f.group === g.id) })),
-        { id: '_more', title: 'More', note: '', fields: fields.filter(f => !defs.some(g => g.id === f.group)) }
+        ...defs.map(g => ({ ...g, fields: live.filter(f => f.group === g.id) })),
+        { id: '_more', title: 'More', note: '', fields: live.filter(f => !defs.some(g => g.id === f.group)) }
       ].filter(g => g.fields.length)
     : null;
   // Race Setups (1.71.0) and the Penalty and Damage systems (1.73.0): the form has a rail, and its sections are made of the groups (Advanced holds four of them); see schema.js, rail

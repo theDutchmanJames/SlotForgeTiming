@@ -116,7 +116,7 @@ test("the link: the Mega's clock to the PC's from the fastest tick, a restarted 
   feed('D.');
   assert.deepEqual(L.layout, { A8: { role: 'finish', arg: 1, flags: 0 }, D24: { role: 'power', arg: 0, flags: 0 } });
   assert.equal(L.options.blackout, 300);
-  assert.deepEqual(ev.find(e => e.type === 'hello'), { type: 'hello', version: '1.0.0', proto: 1 });
+  assert.deepEqual(ev.find(e => e.type === 'hello'), { type: 'hello', version: '1.0.0', proto: 1, board: 'mega' });
 });
 
 // a virtual Mega wired to a link, with a hand-driven clock
@@ -312,10 +312,10 @@ test('the sketch Timing hands out is the firmware as it is (node tools/pack-mega
   const fs = require('node:fs'),
     path = require('node:path');
   const S = require('../renderer/megasketch.js'),
-    dir = path.join(__dirname, '..', 'firmware', 'SlotForgeMega');
+    dir = path.join(__dirname, '..', 'firmware', 'SlotForge');
   const files = fs.readdirSync(dir).filter((f: string) => /\.(ino|h|cpp|md|txt)$/.test(f));
-  assert.deepEqual(Object.keys(S.files).sort(), files.map((f: string) => 'SlotForgeMega/' + f).sort());
-  files.forEach((f: string) => assert.equal(S.files['SlotForgeMega/' + f], fs.readFileSync(path.join(dir, f), 'utf8'), f + ' is packed as it is'));
+  assert.deepEqual(Object.keys(S.files).sort(), files.map((f: string) => 'SlotForge/' + f).sort());
+  files.forEach((f: string) => assert.equal(S.files['SlotForge/' + f], fs.readFileSync(path.join(dir, f), 'utf8'), f + ' is packed as it is'));
   assert.equal(S.version, M.VERSION);
 });
 
@@ -374,4 +374,53 @@ test("(1.0.1) the restart guard: nothing goes to a real Mega while it is silent 
 test('(1.0.1) D13 takes no relay or light: the bootloader blinks it at every reset', () => {
   assert.deepEqual(M.cleanLayout({ D13: { role: 'power', arg: 0, flags: 0 }, D12: { role: 'power', arg: 0, flags: 0 } }), { D12: { role: 'power', arg: 0, flags: 0 } });
   assert.deepEqual(M.cleanLayout({ D13: { role: 'finish', arg: 1, flags: 0 } }), { D13: { role: 'finish', arg: 1, flags: 0 } });
+});
+
+// ---- (1.1.0) SlotForge Nano and Uno: the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega" ----
+test('(1.1.0) Uno / Nano layout A, step 8: everything of parts 1 and 2 on two lanes, the pins of the guide (page 65)', () => {
+  const lay = roles(M.layout(2, ALL, 'uno'));
+  assert.deepEqual(lay, {
+    A0: 'finish1', A1: 'finish2', A2: 'lanecall1', A3: 'lanecall2', D2: 'central', D3: 'yellow', A4: 'power', A5: 'full',
+    D4: 'greens', D5: 'yellows', D6: 'red1', D7: 'red2', D8: 'red3', D9: 'red4', D10: 'red5', D11: 'flagred', D12: 'flagyellow'
+  });
+  assert.equal(M.guideStep(2, ALL, 'uno'), 'A, step 8');
+  assert.deepEqual(M.problemsOf(2, ALL, 'nano'), []);
+});
+test('(1.1.0) Uno / Nano layout A, step 3B: sectors on D4-D7; with the start light bridge they cannot both fit', () => {
+  const lay = roles(M.layout(2, { sectors: true, central: true, yellow: true }, 'nano'));
+  assert.deepEqual(lay, { A0: 'finish1', A1: 'finish2', D4: 'sector11', D5: 'sector21', D6: 'sector12', D7: 'sector22', D2: 'central', D3: 'yellow', A4: 'power', A5: 'full' });
+  assert.equal(M.guideStep(2, { sectors: true, central: true, yellow: true }, 'nano'), 'A, step 3B');
+  assert.equal(M.problemsOf(2, { ...ALL, sectors: true }, 'uno').length, 1);
+});
+test('(1.1.0) Uno / Nano layout B: eight lanes on A0-A5, D8, D9, the relays on D6 and D7; no room for sectors, lane calls or the start light', () => {
+  const lay = roles(M.layout(8, { central: true, yellow: true, flags: true }, 'uno'));
+  assert.deepEqual(lay, {
+    A0: 'finish1', A1: 'finish2', A2: 'finish3', A3: 'finish4', A4: 'finish5', A5: 'finish6', D8: 'finish7', D9: 'finish8',
+    D2: 'central', D3: 'yellow', D6: 'power', D7: 'full', D11: 'flagred', D12: 'flagyellow'
+  });
+  assert.equal(M.guideStep(8, { central: true, yellow: true, flags: true }, 'uno'), 'B, flag lights');
+  assert.equal(M.problemsOf(8, { central: true, laneCalls: true }, 'uno').length, 1);
+  assert.equal(M.problemsOf(9, {}, 'uno').length, 1, 'nine lanes do not fit an Uno');
+});
+test('(1.1.0) the boards: Uno / Nano pins, every pin fast, 8 lanes; a pin the Uno lacks is cleaned out; HELLO says the board', () => {
+  assert.equal(M.pinsOf('uno').length, 20);
+  assert.ok(M.fastOf('nano').has('D9') && !M.fastOf('nano').has('D0'));
+  assert.deepEqual(M.cleanLayout({ A8: { role: 'finish', arg: 1, flags: 0 }, A0: { role: 'finish', arg: 9, flags: 0 }, A1: { role: 'finish', arg: 2, flags: 0 } }, 'uno'), { A1: { role: 'finish', arg: 2, flags: 0 } });
+  assert.deepEqual(M.check({ A0: { role: 'finish', arg: 1, flags: 0 } }, 'uno'), [], 'every Uno pin is fast');
+  assert.equal(M.parseLine('HELLO SFMEGA 1.1.0 1 nano').board, 'nano');
+  assert.equal(M.parseLine('HELLO SFMEGA 1.0.1 1').board, 'mega', 'a sketch before 1.1.0 is a Mega');
+});
+test('(1.1.0) the virtual Uno says it is an Uno and refuses a pin it does not have', () => {
+  let now = 0;
+  const sim = Sim.createSim({ now: () => now, cars: [], board: 'uno' }),
+    L = M.createLink({ now: () => now }),
+    hello: unknown[] = [];
+  L.setConnected(true);
+  L.on((e: { type: string; board?: string }) => e.type === 'hello' && hello.push(e.board));
+  sim.onData((b: Uint8Array) => L.feed(b));
+  sim.start();
+  now = 10;
+  sim.tick();
+  assert.deepEqual(hello, ['uno']);
+  assert.equal(L.version.board, 'uno');
 });

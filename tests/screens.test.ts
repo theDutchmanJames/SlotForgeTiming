@@ -374,6 +374,11 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'arduinosim.js',
   'arduinorace.js',
   'arduinoui.js',
+  'megalink.js',
+  'megasim.js',
+  'megarace.js',
+  'megasketch.js',
+  'megaui.js',
   'dsprotocol.js',
   'dstiming.js',
   'dsui.js',
@@ -6609,8 +6614,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...and every setting of the form is still in it, once, as a field with its own id (including plugin race rules)',
       run<BSchemaField[]>('state.schema.racesetups.fields')
-        .filter(f => f.type !== 'trackcallsummary')
-        .every(f => (h.match(new RegExp('id="f-' + f.key + '"', 'g')) || []).length === 1) && (h.match(/data-key="/g) || []).length === 108
+        .filter(f => f.type !== 'trackcallsummary' && f.group !== 'box')
+        .every(f => (h.match(new RegExp('id="f-' + f.key + '"', 'g')) || []).length === 1) && (h.match(/data-key="/g) || []).length === 104
     ); // (2.4.0: + the Balance of Power and Time Token profiles; 2.5.0: + The cars, Swap Seats; 2.5.2: + Which lane the car is on, Solo)
     g('f-sessionType').value = 'race';
     g('f-raceBy').value = 'time';
@@ -6760,7 +6765,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     click({ pick: 'resultByTime', val: 'points' });
     click({ pick: 'countBy', val: 'best' });
     click({ pick: 'finals', val: 'ab' });
-    click({ pick: 'boxBeeps', on: 'yes', off: 'no' });
     await g('frm').onsubmit({ preventDefault() {} });
     await new Promise(r => setTimeout(r, 20));
     {
@@ -6774,7 +6778,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           sv.resultByTime === 'points' &&
           sv.countBy === 'best' &&
           sv.finals === 'ab' &&
-          sv.boxBeeps === 'no' &&
+          sv.boxBeeps === undefined && // (1.1.0: the retired SlotForge box's settings are not in the form)
           sv.name === 'Both' &&
           sv.track === 't1'
       );
@@ -6885,12 +6889,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const f = E('dlg').innerHTML,
       ps = parts(f);
     say(
-      'the Race Setup form has its settings in 13 groups that make 8 sections, in this order: The race, Heats, Start and flags, Driver swaps, Race systems, Screen and sound, Pits and service, Timing hardware (2.4.0, Setup Sheet)',
+      'the Race Setup form has its settings in 13 groups that make 8 sections, in this order: The race, Heats, Start and flags, Driver swaps, Race systems, Screen and sound, Pits and service, Timing hardware (2.4.0, Setup Sheet; 1.1.0: the group of the retired SlotForge box is in none of them)',
       ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'race,rounds,heats,start,endurance,rules,screens,service,advanced' &&
         sch.groups.length === 14 &&
         sch.rail.map(r => r.id).join() === 'race,rounds,heats,start,endurance,rules,screens,service,advanced' &&
         sch.rail.flatMap(r => r.groups).join() ===
-          'session,length,rounds,heats,scoring,lights,start,call,endurance,rules,screens,service,trackmate,box'
+          'session,length,rounds,heats,scoring,lights,start,call,endurance,rules,screens,service,trackmate'
     );
     say(
       'Start and flags owns the lights, the start and Track Calls, Pits and service the pit sensing; systems and service retain separate sections',
@@ -6910,7 +6914,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say(
         'every setting is in its own group, once, and nowhere else (the name is in the header, above the sections)',
         sch.fields.length === 108 &&
-          sch.fields.every(
+          sch.fields.filter(k => k.group !== 'box').every(
             k =>
               (f.match(new RegExp('data-key="' + k.key + '"', 'g')) || []).length === 1 &&
               (k.type === 'trackcallsummary' || (f.match(new RegExp('id="f-' + k.key + '"', 'g')) || []).length === 1) &&
@@ -6919,11 +6923,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
                 : groupOf(k.key) === k.group)
           )
       );
+      say(
+        '1.1.0: the settings of the retired SlotForge box (its group stays in the schema) are not drawn in the form at all',
+        sch.fields.filter(k => k.group === 'box').length === 4 &&
+          sch.fields.filter(k => k.group === 'box').every(k => !f.includes('data-key="' + k.key + '"')) &&
+          !f.includes(sch.groups.find(x => x.id === 'box')!.title)
+      );
     }
     say(
       'each section has a header with its title and a line that says what it answers, and the parts of Advanced have their own title and line (1.71.0)',
       sch.rail.every(r => f.includes('<strong>' + run<(s: string) => string>('esc')(r.title) + '</strong>') && f.includes(run<(s: string) => string>('esc')(r.ask))) &&
-        ['trackmate', 'box'].every(id => {
+        ['trackmate'].every(id => {
           const g = sch.groups.find(x => x.id === id)!;
           return f.includes('<h4 class="rssubt">' + g.title + '</h4>') && f.includes(g.note);
         }) &&
@@ -12792,40 +12802,46 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (run('Trackmate.link.setConnected(false)'), status().includes(item('bad', 'Trackmate not connected')))
     );
     say(
-      '...the virtual box ticked is the Arduino Nano in use (nothing chosen yet): "Virtual SlotForge Nano not connected", red',
-      (await chipAfter({ abVirtual: true })) === 'bad|Virtual SlotForge Nano not connected'
+      '...the virtual SlotForge board ticked is the board in use (nothing chosen yet), named by its board: "SlotForge Nano not connected", red',
+      (await chipAfter({ mgVirtual: true, mgBoard: 'nano' })) === 'bad|SlotForge Nano not connected'
     );
-    run('ArduinoBox.link.setConnected(true)');
+    run('SlotMega.link.setConnected(true)');
     say(
-      '...it turns green when the virtual box connects while Home is open',
-      status().includes(item('ok', 'Virtual SlotForge Nano connected'))
+      '...it turns green when the board connects while Home is open',
+      status().includes(item('ok', 'SlotForge Nano connected'))
     );
     run('Trackmate.link.setConnected(true)');
     {
       const chips = status(),
         timingChip = timingLine();
       say(
-        '...one at a time: the Trackmate being connected as well does not change the timing line while the box is the one in use; a separate warning says the Trackmate does not count laps (2.2.5)',
+        '...one at a time: the Trackmate being connected as well does not change the timing line while the SlotForge board is the one in use; a separate warning says the Trackmate does not count laps (2.2.5)',
         timingChip !== '' &&
           !timingChip.includes('Trackmate') &&
           chips.includes(item('warn', 'Trackmate Interface is connected but not counting laps'))
       );
     }
-    run('Trackmate.link.setConnected(false); ArduinoBox.link.setConnected(false)');
-    say('...and it turns red again when the box goes away', status().includes(item('bad', 'Virtual SlotForge Nano not connected')));
+    run('Trackmate.link.setConnected(false); SlotMega.link.setConnected(false)');
+    say('...and it turns red again when the board goes away', status().includes(item('bad', 'SlotForge Nano not connected')));
     say(
-      '...a remembered real box is "Arduino Nano"',
-      (await chipAfter({ abVirtual: false, abDevice: { vid: 9025, pid: 67 } })) === 'bad|SlotForge Nano not connected'
+      '...a remembered real board is named by its board: "SlotForge Uno"',
+      (await chipAfter({ mgVirtual: false, mgBoard: 'uno', mgDevice: { vid: 9025, pid: 67 } })) === 'bad|SlotForge Uno not connected'
     );
     say(
-      '...a choice made beats what was set up: the Trackmate chosen with the virtual box ticked is the Trackmate',
-      (await chipAfter({ abVirtual: true, timingHw: 'trackmate' })) === 'bad|Trackmate not connected'
+      '...1.1.0: the retired Arduino Nano box chosen is no timing hardware (it does not fall back to another one)',
+      (await chipAfter({ timingHw: 'arduino', abVirtual: true })) === 'bad|No timing hardware chosen'
+    );
+    say(
+      '...a choice made beats what was set up: the Trackmate chosen with the virtual board ticked is the Trackmate',
+      (await chipAfter({ mgVirtual: true, timingHw: 'trackmate' })) === 'bad|Trackmate not connected'
     );
     say(
       '...none chosen: "No timing hardware chosen", red (2.4.0, the product owner: then nothing counts laps), also when a box is ticked',
       (await chipAfter({ timingHw: 'none' })) === 'bad|No timing hardware chosen'
     );
-    run('delete state.settings.abVirtual; delete state.settings.abDevice; delete state.settings.timingHw');
+    run(
+      'delete state.settings.abVirtual; delete state.settings.mgVirtual; delete state.settings.mgDevice; delete state.settings.mgBoard; delete state.settings.timingHw'
+    );
     // a network that was switched on but could not start
     run('state.settings.netOn = true');
     api.netStatus = async () => ({
@@ -13309,7 +13325,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         await new Promise(r => setTimeout(r, 20));
         return run('state.race') ? 'started' : 'not started';
       };
-      run('Trackmate.link.setConnected(false); ArduinoBox.link.setConnected(false)');
+      run('Trackmate.link.setConnected(false); SlotMega.link.setConnected(false)');
       say(
         '1.39.0: the Trackmate is chosen and not connected: Start race asks, and says which hardware',
         (await attempt({ timingHw: 'trackmate' }, false)) === 'not started' &&
@@ -13318,14 +13334,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       );
       say('...OK starts the race anyway', (await attempt({ timingHw: 'trackmate' }, true)) === 'started' && asked.length === 1);
       say(
-        '...the virtual box is named as such',
-        (await attempt({ timingHw: 'arduino', abVirtual: true }, false)) === 'not started' &&
+        '...the virtual SlotForge board is named as such, by its board',
+        (await attempt({ timingHw: 'mega', mgVirtual: true, mgBoard: 'nano' }, false)) === 'not started' &&
           asked[0].includes('The virtual SlotForge Nano is the timing hardware you chose')
       );
       say(
-        '...a real box too',
-        (await attempt({ timingHw: 'arduino', abVirtual: false }, false)) === 'not started' &&
-          asked[0].includes('The SlotForge Nano is the timing hardware you chose')
+        '...a real board too',
+        (await attempt({ timingHw: 'mega', mgVirtual: false, mgBoard: null }, false)) === 'not started' &&
+          asked[0].includes('The SlotForge Mega is the timing hardware you chose')
       );
       run('Trackmate.link.setConnected(true)');
       say(
@@ -13334,7 +13350,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       );
       say(
         '...one at a time: only the other hardware connected still asks',
-        (await attempt({ timingHw: 'arduino', abVirtual: true }, false)) === 'not started' && asked.length === 1
+        (await attempt({ timingHw: 'mega', mgVirtual: true }, false)) === 'not started' && asked.length === 1
       );
       run('Trackmate.link.setConnected(false)');
       say(
@@ -13342,7 +13358,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (await attempt({ timingHw: 'none' }, false)) === 'started' && asked.length === 0
       );
       ctx.confirm = keepConfirm;
-      run('delete state.settings.timingHw; delete state.settings.abVirtual');
+      run('delete state.settings.timingHw; delete state.settings.mgVirtual; delete state.settings.mgBoard');
     }
     run("state.race = null; state.tab = 'home'");
     api.setSettings = realSet;
@@ -15357,51 +15373,37 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       calls.slice(nH).some(c => c[0] === 'settings' && c[1].tmAuto === false)
   );
   say('...and Connect waits until a device is chosen', E('hwbox').innerHTML.includes('id="hw-conn" disabled'));
-  // ---- App Settings > Timing Hardware > Arduino (1.37.0): the SlotForge box ----
+  // ---- App Settings > Timing Hardware > SlotForge Nano, Uno and Mega (1.1.0: one page, the guide's sketch; the old Arduino page of the SlotForge box is retired) ----
   {
     const t = E('hwtabs').innerHTML,
       at = (k: string) => t.indexOf(k);
     say(
-      '1.37.0 (2.4.0, Timing Desk): the Timing Hardware sub-tabs are Overview, Trackmate, Arduino Nano, DS Electronics, Forgotten devices (in this order)',
+      '1.37.0 (2.4.0, Timing Desk; 1.1.0): the Timing Hardware sub-tabs are Overview, Trackmate, SlotForge Nano, SlotForge Uno, SlotForge Mega, DS Electronics, Forgotten devices (in this order)',
       at('Overview') > -1 &&
         at('Overview') < at('>Trackmate<') &&
         at('>Trackmate<') < at('>SlotForge Nano<') &&
-        at('>SlotForge Nano<') < at('DS Electronics') &&
-        at('DS Electronics') < at('Forgotten devices')
+        at('>SlotForge Nano<') < at('>SlotForge Uno<') &&
+        at('>SlotForge Uno<') < at('>SlotForge Mega<') &&
+        at('>SlotForge Mega<') < at('DS Electronics') &&
+        at('DS Electronics') < at('Forgotten devices') &&
+        !t.includes('data-id="arduino"')
     );
-    run("state.hwSub='arduino'; state.settings.abVirtual=false");
+    run("state.hwSub='nano'; state.settings.mgVirtual=false");
     await run('render()');
     const html = () => E('hwbox').innerHTML,
       wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     say(
-      'the Arduino page has Find the board, Connect, the virtual Nano, the sketch download, Calibrate, the lights test, Power on and off, Beep and Save to the board',
-      [
-        'ab-find',
-        'ab-conn',
-        'ab-virtual',
-        'ab-download',
-        'ab-calib',
-        'ab-lighttest',
-        'ab-pon',
-        'ab-poff',
-        'ab-beep',
-        'ab-save',
-        'ab-log'
-      ].every(i => html().includes(`id="${i}"`)) &&
-        html().includes('Find the board') &&
-        html().includes('Download the Arduino sketch (' + run('ArduinoSketch.version') + ')')
+      'the SlotForge Nano page has Find the Nano, Connect, the virtual Nano, the sketch download and Save to the Nano',
+      ['mg-find', 'mg-conn', 'mg-virtual', 'mg-download', 'mg-save'].every(i => html().includes(`id="${i}"`)) &&
+        html().includes('Find the Nano') &&
+        html().includes('Use the virtual Nano') &&
+        html().includes('Save to the Nano')
     );
     say(
-      '...nothing is connected yet, so the box commands are switched off, and without COM port support (a browser) it says so',
-      /id="ab-calib" disabled/.test(html()) && /id="ab-save" disabled/.test(html()) && /id="ab-find" disabled/.test(html())
+      '...nothing is connected yet, so Save to the board is switched off, and without COM port support (a browser) Find is too',
+      /id="mg-save"[^>]* disabled/.test(html()) && /id="mg-find" disabled/.test(html())
     );
-    say(
-      '...the pin table has the roles Not used, Lane sensor, Pit sensor and Call buttons for every analog pin',
-      html().includes('data-pinrole="0"') &&
-        html().includes('data-pinrole="7"') &&
-        ['Not used', 'Lane sensor', 'Pit sensor', 'Call buttons (ladder)'].every(r => html().includes('>' + r + '<'))
-    );
-    // 1.38.1: in the app the main process lists the COM ports and asks the page to show them; the Arduino page had no list to show, so "Find the box" could never choose a port
+    // 1.38.1: in the app the main process lists the COM ports and asks the page to show them
     {
       let ask = null;
       const picked: string[] = [];
@@ -15411,36 +15413,36 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       api.hwChosen = (id: string) => picked.push(id);
       await run('render()');
       say(
-        '1.38.1: the Arduino page waits for the port list of the main process (like the Trackmate and DS Electronics pages)',
-        typeof ask === 'function' && html().includes('id="ab-pick"')
+        '1.38.1: the SlotForge page waits for the port list of the main process (like the Trackmate and DS Electronics pages)',
+        typeof ask === 'function' && html().includes('id="mg-pick"')
       );
+      const pick = (i: string) => E('mg-pick').onclick({ stopPropagation() {}, target: { closest: () => ({ dataset: { pickport: i } }) } });
       let done = ask!('serial', [
         { displayName: 'Arduino Nano', portName: 'COM5', portId: 'p5', vendorId: 0x1a86, productId: 0x7523 },
         { displayName: 'Communications Port', portName: 'COM1', portId: 'p1' }
       ]);
       await wait(5);
       say(
-        '...the ports found are shown, with their USB numbers when they have them, and a Cancel',
-        E('ab-pick').innerHTML.includes('Arduino Nano') &&
-          E('ab-pick').innerHTML.includes('COM5') &&
-          E('ab-pick').innerHTML.includes('(1A86:7523)') &&
-          E('ab-pick').innerHTML.includes('data-pick="1"') &&
-          E('ab-pick').innerHTML.includes('data-pick="-1"')
+        '...the ports found are shown, and a Cancel',
+        E('mg-pick').innerHTML.includes('Arduino Nano') &&
+          E('mg-pick').innerHTML.includes('COM5') &&
+          E('mg-pick').innerHTML.includes('data-pickport="1"') &&
+          E('mg-pick').innerHTML.includes('data-pickport="-1"')
       );
-      run('abRedraw()');
-      await wait(5); // (the page is drawn again while the list is open: a message from the box does that)
-      say('...a redraw of the page does not lose the list', E('ab-pick').innerHTML.includes('Arduino Nano'));
-      E('ab-pick').onclick({ target: { closest: () => ({ dataset: { pick: '0' } }) } });
+      run('mgRedraw()');
+      await wait(5); // (the page is drawn again while the list is open: a message from the board does that)
+      say('...a redraw of the page does not lose the list', E('mg-pick').innerHTML.includes('Arduino Nano'));
+      pick('0');
       const got = await done;
       await wait(5);
       say(
         '...the chosen port goes back to the main process and the list goes away',
-        got === undefined && picked.join() === 'p5' && E('ab-pick').innerHTML === ''
+        got === undefined && picked.join() === 'p5' && E('mg-pick').innerHTML === ''
       );
       done = ask!('serial', []);
       await wait(5);
-      say('...with no ports the page says so', E('ab-pick').innerHTML.includes('No ports found'));
-      E('ab-pick').onclick({ target: { closest: () => ({ dataset: { pick: '-1' } }) } });
+      say('...with no ports the page says so', E('mg-pick').innerHTML.includes('No ports found'));
+      pick('-1');
       await done;
       say('...Cancel sends an empty choice', picked.join() === 'p5,');
       const first = ask!('serial', [{ portName: 'COM1', portId: 'p1' }]),
@@ -15449,34 +15451,31 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await first;
       say(
         '...a second question drops the first one (it is answered empty) and shows the new list',
-        picked.join() === 'p5,,' && E('ab-pick').innerHTML.includes('COM2') && !E('ab-pick').innerHTML.includes('COM1')
+        picked.join() === 'p5,,' && E('mg-pick').innerHTML.includes('COM2') && !E('mg-pick').innerHTML.includes('COM1')
       );
-      E('ab-pick').onclick({ target: { closest: () => ({ dataset: { pick: '-1' } }) } });
+      pick('-1');
       await second;
-      run("state.hwSub='arduino'");
+      run("state.hwSub='nano'");
       await run('render()');
       delete api.onHwChoose;
       delete api.hwChosen;
     }
     ctx.ReadableStream = ReadableStream;
     ctx.WritableStream = WritableStream; // (the page of the app is in the browser, which has them; this stand-in page has to be given them)
-    await E('ab-virtual').onchange({ target: { checked: true } });
+    await E('mg-virtual').onchange({ target: { checked: true } });
     await wait(150);
     say(
-      'the virtual box connects at once: the status line of the Arduino page says it is connected and the commands are switched on',
-      run('abConnected()') === true &&
-        /id="ab-calib"(?! disabled)/.test(html()) &&
-        /id="ab-save"(?! disabled)/.test(html()) &&
-        E('ab-virtual') !== undefined
+      'the virtual board connects at once: the page says it is connected and Save to the board is switched on',
+      run('SlotMega.link.connected') === true && /id="mg-save"(?![^>]* disabled)/.test(html()) && html().includes('connected')
     );
-    await E('ab-conn').onclick();
+    await E('mg-conn').onclick();
     await wait(50);
-    await E('ab-virtual').onchange({ target: { checked: false } });
+    await E('mg-virtual').onchange({ target: { checked: false } });
     await wait(50);
-    say('...and it lets go again (nothing keeps running after the page is done)', run('abConnected()') === false);
+    say('...and it lets go again (nothing keeps running after the page is done)', run('SlotMega.link.connected') === false);
     delete ctx.ReadableStream;
     delete ctx.WritableStream;
-    run("state.hwSub='trackmate'");
+    run("delete state.settings.mgVirtual; delete state.settings.mgBoard; delete state.settings.timingHw; state.hwSub='trackmate'");
     await run('render()');
   }
   // ---- 1.38.1: a window that cannot start shows why (the Live Race window used to stay white) ----
@@ -15534,7 +15533,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     ctx.WritableStream = WritableStream;
     const keepSet = api.setSettings;
     api.setSettings = async (p: SF.Settings) => ({ ...run<SF.Settings>('state.settings'), ...p }); // (the real setSettings answers with all the settings; the stand-in of the window only with what was saved)
-    setS({ timingHw: null, abVirtual: null, abDevice: null, tmDevice: null });
+    setS({ timingHw: null, abVirtual: null, abDevice: null, mgVirtual: null, mgDevice: null, mgBoard: null, tmDevice: null });
     run("state.tab = 'settings'; state.settingsSub = 'hardware'; state.hwSub = 'overview'");
     await run('render()');
     const hw = () => E('hwhero').innerHTML + E('hwbox').innerHTML,
@@ -15544,19 +15543,21 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '1.39.0 (2.4.0, Timing Desk): the overview says what counts the laps, with a card for every interface and Connect & use',
       hw().includes('Counts the laps') &&
         hw().includes('data-hd-card="trackmate"') &&
-        hw().includes('data-hd-use="arduino"') &&
+        hw().includes('data-hd-use="nano"') &&
+        !hw().includes('data-hd-use="arduino"') &&
         hw().includes('data-hd-act="none"')
     );
     say(
       '...nothing chosen yet: the Trackmate is the one in use (not connected: its card offers Connect, not Connect & use)',
       hw().includes('<h1>Trackmate</h1>') && hw().includes('data-hd-use="trackmate">Connect</button>')
     );
-    await E('hwbox').onclick(card('arduino'));
+    await E('hwbox').onclick(card('nano'));
     await wait(700);
     say(
-      '...Connect & use on the Arduino card saves the choice and shows its page',
-      run('state.settings.timingHw') === 'arduino' &&
-        run('state.hwSub') === 'arduino' &&
+      '...Connect & use on the SlotForge Nano card saves the choice (the SlotForge board, a Nano) and shows its page',
+      run('state.settings.timingHw') === 'mega' &&
+        run('state.settings.mgBoard') === 'nano' &&
+        run('state.hwSub') === 'nano' &&
         hw().includes('<h1>SlotForge Nano</h1>') &&
         hw().includes('Counts the laps')
     );
@@ -15584,66 +15585,66 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     run("state.hwSub = 'overview'");
     await run('render()');
-    await E('hwbox').onclick(card('arduino'));
+    await E('hwbox').onclick(card('nano'));
     await wait(700);
     say(
       '...changing the choice disconnects the one that was in use (one at a time)',
       run('hw.open') === false && run('Trackmate.link.connected') === false
     );
-    // ticking the virtual box means the Arduino Nano is the one in use
+    // ticking the virtual board means the SlotForge board is the one in use
     run('hw.dev = null; hw.kind = hw.kind0');
-    setS({ timingHw: 'trackmate', abVirtual: false });
-    run("state.hwSub = 'arduino'");
+    setS({ timingHw: 'trackmate', mgVirtual: false });
+    run("state.hwSub = 'nano'");
     await run('render()');
-    await E('ab-virtual').onchange({ target: { checked: true } });
+    await E('mg-virtual').onchange({ target: { checked: true } });
     await wait(150);
     say(
-      '...ticking "Use the virtual box" makes the Arduino Nano the one in use, and it connects',
-      run('state.settings.timingHw') === 'arduino' && run('abConnected()') === true
+      '...ticking "Use the virtual Nano" makes the SlotForge board the one in use, and it connects',
+      run('state.settings.timingHw') === 'mega' && run('SlotMega.link.connected') === true
     );
-    await E('ab-conn').onclick();
+    await E('mg-conn').onclick();
     await wait(50);
-    await E('ab-virtual').onchange({ target: { checked: false } });
+    await E('mg-virtual').onchange({ target: { checked: false } });
     await wait(50);
-    // 1.39.1: the same with nothing chosen yet (no timingHw saved: the tick alone already made the Arduino Nano the one in use): the choice is saved all the same and the list above follows
-    setS({ timingHw: null, abVirtual: false });
-    run('ab.dev = null');
-    run("state.hwSub = 'arduino'");
+    // 1.39.1: the same with nothing chosen yet (no timingHw saved: the tick alone already made the board the one in use): the choice is saved all the same and the list above follows
+    setS({ timingHw: null, mgVirtual: false });
+    run('mg.dev = null');
+    run("state.hwSub = 'nano'");
     await run('render()');
     say(
-      '...nothing chosen yet: the Trackmate is the one in use, and the Arduino page says so',
+      '...nothing chosen yet: the Trackmate is the one in use, and the SlotForge Nano page says so',
       run('Hardware.timingChosen(state.settings)') === 'trackmate' &&
         hw().includes('<h1>SlotForge Nano</h1>') &&
         hw().includes('data-hd-act="use"')
     );
-    await E('ab-virtual').onchange({ target: { checked: true } });
+    await E('mg-virtual').onchange({ target: { checked: true } });
     await wait(150);
     say(
-      '...ticking the virtual box saves the Arduino Nano as the choice (not only as a side effect of the tick)',
-      run('state.settings.timingHw') === 'arduino' && run('abConnected()') === true
+      '...ticking the virtual board saves the SlotForge board as the choice (not only as a side effect of the tick)',
+      run('state.settings.timingHw') === 'mega' && run('SlotMega.link.connected') === true
     );
-    await E('ab-conn').onclick();
+    await E('mg-conn').onclick();
     await wait(50);
-    await E('ab-virtual').onchange({ target: { checked: false } });
+    await E('mg-virtual').onchange({ target: { checked: false } });
     await wait(50);
     // only the one in use connects by itself
-    setS({ timingHw: 'trackmate', abVirtual: true, abAuto: true });
-    run('ab.dev = null');
-    const autoNo = await run('abAutoConnect()');
+    setS({ timingHw: 'trackmate', mgVirtual: true, mgAuto: true });
+    run('mg.dev = null');
+    const autoNo = await run('mgAutoConnect()');
     await wait(80);
     say(
-      '...a box that is ticked or remembered does not connect by itself while another hardware is in use',
-      autoNo === false && run('abConnected()') === false
+      '...a board that is ticked or remembered does not connect by itself while another hardware is in use',
+      autoNo === false && run('SlotMega.link.connected') === false
     );
-    setS({ timingHw: 'arduino' });
-    const autoYes = await run('abAutoConnect()');
+    setS({ timingHw: 'mega' });
+    const autoYes = await run('mgAutoConnect()');
     await wait(100);
-    say('...and it does when it is the one in use', autoYes === true && run('abConnected()') === true);
-    await E('ab-conn').onclick();
+    say('...and it does when it is the one in use', autoYes === true && run('SlotMega.link.connected') === true);
+    await E('mg-conn').onclick();
     await wait(50);
-    await E('ab-virtual').onchange({ target: { checked: false } });
+    await E('mg-virtual').onchange({ target: { checked: false } });
     await wait(50);
-    setS({ timingHw: 'arduino', tmDevice: { vid: 1, pid: 2 }, tmAuto: true });
+    setS({ timingHw: 'mega', tmDevice: { vid: 1, pid: 2 }, tmAuto: true });
     run('hw.open = false');
     {
       const keepSerial = ctx.navigator.serial;
@@ -15660,11 +15661,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await run('tmAutoConnect()');
       ctx.navigator.serial = keepSerial;
       say(
-        '...the Trackmate does not even look for its port by itself while the Arduino Nano is in use, and does when it is the one in use',
+        '...the Trackmate does not even look for its port by itself while the SlotForge board is in use, and does when it is the one in use',
         whileOther === 0 && looked === 1
       );
     }
-    setS({ timingHw: null, abVirtual: null, abAuto: null, tmDevice: null, tmAuto: null });
+    setS({ timingHw: null, mgVirtual: null, mgAuto: null, mgBoard: null, tmDevice: null, tmAuto: null });
     run("state.hwSub = 'trackmate'");
     await run('render()');
     api.setSettings = keepSet;

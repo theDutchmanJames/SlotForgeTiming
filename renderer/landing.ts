@@ -112,8 +112,8 @@ async function timingReady(lanes: number) {
         ? 'The Trackmate Interface'
         : hw === 'mega'
           ? state.settings.mgVirtual === true
-            ? 'The virtual SlotForge Mega'
-            : 'The SlotForge Mega'
+            ? 'The virtual ' + Hardware.megaName(state.settings)
+            : 'The ' + Hardware.megaName(state.settings)
           : (state.settings.abVirtual === true ? 'The virtual ' : 'The ') + Hardware.boxName(state.settings);
   return Dialog.confirm(
     `${name} is the timing hardware you chose, and it is not connected.\n\nStart anyway: laps can still be counted with the keys or simulated cars.\nDo not start: connect it first (App Settings, Timing Hardware).`,

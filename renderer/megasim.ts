@@ -12,12 +12,14 @@ const SlotMegaSimLib = (function (root: any) {
   const text = (s: string) => Uint8Array.from(Array.from(s, c => c.charCodeAt(0)));
   type PinRole = { role: string; arg: number; flags: number };
 
-  function createSim(o: { now?: () => number; random?: () => number; cars?: { lane: number; lapMs: number; noise: number }[]; layout?: Record<string, PinRole> } = {}) {
+  // (1.1.0) board: 'mega' (default), 'uno' or 'nano': the virtual board has that board's pins and says so in HELLO
+  function createSim(o: { now?: () => number; random?: () => number; cars?: { lane: number; lapMs: number; noise: number }[]; layout?: Record<string, PinRole>; board?: string } = {}) {
+    const board = M.boardOf(o.board);
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
       rnd = o.random || Math.random;
     const S: any = {
       // any: the virtual Mega: its methods are added below, and the page drives it by name
-      layout: M.cleanLayout(o.layout || M.layout(2, { laneCalls: true, central: true, yellow: true, startLight: true, flags: true })),
+      layout: M.cleanLayout(o.layout || M.layout(2, { laneCalls: true, central: true, yellow: true, startLight: true, flags: true }, board), board),
       saved: null as null | Record<string, PinRole>,
       options: { blackout: 300, safe: 3000, debounce: 20, flash: 0 } as Record<string, number>,
       cars: (o.cars || DEFAULT_CARS).map(c => ({ ...c, next: null as number | null, sector: 0 })),
@@ -96,7 +98,7 @@ const SlotMegaSimLib = (function (root: any) {
     };
     // the page (or a test) sets an input pin: a beam broken (0) or clear (1), a button pressed (0) or released (1)
     S.press = (pin: string, lvl: number) => {
-      if (!M.PINS.includes(pin) || M.SERIAL.has(pin)) return;
+      if (!M.isPinOf(pin, board) || M.SERIAL.has(pin)) return;
       const before = level(pin);
       S.levels[pin] = lvl ? 1 : 0;
       if (before === S.levels[pin]) return;
@@ -166,7 +168,7 @@ const SlotMegaSimLib = (function (root: any) {
       const f = c.split(/ +/);
       switch (f[0]) {
         case '?':
-          send(`HELLO SFMEGA ${M.VERSION} ${M.PROTO}`);
+          send(`HELLO SFMEGA ${M.VERSION} ${M.PROTO} ${board}`);
           S.lastQ = '';
           apply();
           break;
@@ -203,7 +205,7 @@ const SlotMegaSimLib = (function (root: any) {
         case 't': {
           const pin = f[1],
             p = S.layout[pin];
-          if (!M.PINS.includes(pin) || M.SERIAL.has(pin)) send(`E ${pin} cannot be tested`);
+          if (!M.isPinOf(pin, board) || M.SERIAL.has(pin)) send(`E ${pin} cannot be tested`);
           else if (p && M.roleOf(p.role).kind === 'input') send(`E ${pin} is an input (${M.roleLabel(p)}): not tested`);
           else if (p && p.role === 'power' && stopped()) send(`E ${pin} is Relay A: not tested while the track is stopped`);
           else {
@@ -215,7 +217,7 @@ const SlotMegaSimLib = (function (root: any) {
         case 'P': {
           const pin = f[1],
             r = M.roleByCode(Number(f[2]));
-          if (!M.PINS.includes(pin) || M.SERIAL.has(pin)) {
+          if (!M.isPinOf(pin, board) || M.SERIAL.has(pin)) {
             send(`E bad pin ${pin}`);
             break;
           }
@@ -296,7 +298,7 @@ const SlotMegaSimLib = (function (root: any) {
       S.layout = { ...(S.saved || {}) };
       S.want = { power: false, full: false, lights: '0' };
       S.lastQ = '';
-      send(`HELLO SFMEGA ${M.VERSION} ${M.PROTO}`);
+      send(`HELLO SFMEGA ${M.VERSION} ${M.PROTO} ${board}`);
       apply();
     };
     S.asPort = (tickMs = 10) => {

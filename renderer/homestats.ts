@@ -472,7 +472,7 @@ const HomeStatsLib = (function (root: any) {
               : hw === 'arduino'
                 ? (ctx.virtual ? 'Virtual ' : '') + (ctx.board === 'uno' ? 'SlotForge Uno' : 'SlotForge Nano')
                 : hw === 'mega'
-                  ? 'SlotForge Mega'
+                  ? 'SlotForge ' + (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
                   : 'Trackmate',
       on =
         hw === 'ds'

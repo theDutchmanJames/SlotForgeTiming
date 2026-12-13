@@ -629,6 +629,7 @@ module.exports = {
       { id: 'trackmate', title: 'Timing hardware', note: 'Track power at the start; Track Call is set in Start and flags' },
       {
         id: 'box',
+        retired: true, // (1.1.0: the old SlotForge Nano / Uno sketch is retired: not drawn in the form; the saved values stay)
         title: 'SlotForge Nano / Uno',
         note: 'Pit stops, lane power, beeps and lane lights, when an Arduino running the SlotForge sketch is connected'
       }
@@ -689,10 +690,10 @@ module.exports = {
       {
         id: 'advanced',
         title: 'Timing hardware',
-        ask: 'Track power and SlotForge Nano / Uno.',
+        ask: 'Track power at the start.',
         icon: 'sliders',
         optional: true,
-        groups: ['trackmate', 'box']
+        groups: ['trackmate'] // (1.1.0: the 'box' group, the old SlotForge Nano / Uno sketch, is retired: its settings are kept but not shown)
       }
     ],
     // showIf: the field is shown when ANY listed condition matches (each condition: all its keys match).
@@ -1947,7 +1948,7 @@ module.exports = {
         label: 'Track Call Button',
         type: 'trackcallsummary',
         transient: true,
-        hint: 'Set its behaviour in Race Settings. The same setting is used by Trackmate, Parallel Port and SlotForge Nano / Uno.'
+        hint: 'Set its behaviour in Race Settings. The same setting is used by Trackmate, Parallel Port and the SlotForge boards.'
       },
       // SlotForge Nano / Uno: read by renderer/arduinorace.js. The track power at the start and the call buttons are the Trackmate choices above (they serve both).
       {

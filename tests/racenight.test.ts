@@ -213,8 +213,8 @@ test('a plugged-in USB device: the remembered one connects, another remembered o
   assert.deepEqual(HD.decide(S, ch340, { chosen: 'ds' }), { action: 'ask', hw: null });
   assert.deepEqual(
     HD.decide(S, { usbVendorId: 0x2341, usbProductId: 0x43 }, { chosen: 'ds' }),
-    { action: 'ask', hw: 'arduino' },
-    'an Arduino says so'
+    { action: 'ask', hw: 'mega' },
+    'an Arduino says so: probably a SlotForge board (Mega, Nano or Uno)'
   );
   assert.deepEqual(
     HD.decide({ hwIgnored: ['1A86:7523'] }, ch340, { chosen: 'ds' }),
@@ -228,9 +228,10 @@ test('a plugged-in USB device: the remembered one connects, another remembered o
 test('the Home card asks what a new device is, or offers the remembered one for races', () => {
   const ask = HD.homeHtml([{ key: '1A86:7523', info: { usbVendorId: 0x1a86, usbProductId: 0x7523 }, action: 'ask', hw: null }]);
   assert.match(ask, /A USB device was plugged in: CH340 USB serial \(1A86:7523\)/);
-  ['data-detect-use="trackmate"', 'data-detect-use="arduino"', 'data-detect-use="ds"', 'data-detect-later', 'data-detect-ignore'].forEach(
+  ['data-detect-use="trackmate"', 'data-detect-use="mega"', 'data-detect-use="ds"', 'data-detect-later', 'data-detect-ignore'].forEach(
     x => assert(ask.includes(x), x)
   );
+  assert(!ask.includes('data-detect-use="arduino"'), 'the retired SlotForge box is no answer');
   const sw = HD.homeHtml([{ key: '0403:6001', info: { usbVendorId: 0x0403, usbProductId: 0x6001 }, action: 'switch', hw: 'trackmate' }]);
   assert.match(sw, /Trackmate Interface is plugged in/); // (2.4.0: "The Trackmate is here", with why it asks)
   assert(sw.includes('Use Trackmate Interface for races'));

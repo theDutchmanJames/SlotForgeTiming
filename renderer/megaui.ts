@@ -1,8 +1,9 @@
-// App Settings › Timing Hardware › SlotForge Mega (2026-12, docs/slotforge-mega/PROTOCOL.md, SlotForgeRestyle.md "SlotForge Mega"): an Arduino Mega wired as in
-// the Slotcar Timing Setup Guide, running its own sketch (firmware/SlotForgeMega). The connection (kept while the app runs, used by the race), "Start from the
+// App Settings › Timing Hardware › SlotForge Mega, SlotForge Nano and SlotForge Uno (2026-12, docs/slotforge-mega/PROTOCOL.md, SlotForgeRestyle.md "SlotForge
+// Mega"): an Arduino Mega, Nano or Uno wired as in the Slotcar Timing Setup Guide, running the SlotForge sketch (firmware/SlotForge). One page for the three
+// boards (1.1.0): mgBoard says which, and the page draws that board, its pins and the guide's layouts for it (the Uno and Nano: layouts A and B). The connection (kept while the app runs, used by the race), "Start from the
 // guide" (the number of lanes and the parts that are fitted decide every pin), the board with what is on each pin, Find a wire (trip a sensor or press a button:
 // its pin lights up, ready to assign), a Test for every lamp and relay, the light states, Save to the Mega, and the download of the sketch.
-// Settings kept in the app: mgAuto, mgDevice ({ vid, pid }), mgVirtual, mgLanes, mgParts. Kept on the MEGA (P ... then W): the pin layout and its options.
+// Settings kept in the app: mgBoard ('mega' | 'nano' | 'uno'), mgAuto, mgDevice ({ vid, pid }), mgVirtual, mgLanes, mgParts. Kept on the MEGA (P ... then W): the pin layout and its options.
 // The finder is on only while this page is shown and no race is bound to the Mega.
 const mg: {
   dev: any; // any: a Web Serial port, or the virtual Mega's asPort()
@@ -24,13 +25,22 @@ const mg: {
 
 const mgEl = (id: string) => document.getElementById(id) as HTMLElement;
 const mgLocked = () => (typeof raceKept === 'function' && raceKept()) || !!(typeof live !== 'undefined' && live?.mega);
+// (1.1.0) the board of this page: the desk entry that is open (SlotForge Mega, Nano or Uno), else the board in use (mgBoard)
+const mgBoard = (): 'mega' | 'nano' | 'uno' => {
+  const st = typeof state !== 'undefined' ? state : null,
+    sub = st ? st.hwSub : '';
+  if (sub === 'mega' || sub === 'nano' || sub === 'uno') return sub;
+  return SlotMega.boardOf(st && st.settings ? st.settings.mgBoard : '');
+};
+const mgW = () => SlotMega.SHORT_NAMES[mgBoard()]; // 'Mega', 'Nano', 'Uno'
 const mgSettings = () => {
-  const s: SF.Settings = (typeof state !== 'undefined' && state.settings) || {};
+  const s: SF.Settings = (typeof state !== 'undefined' && state.settings) || {},
+    max = SlotMega.maxLanesOf(mgBoard());
   return {
     auto: s.mgAuto !== false,
     virtual: s.mgVirtual === true,
     device: s.mgDevice || null,
-    lanes: Number(s.mgLanes) >= 1 && Number(s.mgLanes) <= 16 ? Number(s.mgLanes) : 2,
+    lanes: Number(s.mgLanes) >= 1 && Number(s.mgLanes) <= max ? Number(s.mgLanes) : 2,
     parts: { sectors: false, laneCalls: false, central: true, yellow: true, startLight: true, flags: true, ...(s.mgParts || {}) }
   };
 };
@@ -64,7 +74,7 @@ async function mgOpen() {
     const L = SlotMega.link;
     await mg.dev.open({ baudRate: SlotMega.BAUD, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
     mg.open = true;
-    mgNote(mg.dev.virtual ? '-- connected to the virtual Mega --' : `-- connected at ${SlotMega.BAUD} baud --`);
+    mgNote(mg.dev.virtual ? `-- connected to the virtual ${mgW()} --` : `-- connected at ${SlotMega.BAUD} baud --`);
     try {
       await mg.dev.setSignals({ dataTerminalReady: true, requestToSend: true });
     } catch (x) {
@@ -101,7 +111,7 @@ async function mgOpen() {
         if (mg.keep) clearInterval(mg.keep);
         mg.keep = null;
         L.setConnected(false);
-        mgNote('-- the Mega went away --');
+        mgNote(`-- the ${mgW()} went away --`);
         try {
           if (mg.writer) mg.writer.releaseLock();
           mg.writer = null;
@@ -162,7 +172,7 @@ async function mgAutoConnect(force = false) {
     const t = mgSettings();
     if ((!t.auto && !force) || mg.open || Hardware.timingChosen(state.settings) !== 'mega') return false;
     if (t.virtual) {
-      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts) }).asPort();
+      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, mgBoard()), board: mgBoard() }).asPort();
       mg.info = mg.dev.getInfo();
       return await mgOpen();
     }
@@ -206,7 +216,7 @@ function mgListen() {
       mgRedraw();
     } else if (e.type === 'state') mgDrawState();
     else if (e.type === 'hello' || e.type === 'safe') mgRedraw();
-    else if (e.type === 'message') mgMsg('The Mega: ' + e.text);
+    else if (e.type === 'message') mgMsg(`The ${mgW()}: ` + e.text);
     else if (e.type === 'hit' || e.type === 'call' || e.type === 'yellow') mgDrawState();
   });
 }
@@ -222,10 +232,24 @@ function mgPinHtml(pin: string) {
   const p = mg.draft && mg.draft[pin],
     g = p ? mgGroupOf(p.role) : '',
     serial = SlotMega.SERIAL.has(pin),
-    fast = SlotMega.FAST.has(pin);
+    fast = SlotMega.fastOf(mgBoard()).has(pin);
   return `<button type="button" class="mg-pin${g ? ' g-' + g : ''}${mg.sel === pin ? ' sel' : ''}${serial ? ' ser' : ''}${fast ? ' fast' : ''}" data-mg-pin="${pin}" title="${esc(pin + (p ? ' · ' + SlotMega.roleLabel(p) : serial ? ' · USB serial, not used' : ' · not used') + (fast ? ' · fast pin (0.001 s)' : ''))}"${serial ? ' disabled' : ''}>${pin}</button>`;
 }
+// a header place that is not one of the board's pins (3V3, REF, the Nano's A6/A7): drawn greyed, not clickable
+const mgDeadPin = (label: string, why: string) => `<span class="mg-pin ser" title="${esc(label + ' · ' + why)}">${esc(label)}</span>`;
 function mgBoardHtml() {
+  const b = mgBoard(),
+    key = `<div class="mg-key"><i class="g-s"></i>sensors <i class="g-b"></i>buttons <i class="g-r"></i>relays <i class="g-l"></i>lights</div>`;
+  if (b === 'uno')
+    // (1.1.0) the Uno R3: the digital header along the top (D13 to D0, as on the board), the analog header along the bottom
+    return `<div class="mg-board mg-uno" id="mg-board" role="group" aria-label="The Arduino Uno's pins"><div class="mg-row"><span class="mg-usb">USB</span>${Array.from({ length: 14 }, (_, i) => mgPinHtml('D' + (13 - i))).join('')}</div>
+    <div class="mg-mid"><div class="mg-chip"><b>Arduino Uno R3</b><span>Click a pin to see or change what is on it. Every pin is a fast pin (0.001 s).</span>${key}</div></div>
+    <div class="mg-row">${Array.from({ length: 6 }, (_, i) => mgPinHtml('A' + i)).join('')}</div></div>`;
+  if (b === 'nano')
+    // (1.1.0) the Nano V3: two rows of pins, as on the board (A6 and A7 read analog only: greyed)
+    return `<div class="mg-board mg-nano" id="mg-board" role="group" aria-label="The Arduino Nano's pins"><div class="mg-row"><span class="mg-usb">USB</span>${mgPinHtml('D13')}${mgDeadPin('3V3', 'power')}${mgDeadPin('REF', 'analog reference')}${Array.from({ length: 6 }, (_, i) => mgPinHtml('A' + i)).join('')}${mgDeadPin('A6', 'analog only: not used')}${mgDeadPin('A7', 'analog only: not used')}</div>
+    <div class="mg-mid"><div class="mg-chip"><b>Arduino Nano V3</b><span>Click a pin to see or change what is on it. Every pin is a fast pin (0.001 s).</span>${key}</div></div>
+    <div class="mg-row">${['D1', 'D0'].map(mgPinHtml).join('')}${Array.from({ length: 11 }, (_, i) => mgPinHtml('D' + (2 + i))).join('')}</div></div>`;
   const top = [...Array.from({ length: 14 }, (_, i) => 'D' + (13 - i)), ...Array.from({ length: 8 }, (_, i) => 'D' + (14 + i))],
     right = Array.from({ length: 32 }, (_, i) => 'D' + (22 + i)),
     bottom = Array.from({ length: 16 }, (_, i) => 'A' + i);
@@ -248,7 +272,7 @@ const mgRoleOptions = (cur: string, pin: string) =>
     .join('');
 const mgArgOptions = (role: string, cur: number) => {
   const r = SlotMega.roleOf(role),
-    n = r.arg === 'lane' ? 16 : r.arg === 'red' ? 5 : 0;
+    n = r.arg === 'lane' ? SlotMega.maxLanesOf(mgBoard()) : r.arg === 'red' ? 5 : 0;
   return n
     ? `<select data-mg-arg aria-label="${r.arg === 'lane' ? 'Lane' : 'Which red'}">${Array.from({ length: n }, (_, i) => `<option value="${i + 1}"${cur === i + 1 ? ' selected' : ''}>${r.arg === 'lane' ? 'Lane ' : 'Red '}${i + 1}</option>`).join('')}</select>`
     : '';
@@ -259,7 +283,7 @@ function mgPinEditorHtml() {
   const p = (mg.draft && mg.draft[mg.sel]) || { role: 'none', arg: 0, flags: 0 },
     r = SlotMega.roleOf(p.role),
     out = r.kind === 'output' || r.key === 'none';
-  return `<div class="mg-edit" data-mg-edit="${mg.sel}"><b>${mg.sel}</b>${SlotMega.FAST.has(mg.sel) ? '<span class="mg-tag">fast</span>' : ''}
+  return `<div class="mg-edit" data-mg-edit="${mg.sel}"><b>${mg.sel}</b>${SlotMega.fastOf(mgBoard()).has(mg.sel) ? '<span class="mg-tag">fast</span>' : ''}
     <select data-mg-role aria-label="What is on ${mg.sel}">${mgRoleOptions(p.role, mg.sel)}</select>${mgArgOptions(p.role, p.arg)}
     ${r.key !== 'none' ? `<label class="mg-inv" title="${r.kind === 'input' ? 'For a sensor or button that is active HIGH' : 'For a module that switches on a LOW input'}"><input type="checkbox" data-mg-inv${p.flags & 1 ? ' checked' : ''}> Inverted</label>` : ''}
     ${out ? `<button type="button" class="btn sm" data-mg-test="${mg.sel}">Test</button>` : ''}</div>`;
@@ -280,7 +304,7 @@ function mgDrawState() {
   const cause: Record<string, string> = { c: 'the central call is pushed in', l: 'a lane call stopped the track', y: 'the yellow button is pushed in', s: 'safe state: no word from Timing', t: '', '-': '' };
   el.innerHTML = q
     ? `<span class="mg-chip-s ${q.power ? 'on' : 'off'}">Track power ${q.power ? 'on' : 'off'}</span><span class="mg-chip-s ${q.full ? 'on' : 'warn'}">${q.full ? 'Full voltage' : 'Reduced voltage'}</span><span class="mg-chip-s">Lights: ${esc(({ '0': 'off', G: 'green', Y: 'yellow', S: 'red', A: 'all' } as Record<string, string>)[q.lights] || q.lights + ' reds')}</span>${cause[q.cause] ? `<span class="mg-chip-s warn">${esc(cause[q.cause])}</span>` : ''}`
-    : '<span class="muted">No state from the Mega yet.</span>';
+    : `<span class="muted">No state from the ${mgW()} yet.</span>`;
 }
 function mgRolesHtml() {
   const lay = mg.draft || {},
@@ -320,31 +344,37 @@ function renderMegaSettings(box: HTMLElement) {
     locked = mgLocked();
   if (!mg.draft && L.connected && Object.keys(L.layout).length) mg.draft = { ...L.layout };
   if (!mg.draft) mg.draft = {};
-  const parts = t.parts,
-    problems = SlotMega.problemsOf(t.lanes, parts),
-    step = SlotMega.guideStep(t.lanes, parts),
-    warn = SlotMega.check(mg.draft);
+  const board = mgBoard(),
+    W = mgW(),
+    uno = board !== 'mega',
+    // (an Uno or Nano with more than 2 lanes, the guide's layout B, has no pins for sectors, lane calls or the start light bridge: those count as off)
+    parts = uno && t.lanes > 2 ? { ...t.parts, sectors: false, laneCalls: false, startLight: false } : t.parts,
+    problems = SlotMega.problemsOf(t.lanes, parts, board),
+    step = SlotMega.guideStep(t.lanes, parts, board),
+    warn = SlotMega.check(mg.draft, board);
+  // (an Uno or Nano with more than 2 lanes, the guide's layout B, has no pins for sectors, lane calls or the start light bridge)
+  const off = (k: string) => (k === 'sectors' && t.lanes > 8) || (uno && t.lanes > 2 && ['sectors', 'laneCalls', 'startLight'].includes(k));
   const part = (k: string, label: string, hint: string) =>
-    `<label class="mg-part" title="${esc(hint)}"><input type="checkbox" data-mg-part="${k}"${(parts as Record<string, boolean>)[k] ? ' checked' : ''}${k === 'sectors' && t.lanes > 8 ? ' disabled' : ''}> ${label}</label>`;
+    `<label class="mg-part" title="${esc(hint)}"><input type="checkbox" data-mg-part="${k}"${(parts as Record<string, boolean>)[k] && !off(k) ? ' checked' : ''}${off(k) ? ' disabled' : ''}> ${label}</label>`;
   box.innerHTML = `<div class="interface-setup mg-setup" id="mg-page">
-  <div class="card mg-conn"><div class="row"><i class="hd-dot ${mg.open ? 'use' : 'off'}" aria-hidden="true"></i><b>SlotForge Mega</b>
-    <span class="muted">${mg.dev ? (mg.dev.virtual ? 'Virtual Mega' : esc(Hardware.describe('serial', mg.info))) + (mg.open ? ' · connected' : '') : 'No board chosen'}${v ? ` · sketch ${esc(v.version)}${v.version !== SlotMega.VERSION ? ` (Timing ships ${SlotMega.VERSION}: download it and flash the Mega)` : ''}` : ''}${L.safe ? ' · SAFE STATE (no word from Timing)' : ''}</span>
+  <div class="card mg-conn"><div class="row"><i class="hd-dot ${mg.open ? 'use' : 'off'}" aria-hidden="true"></i><b>SlotForge ${W}</b>
+    <span class="muted">${mg.dev ? (mg.dev.virtual ? 'Virtual ' + (v && v.board ? SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)] : W) : esc(Hardware.describe('serial', mg.info))) + (mg.open ? ' · connected' : '') : 'No board chosen'}${v ? ` · sketch ${esc(v.version)}${v.version !== SlotMega.VERSION ? ` (Timing ships ${SlotMega.VERSION}: download it and flash the ${W})` : ''}` : ''}${v && v.board && v.board !== board ? ` · this is ${mg.dev && mg.dev.virtual ? 'a virtual' : 'an Arduino'} ${esc(SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)])}: choose SlotForge ${esc(SlotMega.SHORT_NAMES[SlotMega.boardOf(v.board)])}` : ''}${L.safe ? ' · SAFE STATE (no word from Timing)' : ''}</span>
     <span class="grow"></span>
-    <button class="btn" id="mg-find" ${can ? '' : 'disabled'} data-mg-config>Find the Mega</button>
+    <button class="btn" id="mg-find" ${can ? '' : 'disabled'} data-mg-config>Find the ${W}</button>
     <button class="btn primary" id="mg-conn" ${mg.dev ? '' : 'disabled'}>${mg.open ? 'Disconnect' : 'Connect'}</button>
     <button class="btn" id="mg-download">Download the sketch</button></div>
-    <div class="row muted"><label><input type="checkbox" id="mg-auto"${t.auto ? ' checked' : ''}> Connect when the app starts</label><label><input type="checkbox" id="mg-virtual"${t.virtual ? ' checked' : ''}> Use the virtual Mega (no board needed)</label></div>
+    <div class="row muted"><label><input type="checkbox" id="mg-auto"${t.auto ? ' checked' : ''}> Connect when the app starts</label><label><input type="checkbox" id="mg-virtual"${t.virtual ? ' checked' : ''}> Use the virtual ${W} (no board needed)</label></div>
     <div id="mg-pick"></div>
-    ${locked ? '<p class="mg-lock">A race uses the Mega now: finish or leave it before changing pins or testing lamps.</p>' : ''}
+    ${locked ? `<p class="mg-lock">A race uses the ${W} now: finish or leave it before changing pins or testing lamps.</p>` : ''}
     <p id="mg-msg" class="muted" role="status">${esc(mg.msg)}</p></div>
 
   <div class="card"><h3>Start from the guide</h3>
-    <p class="muted">Choose how many lanes and which parts your track has: Timing fills in every pin as the Slotcar Timing Setup Guide wires it. Fix any wire that went elsewhere with Find a wire.</p>
-    <div class="mg-guide"><label>Lanes <select id="mg-lanes" data-mg-config>${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}"${t.lanes === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+    <p class="muted">Choose how many lanes and which parts your track has: Timing fills in every pin as the Slotcar Timing Setup Guide wires it${uno ? ` for the ${W} (its chapter "The Arduino Uno R3 or Nano V3 instead of the Mega": layout A on 1 or 2 lanes, layout B on 3 to 8 lanes)` : ''}. Fix any wire that went elsewhere with Find a wire.</p>
+    <div class="mg-guide"><label>Lanes <select id="mg-lanes" data-mg-config>${Array.from({ length: SlotMega.maxLanesOf(board) }, (_, i) => `<option value="${i + 1}"${t.lanes === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label>
     ${part('sectors', 'Sectors', 'Two more beams per lane: three sector times a lap (up to 8 lanes)')}${part('laneCalls', 'Lane calls', 'A call button at every driver station')}${part('central', 'Central call', 'The race director’s latching stop button')}${part('yellow', 'Yellow call', 'The yellow flag button: slower track')}${part('startLight', 'Startlights', 'The start light bridge: greens, yellows, five reds')}${part('flags', 'Flags', 'Red and yellow flag lights beside the track')}</div>
-    <p class="mg-name"><b>${esc(SlotMega.layoutName(t.lanes, parts))}</b>${step ? ` <span class="muted">· guide step ${esc(step)}</span>` : ' <span class="muted">· not drawn in the guide: its pins follow the guide’s rules</span>'}</p>
+    <p class="mg-name"><b>${esc(SlotMega.layoutName(t.lanes, parts))}</b>${step ? ` <span class="muted">· guide ${uno ? 'layout' : 'step'} ${esc(step)}</span>` : ' <span class="muted">· not drawn in the guide: its pins follow the guide’s rules</span>'}</p>
     ${problems.map((p: string) => `<p class="mg-warn">${esc(p)}</p>`).join('')}
-    <div class="row"><button class="btn" id="mg-apply" data-mg-config${problems.length ? ' disabled' : ''}>Use this layout</button><span class="muted">Replaces the pins below. Nothing is saved on the Mega until you press Save to the Mega.</span></div></div>
+    <div class="row"><button class="btn" id="mg-apply" data-mg-config${problems.length ? ' disabled' : ''}>Use this layout</button><span class="muted">Replaces the pins below. Nothing is saved on the ${W} until you press Save to the ${W}.</span></div></div>
 
   <div class="card"><h3>The board</h3>${mgBoardHtml()}
     <div class="mg-grid">
@@ -362,7 +392,7 @@ function renderMegaSettings(box: HTMLElement) {
           .join('')}</div><div id="mg-state" class="mg-statebar"></div></div>
       <div><h4>What is on which pin</h4><div id="mg-roles">${mgRolesHtml()}</div>
         ${warn.length ? `<div class="mg-warns">${warn.map((w: string) => `<p class="mg-warn">${esc(w)}</p>`).join('')}</div>` : ''}
-        <div class="row"><button class="btn primary" id="mg-save" data-mg-config${mg.open ? '' : ' disabled'}>Save to the Mega</button>${mg.dirty ? '<span class="mg-tag warn">Not saved on the Mega yet</span>' : ''}</div></div>
+        <div class="row"><button class="btn primary" id="mg-save" data-mg-config${mg.open ? '' : ' disabled'}>Save to the ${W}</button>${mg.dirty ? `<span class="mg-tag warn">Not saved on the ${W} yet</span>` : ''}</div></div>
     </div></div></div>`;
   box.querySelectorAll('[data-mg-config]').forEach((el: Element) => {
     if (locked) (el as HTMLButtonElement).disabled = true;
@@ -381,7 +411,7 @@ function renderMegaSettings(box: HTMLElement) {
   };
   const may = () => {
     if (!mgLocked()) return true;
-    mgMsg('Finish or leave the race before changing the Mega.');
+    mgMsg(`Finish or leave the race before changing the ${mgW()}.`);
     return false;
   };
   const setPin = (pin: string, p: { role: string; arg: number; flags: number } | null) => {
@@ -399,7 +429,7 @@ function renderMegaSettings(box: HTMLElement) {
       if (mg.open) await mgClose();
       mg.dev = dev;
       mg.info = dev.getInfo ? dev.getInfo() : {};
-      if (mg.info.usbVendorId !== undefined) await save({ mgDevice: { vid: mg.info.usbVendorId, pid: mg.info.usbProductId }, mgVirtual: false });
+      if (mg.info.usbVendorId !== undefined) await save({ mgDevice: { vid: mg.info.usbVendorId, pid: mg.info.usbProductId }, mgVirtual: false, mgBoard: board });
       await mgOpen();
       renderMegaSettings(box);
     } catch (x: unknown) {
@@ -417,13 +447,13 @@ function renderMegaSettings(box: HTMLElement) {
   (mgEl('mg-virtual') as HTMLInputElement).onchange = async (e: Event) => {
     if (!may()) return;
     const on = (e.target as HTMLInputElement).checked;
-    await save({ mgVirtual: on });
+    await save(on ? { mgVirtual: true, mgBoard: board } : { mgVirtual: false });
     if (on && state.settings.timingHw !== 'mega') await setTimingHw('mega');
     if (mg.open) await mgClose();
     mg.draft = null;
     mg.dirty = false;
     if (on) {
-      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts) }).asPort();
+      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, board), board }).asPort();
       mg.info = mg.dev.getInfo();
       await mgOpen();
     } else mg.dev = null;
@@ -437,18 +467,18 @@ function renderMegaSettings(box: HTMLElement) {
   (mgEl('mg-apply') as HTMLButtonElement).onclick = async () => {
     if (!may()) return;
     if (Object.keys(mg.draft || {}).length && !confirm('Replace every pin with the layout of the guide?')) return;
-    mg.draft = SlotMega.layout(t.lanes, t.parts);
+    mg.draft = SlotMega.layout(t.lanes, parts, board);
     mg.dirty = true;
-    for (const b of SlotMega.layoutCommands(mg.draft)) await mgSend(b);
-    mgMsg(mg.open ? 'The layout is on the Mega: test it, then Save to the Mega.' : 'The layout is ready: connect the Mega, then Save to the Mega.');
+    for (const b of SlotMega.layoutCommands(mg.draft, board)) await mgSend(b);
+    mgMsg(mg.open ? `The layout is on the ${W}: test it, then Save to the ${W}.` : `The layout is ready: connect the ${W}, then Save to the ${W}.`);
     renderMegaSettings(box);
   };
   (mgEl('mg-save') as HTMLButtonElement).onclick = async () => {
     if (!may()) return;
-    for (const b of SlotMega.layoutCommands(mg.draft || {})) await mgSend(b);
+    for (const b of SlotMega.layoutCommands(mg.draft || {}, board)) await mgSend(b);
     if (await mgSend(SlotMega.C.save())) {
       mg.dirty = false;
-      mgMsg('Saved on the Mega: it keeps this layout, also without the PC.');
+      mgMsg(`Saved on the ${W}: it keeps this layout, also without the PC.`);
       await mgSend(SlotMega.C.dump());
     }
     renderMegaSettings(box);
@@ -485,14 +515,14 @@ function renderMegaSettings(box: HTMLElement) {
       if (!may()) return;
       const p = mg.draft && mg.draft[d.mgTest];
       if (p && p.role === 'power' && !confirm('Testing Relay A switches the TRACK POWER on for a moment. Is the track clear?')) return;
-      if (!mg.open) return mgMsg('Connect the Mega first.');
+      if (!mg.open) return mgMsg(`Connect the ${W} first.`);
       await mgSend(SlotMega.C.test(d.mgTest, 700));
       mgMsg(`${d.mgTest} is on for 0.7 s: look which lamp lights${p ? ' (' + SlotMega.roleLabel(p) + ')' : ''}.`);
       return;
     }
     if (d.mgShow) {
       if (!may()) return;
-      if (!mg.open) return mgMsg('Connect the Mega first.');
+      if (!mg.open) return mgMsg(`Connect the ${W} first.`);
       await mgSend(SlotMega.C.lights(d.mgShow));
       mgMsg(d.mgShow === '0' ? 'The lights are off.' : 'Shown on the lights. Off turns them off again.');
     }
@@ -501,19 +531,26 @@ function renderMegaSettings(box: HTMLElement) {
 // the zip of the sketch, handed out by the browser's download
 function mgDownloadSketch() {
   if (typeof MegaSketch === 'undefined' || !MegaSketch.files) return mgMsg('The sketch is not in this build of Timing.');
-  const files = Object.keys(MegaSketch.files).map(name => ({ name, text: MegaSketch.files[name] }));
+  // (1.1.0) one sketch for the three boards, handed out under the board's name: the Arduino IDE wants the folder and the .ino named alike
+  const board = mgBoard(),
+    W = mgW(),
+    base = 'SlotForge' + W,
+    rename = (name: string) => name.replace(/^SlotForge\//, base + '/').replace(/\/SlotForge\.ino$/, '/' + base + '.ino'),
+    ideBoard = board === 'mega' ? '"Arduino Mega or Mega 2560"' : board === 'uno' ? '"Arduino Uno"' : '"Arduino Nano" (a clone may need Processor "ATmega328P (Old Bootloader)")';
+  const files = Object.keys(MegaSketch.files).map(name => ({ name: rename(name), text: MegaSketch.files[name] }));
   files.push({
-    name: 'SlotForgeMega/README.txt',
-    text: `SlotForge Mega sketch ${MegaSketch.version}\r\n\r\n1. Install the Arduino IDE 2 (arduino.cc) and, under Boards Manager, "Arduino AVR Boards".\r\n2. Unzip this file and open SlotForgeMega/SlotForgeMega.ino in the IDE.\r\n3. Tools > Board: "Arduino Mega or Mega 2560". Tools > Port: the board.\r\n4. Upload.\r\n5. In SlotForge Timing: App Settings > Timing Hardware > SlotForge Mega > Find the Mega. Start from the guide, test every pin, then Save to the Mega.\r\n`
+    name: base + '/README.txt',
+    text: `SlotForge ${W} sketch ${MegaSketch.version}\r\n\r\n1. Install the Arduino IDE 2 (arduino.cc) and, under Boards Manager, "Arduino AVR Boards".\r\n2. Unzip this file and open ${base}/${base}.ino in the IDE.\r\n3. Tools > Board: ${ideBoard}. Tools > Port: the board.\r\n4. Upload.\r\n5. In SlotForge Timing: App Settings > Timing Hardware > SlotForge ${W} > Find the ${W}. Start from the guide, test every pin, then Save to the ${W}.\r\n`
   });
   const bytes = ZipFile.make(files),
-    a = document.createElement('a');
+    a = document.createElement('a'),
+    zip = `${base}-${MegaSketch.version}.zip`;
   a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
-  a.download = `SlotForgeMega-${MegaSketch.version}.zip`;
+  a.download = zip;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  mgMsg(`Sketch ${MegaSketch.version} saved as SlotForgeMega-${MegaSketch.version}.zip (in your Downloads folder).`);
+  mgMsg(`Sketch ${MegaSketch.version} saved as ${zip} (in your Downloads folder).`);
 }
 // choosing the COM port: the main process lists the ports it found and asks the page to show them
 function mgDrawPick() {

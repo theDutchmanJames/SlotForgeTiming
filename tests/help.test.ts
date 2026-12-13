@@ -36,6 +36,8 @@ const src =
     'renderer/dsui.js',
     'renderer/arduinoui.js',
     'renderer/arduinobox.js',
+    'renderer/megaui.js',
+    'renderer/megalink.js',
     'renderer/transferui.js',
     'renderer/themeui.js',
     'renderer/audioedit.js',
@@ -274,7 +276,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-      names = ['Connect & use', 'None', 'Trackmate Interface', 'SlotForge Nano', 'Use a virtual board', 'Start race'];
+      names = ['Connect & use', 'None', 'Trackmate Interface', 'SlotForge Nano', 'Use the virtual Mega', 'Start race'];
     say(
       '1.39.0 (2.4.0: Connect & use): the Timing hardware folder explains the choice on the Timing Hardware overview: its name and its options are the real ones (one at a time, green or red, the question at Start race)',
       has(names).length === 0 &&
@@ -282,39 +284,25 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
         /one at a time/i.test(f('hardware')) &&
         /red/.test(f('hardware')) &&
         /start anyway/i.test(f('hardware')) &&
-        ['None', 'Trackmate Interface', 'SlotForge Nano'].every((n, i) => require('../renderer/hardware.js').TIMING[i][1].startsWith(n))
+        ['None', 'Trackmate Interface', 'SlotForge Mega'].every((n, i) => require('../renderer/hardware.js').TIMING[i][1].startsWith(n))
     );
   }
   const tiles = ['Race timing', 'Leaderboard', 'Race results', 'Driver stats', 'Database', 'Racing rules', 'Race Director', 'Tokens'];
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-      names = [
-        'Find the board',
-        'Connect',
-        'Use a virtual board',
-        'Download the Arduino sketch',
-        'Calibrate',
-        'Test the lights',
-        'Save to the board',
-        'Power on',
-        'Power off',
-        'Beep',
-        'Not used'
-      ];
+      names = ['SlotForge Nano', 'SlotForge Uno', 'Download the sketch', 'Start from the guide', 'Find a wire']; // (1.1.0: the guide's Nano and Uno)
     say(
-      '1.37.0: the Arduino folder is right after Timing hardware, and names the buttons and choices of the Arduino page, which all exist there',
+      '1.37.0: the SlotForge Nano and Uno folder is right after Timing hardware, and names the buttons of their page, which all exist there',
       folders.findIndex((x: HelpTestFolder) => x.id === 'arduino') === folders.findIndex((x: HelpTestFolder) => x.id === 'hardware') + 1 &&
         has(names).length === 0 &&
         real(names).length === 0 &&
-        f('hardware').includes('Arduino')
+        f('hardware').includes('SlotForge Nano')
     );
     say(
-      '...and the race setup folder it points to, and the 3 seconds and the lap rule are the real ones',
-      f('arduino').includes(schema.racesetups.groups.find((g: SF.SchemaGroupDef) => g.id === 'box').title) &&
-        /3 seconds/.test(f('arduino')) &&
-        /KEEPALIVE_TIMEOUT_MS\s+3000/.test(read('firmware/SlotForgeBox/settings.h')) &&
-        /BLACKOUT[^\n]*300/i.test(read('firmware/SlotForgeBox/settings.h')) &&
-        f('arduino').includes('300 ms')
+      '...and the guide\'s two layouts it names are the ones the app builds for an Uno or Nano (layout A on D4-D7 for sectors, layout B up to 8 lanes)',
+      /layout A/.test(f('arduino')) && /layout B/.test(f('arduino')) && /D4-D7/.test(f('arduino')) &&
+        require('../renderer/megalink.js').layout(2, { sectors: true }, 'uno').D4?.role === 'sector1' &&
+        require('../renderer/megalink.js').layout(8, {}, 'nano').D9?.role === 'finish'
     );
   }
   say(

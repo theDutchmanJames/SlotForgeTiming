@@ -1,7 +1,7 @@
-// The SlotForge Mega sketch's logic (firmware/SlotForgeMega/mega_core.h) run on a desktop against a fake board: a simulated clock, pin levels, an EEPROM
-// array and the lines the Mega sends. Built and run by tools/megahost/run.cts (npm run megatest). It checks the logic and the protocol, not the AVR side
-// (mega_hal.h: the interrupts and the board) - that needs the Arduino IDE and a board.
-#include "mega_core.h"
+// The SlotForge sketch's logic (firmware/SlotForge/slotforge_core.h) run on a desktop against a fake board: a simulated clock, pin levels, an EEPROM
+// array and the lines the board sends. Built and run by tools/megahost/run.cts (npm run megatest), once as a Mega and once with -DSFM_BOARD_UNO as an Uno
+// or Nano (1.1.0). It checks the logic and the protocol, not the AVR side (board_mega.h, board_uno.h: the interrupts) - that needs the Arduino IDE and a board.
+#include "slotforge_core.h"
 
 #include <cstdio>
 #include <cstring>
@@ -130,21 +130,81 @@ static std::string reds() {
   return s;
 }
 
+#if defined(SFM_BOARD_UNO)
+// (1.1.0) an Uno or Nano: the pins of the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega"; the logic is the Mega's (checked below as a Mega)
+static int unoSuite() {
+  resetInputs();
+  {
+    boot();
+    std::vector<std::string> l = take();
+    check("uno: HELLO says the board", !l.empty() && l[0] == "HELLO SFMEGA 1.1.0 1 uno", join(l));
+    check("uno: 20 pins (D0-D13, A0-A5), the layout is 72 bytes in the EEPROM", sfm::SFM_NPINS == 20 && sizeof(sfm::Layout) == 72);
+    send("P A5 1 1 0");
+    send("P A6 1 1 0");
+    send("P D14 1 1 0");
+    send("P D13 10 0 0");
+    l = take();
+    check("uno: A5 is a pin, A6 and D14 are not, D13 takes no relay", !has(l, "E bad pin A5") && has(l, "E bad pin A6") && has(l, "E bad pin D14") && countPrefix(l, "E D13") == 1, join(l));
+  }
+  {  // layout A, step 3: lanes on A0/A1, central call D2, yellow D3, Relay A on A4, Relay B on A5
+    boot();
+    send("P A0 1 1 0");
+    send("P A1 1 2 0");
+    send("P D2 4 0 0");
+    send("P D3 5 0 0");
+    send("P A4 10 0 0");
+    send("P A5 11 0 0");
+    send("M 1");
+    send("V 1");
+    take();
+    check("uno: the sensor pins are captured by an interrupt (every pin is fast)", g_cap[14] == 1 && g_cap[15] == 1);
+    check("uno: Relay A on A4 and Relay B on A5 are outputs, pulled in by M 1 / V 1", g_mode[18] == sfm::MODE_OUT && g_mode[19] == sfm::MODE_OUT && g_out[18] == 1 && g_out[19] == 1);
+    runTo(5000123);
+    setIn(15, 0);
+    runMs(0.2);
+    std::vector<std::string> l = withPrefix(take(), "X ");
+    check("uno: a pass on A1 is lane 2 with the interrupt's time", l.size() == 1 && l[0] == "X 2 0 5000.123", join(l));
+    resetInputs();
+    poll();
+    setIn(2, 0);
+    runMs(30);
+    check("uno: the central call on D2 cuts the track (Relay A off) at once", g_out[18] == 0, lastQ(take()));
+    resetInputs();
+  }
+  {  // layout B: lanes 7 and 8 on D8/D9; Find a wire never pulls up the guide's relay pins (A4, A5, D6, D7)
+    boot();
+    send("P D8 1 7 0");
+    send("P D9 1 8 0");
+    send("F 1");
+    take();
+    check("uno: lanes 7 and 8 on D8 and D9 are captured", g_cap[8] == 1 && g_cap[9] == 1);
+    check("uno: Find a wire: a free pin gets its pull-up, the relay pins A4, A5, D6, D7 never", g_mode[4] == sfm::MODE_IN_PULLUP && g_mode[18] == sfm::MODE_IN && g_mode[19] == sfm::MODE_IN && g_mode[6] == sfm::MODE_IN && g_mode[7] == sfm::MODE_IN);
+    send("F 0");
+  }
+  delete g_core;
+  printf("\n%s: %d passed, %d failed\n", fails ? "FAILED" : "all passed", passes, fails);
+  return fails ? 1 : 0;
+}
+#endif
+
 int main() {
+#if defined(SFM_BOARD_UNO)
+  return unoSuite();
+#else
   resetInputs();
 
   // ---- HELLO, reset state ----
   {
     boot();
     std::vector<std::string> l = take();
-    check("reset: HELLO SFMEGA 1.0.1 1 first", !l.empty() && l[0] == "HELLO SFMEGA 1.0.1 1", join(l));
+    check("reset: HELLO SFMEGA 1.1.0 1 mega first", !l.empty() && l[0] == "HELLO SFMEGA 1.1.0 1 mega", join(l));
     check("reset: a blank EEPROM says so", has(l, "E EEPROM empty"), join(l));
     poll();
     l = take();
     check("reset: then the state, all off, nothing in force", has(l, "Q 0 0 0 -"), join(l));
     send("?");
     l = take();
-    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.0.1 1" && l[1] == "Q 0 0 0 -", join(l));
+    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.1.0 1 mega" && l[1] == "Q 0 0 0 -", join(l));
     send("M 0");
     send("M 0");
     l = take();
@@ -168,7 +228,7 @@ int main() {
     check("W: E saved", has(l, "E saved"), join(l));
     boot(true);
     l = take();
-    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.0.1 1", join(l));
+    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.1.0 1 mega", join(l));
     send("D");
     runMs(5);
     l = noTicks(take());
@@ -483,7 +543,7 @@ int main() {
     send(longLine.c_str());
     send("?");
     l = take();
-    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.0.1 1"), join(l));
+    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.1.0 1 mega"), join(l));
   }
 
   // ---- keep-alive and the safe state ----
@@ -675,4 +735,5 @@ int main() {
   delete g_core;
   printf("\n%s: %d passed, %d failed\n", fails ? "FAILED" : "all passed", passes, fails);
   return fails ? 1 : 0;
+#endif
 }

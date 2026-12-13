@@ -100,7 +100,9 @@ const DESK_CONNECT = {
       : typeof dscAutoConnect === 'function' && dscAutoConnect(),
   plugin: () => typeof ptConnect === 'function' && ptConnect()
 };
-(DESK_CONNECT as Record<string, () => unknown>).uno = DESK_CONNECT.arduino; // (SlotForge Uno: the same interface as SlotForge Nano)
+// (1.1.0) SlotForge Nano and Uno: the same interface as SlotForge Mega (the guide's sketch)
+(DESK_CONNECT as Record<string, () => unknown>).nano = DESK_CONNECT.mega;
+(DESK_CONNECT as Record<string, () => unknown>).uno = DESK_CONNECT.mega;
 const DESK_CLOSE = {
   trackmate: () => typeof tmClose === 'function' && tmClose(),
   arduino: () => typeof abClose === 'function' && abClose(),
@@ -109,20 +111,21 @@ const DESK_CLOSE = {
   ds: () => typeof dscClose === 'function' && dscClose(),
   plugin: () => typeof ptClose === 'function' && ptClose()
 };
-(DESK_CLOSE as Record<string, () => unknown>).uno = DESK_CLOSE.arduino;
-// what is connected, by desk entry: the SlotForge sketch counts for SlotForge Nano or SlotForge Uno, whichever board it is (abBoard)
+(DESK_CLOSE as Record<string, () => unknown>).nano = DESK_CLOSE.mega;
+(DESK_CLOSE as Record<string, () => unknown>).uno = DESK_CLOSE.mega;
+// what is connected, by desk entry: the SlotForge sketch counts for SlotForge Mega, Nano or Uno, whichever board it is (mgBoard)
 function deskConnected(): Record<string, boolean> {
   const on = timingConnectedNow() as Record<string, boolean>,
-    uno = Hardware.boxBoard(state.settings) === 'uno';
-  return { ...on, arduino: on.arduino && !uno, uno: on.arduino && uno };
+    b = Hardware.megaBoard(state.settings);
+  return { ...on, mega: on.mega && b === 'mega', nano: on.mega && b === 'nano', uno: on.mega && b === 'uno' };
 }
 let deskNote = '',
   deskTimer: any = 0; // any: a timer (the tests' Node can unref it)
 // Connect & use: this interface counts the laps from now on, and it connects by itself when it is remembered or plugged in; else its Connection section opens
 async function deskUse(id: string, box: HTMLElement) {
   if ((await setTimingHw(HwDesk.hwOf(id))) === false) return;
-  if ((id === 'arduino' || id === 'uno') && Hardware.boxBoard(state.settings) !== (id === 'uno' ? 'uno' : 'nano'))
-    state.settings = await api.setSettings({ abBoard: id === 'uno' ? 'uno' : 'nano' });
+  if ((id === 'mega' || id === 'nano' || id === 'uno') && Hardware.megaBoard(state.settings) !== id)
+    state.settings = await api.setSettings({ mgBoard: id });
   try {
     await (DESK_CONNECT as Record<string, () => unknown>)[id]();
   } catch (x) {
@@ -141,12 +144,12 @@ function deskStanding() {
   const remembered: Record<string, string> = {};
   for (const [id, k] of Object.entries({ trackmate: 'tmDevice', arduino: 'abDevice', ds: 'dsDevice', mega: 'mgDevice' }))
     if (s[k]) remembered[id] = 'remembered device';
-  if (s.abVirtual) remembered.arduino = 'virtual board';
-  if (Hardware.boxBoard(s) === 'uno' && remembered.arduino) {
-    remembered.uno = remembered.arduino;
-    delete remembered.arduino;
+  delete remembered.arduino; // (the old SlotForge Nano / Uno sketch is retired)
+  if (s.mgVirtual) remembered.mega = 'virtual board';
+  if (Hardware.megaBoard(s) !== 'mega' && remembered.mega) {
+    remembered[Hardware.megaBoard(s)] = remembered.mega;
+    delete remembered.mega;
   }
-  if (s.mgVirtual) remembered.mega = 'virtual Mega';
   return { chosen, connected, remembered };
 }
 // the big card of an interface page, or of the overview
@@ -327,8 +330,7 @@ function renderTimingDesk(box: HTMLElement) {
     state.settings = await api.setSettings({ hwDiagnostics: ev.target.checked });
     renderHardwareArea(box);
   };
-  if (state.hwSub === 'arduino' || state.hwSub === 'uno') return renderArduinoSettings(body);
-  if (state.hwSub === 'mega') return renderMegaSettings(body);
+  if (state.hwSub === 'mega' || state.hwSub === 'nano' || state.hwSub === 'uno') return renderMegaSettings(body);
   if (state.hwSub === 'plugin') return renderPluginTimingSettings(body);
   if (state.hwSub === 'parallel') return renderParallelSettings(body);
   if (state.hwSub === 'ds') return renderDsSettings(body);
