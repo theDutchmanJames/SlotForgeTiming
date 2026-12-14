@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Coloured lap times in the Endurance and Heritage themes.** Heritage printed every lap time in its navy ink, so the purple, green and yellow of a coloured lap (the Lap Times List with lap colours, the sector widgets) never showed. Endurance showed them, but its yellow was hard to read on the white lane cells. Both themes now print the colours in darker shades of purple, green and gold that read on their light lane cells; your own Timing Colours still win.
+
 ## 2.10.0 — 2026-12-13
 
 - **Sector times from the SlotForge Nano, Uno and Mega.** Their sector sensors (two per lane: three sectors a lap) were wired and sent, but Timing did nothing with them. Now every lap gets its three sector times, and new widgets show them: **Sector Bar** (the lap being driven, sector by sector, the sector in progress against the driver's best of it), **Best Sectors** (the best of each sector, the ideal lap and the time still to find) and **Sector Tower** (every car with its sectors), in every widget theme; and a **Sectors** folder with Sector 1-3, Best Sector 1-3 and Ideal Lap as widgets of their own. A sector is purple when it is the fastest of all, green for the driver's own best, yellow when slower.

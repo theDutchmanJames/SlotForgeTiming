@@ -267,8 +267,13 @@ const TimingLib = (function (root: any) {
       ...S.eng.cars.filter((x: SF.Car) => !x.virtual).map((x: SF.Car) => (Number.isFinite(x.best) ? (x.best as number) : Infinity))
     );
   }
-  // (2026-12) Timing Colours: the text colour of a coloured time (purple, green or yellow), the widget's own colours when it has them (frame.ts)
-  const TC_TEXT: Record<string, string> = { purple: '#b36bff', green: '#2bd94a', yellow: '#ffd600' };
+  // (2026-12) Timing Colours: the text colour of a coloured time (purple, green or yellow), the widget's own colours when it has them (frame.ts).
+  // The theme's own shade comes through a CSS variable: a theme with light lane cells (Endurance, Heritage) sets darker ones that stay readable
+  const TC_TEXT: Record<string, string> = {
+    purple: 'var(--tc-text-purple,#b36bff)',
+    green: 'var(--tc-text-green,#2bd94a)',
+    yellow: 'var(--tc-text-yellow,#ffd600)'
+  };
   const tcText = (w: SF.TimingWidget, S: SF.TimingFrame, colour: string) => {
     const a = F?.appearance?.(w, S.layout) as Record<string, unknown> | undefined;
     const own =
