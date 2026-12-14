@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The themed fuel bars read from across the room.** In Endurance, Night Race, Heritage and Grand Prix TV, the fuel widget was a small picture with its own frame, shrunk into the widget: a widget inside a widget, with tiny text. It is now drawn on the widget itself: the percentage large, the laps it lasts beside it, and the theme's bar across the bottom (Endurance's slanted navy cells, Night Race's neon segments, Heritage's petrol sight glass with E and F ends, Grand Prix TV's slim white segments). Low fuel turns the bar to the theme's warning colour with a short PIT, BOX or REFUEL. It grows with the widget and fits wide, square and narrow widgets.
 - **Coloured lap times in the Endurance and Heritage themes.** Heritage printed every lap time in its navy ink, so the purple, green and yellow of a coloured lap (the Lap Times List with lap colours, the sector widgets) never showed. Endurance showed them, but its yellow was hard to read on the white lane cells. Both themes now print the colours in darker shades of purple, green and gold that read on their light lane cells; your own Timing Colours still win.
 
 ## 2.10.0 — 2026-12-13
