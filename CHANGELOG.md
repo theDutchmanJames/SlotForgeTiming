@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Sector times on the Live Race window at the beam.** On a second screen the sector widgets kept the last lap's times until the car crossed the line, then changed all three at once; the race screen itself showed each sector as the car passed its beam. The Live Race window now does the same.
+- **A faster race screen in a layout's own font.** A time that only changes its digits (the race clock, lap and sector times) keeps the size it was fitted to, so the widget is not measured again on every change. This only worked for a few of the app's own fonts; it now works for every font whose digits are equally wide, as in most fonts. A layout in such a font redraws its race screen several times faster.
+
 ## 2.10.1 — 2026-12-18
 
 - **Serial Port Sensors: Scalextric RMS style lap detectors.** A new timing interface for detectors that signal on a serial port's pins, as PC Lap Counter's Scalextric RMS interface uses them (for example the Slot Train current detector on a USB-to-serial adapter). Lane 1 is on CTS and lane 2 on DSR, as in PC Lap Counter; DCD and RI can take lanes 3 and 4. A lap counts when a pin changes either way (the first change of a pass counts, the car leaving does not), or only when it switches on or off. DTR and RTS stay off unless a detector takes its power from them. The light of every pin shows when a car is on its sensor, so the lanes are found without a race; the Live monitor (Diagnostics) shows every pin change with its time and how many times a second the pins are read. Use the virtual sensors to try it without a detector. A lost connection stops the race, and Timing reconnects by itself when the port is back. Not yet tested on a real detector.

@@ -266,11 +266,16 @@ const LiveShare = (() => {
       'resumed',
       'started',
       'fuelSamples',
-      'sectors', // (2026-12: the sector times, for the sector widgets on a second screen)
-      'sectorRun'
+      'sectors' // (2026-12: the sector times, for the sector widgets on a second screen)
     ].forEach(k => {
       if (k in car) o[k] = number((car as unknown as Record<string, unknown>)[k]);
     });
+    // (2.10.2) the lap being driven, with its moments rounded as c.last is: the sector widgets only take the run of the lap that started at
+    // c.last, so an unrounded start never matched and a second screen showed the sectors at the line, not at the beam
+    if ('sectorRun' in car) {
+      const run = car.sectorRun;
+      o.sectorRun = run ? { start: number(run.start), at: run.at.map(x => (x == null ? x : number(x))) } : run;
+    }
     if (car.en)
       SWAP_KEYS.forEach(k => {
         o[k] = number((car as unknown as Record<string, unknown>)[k]);

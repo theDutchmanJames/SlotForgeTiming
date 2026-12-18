@@ -81,6 +81,15 @@ test('main and serialized shared screens agree for all eight cards, with no race
  for(const [type] of A.DEFINITIONS){const w=W.newWidget(type,0,0,0);assert.equal(T.content(w,Share.makeShared(ctx)).html,T.content(w,v.shared(ctx.now)).html,type);}
  assert.equal(JSON.stringify(e.cars),before);
 });
+test('a second screen shows a sector at the beam, with the clock times of a real race (not rounded ones)',()=>{
+ // (2.10.2) the Live Race window rounds c.last on the wire; the lap being driven came unrounded and never matched it, so the second screen
+ // showed the sectors only at the line
+ const e=race(),ctx=context(e),v=Share.viewer();
+ e.cars.forEach((c: SF.Car,i: number)=>{c.last+=0.39999999702;c.sectors=c.laps.map((t: number)=>[Math.round(t*.3),Math.round(t*.35),t-Math.round(t*.3)-Math.round(t*.35)]);c.sectorRun={start:c.last,at:[c.last+2345.6789+i,null]};});
+ v.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));v.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),ctx.now);
+ for(const type of ['sector1','sector2','sector3','aiosectors']){const w=W.newWidget(type,0,0,0);assert.equal(T.content(w,v.shared(ctx.now)).html,T.content(w,Share.makeShared(ctx)).html,type);}
+ assert.equal(T.content(W.newWidget('sector1',0,0,0),v.shared(ctx.now)).html,'2.346','the sector of the lap being driven, not of the last lap');
+});
 test('driver release state reaches Pit Card and Builder on both screens',()=>{
  const e=race({fuel,pitControl:{mode:'driver',seconds:30}});
  e.pitSensor(0,true,60000);e.block(0,60000);e.tick(62000);

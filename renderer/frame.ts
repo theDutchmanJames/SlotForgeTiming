@@ -785,6 +785,28 @@ const FrameLib = (function (root: any) {
   root.document?.fonts?.addEventListener('loadingdone', () => {
     fontEpoch++;
   });
+  // (2.10.2, speed) does this font draw every digit equally wide? Then a time that only changes digits keeps its fitted size (the fit cache and
+  // LiveCanvas's digits-only path), whatever the font: a layout in its own font refitted its clock, lap and sector times on every change,
+  // each fit laying the page out a dozen times. Measured once per font (and again when a font has loaded); proportional figures say no.
+  const digitWidths = new Map<string, boolean>();
+  let digitCanvas: CanvasRenderingContext2D | null | undefined;
+  function equalDigits(cs: CSSStyleDeclaration) {
+    if (/proportional-nums/.test(cs.fontVariantNumeric || '') || /["']pnum["'](?!\s*(?:0|off))/.test(cs.fontFeatureSettings || ''))
+      return false;
+    if (/tabular-nums/.test(cs.fontVariantNumeric || '')) return true;
+    const font = `${cs.fontStyle || 'normal'} ${cs.fontWeight || '400'} 100px ${cs.fontFamily}`,
+      key = font + '|' + fontEpoch;
+    let same = digitWidths.get(key);
+    if (same === undefined) {
+      if (digitCanvas === undefined) digitCanvas = root.document?.createElement?.('canvas')?.getContext?.('2d') || null;
+      if (!digitCanvas) return false;
+      digitCanvas.font = font;
+      const zero = digitCanvas.measureText('0').width;
+      same = zero > 0 && [...'123456789'].every(d => Math.abs(digitCanvas!.measureText(d).width - zero) < 0.01);
+      digitWidths.set(key, same);
+    }
+    return same;
+  }
   function fit(el: SF.FrameElement, w: SF.FrameWidget = {}) {
     if (!el?.querySelector || !root.getComputedStyle || !el.getBoundingClientRect) return false;
     const v = el.querySelector(':scope > .lw-val');
@@ -922,7 +944,7 @@ const FrameLib = (function (root: any) {
             ? Math.max(valueMin, supportMin)
             : valueMin;
       const computed = root.getComputedStyle(v),
-        tabular = /^(?:"?SF (?:Inter|Roboto Mono|Barlow Condensed)|"?Segoe UI)/.test(computed.fontFamily);
+        tabular = /^(?:"?SF (?:Inter|Roboto Mono|Barlow Condensed)|"?Segoe UI)/.test(computed.fontFamily) || equalDigits(computed);
       // (2.4.0 review, speed) plain text in a font with equal-width digits: the same fit holds while only digits change (read by LiveCanvas)
       v._sfDigitsFit = simple && tabular ? fontEpoch : null;
       const key = JSON.stringify([
