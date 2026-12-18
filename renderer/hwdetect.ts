@@ -18,9 +18,19 @@ const HwDetectLib = (function (root: any) {
     0x10c4: ['Silicon Labs USB serial', null, '']
   };
   // (1.1.0: the old SlotForge Nano / Uno sketch is retired; SlotForge Mega, Nano and Uno are one interface, timingHw 'mega')
-  const NAMES = { trackmate: 'Trackmate Interface', mega: 'SlotForge Mega, Nano or Uno', ds: 'DS Electronics' };
-  const SHORT = { trackmate: 'Trackmate', mega: 'SlotForge board (Mega, Nano or Uno)', ds: 'DS Electronics lap counter' }; // (the answers to "what is it?")
-  const KEYS = { trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice' }; // (1.1.0: a device remembered for the retired SlotForge Nano / Uno sketch, abDevice, is not offered)
+  const NAMES = {
+    trackmate: 'Trackmate Interface',
+    mega: 'SlotForge Mega, Nano or Uno',
+    ds: 'DS Electronics',
+    serlines: 'Serial Port Sensors'
+  };
+  const SHORT = {
+    trackmate: 'Trackmate',
+    mega: 'SlotForge board (Mega, Nano or Uno)',
+    ds: 'DS Electronics lap counter',
+    serlines: 'Serial port lap detector (Scalextric RMS style)'
+  }; // (the answers to "what is it?")
+  const KEYS = { trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice', serlines: 'slDevice' }; // (1.1.0: a device remembered for the retired SlotForge Nano / Uno sketch, abDevice, is not offered)
   const idOf = (info: SF.UsbInfo | null | undefined) =>
     info && info.usbVendorId !== undefined ? hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) : '';
   function describe(info: SF.UsbInfo | null | undefined) {
@@ -40,7 +50,9 @@ const HwDetectLib = (function (root: any) {
     if (!info || info.usbVendorId === undefined || info.virtual) return { action: 'none' };
     const known = rememberedFor(settings, info, ctx.chosen);
     // (2.4.0 review) "connect automatically" switched off on its page: the device is left alone
-    const auto = ({ trackmate: settings.tmAuto, mega: settings.mgAuto } as Record<string, unknown>)[known as string] !== false;
+    const auto =
+      ({ trackmate: settings.tmAuto, mega: settings.mgAuto, serlines: settings.slAuto } as Record<string, unknown>)[known as string] !==
+      false;
     // (audit 2026-11) ctx.faulted: the race lost exactly this device: plugging it back in connects it again (the restart stays manual)
     if (known && known === ctx.chosen)
       return ctx.open || (ctx.racing && !ctx.faulted) || !auto ? { action: 'none' } : { action: 'connect', hw: known };
@@ -110,9 +122,10 @@ const HwDetectLib = (function (root: any) {
   const SUB = {
     trackmate: 'The Trackmate interface (USB)',
     mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide',
-    ds: 'A DS lap counter on a serial cable'
+    ds: 'A DS lap counter on a serial cable',
+    serlines: 'Lap sensors on the serial port pins, as PC Lap Counter’s Scalextric RMS'
   };
-  const CARD_NAME = { trackmate: 'Trackmate', mega: 'SlotForge board', ds: 'DS Electronics' };
+  const CARD_NAME = { trackmate: 'Trackmate', mega: 'SlotForge board', ds: 'DS Electronics', serlines: 'Serial Port Sensors' };
   const nameOfHw = (id: string | null | undefined) =>
     (CARD_NAME as Record<string, string>)[id as string] || (NAMES as Record<string, string>)[id as string] || id;
   // why the card asks, in words: { kicker, chips }

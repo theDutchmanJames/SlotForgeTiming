@@ -139,6 +139,7 @@ function raceLetGoAndBase() {
     clearTimeout(live.callTimer);
     Sound.stop();
     if (live.offTm) live.offTm();
+    if (live.offSl) live.offSl();
     if (live.pitSensors) live.pitSensors.off();
     if (live.megaWait) {
       live.megaWait();
@@ -342,8 +343,10 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
   drawTm();
   // (audit 2.2.5) The Trackmate or the SlotForge board that times this race goes away mid-race: as with the other interfaces, a red flag, the power off and a manual restart
   const mgLinkOn = () => typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
+  const slLinkOn = () => typeof SerialLines !== 'undefined' && !!SerialLines.link.connected;
   let tmWas = Trackmate.link.connected,
-    mgWas = mgLinkOn();
+    mgWas = mgLinkOn(),
+    slWas = slLinkOn();
   const linkLost = () => {
     const tm = Trackmate.link.connected,
       busy = ['countdown', 'running', 'paused'].includes(live.phase);
@@ -353,6 +356,17 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       back =
         (hwUse === 'trackmate' && !tmWas && tm && live.linkFault === 'trackmate') ||
         (hwUse === 'mega' && !mgWas && mgOn && live.linkFault === 'mega');
+    // (2026-12) Serial Port Sensors: its port went away (it cannot switch the track off: the race stops for a manual restart)
+    const slOn = slLinkOn(),
+      slLost = hwUse === 'serlines' && slWas && !slOn && busy;
+    slWas = slOn;
+    if (slLost) {
+      live.linkFault = 'serlines';
+      timingFault(
+        'Serial Port Sensors',
+        'Disconnected. Timing reconnects by itself when the port is back; check the track, then restart manually.'
+      );
+    }
     tmWas = tm;
     mgWas = mgOn; // (first: switching the power off tells the status listeners again)
     // (audit 2026-11) back during a fault: the power goes off at once (a reconnect sends no power command, and the relay may still be on); the race stays
@@ -409,7 +423,15 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
             })
           : null;
     const offPt = typeof pt !== 'undefined' ? pt.link.onStatus(drawTm) : null;
+    const offSlS =
+      typeof SerialLines !== 'undefined'
+        ? SerialLines.link.onStatus(() => {
+            drawTm();
+            linkLost();
+          })
+        : null;
     live.offTmStatus = () => {
+      if (offSlS) offSlS();
       if (offDs) offDs();
       if (offPt) offPt();
       offT();
@@ -603,7 +625,7 @@ function raceShowAndLeave({ syncPerfLine, update }: any) {
     }
     document.removeEventListener('keydown', live.key);
     if (typeof tmUseLanes === 'function') tmUseLanes(0);
-    ['offTm', 'offTmStatus', 'offCmd', 'offResync'].forEach(k => {
+    ['offTm', 'offSl', 'offTmStatus', 'offCmd', 'offResync'].forEach(k => {
       if (live[k]) {
         live[k]();
         live[k] = null;
@@ -3377,13 +3399,18 @@ async function renderRace() {
   // (2.5.2) Reconnect: the race lost the Trackmate or the Arduino Nano, and it is not back
   function fixPill() {
     const id = live && live.linkFault;
-    if (!['trackmate', 'mega'].includes(id)) return null;
-    const on = id === 'trackmate' ? Trackmate.link.connected : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
+    if (!['trackmate', 'mega', 'serlines'].includes(id)) return null;
+    const on =
+      id === 'trackmate'
+        ? Trackmate.link.connected
+        : id === 'serlines'
+          ? typeof SerialLines !== 'undefined' && SerialLines.link.connected
+          : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
     return on ? null : { busy: !!live.reconnecting };
   }
   async function reconnectNow() {
     const id = live.linkFault;
-    if (live.reconnecting || typeof reconnectTiming !== 'function' || !['trackmate', 'mega'].includes(id)) return;
+    if (live.reconnecting || typeof reconnectTiming !== 'function' || !['trackmate', 'mega', 'serlines'].includes(id)) return;
     live.reconnecting = true;
     live.rc.quick = '';
     rcDraw();
@@ -3394,8 +3421,13 @@ async function renderRace() {
       r = { ok: false, why: String((x && (x as Error).message) || x) };
     }
     live.reconnecting = false;
-    const name = id === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.megaName(state.settings);
-    ui('msg').textContent = r.ok ? `${name} is back. The track power stays off: restart when the track is ready.` : r.why;
+    const name =
+      id === 'trackmate' ? 'The Trackmate' : id === 'serlines' ? 'Serial Port Sensors' : 'The ' + Hardware.megaName(state.settings);
+    ui('msg').textContent = r.ok
+      ? id === 'serlines'
+        ? `${name} is back. Check the track, then restart.`
+        : `${name} is back. The track power stays off: restart when the track is ready.`
+      : r.why;
     live.rc.quick = '';
     update();
   }
@@ -4760,22 +4792,38 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       const back =
         hardware === 'trackmate'
           ? Trackmate.link.connected && !(live.tmSilent && live.tmSilent())
-          : hardware === 'mega' && typeof SlotMega !== 'undefined' && SlotMega.link.connected && !SlotMega.link.safe;
+          : hardware === 'serlines'
+            ? typeof SerialLines !== 'undefined' && SerialLines.link.connected
+            : hardware === 'mega' && typeof SlotMega !== 'undefined' && SlotMega.link.connected && !SlotMega.link.safe;
       if (!back) {
         ui('msg').textContent =
-          (hardware === 'trackmate' ? 'Trackmate' : hardware === 'mega' ? Hardware.megaName(state.settings) : 'The timing hardware') +
-          ' is not connected. Reconnect it in App Settings, then restart manually.';
+          (hardware === 'trackmate'
+            ? 'Trackmate'
+            : hardware === 'mega'
+              ? Hardware.megaName(state.settings)
+              : hardware === 'serlines'
+                ? 'Serial Port Sensors'
+                : 'The timing hardware') + ' is not connected. Reconnect it in App Settings, then restart manually.';
         return false;
       }
     }
-    if ((hardware === 'trackmate' || hardware === 'mega') && !live.linkFault) {
+    if ((hardware === 'trackmate' || hardware === 'mega' || hardware === 'serlines') && !live.linkFault) {
       // (audit 2026-11) the next heat or a restart with the timing hardware unplugged: said once, a second Start races on with the keys
-      const on = hardware === 'trackmate' ? Trackmate.link.connected : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
+      const on =
+        hardware === 'trackmate'
+          ? Trackmate.link.connected
+          : hardware === 'serlines'
+            ? typeof SerialLines !== 'undefined' && SerialLines.link.connected
+            : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
       if (on) live.hwKeysOk = false;
       else if (!live.hwKeysOk) {
         live.hwKeysOk = true;
         ui('msg').textContent =
-          (hardware === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.megaName(state.settings)) +
+          (hardware === 'trackmate'
+            ? 'The Trackmate'
+            : hardware === 'serlines'
+              ? 'Serial Port Sensors'
+              : 'The ' + Hardware.megaName(state.settings)) +
           ' is not connected, so no lap counts by itself. Connect it, or press Start again to race with the keys.';
         return false;
       }
@@ -5255,6 +5303,15 @@ Undo puts it back while the race runs.`,
             if (Number.isInteger(e.lane)) actions.call(e.lane);
             else trackcall();
           } // a call button of one lane, or the one Trackcall button
+        });
+  // ---- (2026-12) Serial Port Sensors: a counted pin change is a crossing of its lane (serlines.ts); no pits, no power, no lights ----
+  live.offSl =
+    hwUse !== 'serlines' || typeof SerialLines === 'undefined'
+      ? null
+      : SerialLines.link.on((e: SF.SerialLinesEvent) => {
+          if (e.type !== 'hit') return;
+          const i = eng.cars.findIndex((c: SF.Car) => c.lane === e.lane && !c.virtualRival);
+          if (i >= 0) crossCar(i, e.at);
         });
   // ---- the SlotForge box (Arduino): laps, pit sensors, buttons and the speed trap come in; the start lights, the power and the buzzer follow the race ----
   if (hwUse === 'ds')

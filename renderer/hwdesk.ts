@@ -31,6 +31,12 @@ const HwDeskLib = (function (root: any) {
         d
       ),
     ds: (d: number) => ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M7 14h10M15 9h2"/>', d),
+    // (2026-12) Serial Port Sensors: a 9-pin serial plug
+    serlines: (d: number) =>
+      ic(
+        '<path d="M3 7h18l-2 10H5z"/><path d="M7 10.5h.01M9.5 10.5h.01M12 10.5h.01M14.5 10.5h.01M17 10.5h.01M8.25 13.5h.01M10.75 13.5h.01M13.25 13.5h.01M15.75 13.5h.01"/>',
+        d
+      ),
     plugin: (d: number) => ic('<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>', d),
     oxigen: (d: number) => ic('<path d="M2 12h3l2-6 4 12 3-9 2 3h6"/>', d),
     none: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
@@ -48,6 +54,8 @@ const HwDeskLib = (function (root: any) {
     { id: 'mega', name: 'SlotForge Mega', sub: 'Arduino Mega · the setup guide · up to 16 lanes', map: '', diag: [] },
     { id: 'parallel', name: 'Parallel port', sub: 'LPT · 4 to 6 lanes', map: '', diag: [] },
     { id: 'ds', name: 'DS Electronics', sub: 'DS-030 to DS-300 RC', map: '', diag: ['guide', 'monitor', 'check'] },
+    // (2026-12) lap detectors on a serial port's input pins (serlinesui.ts)
+    { id: 'serlines', name: 'Serial Port Sensors', sub: 'CTS · DSR · DCD · RI · up to 4 lanes', map: '', diag: ['monitor'] },
     { id: 'plugin', name: 'Plugin', sub: 'From an installed plugin', map: '', diag: [] }
   ];
   const deviceOf = (id: string) => DEVICES.find(d => d.id === id) || null;

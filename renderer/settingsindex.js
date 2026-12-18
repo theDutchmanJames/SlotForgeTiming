@@ -24,6 +24,7 @@
     { t: 'SlotForge Mega', k: 'page', s: 'hardware', hw: 'mega' },
     { t: 'Parallel Port', k: 'page', s: 'hardware', hw: 'parallel' },
     { t: 'DS Electronics', k: 'page', s: 'hardware', hw: 'ds' },
+    { t: 'Serial Port Sensors', k: 'page', s: 'hardware', hw: 'serlines' },
     { t: 'Plugin interface', k: 'page', s: 'hardware', hw: 'plugin' },
     { t: 'Display', k: 's', s: 'display' },
     { t: 'Name and welcome', k: 's', s: 'home' },
@@ -216,6 +217,13 @@
     { t: 'Find the DS interface (COM port)', k: 'a', s: 'hardware', hw: 'ds' },
     { t: 'Use the virtual DS box', k: 'a', s: 'hardware', hw: 'ds' },
     { t: 'Add note', k: 'a', s: 'hardware', hw: 'ds' },
+    { t: 'Connection', k: 's', s: 'hardware', hw: 'serlines' },
+    { t: 'Lane sensors', k: 's', s: 'hardware', hw: 'serlines' },
+    { t: 'A lap counts when a pin', k: 's', s: 'hardware', hw: 'serlines' },
+    { t: 'Power for the detector', k: 's', s: 'hardware', hw: 'serlines' },
+    { t: 'Find the serial port (COM port)', k: 'a', s: 'hardware', hw: 'serlines' },
+    { t: 'Use the virtual sensors', k: 'a', s: 'hardware', hw: 'serlines' },
+    { t: 'Scalextric RMS', k: 'a', s: 'hardware', hw: 'serlines' },
     { t: 'Timing plugin', k: 's', s: 'hardware', hw: 'plugin' },
     { t: 'Number of lanes', k: 's', s: 'hardware', hw: 'plugin' },
     { t: 'Sensor must clear before another crossing', k: 's', s: 'hardware', hw: 'plugin' },
@@ -288,6 +296,7 @@
     mega: 'SlotForge Mega',
     parallel: 'Parallel Port',
     ds: 'DS Electronics',
+    serlines: 'Serial Port Sensors',
     plugin: 'Plugin interface'
   });
   const norm = (/** @type {any} */ t) =>

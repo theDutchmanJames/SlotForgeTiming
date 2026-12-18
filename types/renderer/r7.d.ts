@@ -92,6 +92,8 @@ declare namespace SF {
     mega?: boolean;
     mgBoard?: string; // (1.1.0) the board of the guide's sketch: 'mega', 'nano' or 'uno' (Hardware.megaBoard)
     ds?: unknown;
+    /** (2026-12) Serial Port Sensors connected */
+    serlines?: unknown;
     plugin?: unknown;
     parallel?: unknown;
     trackmate?: unknown;

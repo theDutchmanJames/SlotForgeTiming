@@ -465,26 +465,31 @@ const HomeStatsLib = (function (root: any) {
     const name =
         hw === 'ds'
           ? 'DS Electronics'
-          : hw === 'plugin'
-            ? ctx.pluginName || 'Plugin interface'
-            : hw === 'parallel'
-              ? 'Parallel Port'
-              : hw === 'mega'
-                ? (ctx.virtual ? 'Virtual ' : '') +
-                  'SlotForge ' +
-                  (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
-                : 'Trackmate',
+          : hw === 'serlines'
+            ? 'Serial Port Sensors'
+            : hw === 'plugin'
+              ? ctx.pluginName || 'Plugin interface'
+              : hw === 'parallel'
+                ? 'Parallel Port'
+                : hw === 'mega'
+                  ? (ctx.virtual ? 'Virtual ' : '') +
+                    'SlotForge ' +
+                    (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
+                  : 'Trackmate',
       on =
         hw === 'ds'
           ? !!ctx.ds
-          : hw === 'plugin'
-            ? !!ctx.plugin
-            : hw === 'parallel'
-              ? !!ctx.parallel
-              : hw === 'mega'
-                ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
-                  !!(ctx.mega ?? root.SlotMega?.link?.connected)
-                : !!ctx.trackmate;
+          : hw === 'serlines'
+            ? // (2026-12: read from its link: the callers do not pass it)
+              !!(ctx.serlines ?? root.SerialLines?.link?.connected)
+            : hw === 'plugin'
+              ? !!ctx.plugin
+              : hw === 'parallel'
+                ? !!ctx.parallel
+                : hw === 'mega'
+                  ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
+                    !!(ctx.mega ?? root.SlotMega?.link?.connected)
+                  : !!ctx.trackmate;
     return { key: 'tm', text: name + (on ? ' connected' : ' not connected'), state: on ? 'on' : 'warn' };
   }
   function chips(ctx: SF.HomeChipsContext) {

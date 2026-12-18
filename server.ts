@@ -258,7 +258,8 @@ const PRIVATE_KEYS = [
   'tmDevice',
   'abDevice',
   'dsDevice',
-  'mgDevice'
+  'mgDevice',
+  'slDevice'
 ];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
 // a clean copy of a command that may go to the race, or null

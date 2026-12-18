@@ -96,19 +96,32 @@ async function timingReady(lanes: number) {
       `Parallel Port is configured for ${ParallelPort.link.config.lanes} lanes, but this race uses ${lanes}.\n\nStart anyway: the other lanes count with the keys or simulated cars.\nDo not start: adjust the lane sensors in App Settings, Timing Hardware.`,
       { title: 'Not enough lane sensors', ok: 'Start anyway', cancel: 'Do not start' }
     );
+  // (2026-12) Serial Port Sensors: every race lane needs a pin
+  if (hw === 'serlines' && typeof SerialLines !== 'undefined' && SerialLines.link.connected) {
+    const covered = SerialLines.lanesCovered(SerialLines.config(state.settings.slConfig));
+    if (Number(lanes) > covered)
+      return Dialog.confirm(
+        `Serial Port Sensors has a pin for ${covered === 1 ? 'lane 1' : covered ? 'lanes 1 to ' + covered : 'no lane'}, but this race uses ${lanes} lanes.\n\nStart anyway: the other lanes count with the keys or simulated cars.\nDo not start: give every lane a pin in App Settings, Timing Hardware.`,
+        { title: 'Not enough lane sensors', ok: 'Start anyway', cancel: 'Do not start' }
+      );
+  }
   const on =
-    hw === 'parallel'
-      ? typeof ParallelPort !== 'undefined' && !!ParallelPort.link.connected
-      : hw === 'trackmate'
-        ? typeof Trackmate !== 'undefined' && !!Trackmate.link.connected
-        : hw === 'mega' && typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
+    hw === 'serlines'
+      ? typeof SerialLines !== 'undefined' && !!SerialLines.link.connected
+      : hw === 'parallel'
+        ? typeof ParallelPort !== 'undefined' && !!ParallelPort.link.connected
+        : hw === 'trackmate'
+          ? typeof Trackmate !== 'undefined' && !!Trackmate.link.connected
+          : hw === 'mega' && typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
   if (on || unused) return true; // (with unused hardware connected the person was just asked, and chose to start anyway)
   const name =
-    hw === 'parallel'
-      ? 'The Parallel Port'
-      : hw === 'trackmate'
-        ? 'The Trackmate Interface'
-        : (state.settings.mgVirtual === true ? 'The virtual ' : 'The ') + Hardware.megaName(state.settings);
+    hw === 'serlines'
+      ? 'Serial Port Sensors'
+      : hw === 'parallel'
+        ? 'The Parallel Port'
+        : hw === 'trackmate'
+          ? 'The Trackmate Interface'
+          : (state.settings.mgVirtual === true ? 'The virtual ' : 'The ') + Hardware.megaName(state.settings);
   return Dialog.confirm(
     `${name} is the timing hardware you chose, and it is not connected.\n\nStart anyway: laps can still be counted with the keys or simulated cars.\nDo not start: connect it first (App Settings, Timing Hardware).`,
     { title: 'Timing hardware not connected', ok: 'Start anyway', cancel: 'Do not start' }

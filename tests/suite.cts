@@ -51,6 +51,7 @@ module.exports = [
   ['sqlite-resilience.test.js', 'node-test'],
   ['dsprotocol.test.js', 'node-test'],
   ['dstiming.test.js', 'node-test'],
+  ['serlines.test.js', 'node-test'],
   ['dscapture.test.js', 'node-test'],
   ['desktopbuild.test.js', 'node-test'],
   ['paddock.test.js', 'node-test'],

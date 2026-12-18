@@ -1200,3 +1200,33 @@ declare namespace SF {
     resourceAdjust?(i: number, kind: string, n: number, reason: string, t?: number): boolean;
   }
 }
+// (2026-12) Serial Port Sensors (serlines.ts, serlinesui.ts, serlinessim.ts)
+declare namespace SF {
+  /** a change of an input pin ('line'), and a counted crossing ('hit'): pin key ('cts'...), its index, its level, when, the lane (-1: not counted) */
+  interface SerialLinesEvent {
+    type: 'line' | 'hit';
+    pin: string;
+    index: number;
+    on: boolean;
+    at: number;
+    lane: number;
+  }
+  /** the settings of the Serial Port Sensors page (serlines.ts config) */
+  interface SerialLinesConfig {
+    lanes: number[];
+    edge: 'any' | 'on' | 'off';
+    dtr: boolean;
+    rts: boolean;
+  }
+  /** the virtual sensors as a Web Serial port (serlinessim.ts asPort) */
+  interface SerialLinesSimPort {
+    virtual: boolean;
+    getInfo(): { virtual: boolean };
+    open(o?: unknown): Promise<void>;
+    close(): Promise<void>;
+    setSignals(s?: unknown): Promise<void>;
+    getSignals(): Promise<{ clearToSend: boolean; dataSetReady: boolean; dataCarrierDetect: boolean; ringIndicator: boolean }>;
+    readable: null;
+    writable: null;
+  }
+}

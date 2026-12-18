@@ -27,7 +27,12 @@ const SetupWizardLib = (function (root: any) {
     ['Broadcast', 'Everything, like TV: gaps, battles, pit stops and records.', 'Chris is three tenths behind Anna, and closing!']
   ];
   // (2.4.0) connect a port chosen in the guide: as the hardware page does
-  const USE_PORT = { trackmate: (p: unknown) => tmUsePort(p), mega: (p: unknown) => mgUsePort(p), ds: (p: unknown) => dscUsePort(p) };
+  const USE_PORT = {
+    trackmate: (p: unknown) => tmUsePort(p),
+    mega: (p: unknown) => mgUsePort(p),
+    ds: (p: unknown) => dscUsePort(p),
+    serlines: (p: unknown) => slcUsePort(p)
+  };
   const TEST_LAPS = 3;
   const HW_WORDS = {
     none: 'No hardware: you count laps with the keyboard, or let simulated cars drive.',
@@ -35,9 +40,15 @@ const SetupWizardLib = (function (root: any) {
     mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide, running the SlotForge sketch (lap sensors, calls, flags, lights and track power).',
     parallel: 'Sensors wired to a parallel port (LPT).',
     ds: 'A DS Electronics lap counter (DS-030, DS-200, DS-200b, DS-300 or DS-300 RC) on a serial or USB port.',
+    serlines: 'Lap sensors on the pins of a serial port, as PC Lap Counter’s Scalextric RMS (CTS, DSR, DCD, RI).',
     plugin: 'Another interface, through a timing plugin.'
   };
-  const VIRTUAL = { trackmate: () => tmUseVirtual(), mega: () => mgUseVirtual(), ds: () => dscUseVirtual() }; // (the virtual box of each, for this app session)
+  const VIRTUAL = {
+    trackmate: () => tmUseVirtual(),
+    mega: () => mgUseVirtual(),
+    ds: () => dscUseVirtual(),
+    serlines: () => slcUseVirtual()
+  }; // (the virtual box of each, for this app session)
 
   // settings; counts: { setups } -> show the guide on Home?
   function shouldShow(settings: SF.Settings | null | undefined, counts: { setups?: number } = {}) {
@@ -231,11 +242,17 @@ const SetupWizardLib = (function (root: any) {
                   'Choose its port: Windows lists it as a COM port.',
                   'The guide sees it connect and goes on to the lanes.'
                 ]
-              : [
-                  'Its pins, pit inputs and relays are set on its own page.',
-                  'The pill at the bottom of that page brings you back here.',
-                  'Then the guide goes on to the lanes.'
-                ];
+              : chosen === 'serlines'
+                ? [
+                    'Connect the detector to a serial port, or through a USB-to-serial adapter.',
+                    'Choose its port: Windows lists it as a COM port. Lane 1 is on CTS, lane 2 on DSR (as in PC Lap Counter).',
+                    'The guide sees it connect and goes on to the lanes.'
+                  ]
+                : [
+                    'Its pins, pit inputs and relays are set on its own page.',
+                    'The pill at the bottom of that page brings you back here.',
+                    'Then the guide goes on to the lanes.'
+                  ];
       body =
         chosen === 'none' || showHwCards
           ? `<h2>Timing hardware</h2><p class="muted">What counts the laps? Choose one; you can change it at any time in App Settings, Timing Hardware.</p>${cards}

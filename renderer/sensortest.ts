@@ -181,6 +181,8 @@ const SensorTestLib = (function (root: any) {
             : null
       });
     if (hw === 'plugin' && g.pt && g.pt.link) return hits(g.pt.link);
+    // (2026-12) Serial Port Sensors: a counted pin change is a crossing of its lane
+    if (hw === 'serlines' && g.SerialLines) return hits(g.SerialLines.link);
     // (2026-12) the SlotForge Mega: the finish-line beams are the crossings (a sector beam is not a lap); its calls are calls
     if (hw === 'mega' && g.SlotMega) {
       const L = g.SlotMega.link;

@@ -22,7 +22,7 @@ test('how an interface stands, and its card', () => {
   assert.match(D.soonCard(), /oXigen Digital.*Coming later/s);
   assert.deepEqual(
     D.DEVICES.map((d: { id: string }) => d.id),
-    ['trackmate', 'nano', 'uno', 'mega', 'parallel', 'ds', 'plugin'],
+    ['trackmate', 'nano', 'uno', 'mega', 'parallel', 'ds', 'serlines', 'plugin'],
     'no Other page, no oXigen page, no page of the retired SlotForge box'
   );
   // (1.1.0) SlotForge Nano, Uno and Mega: one interface (timingHw 'mega'), three entries; mgBoard says which

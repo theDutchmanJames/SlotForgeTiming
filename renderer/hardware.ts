@@ -237,6 +237,7 @@ const HardwareLib = (function (root: any) {
     ['mega', 'SlotForge Mega, Nano or Uno'],
     ['parallel', 'Parallel Port'],
     ['ds', 'DS Electronics (DS-030 to DS-300 RC)'],
+    ['serlines', 'Serial Port Sensors (Scalextric RMS style)'],
     ['plugin', 'Plugin interface']
   ];
   // (1.1.0) SlotForge Mega, Nano and Uno: the guide's boards, one interface (timingHw 'mega', the SlotForge sketch), three names. mgBoard says which board it is.
