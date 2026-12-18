@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Sector times on the Live Race window at the beam.** On a second screen the sector widgets kept the last lap's times until the car crossed the line, then changed all three at once; the race screen itself showed each sector as the car passed its beam. The Live Race window now does the same.
+- **No more stutter at the finish line.** At every lap the race screen froze for a moment, longer in full screen and on a laptop: the lap flash put two new layers in every widget of the lane, and widgets such as the lap list, the fuel strip and the sector boxes were rebuilt whole when one figure changed. Each of these made the browser check the whole page's styles again. The flash layers are now made once and used again, a widget that only changes its figures or colours is updated in place, and a widget whose size did not change is not measured from scratch. The Race Control clock ticks without rebuilding either. On a two-lane race screen with 48 widgets, a lap crossing now takes about half the time and an ordinary screen update less than half.
 - **A faster race screen in a layout's own font.** A time that only changes its digits (the race clock, lap and sector times) keeps the size it was fitted to, so the widget is not measured again on every change. This only worked for a few of the app's own fonts; it now works for every font whose digits are equally wide, as in most fonts. A layout in such a font redraws its race screen several times faster.
 
 ## 2.10.1 — 2026-12-18

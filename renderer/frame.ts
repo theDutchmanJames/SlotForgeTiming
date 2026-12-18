@@ -638,15 +638,36 @@ const FrameLib = (function (root: any) {
 
   // Bounded search works for both a very large manual size and a tiny frame.
   // Always leave the tested lower bound applied; never rely on a CSS transform.
-  function fitSize(min: number, max: number, apply: (size: number) => void, fits: () => boolean) {
+  // hint (2.10.2, speed): the size this text had before. A new lap time or a fuel figure that went down mostly fits at the same size: that
+  // size and one step bigger are tried first (two measurements, not a dozen, each of which lays the page out), else the search goes on from there.
+  function fitSize(min: number, max: number, apply: (size: number) => void, fits: () => boolean, hint?: number) {
     min = Math.max(1, min);
     max = Math.max(min, max);
-    apply(min);
-    if (!fits()) return { size: min, fits: false };
-    apply(max);
-    if (fits()) return { size: max, fits: true };
     let lo = min,
       hi = max;
+    if (hint !== undefined && Number.isFinite(hint) && hint > min && hint < max) {
+      apply(hint);
+      if (fits()) {
+        const up = Math.min(max, Math.floor(hint * 10) / 10 + 0.1);
+        apply(up);
+        if (!fits()) {
+          apply(hint);
+          return { size: hint, fits: true };
+        }
+        lo = up;
+        apply(max);
+        if (fits()) return { size: max, fits: true };
+      } else {
+        hi = hint;
+        apply(min);
+        if (!fits()) return { size: min, fits: false };
+      }
+    } else {
+      apply(min);
+      if (!fits()) return { size: min, fits: false };
+      apply(max);
+      if (fits()) return { size: max, fits: true };
+    }
     for (let i = 0; i < 12 && hi - lo > 0.1; i++) {
       const mid = (lo + hi) / 2;
       apply(mid);
@@ -680,19 +701,24 @@ const FrameLib = (function (root: any) {
     }
     return true;
   }
+  const lastSize = new WeakMap<HTMLElement, number>(); // (the size fitText gave a text last time: where its next search starts)
   function fitText(node: HTMLElement, { min = 11, max = 200, box = node, shrink = true, vertical = true } = {}) {
     if (!shrink) {
       node.style.fontSize = max + 'px';
       return textFits(node, box, vertical);
     }
-    return fitSize(
+    const r = fitSize(
       min,
       max,
       (n: number) => {
         node.style.fontSize = n + 'px';
       },
-      () => textFits(node, box, vertical)
-    ).fits;
+      () => textFits(node, box, vertical),
+      lastSize.get(node)
+    );
+    if (r.fits) lastSize.set(node, r.size);
+    else lastSize.delete(node);
+    return r.fits;
   }
   function fitTitle(el: HTMLElement | null | undefined, w: SF.FrameWidget = {}) {
     const title = el?.querySelector?.(':scope > .lw-title');

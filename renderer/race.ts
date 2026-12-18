@@ -3512,7 +3512,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       if (live.rc.parts[k] === (P as Record<string, string>)[k]) return;
       live.rc.parts[k] = (P as Record<string, string>)[k];
       const el = bar.querySelector(`[data-rc-part="${k}"]`);
-      if (el) el.innerHTML = (P as Record<string, string>)[k];
+      if (el) LiveCanvas.setHtml(el, (P as Record<string, string>)[k]); // (2.10.2: the clock's figures change in place, ten times a second)
     });
     // the order of the race (only drawn again when the places, laps or times change)
     const tw = ui('rctower');

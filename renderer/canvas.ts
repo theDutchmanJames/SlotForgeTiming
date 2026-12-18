@@ -28,6 +28,65 @@ const LiveCanvas = (() => {
       fail(n, error);
     }
   }
+  // (2.10.2, speed) a widget's new content goes in without replacing what is still the same: when it has the same elements as what is on the
+  // page (a lap list with a new lap time, a fuel strip that went down, a sector box that changed colour), only the text and attributes that
+  // changed are written. Every element that is inserted makes the browser check the page's :has() rules from the top of the page down, which
+  // restyled some 300 elements, about 5 ms, for each widget that changed: at a lap crossing, many at once.
+  // Anything of another shape is written whole, as before.
+  // (the Race Control banner and the Fastest Lap widget play their wipe when a new message comes in: theirs is always written whole, also as a
+  // part of a Widget Studio widget)
+  const REPLAY = new Set(['rcbanner', 'fastlap']);
+  let parser: HTMLTemplateElement | null | undefined;
+  function setHtml(el: any, html: string, keep = true) {
+    // any: the value element of a widget (a plain stand-in in the tests)
+    if (parser === undefined) {
+      const t = typeof document !== 'undefined' && document.createElement ? document.createElement('template') : null;
+      parser = t && (t as HTMLTemplateElement).content?.childNodes ? (t as HTMLTemplateElement) : null; // (a real template only: not a stand-in page)
+    }
+    if (!keep || !parser || !el.firstChild || !el.childNodes || typeof el.replaceChildren !== 'function') {
+      el.innerHTML = html;
+      return;
+    }
+    parser.innerHTML = html;
+    const next = parser.content;
+    if (sameShape(el, next)) patch(el, next);
+    else el.innerHTML = html;
+    parser.innerHTML = '';
+  }
+  function sameShape(a: Node, b: Node): boolean {
+    const x = a.childNodes,
+      y = b.childNodes;
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) {
+      const p = x[i],
+        q = y[i];
+      if (p.nodeType !== q.nodeType) return false;
+      if (p.nodeType === 1) {
+        const e = p as Element,
+          f = q as Element;
+        if (e.namespaceURI !== f.namespaceURI || e.tagName !== f.tagName || !sameShape(e, f)) return false;
+      } else if (p.nodeType !== 3) return false; // (comments and the like: written whole)
+    }
+    return true;
+  }
+  function patch(a: Node, b: Node) {
+    const x = a.childNodes,
+      y = b.childNodes;
+    for (let i = 0; i < x.length; i++) {
+      const p = x[i],
+        q = y[i];
+      if (p.nodeType === 3) {
+        if ((p as Text).data !== (q as Text).data) (p as Text).data = (q as Text).data;
+        continue;
+      }
+      const e = p as Element,
+        f = q as Element;
+      // (what the fit added to an element, such as its own size, goes, as it would with a new element: the fit that follows sets it again)
+      for (const at of [...e.attributes]) if (!f.hasAttribute(at.name)) e.removeAttribute(at.name);
+      for (const at of f.attributes) if (e.getAttribute(at.name) !== at.value) e.setAttribute(at.name, at.value);
+      patch(e, q);
+    }
+  }
   function fitValue(n: any, out = n?.out || {}, tm?: any) {
     // any: a mounted widget node; any: the paint timer (its optional note is called later, in a closure)
     view().fit(n, out, { refit: () => schedule(n), note: tm?.note ? (r: any) => tm.note(n.w.type, r) : undefined }); // any: what the fit reports, passed on to the timer
@@ -73,6 +132,8 @@ const LiveCanvas = (() => {
       if (!d || (d.perLane && w.lane >= lanes) || (d.button && !o.onButton)) continue;
       const n = view().mount(canvas, w, layout, o);
       nodes.push(n);
+      // (2.10.2) the layers of the lap flash, made with the widget, before anything is measured (see LapHighlights.prepare)
+      if (Number.isInteger(w.lane) && w.lane >= 0) lap().prepare?.(n.el, w, n.layout || layout);
       // One observer per frame, shared by every adapter; callbacks never size
       // synchronously inside ResizeObserver delivery.
       if (typeof ResizeObserver !== 'undefined') {
@@ -118,7 +179,7 @@ const LiveCanvas = (() => {
     }
     const t1 = tm ? tm.now() : 0;
     if (contentChanged) {
-      n.val.innerHTML = out.html;
+      setHtml(n.val, out.html, !REPLAY.has(n.w.type) && !/data-wt-k="(?:rcbanner|fastlap)"/.test(out.html));
       if (out.chartTrack && typeof ChartWidgets !== 'undefined') {
         n.chartTrackFrame = null;
         ChartWidgets.updateTrack(n, out, S);
@@ -252,6 +313,6 @@ const LiveCanvas = (() => {
     show();
     return view;
   }
-  return { build, paint, fullView, fitValue, dispose };
+  return { build, paint, fullView, fitValue, dispose, setHtml };
 })();
 if (typeof module !== 'undefined') module.exports = LiveCanvas;
