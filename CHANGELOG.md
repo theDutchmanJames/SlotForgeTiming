@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Widget titles no longer push the value around.** A title is now a layer of its own: the value sits in the middle of the whole widget and is as large as the widget allows, with or without a title (often nearly twice as large in a small widget). A title without a size of its own grows and shrinks with its widget and stays in its corner. Only widgets that fill up with lines (Leaderboard, Heat List, Needs Attention and such) keep the title as their heading.
+- **Values are centred by their figures,** not by the line they are set on, so no font sits a little high or low; short phrases such as "14 laps to go" stay on one line.
+- **Delta Timers fit any widget:** the value and the badge are sized together, so neither is cut off in a small widget, and both fill a large one.
+- **Fuel Level:** the themes' bars no longer predict laps, and *Fuel value placement* puts the percentage before, after or above the bar.
+- **Available Tyres** are drawn as large as the widget allows, in as many rows as that takes.
+- **Fastest Lap Banner:** the clock fills the left edge, in the look of each theme. **Race Flag** in Grand Prix TV: the colour runs from top to bottom. **Endurance:** the slanted stripe beside the lane number is gone.
+- **Service Stop, Penalty to Serve and Fuel Range** show their value alone, without a second line under it; several waiting penalties are counted before the time ("2 × 00:10.0").
+- **Removed widgets:** Driver Results Card, Starting Grid, Lap Validity and Ideal Lap. A layout that has one keeps working without it.
+
 ## 2.10.3 — 2026-12-19
 
 - **Flashing flag lights on the SlotForge Mega, Nano and Uno.** On the board's Timing Hardware page, *Flag lights* sets the yellow and the red flag to **Steady** or **Flashing** (twice a second), kept on the board with *Save*. Red flashes for a red flag, a call and lost contact with Timing, and stays steady for a pause and the finish; the five reds of the start light never flash. Yellow flashes the flag lights and the start light's yellows. Flashing red needs sketch 1.2.0 (download it from the page and upload it).
