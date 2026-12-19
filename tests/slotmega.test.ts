@@ -435,6 +435,90 @@ test('(1.2.0) the parser: B <lane> <1|0> <ms> is a car standing on (or gone from
   assert.ok(M.newerOrSame('1.2.0', '1.2.0') && M.newerOrSame('1.10.0', '1.2.0') && !M.newerOrSame('1.1.0', '1.2.0') && !M.newerOrSame('', '1.2.0'));
 });
 
+test('(2.10.3) the calls follow the Track Call: a lane call is a yellow flag and a Race Director call, the central call is the Track Call; the track comes back as the race wants', () => {
+  const r = rig();
+  let phase = 'running',
+    flag = '';
+  const did: string[] = [];
+  const box = Race.bind({
+    link: r.L,
+    cars: () => [{ lane: 0 }, { lane: 1 }],
+    crossCar: () => {},
+    actions: {
+      red: () => {
+        did.push('red');
+        flag = flag === 'red' ? '' : 'red';
+      },
+      yellow: () => {
+        did.push('yellow');
+        flag = flag === 'yellow' ? '' : 'yellow';
+      },
+      call: (lane: number) => {
+        did.push('call' + lane);
+        if (!flag) flag = 'yellow';
+      }
+    },
+    trackcall: () => {
+      did.push('trackcall');
+      flag = 'red';
+      phase = 'paused';
+    },
+    followPower: true,
+    phase: () => phase,
+    lights: () => 0,
+    flag: () => flag,
+    setup: {},
+    keepalive: false
+  });
+  r.at(10);
+  assert.deepEqual([r.L.q.power, r.L.q.lights], [true, 'G']);
+  // a lane call: the Mega cuts the track; the race makes it a yellow flag and the track comes back slowed
+  r.sim.press('D40', 0);
+  r.sim.press('D40', 1);
+  assert.deepEqual(did, ['call0'], 'no red flag');
+  assert.deepEqual([r.L.q.power, r.L.q.full, r.L.q.lights], [true, false, 'Y'], 'power back, lowered voltage, yellow lights');
+  flag = '';
+  box.sync();
+  // the central call: the Track Call (here a red flag, with Track power during Red: On)
+  r.sim.press('D2', 0);
+  assert.deepEqual(did.slice(1), ['trackcall']);
+  assert.equal(r.L.q.power, false, 'still pushed in: the track stays off');
+  r.sim.press('D2', 1);
+  assert.deepEqual([r.L.q.power, r.L.q.lights], [true, 'S'], 'pulled out: the race wants power during the red flag');
+  // Track power during Red: Off (race.js asks power(false))
+  box.power(false);
+  assert.equal(r.L.q.power, false);
+  assert.equal(box.powerWanted(), false);
+  // Track power during Yellow: Off: a lane call leaves the track off, with the yellow lights (not the call's red)
+  phase = 'running';
+  flag = '';
+  box.sync();
+  r.sim.press('D41', 0);
+  r.sim.press('D41', 1);
+  assert.deepEqual([r.L.q.power, r.L.q.lights], [false, 'Y']);
+  // the Track Call "track power": switched off while racing shows the reds
+  flag = '';
+  box.sync();
+  assert.deepEqual([r.L.q.power, r.L.q.lights], [false, 'S']);
+  box.power(true);
+  assert.deepEqual([r.L.q.power, r.L.q.lights], [true, 'G']);
+  // the yellow button held, then a lane call: releasing the button leaves the call's yellow
+  r.sim.press('D3', 0);
+  assert.equal(flag, 'yellow');
+  r.sim.press('D40', 0);
+  r.sim.press('D40', 1);
+  r.sim.press('D3', 1);
+  assert.equal(flag, 'yellow', 'the call is still open for the Race Director');
+});
+
+test('(2.10.3) the old way without a Track Call (a test or an older caller): every call is a red flag, the power off while paused', () => {
+  assert.equal(Race.powerFor('paused', 'red', true), false);
+  assert.equal(Race.powerFor('paused', 'red', true, true), true, 'following the race: its red flag power');
+  assert.equal(Race.powerFor('paused', '', true, true), false, 'a pause is off');
+  assert.equal(Race.powerFor('running', 'yellow', false, true), false, 'Track power during Yellow: Off');
+  assert.equal(Race.powerFor('countdown', 'red', true, true), false, 'the restart lights: off until lights out');
+});
+
 // the virtual board and a race glued to it: the pit stops and the laps it is given
 function pitRig(o: { version?: string; pitMs?: number; cars?: any[] } = {}) {
   let now = 0;

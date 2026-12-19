@@ -1,5 +1,5 @@
 // Connects a running race to the SlotForge Mega (2026-12, docs/slotforge-mega/PROTOCOL.md). In: laps from the finish-line beams (sector beams go to
-// onSector), the central call and the lane calls (the Mega has cut the track and shows red already: the race gets its red flag), the yellow button (the Mega
+// onSector), the central call and the lane calls (the Mega has cut the track and shows red already; 2.10.3: the race decides by its Track Call, see o.trackcall), the yellow button (the Mega
 // has lowered the voltage and shows yellow: the race gets its yellow flag; released: the flag is cleared). Out: the race's flags, countdown and phase drive
 // the Mega's lights (L), its track power (M, Relay A) and its voltage (V, Relay B), so a flag raised on the screen or a phone switches the track as the
 // buttons do. Pure: it is given the race screen's functions and reads the phase back, so it can be tested with fakes.
@@ -18,6 +18,12 @@
 //   o.onNotice(text)            optional: a word for the race screen (the central call is still pushed in)
 //   o.onSafe(), o.onReboot()    optional: the Mega lost the keep-alive / started again
 //   o.onHello()                 optional: the board said HELLO (its sketch version is known now)
+//   (2.10.3) o.trackcall()      optional: the central call as Race Settings › Track Call says (yellow then red, yellow, red, track power, disabled, Solo's
+//                               lane switch). Given: a lane call is a yellow flag and a call for the Race Director (as a Trackmate's lane buttons), the
+//                               central call is the Track Call, and the track then gets what the race wants (the Mega cut it the moment the button was
+//                               pressed). Not given: every call is a red flag (as before 2.10.3).
+//   o.followPower               (2.10.3) true: the track power is what the race asks for with power(on) (Race Settings › Track power during Yellow / Red),
+//                               also during a red flag; false: on while racing without a red flag, off while paused (as before 2.10.3)
 //   (1.2.0) pit stops on the finish-line sensor, as on a Trackmate: a car that stands on its beam for the pit hold time is in the pits (the board's sketch 1.2.0
 //   says when a beam stays broken and when it is clear again: the link's 'held' events)
 //   o.pitMs                     the pit hold time (ms): how long a car must stand on the sensor
@@ -38,7 +44,14 @@ const SlotMegaRaceLib = (function (root: any) {
     return 'S'; // paused, finished, review
   }
   // the track power the race wants: on while racing without a red flag; before the start as the Trackmate setting says (race.js switches it at lights out)
-  function powerFor(phase: string, flag: string, startPower: boolean) {
+  function powerFor(phase: string, flag: string, startPower: boolean, follow?: boolean) {
+    if (follow) {
+      // (2.10.3) as the race asks (race.js switches it by the flag power settings, off for a pause and after the finish); a red flag is a pause
+      if (phase === 'running' || phase === 'ready') return startPower;
+      if (phase === 'paused') return flag === 'red' && startPower;
+      if (phase === 'countdown') return startPower && flag !== 'red'; // (the restart lights after a red flag: the track stays off until lights out)
+      return false;
+    }
     if (phase === 'running') return flag !== 'red';
     if (phase === 'countdown') return startPower && flag !== 'red'; // (the restart lights after a red flag: the track stays off until lights out)
     if (phase === 'ready') return startPower;
@@ -57,8 +70,9 @@ const SlotMegaRaceLib = (function (root: any) {
     const sync = () => {
       const phase = o.phase(),
         flag = o.flag(),
-        lights = lightsFor(phase, o.lights ? o.lights() : 0, flag),
-        power = powerFor(phase, flag, startPower),
+        // (2.10.3, following the race: racing with the track switched off by the Track Call "track power" shows the reds, not the greens)
+        lights = o.followPower && phase === 'running' && !flag && !startPower ? 'S' : lightsFor(phase, o.lights ? o.lights() : 0, flag),
+        power = powerFor(phase, flag, startPower, !!o.followPower),
         full = flag !== 'yellow';
       let sent = false;
       if (power && last.power !== true) {
@@ -144,8 +158,26 @@ const SlotMegaRaceLib = (function (root: any) {
         } else if (i >= 0 && phase === 'running' && o.onSector) o.onSector(i, e.sector, e.at);
       } else if (e.type === 'call') {
         if (!['running', 'paused', 'countdown'].includes(phase)) return;
+        if (o.trackcall && phase !== 'countdown') {
+          // (2.10.3) a lane's button: the yellow flag and a call for the Race Director; the central call: Race Settings › Track Call
+          yellowByButton = false; // (the yellow is the call's now: releasing the yellow button does not take it in)
+          if (e.lane !== null) {
+            if (o.actions.call) o.actions.call(e.lane);
+          } else o.trackcall();
+          // (the Mega cut the track itself and latched its red: released, it gets what the race wants, also its yellow lights with the power off; a central
+          // call still pushed in keeps it off until pulled out)
+          L.send(C.resume());
+          resend();
+          return;
+        }
         if (e.lane !== null && o.actions.call) o.actions.call(e.lane); // (the Race Director sees which lane called)
         if (o.flag() !== 'red') o.actions.red(); // the Mega has stopped the track: the race stops with it
+      } else if (e.type === 'callReleased') {
+        // (2.10.3) the central call pulled out: the latch released, the track and the lights as the race wants them
+        if (o.trackcall) {
+          L.send(C.resume());
+          resend();
+        }
       } else if (e.type === 'yellow') {
         if (phase !== 'running' && phase !== 'paused') return;
         const flag = o.flag();
@@ -181,6 +213,7 @@ const SlotMegaRaceLib = (function (root: any) {
         startPower = !!on;
         sync();
       },
+      powerWanted: () => startPower, // (the Track Call "track power" switches it over)
       off: () => {
         off();
         if (keep) clearInterval(keep);

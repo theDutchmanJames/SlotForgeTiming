@@ -1684,7 +1684,7 @@ module.exports = {
           ['power', 'Track power'],
           ['none', 'Disabled']
         ],
-        hint: 'This applies to the Trackmate, Parallel Port and Arduino Track Call buttons. Yellow, then Red uses a second press within the window below.'
+        hint: 'This applies to the Trackmate, Parallel Port and Arduino Track Call buttons, and the central call of a SlotForge Mega, Nano or Uno. Yellow, then Red uses a second press within the window below.'
       },
       {
         key: 'trackCallYellowPower',

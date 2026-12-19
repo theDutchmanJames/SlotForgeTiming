@@ -451,7 +451,7 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
         if (ok === false && ui('msg'))
           ui('msg').textContent = `The Trackmate did not take the power ${on ? 'on' : 'off'} command. Check the track power by hand.`;
       });
-    if (live.mega) live.mega.power(on);
+    if (live.mega) live.mega.power(on && (!live.hardwareRecoverPower || live.phase === 'running')); // (2.10.3: after a fault, not before the restart)
     if (live.parallel) live.parallel.power(on && (!live.hardwareRecoverPower || live.phase === 'running'));
     if (live.plugin) live.plugin.power(on && (!live.hardwareRecoverPower || live.phase === 'running'));
   };
@@ -5241,6 +5241,7 @@ Undo puts it back while the race runs.`,
     const mode = trackCall.action,
       t = now();
     if (mode === 'power') {
+      if (hwUse === 'mega' && live.mega && live.mega.powerWanted) return power(!live.mega.powerWanted()); // (2.10.3) the SlotForge board's central call
       const l =
         hwUse === 'plugin' && typeof pt !== 'undefined'
           ? pt.link
@@ -5374,6 +5375,10 @@ Undo puts it back while the race runs.`,
         ui('msg').textContent = text;
       },
       onHello: () => megaPitWord(),
+      // (2.10.3) the central call follows Race Settings › Track Call and the track power its Yellow / Red settings, as on a Trackmate; a lane call is a yellow flag
+      // and a call for the Race Director
+      trackcall: () => live.trackcall && live.trackcall(),
+      followPower: true,
       // the Mega started again (a power dip): the track was dead for a moment. A yellow flag and a word, as for the Arduino Nano
       onReboot: () => {
         if (live.phase !== 'running') return;

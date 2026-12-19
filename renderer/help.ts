@@ -1374,9 +1374,9 @@ const Help = (() => {
         <ul>
           <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with the SlotForge sketch (the same as SlotForge Nano and Uno). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
           <li><b>Start from the guide</b>: the lanes and the parts you have fill in every pin. <b>Find a wire</b>: break a beam or press a button and its pin lights up; click a pin to change it. <b>Test</b> lights a lamp or pulls in a relay (Relay A powers the track: Timing asks first). <b>Save to the Mega</b> keeps the layout on the board.</li>
-          <li>In a race the Mega acts first: a call cuts the track and lights the reds (red flag); the yellow button lowers the voltage and shows yellow (yellow flag, cleared on release). Flags raised in Timing switch the same relays and lights.</li>
+          <li>A call cuts the track at once; then, as on a Trackmate, a lane call is a yellow flag and the central call follows <b>Track Call</b>, with the power as <b>Track power during Yellow / Red</b> says. The yellow button shows yellow until released. Flags raised in Timing switch the same relays and lights.</li>
           <li>The start light counts down one red a second, all out for the start, then greens. While the central call is pushed in the track stays off. Three seconds without Timing, the Mega stops the track.</li>
-          <li><b>Pit stops on the sensor</b> (sketch 1.2.0 and later), as on a Trackmate: a car that stops on its finish-line beam for the race's pit hold time is in the pits; its lap counted when it arrived. The stop ends when the beam is clear again, or as the <b>Service Stop</b> says (remove the car, return it, drive off). The car must stop with its body in the beam. With an older sketch, use the Pit buttons.</li>
+          <li><b>Pit stops on the sensor</b> (sketch 1.2.0 and later), as on a Trackmate: a car that stands on its finish-line beam for the pit hold time is in the pits. The stop ends when the beam is clear, or as the <b>Service Stop</b> says. Stop with the car's body in the beam. An older sketch: use the Pit buttons.</li>
         </ul>`
         },
         {
