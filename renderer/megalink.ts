@@ -5,6 +5,8 @@
 //
 // Link events (link.on(f)):
 //   { type: 'hit', lane, sector, at }      a car broke a beam: lane 0-based, sector 0 = finish line, 1/2 = the end of sector 1/2; at = PC clock (ms)
+//   { type: 'held', lane, on, at }         (1.2.0) a car stands on the lane's finish-line beam (on: since at, when it broke), or has gone (off: at, when it was clear;
+//                                          said once it stayed clear HOLD_QUIET_MS, so a beam that flickers as a car is put back is one stay)
 //   { type: 'call', lane, at }              a call: lane null = the central call, else the lane (0-based) whose call button was pressed
 //   { type: 'callReleased', at }            the central call was pulled out
 //   { type: 'yellow', on, at }              the yellow button was pushed in / released
@@ -17,11 +19,24 @@
 //   { type: 'ack' }                         the answer to a keep-alive
 const SlotMegaLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.1.0',
+  const VERSION = '1.2.0',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
-    MAX_LANES = 16;
+    MAX_LANES = 16,
+    // (1.2.0) a beam that was clear this long after a car stood on it: the car has gone (a car put back breaks it again within that, and the board says so
+    // once it has stayed broken its 250 ms)
+    HOLD_QUIET_MS = 600;
+  // a sketch version a.b.c at least as new as b
+  const newerOrSame = (a: unknown, b: string) => {
+    const pa = String(a || '').split('.').map(Number),
+      pb = b.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+      const x = Number.isFinite(pa[i]) ? pa[i] : 0;
+      if (x !== pb[i]) return x > pb[i];
+    }
+    return true;
+  };
 
   // ---- the board: D0-D53 and A0-A15 (A0 is digital pin 54). Fast pins time a beam from an interrupt (0.001 s) ----
   const FAST = new Set([
@@ -345,6 +360,12 @@ const SlotMegaLib = (function (root: any) {
           m = ms(f[3]);
         return lane >= 1 && lane <= MAX_LANES && s >= 0 && s <= 2 && Number.isFinite(m) ? { type: 'hit', lane: lane - 1, sector: s, ms: m } : null;
       }
+      case 'B': {
+        // (1.2.0) B <lane> <1|0> <ms>: the finish-line beam of the lane held (a car stands on it) or clear again
+        const lane = int(f[1]),
+          m = ms(f[3]);
+        return lane >= 1 && lane <= MAX_LANES && (f[2] === '1' || f[2] === '0') && Number.isFinite(m) ? { type: 'held', lane: lane - 1, on: f[2] === '1', ms: m } : null;
+      }
       case 'C': {
         const n = int(f[1]),
           m = ms(f[2]);
@@ -416,6 +437,39 @@ const SlotMegaLib = (function (root: any) {
       heldTimer: ReturnType<typeof setTimeout> | null = null;
     const QUIET_MS = 400,
       GUARD_MS = 3000;
+    // (1.2.0) a car standing on a finish-line beam: the lanes' state as the board says it (B), for the pit stops and the Service Stop
+    let standing: boolean[] = [],
+      leaving: (ReturnType<typeof setTimeout> | null)[] = [];
+    const sensorSubs = new Set<(s: { lane: number; on: boolean; at: number }) => void>();
+    const standingChange = (lane: number, on: boolean, at: number) => {
+      standing[lane] = on;
+      sensorSubs.forEach(f => {
+        try {
+          f({ lane, on, at });
+        } catch (x) {
+          /* a listener problem never stops the stream */
+        }
+      });
+      emit({ type: 'held', lane, on, at });
+    };
+    // the beam is clear (at): the car has gone once it stays so HOLD_QUIET_MS
+    const clearLater = (lane: number, at: number) => {
+      if (leaving[lane]) clearTimeout(leaving[lane]!);
+      leaving[lane] = null;
+      if (!(L.holdQuietMs > 0) || typeof setTimeout !== 'function') return standingChange(lane, false, at);
+      leaving[lane] = setTimeout(() => {
+        leaving[lane] = null;
+        if (standing[lane]) standingChange(lane, false, at);
+      }, L.holdQuietMs);
+    };
+    // (the link closed: a car that stood on a beam can no longer be seen to leave, so it is gone now; a pit stop waiting on it ends, none stays stuck)
+    const forgetStanding = () => {
+      leaving.forEach(t => t && clearTimeout(t));
+      leaving = [];
+      const t = clock();
+      standing.forEach((on, lane) => on && standingChange(lane, false, t));
+      standing = [];
+    };
     const quiet = () => {
       if (!guard || !L.connected) return false;
       const t = clock();
@@ -453,6 +507,18 @@ const SlotMegaLib = (function (root: any) {
       statusSubs.add(f);
       return () => statusSubs.delete(f);
     };
+    // (1.2.0) the board's sketch reports a car standing on a finish-line beam (B): sketch 1.2.0 or later. null: not known yet (no HELLO)
+    L.canHold = () => (L.version ? newerOrSame(L.version.version, '1.2.0') : null);
+    // a car on the finish-line beam of each lane, for the Service Stop (pitsensors.ts): null when the board cannot tell (an older sketch)
+    L.onSensor = (f: (s: { lane: number; on: boolean; at: number }) => void) => {
+      sensorSubs.add(f);
+      return () => sensorSubs.delete(f);
+    };
+    L.sensorLevels = () => {
+      const can = L.canHold();
+      return Array.from({ length: MAX_LANES }, (_, lane) => ({ lane, on: can ? !!standing[lane] : null }));
+    };
+    L.holdQuietMs = HOLD_QUIET_MS;
     L.setConnected = (on: boolean) => {
       on = !!on;
       if (on === L.connected) return;
@@ -474,6 +540,7 @@ const SlotMegaLib = (function (root: any) {
       L.safe = false;
       L.lastAck = 0;
       L.ticks = 0;
+      forgetStanding();
     };
     L.setSender = (f: (b: Uint8Array) => void) => {
       sender = f;
@@ -542,9 +609,21 @@ const SlotMegaLib = (function (root: any) {
         }
         if (m.type === 'hello') {
           L.version = { version: m.version, proto: m.proto, board: m.board };
+          // (the board started again: a car still on a beam is reported again 250 ms later, which keeps its stay; one that went meanwhile is gone)
+          standing.forEach((on, lane) => on && clearLater(lane, arrival));
           recent = [];
           offset = null;
           emit({ type: 'hello', version: m.version, proto: m.proto, board: m.board });
+        } else if (m.type === 'held') {
+          const lane = m.lane as number,
+            at = toPc(m.ms);
+          if (leaving[lane]) {
+            clearTimeout(leaving[lane]!);
+            leaving[lane] = null;
+          }
+          if (m.on) {
+            if (!standing[lane]) standingChange(lane, true, at); // (on again before it was said to be gone: the same stay)
+          } else if (standing[lane]) clearLater(lane, at);
         } else if (m.type === 'hit') {
           L.hits++;
           emit({ type: 'hit', lane: m.lane, sector: m.sector, at: toPc(m.ms) });
@@ -583,6 +662,8 @@ const SlotMegaLib = (function (root: any) {
     BAUD,
     KEEPALIVE_MS,
     MAX_LANES,
+    HOLD_QUIET_MS,
+    newerOrSame,
     PINS,
     FAST,
     UNO_PINS,

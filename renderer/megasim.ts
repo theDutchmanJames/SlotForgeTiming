@@ -9,12 +9,16 @@ const SlotMegaSimLib = (function (root: any) {
     { lane: 1, lapMs: 5200, noise: 250 },
     { lane: 2, lapMs: 5500, noise: 300 }
   ];
+  const HELD_MS = 250; // (1.2.0, as the sketch's SFM_HELD_US) a finish-line beam broken this long: a car stands on it
   const text = (s: string) => Uint8Array.from(Array.from(s, c => c.charCodeAt(0)));
   type PinRole = { role: string; arg: number; flags: number };
 
   // (1.1.0) board: 'mega' (default), 'uno' or 'nano': the virtual board has that board's pins and says so in HELLO
-  function createSim(o: { now?: () => number; random?: () => number; cars?: { lane: number; lapMs: number; noise: number }[]; layout?: Record<string, PinRole>; board?: string } = {}) {
-    const board = M.boardOf(o.board);
+  // (1.2.0) version: the sketch the virtual board says it runs (default: the app's); before 1.2.0 it never says that a car stands on a beam (B)
+  function createSim(o: { now?: () => number; random?: () => number; cars?: { lane: number; lapMs: number; noise: number }[]; layout?: Record<string, PinRole>; board?: string; version?: string } = {}) {
+    const board = M.boardOf(o.board),
+      version = o.version || M.VERSION,
+      holds = M.newerOrSame(version, '1.2.0');
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
       rnd = o.random || Math.random;
     const S: any = {
@@ -22,7 +26,9 @@ const SlotMegaSimLib = (function (root: any) {
       layout: M.cleanLayout(o.layout || M.layout(2, { laneCalls: true, central: true, yellow: true, startLight: true, flags: true }, board), board),
       saved: null as null | Record<string, PinRole>,
       options: { blackout: 300, safe: 3000, debounce: 20, flash: 0 } as Record<string, number>,
-      cars: (o.cars || DEFAULT_CARS).map(c => ({ ...c, next: null as number | null, sector: 0 })),
+      cars: (o.cars || DEFAULT_CARS).map(c => ({ ...c, next: null as number | null, sector: 0, pitMs: 0, standUntil: 0 })),
+      broke: {} as Record<string, number>, // (1.2.0) when a finish-line beam broke (ms on the board's clock), while it is broken
+      heldSent: {} as Record<string, boolean>, // a finish-line beam reported held (B 1)
       levels: {} as Record<string, number>, // the input pins a test or the page holds low or high (an input with a pull-up reads 1)
       outputs: {} as Record<string, number>,
       finder: false,
@@ -107,6 +113,15 @@ const SlotMegaSimLib = (function (root: any) {
       if (!p) return;
       const on = active(pin);
       if (['finish', 'sector1', 'sector2'].includes(p.role)) {
+        // (1.2.0, as the sketch) the time the beam broke, for B 1 once it stays broken HELD_MS (tick); B 0 when a held beam is clear again
+        if (on) S.broke[pin] = ms();
+        else {
+          delete S.broke[pin];
+          if (S.heldSent[pin]) {
+            delete S.heldSent[pin];
+            send(`B ${p.arg} 0 ${stamp()}`);
+          }
+        }
         if (!S.clear) S.clear = {};
         if (!on) S.clear[pin] = true;
         else if (S.clear[pin] !== false) {
@@ -144,6 +159,12 @@ const SlotMegaSimLib = (function (root: any) {
         }
       }
     };
+    // (1.2.0) the car of the lane (1-based) stops on its finish-line beam the next time it gets there, for ms
+    S.pit = (lane: number, ms = 4000) => {
+      const c = S.cars.find((x: { lane: number }) => x.lane === lane);
+      if (c) c.pitMs = Math.max(1, ms);
+      return !!c;
+    };
     // a short press of a momentary button or a car through a beam
     S.pulse = (pin: string, holdMs = 40) => {
       S.press(pin, 0);
@@ -168,7 +189,7 @@ const SlotMegaSimLib = (function (root: any) {
       const f = c.split(/ +/);
       switch (f[0]) {
         case '?':
-          send(`HELLO SFMEGA ${M.VERSION} ${M.PROTO} ${board}`);
+          send(`HELLO SFMEGA ${version} ${M.PROTO} ${board}`);
           S.lastQ = '';
           apply();
           break;
@@ -267,9 +288,27 @@ const SlotMegaSimLib = (function (root: any) {
         S.tests = S.tests.filter((x: { until: number }) => x.until > now);
         apply();
       }
+      // (1.2.0) a finish-line beam broken HELD_MS: a car stands on it
+      if (holds)
+        Object.entries(S.broke as Record<string, number>).forEach(([pin, t]) => {
+          const p = S.layout[pin];
+          if (p && p.role === 'finish' && !S.heldSent[pin] && ms() - t >= HELD_MS) {
+            S.heldSent[pin] = true;
+            send(`B ${p.arg} 1 ${stamp(t)}`);
+          }
+        });
       // the cars drive while the track has power: each beam of its lane in turn (sector 1, sector 2, the finish line)
       const powered = S.state().power || !pinsOf('power').length;
-      S.cars.forEach((c: { lane: number; lapMs: number; noise: number; next: number | null; sector: number }) => {
+      S.cars.forEach((c: { lane: number; lapMs: number; noise: number; next: number | null; sector: number; pitMs: number; standUntil: number }) => {
+        // (1.2.0) a car that stopped on its finish-line beam for a pit stop drives off when its time is up
+        if (c.standUntil) {
+          if (now < c.standUntil) return;
+          c.standUntil = 0;
+          const pin = pinsOf('finish', c.lane)[0];
+          if (pin) S.press(pin, 1);
+          c.next = now + (c.lapMs + (rnd() - 0.5) * c.noise) / (pinsOf('sector1', c.lane).length && pinsOf('sector2', c.lane).length ? 3 : 1);
+          return;
+        }
         if (!powered) {
           c.next = null;
           return;
@@ -280,7 +319,14 @@ const SlotMegaSimLib = (function (root: any) {
         if (now < c.next) return;
         const role = sectors === 3 ? ['sector1', 'sector2', 'finish'][c.sector] : 'finish';
         const pin = pinsOf(role, c.lane)[0];
-        if (pin) S.pulse(pin, 30);
+        if (pin && role === 'finish' && c.pitMs > 0) {
+          // the car stops on the beam: a pit stop of pitMs
+          S.press(pin, 0);
+          c.standUntil = now + c.pitMs;
+          c.pitMs = 0;
+          c.sector = 0;
+          return;
+        } else if (pin) S.pulse(pin, 30);
         c.sector = sectors === 3 ? (c.sector + 1) % 3 : 0;
         c.next = now + legMs();
       });
@@ -298,7 +344,13 @@ const SlotMegaSimLib = (function (root: any) {
       S.layout = { ...(S.saved || {}) };
       S.want = { power: false, full: false, lights: '0' };
       S.lastQ = '';
-      send(`HELLO SFMEGA ${M.VERSION} ${M.PROTO} ${board}`);
+      // (1.2.0, as the sketch at start-up) a beam broken now is held from now on
+      S.heldSent = {};
+      S.broke = {};
+      Object.keys(S.layout).forEach(pin => {
+        if (active(pin)) S.broke[pin] = 0;
+      });
+      send(`HELLO SFMEGA ${version} ${M.PROTO} ${board}`);
       apply();
     };
     S.asPort = (tickMs = 10) => {

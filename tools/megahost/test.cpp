@@ -137,7 +137,7 @@ static int unoSuite() {
   {
     boot();
     std::vector<std::string> l = take();
-    check("uno: HELLO says the board", !l.empty() && l[0] == "HELLO SFMEGA 1.1.0 1 uno", join(l));
+    check("uno: HELLO says the board", !l.empty() && l[0] == "HELLO SFMEGA 1.2.0 1 uno", join(l));
     check("uno: 20 pins (D0-D13, A0-A5), the layout is 72 bytes in the EEPROM", sfm::SFM_NPINS == 20 && sizeof(sfm::Layout) == 72);
     send("P A5 1 1 0");
     send("P A6 1 1 0");
@@ -197,14 +197,14 @@ int main() {
   {
     boot();
     std::vector<std::string> l = take();
-    check("reset: HELLO SFMEGA 1.1.0 1 mega first", !l.empty() && l[0] == "HELLO SFMEGA 1.1.0 1 mega", join(l));
+    check("reset: HELLO SFMEGA 1.2.0 1 mega first", !l.empty() && l[0] == "HELLO SFMEGA 1.2.0 1 mega", join(l));
     check("reset: a blank EEPROM says so", has(l, "E EEPROM empty"), join(l));
     poll();
     l = take();
     check("reset: then the state, all off, nothing in force", has(l, "Q 0 0 0 -"), join(l));
     send("?");
     l = take();
-    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.1.0 1 mega" && l[1] == "Q 0 0 0 -", join(l));
+    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.2.0 1 mega" && l[1] == "Q 0 0 0 -", join(l));
     send("M 0");
     send("M 0");
     l = take();
@@ -228,7 +228,7 @@ int main() {
     check("W: E saved", has(l, "E saved"), join(l));
     boot(true);
     l = take();
-    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.1.0 1 mega", join(l));
+    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.2.0 1 mega", join(l));
     send("D");
     runMs(5);
     l = noTicks(take());
@@ -369,6 +369,48 @@ int main() {
     poll();
     l = withPrefix(take(), "X ");
     check("a pass longer than the filter counts even when it ended before the loop looked", l.size() == 1 && l[0] == "X 1 0 4000.000", join(l));
+    resetInputs();
+  }
+
+  // ---- (1.2.0) a car standing on a finish-line beam: B 1 once it stayed broken 250 ms (with the time it broke), B 0 when it is clear again ----
+  {
+    boot();
+    send("P D2 1 1 0");
+    send("P D3 2 1 0");
+    take();
+    runTo(2000000);
+    setIn(2, 0);
+    runMs(30);
+    setIn(2, 1);
+    runMs(400);
+    std::vector<std::string> l = withPrefix(take(), "B ");
+    check("(1.2.0) a pass of 30 ms says nothing about standing", l.empty(), join(l));
+    runTo(3000000);
+    setIn(2, 0);
+    runMs(249);
+    l = take();
+    check("(1.2.0) ...nor a beam broken 249 ms (its pass counted at once)", withPrefix(l, "B ").empty() && countPrefix(l, "X 1 0 3000.000") == 1, join(l));
+    runMs(2);
+    l = withPrefix(take(), "B ");
+    check("(1.2.0) after 250 ms: B 1 with the time it broke", l.size() == 1 && l[0] == "B 1 1 3000.000", join(l));
+    runMs(5);
+    setIn(2, 1);  // the car is lifted off (inside the 300 ms blackout of its pass)
+    runMs(1);
+    l = withPrefix(take(), "B ");
+    check("(1.2.0) clear again: B 0 with its time", l.size() == 1 && l[0] == "B 1 0 3256.000", join(l));
+    runMs(20);
+    setIn(2, 0);  // put back during the blackout: no pass, but it stands again
+    runMs(300);
+    l = take();
+    check("(1.2.0) a car put back during the blackout: no pass, held again from when it broke", countPrefix(l, "X ") == 0 && withPrefix(l, "B ").size() == 1 && withPrefix(l, "B ")[0] == "B 1 1 3277.000", join(l));
+    setIn(2, 1);
+    runMs(1);
+    take();
+    runTo(6000000);
+    setIn(3, 0);  // a sector beam that stays broken
+    runMs(1000);
+    l = take();
+    check("(1.2.0) a sector beam never says B", withPrefix(l, "B ").empty() && countPrefix(l, "X 1 1 6000.000") == 1, join(l));
     resetInputs();
   }
 
@@ -543,7 +585,7 @@ int main() {
     send(longLine.c_str());
     send("?");
     l = take();
-    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.1.0 1 mega"), join(l));
+    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.2.0 1 mega"), join(l));
   }
 
   // ---- keep-alive and the safe state ----

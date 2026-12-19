@@ -5270,7 +5270,9 @@ Undo puts it back while the race runs.`,
           ? Trackmate.link
           : hwUse === 'parallel' && typeof ParallelPort !== 'undefined'
             ? ParallelPort.link
-            : null;
+            : hwUse === 'mega' && typeof SlotMega !== 'undefined'
+              ? SlotMega.link // (2.10.3: a car standing on the finish-line beam, with sketch 1.2.0)
+              : null;
     if (link)
       live.pitSensors = PitSensors.bind({
         eng: () => eng,
@@ -5338,12 +5340,17 @@ Undo puts it back while the race runs.`,
     (live.mega = SlotMegaRace.bind({
       link: SlotMega.link,
       cars: () => eng.cars,
-      crossCar,
+      // (2.10.3) as a Trackmate crossing: tyres that are due are judged by the stop when the car stays on the sensor (a board that can say so: sketch 1.2.0)
+      crossCar: (i: number, at: number) => crossCar(i, at, !tokens && SlotMega.link.canHold?.() === true),
       actions,
       phase: () => live.phase,
       lights: () => live.lights,
       flag: () => eng.flag,
       setup,
+      // (2.10.3) pit stops on the finish-line sensor, as on a Trackmate (sketch 1.2.0 and later: an older sketch never says a car stands on a beam). A token session has no pit.
+      pitMs,
+      holdCar: tokens ? undefined : holdCar,
+      unblockCar: tokens ? undefined : unblockCar,
       // (2026-12) a sector sensor: the end of sector 1 or 2 (the sector widgets show it at once; the lap's times follow at the line)
       onSector: (i: number, sector: number, at: number) => {
         if (typeof SectorTimes !== 'undefined' && SectorTimes.hit(eng.cars[i], sector, at)) update();
@@ -5351,6 +5358,7 @@ Undo puts it back while the race runs.`,
       onNotice: (text: string) => {
         ui('msg').textContent = text;
       },
+      onHello: () => megaPitWord(),
       // the Mega started again (a power dip): the track was dead for a moment. A yellow flag and a word, as for the Arduino Nano
       onReboot: () => {
         if (live.phase !== 'running') return;
@@ -5369,6 +5377,12 @@ Undo puts it back while the race runs.`,
         );
       }
     }));
+  // (2.10.3) a board on a sketch before 1.2.0 cannot say that a car stands on the sensor: a race with pit stops says so once (the Pit buttons still work)
+  const megaPitWord = () => {
+    if (tokens || !(fuelCfg.on || eng.cfg.pitControl) || SlotMega.link.canHold?.() !== false) return;
+    ui('msg').textContent =
+      `Pit stops on the sensor need sketch 1.2.0 on the ${Hardware.megaName(state.settings).replace('SlotForge ', '')} (it has ${SlotMega.link.version.version}): use the Pit buttons, or download the sketch on its Timing Hardware page and upload it.`;
+  };
   if (hwUse === 'mega' && typeof SlotMegaRace !== 'undefined') {
     if (SlotMega.link.connected) bindMega();
     else {

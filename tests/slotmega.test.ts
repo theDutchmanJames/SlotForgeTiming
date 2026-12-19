@@ -424,3 +424,133 @@ test('(1.1.0) the virtual Uno says it is an Uno and refuses a pin it does not ha
   assert.deepEqual(hello, ['uno']);
   assert.equal(L.version.board, 'uno');
 });
+
+// ---- (1.2.0) pit stops on the finish-line sensor, as on a Trackmate: the board says when a beam stays broken (B 1) and when it is clear again (B 0) ----
+test('(1.2.0) the parser: B <lane> <1|0> <ms> is a car standing on (or gone from) the finish-line beam; a bad one is nothing', () => {
+  assert.deepEqual(M.parseLine('B 2 1 1234.500'), { type: 'held', lane: 1, on: true, ms: 1234.5 });
+  assert.deepEqual(M.parseLine('B 1 0 99.000'), { type: 'held', lane: 0, on: false, ms: 99 });
+  assert.equal(M.parseLine('B 0 1 99.000'), null);
+  assert.equal(M.parseLine('B 1 2 99.000'), null);
+  assert.equal(M.parseLine('B 17 1 99.000'), null);
+  assert.ok(M.newerOrSame('1.2.0', '1.2.0') && M.newerOrSame('1.10.0', '1.2.0') && !M.newerOrSame('1.1.0', '1.2.0') && !M.newerOrSame('', '1.2.0'));
+});
+
+// the virtual board and a race glued to it: the pit stops and the laps it is given
+function pitRig(o: { version?: string; pitMs?: number } = {}) {
+  let now = 0;
+  const sim = Sim.createSim({ now: () => now, cars: [], layout: M.layout(2, ALL), version: o.version });
+  const L = M.createLink({ now: () => now });
+  L.holdQuietMs = 0; // (gone at once: the quiet time is tested on its own)
+  const ev: any[] = []; // any: link events
+  L.on((e: any) => ev.push(e));
+  sim.onData((b: Uint8Array) => L.feed(b));
+  L.setSender((b: Uint8Array) => sim.write(b));
+  L.setConnected(true);
+  sim.running = true;
+  sim.start();
+  const did: (string | number)[][] = [];
+  const box = Race.bind({
+    link: L,
+    cars: () => [{ lane: 0 }, { lane: 1 }],
+    crossCar: (i: number, at: number) => did.push(['lap', i, at]),
+    holdCar: (i: number, at: number) => did.push(['hold', i, at]),
+    unblockCar: (i: number, at: number) => did.push(['free', i, at]),
+    pitMs: o.pitMs ?? 250,
+    now: () => now,
+    actions: { red() {}, yellow() {}, call() {} },
+    phase: () => 'running',
+    lights: () => 0,
+    flag: () => '',
+    setup: {},
+    keepalive: false
+  });
+  return { sim, L, ev, did, box, at: (t: number) => ((now = t), sim.tick()) };
+}
+
+test('(1.2.0) a car that stops on the finish-line beam: its lap counts when it arrives, the pit stop starts after the pit hold time, and it ends when the beam is clear', () => {
+  const r = pitRig();
+  r.at(1000);
+  r.sim.press('A8', 0); // lane 1's finish line: the car arrives and stays
+  r.at(1100);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap'], 'the crossing counts at once; not held yet');
+  r.at(1260);
+  const held = r.ev.find(e => e.type === 'held');
+  assert.ok(held && held.lane === 0 && held.on, 'held after 250 ms');
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold'], 'a pit hold time of 250 ms: the stop starts');
+  assert.equal(r.did[1][2], r.did[0][2], 'counted from when the car arrived');
+  assert.deepEqual(r.L.sensorLevels()[0], { lane: 0, on: true });
+  r.at(4000);
+  r.sim.press('A8', 1); // it drives off
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free']);
+  assert.deepEqual(r.L.sensorLevels()[0], { lane: 0, on: false });
+});
+
+test('(1.2.0) a car driving through is no pit stop; one that stands shorter than the pit hold time neither', () => {
+  const r = pitRig({ pitMs: 2000 });
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1030);
+  r.sim.press('A8', 1);
+  r.at(1500);
+  assert.ok(!r.ev.some(e => e.type === 'held'), 'a pass says nothing about standing');
+  r.at(3000);
+  r.sim.press('A8', 0);
+  r.at(3300); // held (on the board after 250 ms), but the pit hold time is 2 s
+  r.sim.press('A8', 1);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'lap'], 'no hold, no free');
+  r.box.off();
+});
+
+test('(1.2.0) a car taken off the track during its stop and put back: gone and back again (the Service Stop sees both), with no lap', () => {
+  const r = pitRig();
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1260);
+  r.sim.press('A8', 1); // lifted off
+  r.at(1280);
+  r.sim.press('A8', 0); // put back inside the 300 ms blackout: no lap (later it is a crossing, as on a Trackmate; the Service Stop ignores those)
+  r.at(1600);
+  const on = r.ev.filter(e => e.type === 'held').map(e => e.on);
+  assert.deepEqual(on, [true, false, true]);
+  assert.equal(r.did.filter(d => d[0] === 'lap').length, 1);
+});
+
+test('(1.2.0) the link: a beam clear for less than the quiet time and broken again is one stay', async () => {
+  const L = M.createLink();
+  L.holdQuietMs = 40;
+  const ev: any[] = []; // any: link events
+  L.on((e: any) => ev.push(e));
+  L.setConnected(true);
+  L.feed(new TextEncoder().encode('HELLO SFMEGA 1.2.0 1 mega\nB 1 1 10.000\nB 1 0 20.000\nB 1 1 25.000\n'));
+  await new Promise(res => setTimeout(res, 80));
+  assert.deepEqual(ev.filter(e => e.type === 'held').map(e => e.on), [true], 'still standing');
+  L.feed(new TextEncoder().encode('B 1 0 30.000\n'));
+  assert.deepEqual(ev.filter(e => e.type === 'held').map(e => e.on), [true], 'not yet gone');
+  await new Promise(res => setTimeout(res, 80));
+  assert.deepEqual(ev.filter(e => e.type === 'held').map(e => e.on), [true, false], 'gone once it stayed clear');
+  L.setConnected(false);
+});
+
+test('(1.2.0) a board on an older sketch never says a car stands: no pit stop from the sensor, and the Service Stop knows it cannot tell', () => {
+  const r = pitRig({ version: '1.1.0' });
+  assert.equal(r.L.canHold(), false);
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(5000);
+  assert.ok(!r.ev.some(e => e.type === 'held'));
+  assert.deepEqual(r.did.map(d => d[0]), ['lap']);
+  assert.equal(r.L.sensorLevels()[0].on, null);
+  const n = pitRig();
+  assert.equal(n.L.canHold(), true);
+});
+
+test('(1.2.0, review) the link closes while a car stands in the pits: it is gone, the stop ends, and the lane can pit again later', () => {
+  const r = pitRig();
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1300);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold']);
+  r.L.setConnected(false);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free'], 'no stop stays stuck');
+  assert.deepEqual(r.L.sensorLevels()[0].on, null, 'and the sketch is not known until the board says HELLO again');
+});

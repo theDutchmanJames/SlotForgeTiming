@@ -17,6 +17,13 @@
 //   o.onJump(lane, at)          optional: a finish-line crossing during the countdown
 //   o.onNotice(text)            optional: a word for the race screen (the central call is still pushed in)
 //   o.onSafe(), o.onReboot()    optional: the Mega lost the keep-alive / started again
+//   o.onHello()                 optional: the board said HELLO (its sketch version is known now)
+//   (1.2.0) pit stops on the finish-line sensor, as on a Trackmate: a car that stands on its beam for the pit hold time is in the pits (the board's sketch 1.2.0
+//   says when a beam stays broken and when it is clear again: the link's 'held' events)
+//   o.pitMs                     the pit hold time (ms): how long a car must stand on the sensor
+//   o.holdCar(i, at)            optional: the car has stood on the sensor since at (its crossing was counted then) for the pit hold time: the stop starts
+//   o.unblockCar(i, at)         optional: the car that stood in the pits has gone (at: when its beam was clear)
+//   o.now()                     optional: the PC clock (ms), as the link's times (tests)
 const SlotMegaRaceLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
   const M = typeof module !== 'undefined' ? require!('./megalink.js') : root.SlotMega;
@@ -79,10 +86,43 @@ const SlotMegaRaceLib = (function (root: any) {
       last = { lights: '', power: null, full: null };
       sync();
     };
+    // (1.2.0) the pit stops: the lanes whose car stands on the beam (waiting for the pit hold time, or in the pits)
+    const holdMs = Math.max(250, Number(o.pitMs) || 2000),
+      waits: (ReturnType<typeof setTimeout> | null)[] = [],
+      inPits: boolean[] = [];
+    const stopWait = (lane: number) => {
+      if (waits[lane]) clearTimeout(waits[lane]!);
+      waits[lane] = null;
+    };
+    const held = (e: { lane: number; on: boolean; at: number }) => {
+      const lane = e.lane;
+      if (!o.holdCar) return;
+      if (e.on) {
+        stopWait(lane);
+        if (inPits[lane]) return;
+        const fire = () => {
+          waits[lane] = null;
+          const i = carOf(lane);
+          if (i < 0 || o.phase() !== 'running') return;
+          inPits[lane] = true;
+          o.holdCar(i, e.at);
+        };
+        const left = e.at + holdMs - (o.now ? o.now() : now());
+        if (left <= 0) fire();
+        else waits[lane] = setTimeout(fire, left);
+      } else {
+        stopWait(lane);
+        if (!inPits[lane]) return;
+        inPits[lane] = false;
+        const i = carOf(lane);
+        if (i >= 0 && o.unblockCar) o.unblockCar(i, e.at);
+      }
+    };
     const off = L.on((e: any) => {
       // any: an event of the link (its fields depend on its type)
       const phase = o.phase();
-      if (e.type === 'hit') {
+      if (e.type === 'held') held(e);
+      else if (e.type === 'hit') {
         if (!Number.isFinite(e.at)) return;
         const i = carOf(e.lane);
         if (e.sector === 0) {
@@ -115,11 +155,13 @@ const SlotMegaRaceLib = (function (root: any) {
         // the reset that opening the port causes, and the answer to the page's '?': not a reboot in the race.)
         resend();
         if (o.onReboot && now() - boundAt > 3000) o.onReboot();
+        if (o.onHello) o.onHello();
       }
     });
     const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
       boundAt = now();
     if (typeof setInterval === 'function' && o.keepalive !== false) keep = setInterval(() => L.send(C.keepalive()), M.KEEPALIVE_MS);
+    if (o.onHello && L.version) o.onHello(); // (the version is known already: the board was connected before the race)
     L.send(C.finder(false)); // (the page's finder never runs during a race)
     L.send(C.keepalive());
     sync();
@@ -133,6 +175,7 @@ const SlotMegaRaceLib = (function (root: any) {
       off: () => {
         off();
         if (keep) clearInterval(keep);
+        waits.forEach((t, lane) => t && stopWait(lane));
         L.send(C.resume()); // (a lane call latched in this race is over with it; a central call still pushed in keeps the track off)
         L.send(C.power(false));
         L.send(C.full(false));

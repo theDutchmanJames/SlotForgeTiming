@@ -1,4 +1,4 @@
-# SlotForge sketch 1.1.0 (protocol 1): SlotForge Mega, Nano and Uno
+# SlotForge sketch 1.2.0 (protocol 1): SlotForge Mega, Nano and Uno
 
 The sketch for an Arduino wired as in the *Slotcar Timing Setup Guide* (v1.42): an **Arduino Mega 2560**, or an **Arduino Nano V3** or **Uno R3** as in the guide's
 chapter "The Arduino Uno R3 or Nano V3 instead of the Mega". IR break-beam sensors at the finish line (and optionally two sector sensors per lane), a latching
@@ -27,8 +27,8 @@ Nano's A6/A7 read analog only), up to 8 lanes, every pin timed by an interrupt.
 2. Open the .ino of the download (the files must stay together in their folder).
 3. Tools > Board: **Arduino Mega or Mega 2560**, **Arduino Uno** or **Arduino Nano** (a Nano clone may need Processor "ATmega328P (Old Bootloader)").
    Tools > Port: the board.
-4. Upload. No extra libraries are needed. With Arduino AVR Boards 1.8.8 it builds without warnings: on a Mega about 19 KB of flash (7%) and 2.7 KB of RAM
-   (32%); on a Nano or Uno about 16.6 KB of flash (51-54%) and 1.3 KB of RAM (63%). The text the sketch sends stays in flash, so it fits a Nano's 2 KB.
+4. Upload. No extra libraries are needed. With Arduino AVR Boards 1.8.8 it builds without warnings: on a Mega about 20 KB of flash (7%) and 2.9 KB of RAM
+   (36%); on a Nano or Uno about 17.6 KB of flash (54-57%) and 1.4 KB of RAM (67%). The text the sketch sends stays in flash, so it fits a Nano's 2 KB.
 
 ## The layout is set from Timing
 

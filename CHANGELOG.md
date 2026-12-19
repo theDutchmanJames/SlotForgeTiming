@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Pit stops on the sensor with SlotForge Mega, Nano and Uno.** As on a Trackmate: a car that stops on its finish-line beam for the pit hold time of the race (2 seconds unless the race says otherwise) is in the pits, and its lap counts from when it arrived. The stop ends when the car drives off, or as the Service Stop says: its timer, the Race Director, or the driver taking the car off the track, putting it back and driving off. A car that drives through is never a pit stop. This needs sketch 1.2.0 on the board, which now also says when a car stands on a beam and when it has gone: download it on the board's Timing Hardware page and upload it. With an older sketch the Pit buttons still work, and a race with pit stops says that the sketch needs updating. Not yet tested on a real board.
 - **The lap delta badge stays inside its widget after a long lap.** A difference of a minute or more ("+1:09.970") ran out of the red or green badge on both sides in the race screen beside the race controls, which is drawn smaller than it really is: the badge was measured on the screen and compared with its full size, so it looked as if it fitted. It is now measured at its real size and made smaller until it fits, as in full screen.
 
 ## 2.10.2 — 2026-12-18

@@ -1,5 +1,5 @@
 /*
-  SlotForge Mega, Nano and Uno 1.1.0 (protocol 1) - an Arduino wired as in the Slotcar Timing Setup Guide, driven by SlotForge Timing.
+  SlotForge Mega, Nano and Uno 1.2.0 (protocol 1) - an Arduino wired as in the Slotcar Timing Setup Guide, driven by SlotForge Timing.
   The same sketch for the three boards: Timing hands it out as SlotForgeMega, SlotForgeNano or SlotForgeUno; the board you choose in the IDE picks its pins.
 
   It times every crossing of the IR beams itself (pin interrupts, 0.001 s), reacts to the buttons itself (a call cuts the track and shows red at once, the

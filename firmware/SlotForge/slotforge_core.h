@@ -19,7 +19,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFMEGA_FW_VERSION "1.1.0"
+#define SFMEGA_FW_VERSION "1.2.0"
 #define SFMEGA_PROTO_VERSION 1
 
 namespace sfm {
@@ -59,6 +59,8 @@ inline bool pinNoOutput(uint8_t p) { return p == 13; }
 // (1.0.1) a sensor pass counts only once the pin has stayed active this long (its time is still the first edge): a spike on a long sensor wire, from a relay
 // or a motor, is not a lap or a jump start. A guide blade through a beam is active for milliseconds.
 static const uint32_t SFM_GLITCH_US = 100;
+// (1.2.0) a finish-line beam that stays broken this long is a car standing on it: B <lane> 1, and B <lane> 0 when it is clear again (Timing's pit stops)
+static const uint32_t SFM_HELD_US = 250000UL;
 // the fast pins: a pin-change or external interrupt timestamps their edges (Mega - PCINT0: D10-D13, D50-D53; PCINT1: D14, D15; PCINT2: A8-A15; INT: D2, D3,
 // D18-D21. Uno or Nano: every pin, D2-D13 and A0-A5, has a pin-change interrupt)
 inline bool pinIsFast(uint8_t p) {
@@ -290,6 +292,8 @@ class Core {
   uint8_t st[SFM_NPINS];   // ST_* bits per pin
   uint64_t tl[SFM_NPINS];  // a sensor's last pass, a button's last change of its raw level
   uint64_t tp[SFM_NPINS];  // a sensor's pass waiting for SFM_GLITCH_US (ST_PEND): when it began
+  uint32_t tb[SFM_NPINS];  // (1.2.0) when a sensor's beam last broke (the low 32 bits of the clock: only the time since is needed, and that is far below 71 minutes)
+  uint8_t heldBits[(SFM_NPINS + 7) / 8];  // (1.2.0) a finish-line beam reported as held (B 1), until it is clear again (B 0)
   uint8_t act[SFM_NPINS];  // the pins with a role
   uint8_t nAct;
   uint32_t blackoutUs, debounceUs;
@@ -338,6 +342,9 @@ class Core {
   void rebuildActive();
   void sensorLevel(uint8_t p, uint8_t lv, uint64_t t);
   void sensorPass(uint8_t p, uint64_t t);
+  bool isHeld(uint8_t p) const { return (heldBits[p >> 3] >> (p & 7)) & 1; }
+  void setHeld(uint8_t p, bool on) { if (on) heldBits[p >> 3] |= (uint8_t)(1u << (p & 7)); else heldBits[p >> 3] &= (uint8_t)~(1u << (p & 7)); }
+  void emitHeld(uint8_t p, uint8_t on, uint64_t t);
   void buttonPoll(uint8_t p, uint64_t now);
   void updateHeld(uint64_t t);
   void stopTrack();
@@ -426,6 +433,8 @@ inline void Core::configure(uint8_t p, uint64_t now) {
     uint8_t lv = hw->readPin(p) ? 1 : 0;
     if (lv) st[p] |= ST_LVL;
     if (!activeLevel(p, lv)) st[p] |= ST_CLEAR;  // (a beam broken at start-up counts only after it was clear)
+    tb[p] = (uint32_t)now;  // (a car already on the beam: held from now)
+    setHeld(p, false);
   } else if (roleIsButton(r)) {
     // the debounced level starts at "released": a button already pushed in is reported once the debounce time has passed
     if (!inverted(p)) st[p] |= ST_CAND | ST_STABLE;
@@ -452,6 +461,7 @@ inline void Core::sensorLevel(uint8_t p, uint8_t lv, uint64_t t) {
   if (((s & ST_LVL) ? 1 : 0) == lv) return;
   s ^= ST_LVL;
   if (!activeLevel(p, lv)) {
+    if (isHeld(p)) { setHeld(p, false); emitHeld(p, 0, t); }  // (1.2.0) the car that stood on the beam has gone
     if (s & ST_PEND) {
       s = (uint8_t)(s & ~ST_PEND);
       if (t - tp[p] >= SFM_GLITCH_US) { st[p] = s; sensorPass(p, tp[p]); s = st[p]; }  // (long enough: a pass, ended before the loop looked)
@@ -459,11 +469,23 @@ inline void Core::sensorLevel(uint8_t p, uint8_t lv, uint64_t t) {
     st[p] = (uint8_t)(s | ST_CLEAR);
     return;
   }
+  tb[p] = (uint32_t)t;  // (1.2.0) the beam broke: held once it stays broken SFM_HELD_US, a pass or not (a car put back during the blackout too)
   if ((s & ST_CLEAR) && (!(s & ST_PASSED) || t - tl[p] >= blackoutUs)) {
     s = (uint8_t)((s & ~ST_CLEAR) | ST_PEND);
     tp[p] = t;
   }
   st[p] = s;
+}
+
+// (1.2.0) a finish-line beam held (1) or clear again (0): B <lane> <1|0> <ms>
+inline void Core::emitHeld(uint8_t p, uint8_t on, uint64_t t) {
+  if (L.role[p] != ROLE_FINISH) return;
+  LineBuf b;
+  b.str(SFM_F("B "));
+  b.num(L.arg[p]);
+  b.str(on ? SFM_F(" 1 ") : SFM_F(" 0 "));
+  b.time(t);
+  emit(b.b);
 }
 
 // the pass of a sensor that began at time t: X
@@ -717,6 +739,11 @@ inline void Core::poll() {
         st[p] = (uint8_t)(st[p] & ~ST_PEND);
         sensorPass(p, tp[p]);
       }
+      // (1.2.0) a finish-line beam broken SFM_HELD_US without a break: a car stands on it (B 1, with the time it broke)
+      if (r == ROLE_FINISH && !isHeld(p) && activeLevel(p, (st[p] & ST_LVL) ? 1 : 0)) {
+        uint32_t since = (uint32_t)now - tb[p];
+        if (since >= SFM_HELD_US) { setHeld(p, true); emitHeld(p, 1, now - since); }
+      }
     }
     else if (roleIsButton(r)) buttonPoll(p, now);
   }
@@ -787,6 +814,7 @@ inline void Core::command(uint64_t now) {
   switch (cmd) {
     case '?':
       wantHello = true;
+      memset(heldBits, 0, sizeof(heldBits));  // (1.2.0) a beam still held is said again (B 1, with the time it broke), as after a reset
       break;
     case '!':
       kaSeen = true;
