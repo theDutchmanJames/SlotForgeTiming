@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.10.3 — 2026-12-19
 
 - **Flashing flag lights on the SlotForge Mega, Nano and Uno.** On the board's Timing Hardware page, *Flag lights* sets the yellow and the red flag to **Steady** or **Flashing** (twice a second), kept on the board with *Save*. Red flashes for a red flag, a call and lost contact with Timing, and stays steady for a pause and the finish; the five reds of the start light never flash. Yellow flashes the flag lights and the start light's yellows. Flashing red needs sketch 1.2.0 (download it from the page and upload it).
 - **The SlotForge boards' page never overwrites pins it has not read.** Changing one pin, or pressing *Save*, in the first seconds after connecting could replace the board's whole layout, and after choosing another board the first board's pins could be saved on the second. The page now waits until the board's own pins are read, and forgets them when another board is chosen.
