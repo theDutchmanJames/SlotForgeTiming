@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The lap delta badge stays inside its widget after a long lap.** A difference of a minute or more ("+1:09.970") ran out of the red or green badge on both sides in the race screen beside the race controls, which is drawn smaller than it really is: the badge was measured on the screen and compared with its full size, so it looked as if it fitted. It is now measured at its real size and made smaller until it fits, as in full screen.
+
 ## 2.10.2 — 2026-12-18
 
 - **Sector times on the Live Race window at the beam.** On a second screen the sector widgets kept the last lap's times until the car crossed the line, then changed all three at once; the race screen itself showed each sector as the car passed its beam. The Live Race window now does the same.
