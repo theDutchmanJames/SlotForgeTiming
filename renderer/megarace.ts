@@ -66,6 +66,9 @@ const SlotMegaRaceLib = (function (root: any) {
     const carOf = (lane: number) => (o.cars() || []).findIndex((c: SF.Car | null | undefined) => c && c.lane === lane);
     let last = { lights: '', power: null as null | boolean, full: null as null | boolean },
       yellowByButton = false, // (the race's yellow flag was raised by the button: releasing it clears it; a flag the Race Director raised stays)
+      was = '', // (the phase at the last look)
+      told = false, // (the race screen says that the central call is still pushed in)
+      yellowIn = !!(L.q && L.q.cause === 'y'), // (the yellow button is pushed in now)
       keep: any = null; // any: the keep-alive timer
     const sync = () => {
       const phase = o.phase(),
@@ -73,11 +76,20 @@ const SlotMegaRaceLib = (function (root: any) {
         // (2.10.3, following the race: racing with the track switched off by the Track Call "track power" shows the reds, not the greens)
         lights = o.followPower && phase === 'running' && !flag && !startPower ? 'S' : lightsFor(phase, o.lights ? o.lights() : 0, flag),
         power = powerFor(phase, flag, startPower, !!o.followPower),
-        full = flag !== 'yellow';
+        full = flag !== 'yellow',
+        entered = phase !== was;
       let sent = false;
-      if (power && last.power !== true) {
+      was = phase;
+      // (2.10.3) the start lights begin: a call pressed before them is over, whatever the power is before the start, and the board is told everything again
+      // (it kept its reds on over the countdown)
+      const fresh = entered && phase === 'countdown';
+      if (fresh) last = { lights: '', power: null, full: null };
+      if (fresh || (power && last.power !== true)) {
         L.send(C.resume()); // (a lane call latched on the Mega is over: the race goes on)
-        if (L.q && L.q.cause === 'c' && o.onNotice) o.onNotice('The central call button is still pushed in: pull it out, the track stays off until then.');
+        if (L.q && L.q.cause === 'c' && o.onNotice) {
+          told = true;
+          o.onNotice('The central call button is still pushed in: pull it out, the track stays off until then.');
+        }
       }
       if (power !== last.power) {
         L.send(C.power(power));
@@ -95,6 +107,12 @@ const SlotMegaRaceLib = (function (root: any) {
         sent = true;
       }
       if (flag !== 'yellow') yellowByButton = false;
+      // (2.10.3) the race goes on with the yellow button still pushed in (pressed before the start, or under a red flag): the board shows yellow and slows the
+      // track, so the race gets its yellow flag too
+      if (entered && phase === 'running' && yellowIn && flag === '') {
+        yellowByButton = true;
+        o.actions.yellow();
+      }
       return sent;
     };
     const resend = () => {
@@ -171,14 +189,22 @@ const SlotMegaRaceLib = (function (root: any) {
           return;
         }
         if (e.lane !== null && o.actions.call) o.actions.call(e.lane); // (the Race Director sees which lane called)
-        if (o.flag() !== 'red') o.actions.red(); // the Mega has stopped the track: the race stops with it
+        // the Mega has stopped the track: the race stops with it. (2.10.3: also during the restart lights after a red flag, which are then called off)
+        if (phase === 'countdown' || o.flag() !== 'red') o.actions.red();
       } else if (e.type === 'callReleased') {
+        if (told && o.onNotice) o.onNotice(''); // (pulled out: the word about it goes)
+        told = false;
         // (2.10.3) the central call pulled out: the latch released, the track and the lights as the race wants them
         if (o.trackcall) {
           L.send(C.resume());
           resend();
         }
+      } else if (e.type === 'state') {
+        // (what the board says its outputs follow: the yellow button, or nothing; a call or the safe state hides it)
+        if (e.q && e.q.cause === 'y') yellowIn = true;
+        else if (e.q && (e.q.cause === '-' || e.q.cause === 't')) yellowIn = false;
       } else if (e.type === 'yellow') {
+        yellowIn = !!e.on;
         if (phase !== 'running' && phase !== 'paused') return;
         const flag = o.flag();
         if (e.on && flag === '') {

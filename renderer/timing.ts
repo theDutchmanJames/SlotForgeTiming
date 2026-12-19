@@ -1819,15 +1819,11 @@ const TimingLib = (function (root: any) {
         const st = flagStateOf(S),
           style = Wd.flagStyleIn(opt, themeOfWidget(w, S));
         if (['chip', 'band', 'cloth', 'flood'].includes(style)) {
-          const rl = raceLaps(S);
-          return {
-            html: Wd.themeFlagHtml(
-              style,
-              st === 'running' && S.eng.rndSoon ? 'yellow' : st,
-              !!S.eng.safetyCar,
-              !!rl.total && rl.most + 1 >= rl.total
-            )
-          };
+          const rl = raceLaps(S),
+            soon = st === 'running' && S.eng.rndSoon,
+            html = Wd.themeFlagHtml(style, soon ? 'yellow' : st, !!S.eng.safetyCar, !!rl.total && rl.most + 1 >= rl.total);
+          // (2.10.3) the warning of a random yellow flag flashes here too, twice a second: it looked like the yellow flag itself
+          return { html: soon && Math.floor((S.now || 0) / 500) % 2 === 1 ? html.replace(/^<span /, '<span style="opacity:.25" ') : html };
         }
         if (st === 'running' && S.eng.rndSoon) {
           // 1.59.0: a random yellow flag is about to come (the warning of the Safety car system): the yellow flag flashes, twice a second, in whatever the widget shows

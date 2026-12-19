@@ -511,6 +511,99 @@ test('(2.10.3) the calls follow the Track Call: a lane call is a yellow flag and
   assert.equal(flag, 'yellow', 'the call is still open for the Race Director');
 });
 
+// a race that only keeps its phase, its flag and its start lights, as race.ts does
+function lightsRig(o: { startPower?: string } = {}) {
+  const r = rig();
+  const g = { phase: 'ready', flag: '', lights: 0, notes: [] as string[], restarting: false };
+  const box = Race.bind({
+    link: r.L,
+    cars: () => [{ lane: 0 }, { lane: 1 }],
+    crossCar: () => {},
+    actions: {
+      red: () => {
+        if (g.phase === 'countdown') g.phase = g.restarting ? 'paused' : 'ready';
+        else {
+          g.flag = 'red';
+          g.phase = 'paused';
+        }
+        g.restarting = false;
+        g.lights = 0;
+        box.sync();
+      },
+      yellow: () => {
+        g.flag = g.flag === 'yellow' ? '' : 'yellow';
+        box.sync();
+      },
+      call: () => {}
+    },
+    trackcall: () => {},
+    followPower: true,
+    phase: () => g.phase,
+    lights: () => g.lights,
+    flag: () => g.flag,
+    onNotice: (t: string) => g.notes.push(t),
+    setup: { startPower: o.startPower },
+    keepalive: false
+  });
+  const to = (phase: string, flag = '', lights = 0) => {
+    Object.assign(g, { phase, flag, lights });
+    box.sync();
+  };
+  return { r, g, box, to };
+}
+
+test('(2.10.3) a call during the start lights, with the track off before the start: the next countdown lights its reds one by one, not all five', () => {
+  const { r, g, to } = lightsRig({ startPower: 'off' });
+  to('countdown', '', 2);
+  assert.equal(r.L.q.lights, '2');
+  r.sim.press('D40', 0);
+  r.sim.press('D40', 1);
+  assert.equal(g.phase, 'ready', 'the start is aborted');
+  to('countdown', '', 1);
+  assert.deepEqual([r.L.q.lights, r.L.q.power], ['1', false]);
+  to('countdown', '', 2);
+  assert.equal(r.L.q.lights, '2');
+});
+
+test('(2.10.3) a call during the restart lights after a red flag calls the restart off', () => {
+  const { r, g, to } = lightsRig();
+  to('running');
+  to('paused', 'red');
+  g.restarting = true;
+  to('countdown', 'red', 3);
+  r.sim.press('D41', 0);
+  r.sim.press('D41', 1);
+  assert.deepEqual([g.phase, g.flag, r.L.q.lights], ['paused', 'red', 'S']);
+});
+
+test('(2.10.3) the yellow button pushed in before the start: the race gets its yellow flag at lights out, and releasing it clears the flag', () => {
+  const { r, g, to } = lightsRig();
+  r.sim.press('D3', 0);
+  to('countdown', '', 3);
+  assert.equal(g.flag, '');
+  to('running');
+  assert.deepEqual([g.flag, r.L.q.lights], ['yellow', 'Y']);
+  r.sim.press('D3', 1);
+  assert.deepEqual([g.flag, r.L.q.lights], ['', 'G']);
+  // released before the start: no yellow
+  r.sim.press('D3', 0);
+  to('paused', 'red');
+  r.sim.press('D3', 1);
+  to('running');
+  assert.equal(g.flag, '');
+});
+
+test('(2.10.3) the central call still pushed in when the start lights begin: the race screen says so', () => {
+  const { r, g, to } = lightsRig();
+  r.sim.press('D2', 0);
+  g.notes.length = 0;
+  to('countdown', '', 0);
+  assert.equal(g.notes.length, 1);
+  assert.match(g.notes[0], /still pushed in/);
+  r.sim.press('D2', 1);
+  assert.equal(g.notes[g.notes.length - 1], '', 'pulled out: the word goes');
+});
+
 test('(2.10.3) the old way without a Track Call (a test or an older caller): every call is a red flag, the power off while paused', () => {
   assert.equal(Race.powerFor('paused', 'red', true), false);
   assert.equal(Race.powerFor('paused', 'red', true, true), true, 'following the race: its red flag power');

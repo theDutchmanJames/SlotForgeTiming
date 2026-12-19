@@ -3494,7 +3494,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       calls,
       lapLine,
       picking: heats && live.phase === 'between' && !heat.picksDone(),
-      rounds: !!shootout
+      rounds: !!shootout,
+      powerOn: live.mega ? live.mega.powerWanted() : live.pwWant === true
     });
     const left = limitLaps ? Math.max(0, limitLaps - ledLaps) : 0;
     const P = RaceControl.parts({
@@ -4615,14 +4616,15 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
         n++;
         live.lights = n;
         update();
-        setTimeout(step, 1000 / speed);
-        return;
-      }
-      if (n === 5) {
-        n++;
+        if (n < 5) {
+          setTimeout(step, 1000 / speed);
+          return;
+        }
+        // (2.10.3) all five are on: the wait of the race setup begins now (it began a second later: "out after 1 to 5 seconds" was 2 to 6)
         const wait = a + (state.rand || Math.random)() * (b - a);
         live.lastWait = wait;
-        setTimeout(step, (wait * 1000) / speed);
+        n++;
+        setTimeout(step, (Math.max(wait, 0.2) * 1000) / speed); // (a wait of 0: the fifth light is still seen)
         return;
       }
       go();
