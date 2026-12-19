@@ -47,7 +47,7 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 | `!` | Keep-alive, every second while connected. After the first `!`, `safe` ms without one = safe state: Relay A off, the reds and the red flags on, `S 1`. The next `!` ends it (`S 0`); Timing then sends its state again. |
 | `M <0\|1>` | Track power wanted by Timing (Relay A). Effective only when no central call is held, no lane call is latched and not safe. |
 | `V <0\|1>` | Full voltage wanted by Timing (Relay B); 0 = reduced (Timing's yellow flag). Effective full = wanted and the yellow button not pushed in. |
-| `L <state>` | The lights Timing wants: `0` all off; `1`..`5` the countdown, that many reds from R1; `G` racing (both greens); `Y` yellow (the three yellows and the yellow flags); `S` stop (all five reds and the red flags); `A` every bridge lamp (for example "track live" before a start). A held call or the safe state shows `S` over it; the yellow button shows `Y` over `G`. |
+| `L <state>` | The lights Timing wants: `0` all off; `1`..`5` the countdown, that many reds from R1; `G` racing (both greens); `Y` yellow (the three yellows and the yellow flags); `S` stop (all five reds and the red flags); `R` (1.2.0) the red flag: as `S` (and `Q` says `S`), but the red flag lights flash when `flashred` is 1; `A` every bridge lamp (for example "track live" before a start). A held call or the safe state shows `S` over it; the yellow button shows `Y` over `G`. |
 | `R` | Resume: clears a latched lane call (Timing restarted the race). A central call that is still pushed in stays in force. |
 | `F <1\|0>` | Finder mode on/off: report every change of every input pin (`F <pin> <level>`), assigned or not. Off after a reset. |
 | `t <pin> <ms>` | Test an output: drive it active for ms (20–3000). Only for a pin that has an output role, or no role (then driven as an output for the test only). Refused (`E`) for a pin with an input role and for D0/D1 (serial). Timing offers it only outside a race. |
@@ -55,7 +55,7 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 | `W` | Save the layout and options to EEPROM (`E saved`). |
 | `D` | Dump the layout and options (`P …`, `O …`, `D.`). |
 | `Z` | Forget the layout (every pin back to no role: a plain input), not saved until `W`. |
-| `O <key> <value>` | Set an option: `blackout` (ms a sensor pin ignores after a pass, default 300), `safe` (ms, default 3000, 0 = never), `debounce` (ms for buttons, default 20), `flash` (0/1: the yellow lights flash at 2 Hz, default 0). |
+| `O <key> <value>` | Set an option: `blackout` (ms a sensor pin ignores after a pass, default 300), `safe` (ms, default 3000, 0 = never), `debounce` (ms for buttons, default 20), `flash` (0/1: the yellow lights flash at 2 Hz, default 0), `flashred` (1.2.0, 0/1: the red flag lights flash at 2 Hz for a red flag, `L R`, a call and the safe state, default 0; the five reds of the bridge and `L S` stay steady). |
 
 ## Roles
 

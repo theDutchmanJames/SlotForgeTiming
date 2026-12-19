@@ -41,6 +41,9 @@
 .mg-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .mg-inv{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .mg-states{gap:6px}
+.mg-flash{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 8px}
+.mg-flash>span:first-child{min-width:96px}
+.mg-flash .seg{margin:0}
 .mg-statebar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mg-chip-s{padding:3px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
 .mg-chip-s.on{border-color:#3ecf8e;color:#3ecf8e}

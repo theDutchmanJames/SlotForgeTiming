@@ -205,7 +205,7 @@ struct Layout {
   uint16_t blackoutMs;       // a sensor pin ignores a new pass for this long after a pass
   uint16_t safeMs;           // no keep-alive for this long = safe state (0 = never)
   uint16_t debounceMs;       // buttons
-  uint8_t flash;             // 1: the yellow lights flash at 2 Hz
+  uint8_t flash;             // bit 0: the yellow lights flash at 2 Hz; bit 1 (1.2.0): the red flag lights do, for a red flag, a call and the safe state
   uint8_t check;             // a checksum of every byte before it (must stay the last field)
 };
 static_assert(sizeof(Layout) == 12 + 3 * SFM_NPINS, "the EEPROM image must have the same size everywhere (222 bytes on a Mega, 72 on an Uno or Nano)");
@@ -228,6 +228,7 @@ inline void layoutDefaults(Layout& l) {
 static const uint16_t SFM_BLACKOUT_MAX = 60000, SFM_SAFE_MIN = 1000, SFM_SAFE_MAX = 60000, SFM_DEBOUNCE_MAX = 1000;
 static const uint16_t SFM_TEST_MIN_MS = 20, SFM_TEST_MAX_MS = 3000;
 static const uint32_t SFM_TICK_US = 250000, SFM_FLASH_US = 250000;
+static const uint8_t SFM_FLASH_YELLOW = 1, SFM_FLASH_RED = 2;
 
 // ---- the hardware, as the core sees it ----
 const uint8_t MODE_IN = 0, MODE_IN_PULLUP = 1, MODE_OUT = 2; // (plain numbers, not an enum: they mix with uint8_t in ?: without a warning)
@@ -301,7 +302,7 @@ class Core {
   uint8_t wantPower, wantFull;
   char wantLights;
   // the Mega's own state
-  bool centralHeld, centralLatch, yellowHeld, safe, kaSeen, finder, capLost, outLost, eeEmpty, wantHello, dirty, flashOn;
+  bool centralHeld, centralLatch, yellowHeld, safe, kaSeen, finder, capLost, outLost, eeEmpty, wantHello, dirty, flashOn, effRedFlag;
   uint16_t laneLatch;  // bit n-1: lane n's call is latched
   uint64_t lastKa, nextTick, nextFinder, nextFlash;
   // the outputs as they are, and as last reported
@@ -323,6 +324,7 @@ class Core {
   bool activeLevel(uint8_t p, uint8_t lv) const { return inverted(p) ? lv != 0 : lv == 0; }
   bool stableActive(uint8_t p) const { return activeLevel(p, (st[p] & ST_STABLE) ? 1 : 0); }
   bool stopped() const { return centralHeld || centralLatch || laneLatch != 0 || safe; }
+  void setFlash(uint8_t bit, bool on) { L.flash = (uint8_t)(on ? (L.flash | bit) : (L.flash & (uint8_t)~bit)); }
   void optionsChanged() { blackoutUs = (uint32_t)L.blackoutMs * 1000UL; debounceUs = (uint32_t)L.debounceMs * 1000UL; dirty = true; }
   int8_t testSlot(uint8_t p) const { for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].pin == p) return (int8_t)i; return -1; }
   bool anyTest() const { for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].pin != 0xFF) return true; return false; }
@@ -375,6 +377,7 @@ inline void Core::begin(const Hw* h) {
   dumpAt = -1;
   wantLights = '0';
   effLights = '0';
+  effRedFlag = false;
   effCause = '-';
   loadLayout();
   optionsChanged();
@@ -411,7 +414,7 @@ inline void Core::loadLayout() {
   if (L.blackoutMs > SFM_BLACKOUT_MAX) L.blackoutMs = 300;
   if (L.safeMs != 0 && (L.safeMs < SFM_SAFE_MIN || L.safeMs > SFM_SAFE_MAX)) L.safeMs = 3000;
   if (L.debounceMs > SFM_DEBOUNCE_MAX) L.debounceMs = 20;
-  if (L.flash > 1) L.flash = 0;
+  if (L.flash > (SFM_FLASH_YELLOW | SFM_FLASH_RED)) L.flash = 0;
 }
 
 // set a pin up for its role (never D0/D1)
@@ -602,18 +605,21 @@ inline void Core::compute(uint64_t now) {
   bool stop = stopped();
   uint8_t pw = (!stop && wantPower) ? 1 : 0;
   uint8_t fu = (wantFull && !yellowHeld) ? 1 : 0;
-  char lt = stop ? 'S' : (yellowHeld && wantLights == 'G') ? 'Y' : wantLights;
+  // (1.2.0) the red flag's red (L R), a call and the safe state look as S, but their red flag lights may flash; S itself (paused, finished) is steady
+  bool rf = stop || wantLights == 'R';
+  char lt = rf ? 'S' : (yellowHeld && wantLights == 'G') ? 'Y' : wantLights;
+  bool blink = (lt == 'Y' && (L.flash & SFM_FLASH_YELLOW)) || (rf && (L.flash & SFM_FLASH_RED));
   char cs = centralHeld ? 'c' : (centralLatch || laneLatch) ? 'l' : safe ? 's' : yellowHeld ? 'y' : anyTest() ? 't' : '-';
-  if (lt != effLights) {
+  if (lt != effLights || rf != effRedFlag) {
     flashOn = true;
     nextFlash = now + SFM_FLASH_US;
     dirty = true;
-  } else if (lt == 'Y' && L.flash && now >= nextFlash) {
+  } else if (blink && now >= nextFlash) {
     flashOn = !flashOn;
     nextFlash += SFM_FLASH_US;
     if (nextFlash <= now) nextFlash = now + SFM_FLASH_US;
     dirty = true;
-  } else if (!L.flash && !flashOn) {
+  } else if (!blink && !flashOn) {
     flashOn = true;
     dirty = true;
   }
@@ -621,6 +627,7 @@ inline void Core::compute(uint64_t now) {
   effPower = pw;
   effFull = fu;
   effLights = lt;
+  effRedFlag = rf;
   effCause = cs;
 }
 
@@ -632,7 +639,7 @@ inline bool Core::outputOn(uint8_t p, uint8_t r) const {
     case ROLE_GREENS: return l == 'G' || l == 'A';
     case ROLE_YELLOWS: return (l == 'Y' && flashOn) || l == 'A';
     case ROLE_RED: return l == 'S' || l == 'A' || (l >= '1' && l <= '5' && L.arg[p] <= (uint8_t)(l - '0'));
-    case ROLE_RED_FLAGS: return l == 'S';
+    case ROLE_RED_FLAGS: return l == 'S' && flashOn;  // (flashOn is always true when nothing flashes)
     case ROLE_YELLOW_FLAGS: return l == 'Y' && flashOn;
     default: return false;
   }
@@ -708,11 +715,12 @@ inline void Core::dumpStep() {
       case 0: b.str(SFM_F("O blackout ")); b.num(L.blackoutMs); break;
       case 1: b.str(SFM_F("O safe ")); b.num(L.safeMs); break;
       case 2: b.str(SFM_F("O debounce ")); b.num(L.debounceMs); break;
-      case 3: b.str(SFM_F("O flash ")); b.num(L.flash); break;
+      case 3: b.str(SFM_F("O flash ")); b.num(L.flash & SFM_FLASH_YELLOW); break;
+      case 4: b.str(SFM_F("O flashred ")); b.num((L.flash & SFM_FLASH_RED) ? 1 : 0); break;
       default: b.str(SFM_F("D.")); break;
     }
     emit(b.b);
-    dumpAt = (dumpAt - SFM_NPINS >= 4) ? -1 : (int16_t)(dumpAt + 1);
+    dumpAt = (dumpAt - SFM_NPINS >= 5) ? -1 : (int16_t)(dumpAt + 1);
   }
 }
 
@@ -834,7 +842,7 @@ inline void Core::command(uint64_t now) {
     case 'L': {
       char l = na == 1 && !a[0][1] ? a[0][0] : 0;
       if (l >= 'a' && l <= 'z') l = (char)(l - 32);
-      if (!((l >= '0' && l <= '5') || l == 'G' || l == 'Y' || l == 'S' || l == 'A')) { emitError(SFM_F("bad value: L 0-5|G|Y|S|A")); break; }
+      if (!((l >= '0' && l <= '5') || l == 'G' || l == 'Y' || l == 'S' || l == 'R' || l == 'A')) { emitError(SFM_F("bad value: L 0-5|G|Y|S|R|A")); break; }
       wantLights = l;
       break;
     }
@@ -941,7 +949,8 @@ inline void Core::cmdOption(char** a, uint8_t na) {
   if (!strcmp(a[0], "blackout")) { if (!ok || v > SFM_BLACKOUT_MAX) { emitError(SFM_F("bad value "), a[1]); return; } L.blackoutMs = (uint16_t)v; }
   else if (!strcmp(a[0], "safe")) { if (!ok || (v != 0 && (v < SFM_SAFE_MIN || v > SFM_SAFE_MAX))) { emitError(SFM_F("bad value "), a[1]); return; } L.safeMs = (uint16_t)v; }
   else if (!strcmp(a[0], "debounce")) { if (!ok || v > SFM_DEBOUNCE_MAX) { emitError(SFM_F("bad value "), a[1]); return; } L.debounceMs = (uint16_t)v; }
-  else if (!strcmp(a[0], "flash")) { if (!ok || v > 1) { emitError(SFM_F("bad value "), a[1]); return; } L.flash = (uint8_t)v; }
+  else if (!strcmp(a[0], "flash")) { if (!ok || v > 1) { emitError(SFM_F("bad value "), a[1]); return; } setFlash(SFM_FLASH_YELLOW, v != 0); }
+  else if (!strcmp(a[0], "flashred")) { if (!ok || v > 1) { emitError(SFM_F("bad value "), a[1]); return; } setFlash(SFM_FLASH_RED, v != 0); }
   else { emitError(SFM_F("unknown option "), a[0]); return; }
   optionsChanged();
 }

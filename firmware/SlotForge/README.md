@@ -28,7 +28,7 @@ Nano's A6/A7 read analog only), up to 8 lanes, every pin timed by an interrupt.
 3. Tools > Board: **Arduino Mega or Mega 2560**, **Arduino Uno** or **Arduino Nano** (a Nano clone may need Processor "ATmega328P (Old Bootloader)").
    Tools > Port: the board.
 4. Upload. No extra libraries are needed. With Arduino AVR Boards 1.8.8 it builds without warnings: on a Mega about 20 KB of flash (7%) and 2.9 KB of RAM
-   (36%); on a Nano or Uno about 17.6 KB of flash (54-57%) and 1.4 KB of RAM (67%). The text the sketch sends stays in flash, so it fits a Nano's 2 KB.
+   (36%); on a Nano or Uno about 17.8 KB of flash (55-58%) and 1.4 KB of RAM (67%). The text the sketch sends stays in flash, so it fits a Nano's 2 KB.
 
 ## The layout is set from Timing
 

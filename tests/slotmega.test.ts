@@ -604,6 +604,85 @@ test('(2.10.3) the central call still pushed in when the start lights begin: the
   assert.equal(g.notes[g.notes.length - 1], '', 'pulled out: the word goes');
 });
 
+test('(1.2.0) flashing flag lights: the red ones for a red flag and a call, not for a pause; the five reds stay on; a sketch before 1.2.0 is told S', () => {
+  const { r, to } = lightsRig();
+  const out = (role: string) => Object.entries(r.sim.layout as Record<string, { role: string }>).filter(([, p]) => p.role === role).map(([pin]) => r.sim.state().outputs[pin]);
+  // how often a role's lamps change in 2 s
+  let t = 1000;
+  const changes = (role: string) => {
+    let n = 0,
+      was = out(role).join('');
+    for (let i = 0; i < 200; i++) {
+      r.at((t += 10));
+      const now = out(role).join('');
+      if (now !== was) n++;
+      was = now;
+    }
+    return n;
+  };
+  r.sim.options.safe = 0;
+  to('running');
+  to('paused', 'red');
+  assert.equal(r.L.q.lights, 'S', 'the board says S, as before');
+  assert.equal(changes('flagred'), 0, 'steady unless it is chosen');
+  r.L.send(M.C.option('flashred', 1));
+  assert.ok(changes('flagred') >= 7, '2 Hz');
+  assert.equal(changes('red'), 0, 'the start light reds stay on');
+  to('running', 'yellow');
+  assert.equal(changes('flagyellow'), 0, 'yellow has its own choice');
+  r.L.send(M.C.option('flash', 1));
+  assert.ok(changes('flagyellow') >= 7);
+  to('paused');
+  assert.equal(changes('flagred'), 0, 'a pause is steady');
+  assert.deepEqual(out('flagred'), [1]);
+  // a call (the central call, pushed in) and lost contact: the board flashes by itself
+  r.sim.press('D2', 0);
+  assert.ok(changes('flagred') >= 7, 'a call');
+  r.sim.press('D2', 1);
+  assert.equal(changes('flagred'), 0);
+  r.sim.safe = true;
+  assert.ok(changes('flagred') >= 7, 'the safe state');
+  r.sim.safe = false;
+  // switched off in its dark half: the lamps come back on
+  to('paused', 'red');
+  while (out('flagred')[0] === 1) r.at((t += 10));
+  r.L.send(M.C.option('flashred', 0));
+  assert.deepEqual(out('flagred'), [1]);
+  r.L.send(M.C.option('flashred', 1));
+  assert.equal(Race.lightsFor('paused', 0, 'red'), 'R');
+  assert.equal(Race.lightsFor('finished', 0, 'red'), 'S');
+  // the options are part of the dump; an older sketch has no flashred
+  r.L.send(M.C.dump());
+  assert.equal(r.L.layoutRead, true);
+  assert.deepEqual([r.L.options.flash, r.L.options.flashred], [1, 1]);
+  r.L.setConnected(false);
+  assert.equal(r.L.layoutRead, false, 'read again after a reconnect');
+  const old = pitRig({ version: '1.1.0' });
+  old.L.send(M.C.dump());
+  assert.ok(!('flashred' in old.L.options));
+});
+
+test('(1.2.0) a race on a sketch before 1.2.0 sends S for a red flag, never R', () => {
+  for (const [version, want] of [['1.1.0', 'L S'], ['1.2.0', 'L R']] as const) {
+    const sent: string[] = [];
+    let flag = '',
+      phase = 'running';
+    const box = Race.bind({
+      link: { send: (b: Uint8Array) => sent.push(new TextDecoder().decode(b).trim()), on: () => () => {}, canHold: () => version === '1.2.0' },
+      cars: () => [],
+      crossCar: () => {},
+      actions: { red() {}, yellow() {} },
+      phase: () => phase,
+      flag: () => flag,
+      keepalive: false
+    });
+    flag = 'red';
+    phase = 'paused';
+    box.sync();
+    assert.ok(sent.includes(want) && !sent.includes(want === 'L S' ? 'L R' : 'L S'), version + ': ' + sent.join(','));
+  }
+});
+
 test('(2.10.3) the old way without a Track Call (a test or an older caller): every call is a red flag, the power off while paused', () => {
   assert.equal(Race.powerFor('paused', 'red', true), false);
   assert.equal(Race.powerFor('paused', 'red', true, true), true, 'following the race: its red flag power');

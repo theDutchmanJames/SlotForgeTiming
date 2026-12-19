@@ -307,7 +307,7 @@ const SlotMegaLib = (function (root: any) {
     keepalive: () => enc('!'),
     power: (on: boolean) => enc('M ' + (on ? 1 : 0)),
     full: (on: boolean) => enc('V ' + (on ? 1 : 0)),
-    lights: (s: string) => enc('L ' + (/^[0-5GYSA]$/.test(s) ? s : '0')),
+    lights: (s: string) => enc('L ' + (/^[0-5GYSRA]$/.test(s) ? s : '0')), // ('R', 1.2.0: the red flag, as S with the red flag lights flashing when so set)
     resume: () => enc('R'),
     finder: (on: boolean) => enc('F ' + (on ? 1 : 0)),
     test: (pin: string, ms: number) => enc(`t ${pin} ${Math.max(20, Math.min(3000, Math.round(ms) || 500))}`),
@@ -413,6 +413,7 @@ const SlotMegaLib = (function (root: any) {
       safe: false,
       layout: {} as Record<string, PinRole>,
       options: {} as Record<string, number>,
+      layoutRead: false, // (the board said its whole saved layout since it was connected)
       lastAck: 0,
       ticks: 0,
       hits: 0,
@@ -538,6 +539,7 @@ const SlotMegaLib = (function (root: any) {
       heardAt = 0;
       L.lastDataAt = 0; // (a board that comes back is not "silent" because of the time it was away)
       held = [];
+      L.layoutRead = false;
       if (!on) L.reset();
       statusSubs.forEach(f => f(on));
     };
@@ -665,6 +667,7 @@ const SlotMegaLib = (function (root: any) {
           if (m.role !== 'none') dump[m.pin] = { role: m.role, arg: m.arg, flags: m.flags };
         } else if (m.type === 'option') dumpOpts[m.key] = m.value;
         else if (m.type === 'dumpEnd') {
+          L.layoutRead = true;
           L.layout = cleanLayout(dump);
           L.options = dumpOpts;
           dump = {};

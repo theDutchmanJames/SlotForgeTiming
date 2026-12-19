@@ -17,11 +17,12 @@ const mg: {
   pick: { list: SF.HwPickDevice[]; res: (id: string | undefined) => void } | null;
   draft: Record<string, { role: string; arg: number; flags: number }> | null; // the layout being edited (sent to the Mega as it changes; saved with W)
   dirty: boolean;
+  flash: Record<string, number>; // (1.2.0) the flag lights chosen but not saved on the board yet: flash (yellow), flashred. Apart from dirty, which is about the pins: a choice here must not keep the page from reading the board's pins
   sel: string; // the pin chosen on the board
   found: string; // the pin Find a wire heard last
   levels: Record<string, number>;
   msg: string;
-} = { dev: null, info: {}, open: false, writer: null, reader: null, gen: 0, keep: null, lines: [], pick: null, draft: null, dirty: false, sel: '', found: '', levels: {}, msg: '' };
+} = { dev: null, info: {}, open: false, writer: null, reader: null, gen: 0, keep: null, lines: [], pick: null, draft: null, dirty: false, flash: {}, sel: '', found: '', levels: {}, msg: '' };
 
 const mgEl = (id: string) => document.getElementById(id) as HTMLElement;
 const mgLocked = () => (typeof raceKept === 'function' && raceKept()) || !!(typeof live !== 'undefined' && live?.mega);
@@ -127,6 +128,7 @@ async function mgOpen() {
       if (!mg.open || mg.gen !== gen) return;
       await mgSend(SlotMega.C.hello());
       await mgSend(SlotMega.C.dump());
+      for (const [k, v] of Object.entries(mg.flash)) await mgSend(SlotMega.C.option(k, v)); // (flag lights chosen before it was connected, not saved yet)
       mgWatchPage();
     }, 1800);
     // the keep-alive while connected (the race sends its own too; two are harmless). The Mega goes safe only after the first one.
@@ -160,9 +162,19 @@ async function mgClose() {
   }
   mgNote('-- disconnected --');
 }
+// another board: what the page knew of the last one (its pins, an unsaved change, its flag lights) is not this one's, and must never be saved on it
+function mgForget() {
+  if (!mg.dev) return; // (the first board: a layout made ready before it was connected stays)
+  mg.draft = null;
+  mg.dirty = false;
+  mg.flash = {};
+  SlotMega.link.layout = {};
+  SlotMega.link.options = {};
+}
 async function mgUsePort(port: any) {
   // any: a Web Serial port
   if (!port || mg.open) return false;
+  if (mg.dev !== port) mgForget();
   mg.dev = port;
   mg.info = port.getInfo ? port.getInfo() : {};
   return mgOpen();
@@ -344,6 +356,24 @@ function mgRolesHtml() {
         .join('')
     : '<p class="muted">Nothing is set yet: start from the guide above, or assign pins with Find a wire.</p>';
 }
+// (1.2.0) the flag lights: steady or flashing, for the yellow and the red flag (options of the board: O flash, O flashred)
+const mgFlashOf = (key: string) => (key !== 'flashred' || SlotMega.link.canHold() !== false) && (mg.flash[key] ?? (SlotMega.link.options[key] || 0)) === 1;
+function mgFlashHtml() {
+  const old = SlotMega.link.connected && SlotMega.link.canHold() === false; // (a sketch before 1.2.0 cannot flash the red ones)
+  if (old) delete mg.flash.flashred;
+  const row = (key: string, label: string, off: boolean) =>
+    `<div class="mg-flash" role="group" aria-label="${label}"><span>${label}</span><span class="seg">${[0, 1]
+      .map(v => {
+        const on = mgFlashOf(key) === !!v;
+        return `<button type="button" class="btn sm${on ? ' on' : ''}" aria-pressed="${on}" data-mg-flash="${key}" data-v="${v}" data-mg-config${off ? ' disabled' : ''}>${v ? 'Flashing' : 'Steady'}</button>`;
+      })
+      .join('')}</span></div>`;
+  return (
+    row('flash', 'Yellow flag', false) +
+    row('flashred', 'Red flag', old) +
+    (old ? `<p class="muted">Flashing red needs sketch 1.2.0 on the ${mgW()}: download it above and upload it.</p>` : '')
+  );
+}
 function renderMegaSettings(box: HTMLElement) {
   mgListen();
   const t = mgSettings(),
@@ -393,15 +423,17 @@ function renderMegaSettings(box: HTMLElement) {
           ['3', 'Countdown 3'],
           ['G', 'Racing'],
           ['Y', 'Yellow'],
-          ['S', 'Track call'],
+          ['R', 'Red flag'],
+          ['S', 'Paused or finished'],
           ['A', 'All lamps'],
           ['0', 'Off']
         ]
           .map(([k, l]) => `<button type="button" class="btn sm" data-mg-show="${k}" data-mg-config>${l}</button>`)
-          .join('')}</div><div id="mg-state" class="mg-statebar"></div></div>
+          .join('')}</div><div id="mg-state" class="mg-statebar"></div>
+        <h4>Flag lights</h4><p class="muted">How the lamps show a flag; try it with the buttons above. Kept on the board with Save to the ${W}.</p>${mgFlashHtml()}</div>
       <div><h4>What is on which pin</h4><div id="mg-roles">${mgRolesHtml()}</div>
         ${warn.length ? `<div class="mg-warns">${warn.map((w: string) => `<p class="mg-warn">${esc(w)}</p>`).join('')}</div>` : ''}
-        <div class="row"><button class="btn primary" id="mg-save" data-mg-config${mg.open ? '' : ' disabled'}>Save to the ${W}</button>${mg.dirty ? `<span class="mg-tag warn">Not saved on the ${W} yet</span>` : ''}</div></div>
+        <div class="row"><button class="btn primary" id="mg-save" data-mg-config${mg.open ? '' : ' disabled'}>Save to the ${W}</button>${mg.dirty || Object.keys(mg.flash).length ? `<span class="mg-tag warn">Not saved on the ${W} yet</span>` : ''}</div></div>
     </div></div></div>`;
   box.querySelectorAll('[data-mg-config]').forEach((el: Element) => {
     if (locked) (el as HTMLButtonElement).disabled = true;
@@ -424,6 +456,9 @@ function renderMegaSettings(box: HTMLElement) {
     return false;
   };
   const setPin = (pin: string, p: { role: string; arg: number; flags: number } | null) => {
+    // (one pin changed on a page that does not know the board's other pins yet would replace them all at Save)
+    if (!SlotMega.link.layoutRead && !Object.keys(mg.draft || {}).length)
+      return mgMsg(mg.open ? `Still reading the pins of the ${W}: try again in a moment.` : `Connect the ${W} first, so its own pins are read, or start from the guide.`);
     if (!mg.draft) mg.draft = {};
     if (!p || p.role === 'none') delete mg.draft[pin];
     else mg.draft[pin] = p;
@@ -436,6 +471,7 @@ function renderMegaSettings(box: HTMLElement) {
       const dev = await navigator.serial.requestPort();
       if (!dev) return mgMsg('No board chosen.');
       if (mg.open) await mgClose();
+      mgForget();
       mg.dev = dev;
       mg.info = dev.getInfo ? dev.getInfo() : {};
       if (mg.info.usbVendorId !== undefined) await save({ mgDevice: { vid: mg.info.usbVendorId, pid: mg.info.usbProductId }, mgVirtual: false, mgBoard: board });
@@ -459,8 +495,7 @@ function renderMegaSettings(box: HTMLElement) {
     await save(on ? { mgVirtual: true, mgBoard: board } : { mgVirtual: false });
     if (on && state.settings.timingHw !== 'mega') await setTimingHw('mega');
     if (mg.open) await mgClose();
-    mg.draft = null;
-    mg.dirty = false;
+    mgForget();
     if (on) {
       mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, board), board }).asPort();
       mg.info = mg.dev.getInfo();
@@ -484,9 +519,14 @@ function renderMegaSettings(box: HTMLElement) {
   };
   (mgEl('mg-save') as HTMLButtonElement).onclick = async () => {
     if (!may()) return;
+    // (nothing changed and the board's own pins not read yet: what the page shows may not be what is on the board)
+    if (!mg.dirty && mg.open && !SlotMega.link.layoutRead) return mgMsg(`Still reading the pins of the ${W}: try again in a moment.`);
     for (const b of SlotMega.layoutCommands(mg.draft || {}, board)) await mgSend(b);
+    for (const [k, v] of Object.entries(mg.flash)) await mgSend(SlotMega.C.option(k, v));
     if (await mgSend(SlotMega.C.save())) {
       mg.dirty = false;
+      for (const k of Object.keys(mg.flash)) SlotMega.link.options[k] = mg.flash[k]; // (until the board's dump says so)
+      mg.flash = {};
       mgMsg(`Saved on the ${W}: it keeps this layout, also without the PC.`);
       await mgSend(SlotMega.C.dump());
     }
@@ -529,10 +569,21 @@ function renderMegaSettings(box: HTMLElement) {
       mgMsg(`${d.mgTest} is on for 0.7 s: look which lamp lights${p ? ' (' + SlotMega.roleLabel(p) + ')' : ''}.`);
       return;
     }
+    if (d.mgFlash) {
+      if (!may()) return;
+      const key = d.mgFlash,
+        v = Number(d.v) === 1 ? 1 : 0;
+      if (mgFlashOf(key) === !!v) return;
+      mg.flash[key] = v;
+      await mgSend(SlotMega.C.option(key, v));
+      renderMegaSettings(box);
+      return;
+    }
     if (d.mgShow) {
       if (!may()) return;
       if (!mg.open) return mgMsg(`Connect the ${W} first.`);
-      await mgSend(SlotMega.C.lights(d.mgShow));
+      // (the red flag's own state is of sketch 1.2.0: an older one shows its red)
+      await mgSend(SlotMega.C.lights(d.mgShow === 'R' && SlotMega.link.canHold() !== true ? 'S' : d.mgShow));
       mgMsg(d.mgShow === '0' ? 'The lights are off.' : 'Shown on the lights. Off turns them off again.');
     }
   };

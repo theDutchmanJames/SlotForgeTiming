@@ -36,10 +36,12 @@ const SlotMegaRaceLib = (function (root: any) {
   const M = typeof module !== 'undefined' ? require!('./megalink.js') : root.SlotMega;
   const C = M.C;
 
-  // the lights for a phase: '0'..'5' during the countdown (the race's own countdown, random lights-out included), G racing, Y yellow, S red, paused or over
+  // the lights for a phase: '0'..'5' during the countdown (the race's own countdown, random lights-out included), G racing, Y yellow, R the red flag (1.2.0: its flag lights may
+  // flash; an older sketch gets S), S paused or over
   function lightsFor(phase: string, lights: number, flag: string) {
     if (phase === 'countdown') return String(Math.max(0, Math.min(5, lights | 0)));
-    if (phase === 'running') return flag === 'red' ? 'S' : flag === 'yellow' ? 'Y' : 'G';
+    if (flag === 'red' && (phase === 'running' || phase === 'paused')) return 'R';
+    if (phase === 'running') return flag === 'yellow' ? 'Y' : 'G';
     if (phase === 'ready' || phase === 'between') return '0';
     return 'S'; // paused, finished, review
   }
@@ -74,7 +76,8 @@ const SlotMegaRaceLib = (function (root: any) {
       const phase = o.phase(),
         flag = o.flag(),
         // (2.10.3, following the race: racing with the track switched off by the Track Call "track power" shows the reds, not the greens)
-        lights = o.followPower && phase === 'running' && !flag && !startPower ? 'S' : lightsFor(phase, o.lights ? o.lights() : 0, flag),
+        look = o.followPower && phase === 'running' && !flag && !startPower ? 'S' : lightsFor(phase, o.lights ? o.lights() : 0, flag),
+        lights = look === 'R' && !(L.canHold && L.canHold() === true) ? 'S' : look, // (R: sketch 1.2.0 and later)
         power = powerFor(phase, flag, startPower, !!o.followPower),
         full = flag !== 'yellow',
         entered = phase !== was;

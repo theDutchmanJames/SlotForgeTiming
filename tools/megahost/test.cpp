@@ -222,6 +222,7 @@ int main() {
     send("P D5 6 2 0");
     send("O blackout 250");
     send("O flash 1");
+    send("O flashred 1");
     take();
     send("W");
     std::vector<std::string> l = take();
@@ -242,6 +243,7 @@ int main() {
     want.push_back("O safe 3000");
     want.push_back("O debounce 20");
     want.push_back("O flash 1");
+    want.push_back("O flashred 1");
     want.push_back("D.");
     check("D: the saved layout and options, then D.", l == want, join(l));
     check("the saved layout is set up at reset: sensors on fast pins captured, outputs as outputs", g_cap[2] && g_cap[62] && !g_cap[5] && g_mode[22] == sfm::MODE_OUT && g_mode[23] == sfm::MODE_OUT);
@@ -258,7 +260,7 @@ int main() {
     send("D");
     runMs(5);
     l = noTicks(take());
-    check("Z: every pin back to no role (not saved)", l.size() == 5 && l[0] == "O blackout 250" && g_mode[22] == sfm::MODE_IN && !g_cap[2], join(l));
+    check("Z: every pin back to no role (not saved)", l.size() == 6 && l[0] == "O blackout 250" && g_mode[22] == sfm::MODE_IN && !g_cap[2], join(l));
     send("P D0 1 1 0");
     send("P D2 99 0 0");
     send("P D2 1 17 0");
@@ -548,6 +550,30 @@ int main() {
     runMs(25);
     l = take();
     check("yellow out: Y 0, Relay B back to Timing's wish, the greens back", has(l, "Y 0 3000.000") && g_out[23] == 1 && g_out[24] == 1 && g_out[25] == 0 && g_out[32] == 0 && lastQ(l) == "Q 1 1 G -", join(l));
+  }
+
+  // ---- (1.2.0) flashing red flag lights: for a red flag (L R), a call and the safe state; S (paused, finished) stays steady ----
+  {
+    boot();
+    outputs();
+    send("O flashred 1");
+    send("L R");
+    std::vector<std::string> l = take();
+    check("(1.2.0) L R: all five reds and the red flags; Q says S, as an older Timing knows it", reds() == "11111" && g_out[31] == 1 && lastQ(l) == "Q 0 0 S -", join(l));
+    int toggles = 0, bridge = 0;
+    uint8_t lastLvl = g_out[31];
+    for (int i = 0; i < 100; i++) { runMs(10); if (g_out[31] != lastLvl) { toggles++; lastLvl = g_out[31]; } if (reds() != "11111") bridge++; }
+    check("(1.2.0) flashred 1: the red flag lights flash at 2 Hz, the five reds stay on", toggles == 4 && bridge == 0, std::to_string(toggles) + " changes");
+    send("L S");
+    toggles = 0;
+    for (int i = 0; i < 100; i++) { runMs(10); if (g_out[31] != 1) toggles++; }
+    check("(1.2.0) L S stays steady", toggles == 0);
+    send("O flashred 0");
+    send("L R");
+    toggles = 0;
+    for (int i = 0; i < 100; i++) { runMs(10); if (g_out[31] != 1) toggles++; }
+    check("(1.2.0) flashred 0: L R is steady too", toggles == 0);
+    take();
   }
 
   // ---- Timing's L / M / V ----

@@ -25,7 +25,7 @@ const SlotMegaSimLib = (function (root: any) {
       // any: the virtual Mega: its methods are added below, and the page drives it by name
       layout: M.cleanLayout(o.layout || M.layout(2, { laneCalls: true, central: true, yellow: true, startLight: true, flags: true }, board), board),
       saved: null as null | Record<string, PinRole>,
-      options: { blackout: 300, safe: 3000, debounce: 20, flash: 0 } as Record<string, number>,
+      options: { blackout: 300, safe: 3000, debounce: 20, flash: 0, flashred: 0 } as Record<string, number>,
       cars: (o.cars || DEFAULT_CARS).map(c => ({ ...c, next: null as number | null, sector: 0, pitMs: 0, standUntil: 0 })),
       broke: {} as Record<string, number>, // (1.2.0) when a finish-line beam broke (ms on the board's clock), while it is broken
       heldSent: {} as Record<string, boolean>, // a finish-line beam reported held (B 1)
@@ -44,9 +44,13 @@ const SlotMegaSimLib = (function (root: any) {
       lastKeep: 0,
       nextTick: 0,
       tests: [] as { pin: string; until: number }[],
-      lastQ: ''
+      lastQ: '',
+      flashOn: true,
+      nextFlash: 0,
+      look: ''
     };
     S.saved = { ...S.layout };
+    S.savedOptions = { ...S.options };
     const subs = new Set<(b: Uint8Array) => void>();
     const send = (line: string) => subs.forEach(f => f(text(line + '\n')));
     const ms = () => Math.max(0, clock() - S.t0);
@@ -63,8 +67,10 @@ const SlotMegaSimLib = (function (root: any) {
     const lightsNow = () => {
       if (S.central || S.latched || S.safe) return 'S';
       if (S.yellowIn && S.want.lights === 'G') return 'Y'; // (the yellow button shows over racing only, as the sketch)
-      return S.want.lights;
+      return S.want.lights === 'R' ? 'S' : S.want.lights;
     };
+    // (1.2.0, as the sketch) flashing: the yellows for yellow, the red flag lights for a red flag (L R), a call or the safe state
+    const blinks = () => (lightsNow() === 'Y' && !!S.options.flash) || ((stopped() || S.want.lights === 'R') && !!S.options.flashred);
     // (as the sketch: a call or the safe state drops what Timing wanted; after R the track stays off and red until Timing sends M 1 and a light state)
     const stop = () => {
       S.want.power = false;
@@ -77,15 +83,21 @@ const SlotMegaSimLib = (function (root: any) {
       const power = S.want.power && !S.central && !S.latched && !S.safe,
         full = S.want.full && !S.yellowIn,
         lights = lightsNow(),
-        out: Record<string, number> = {};
+        out: Record<string, number> = {},
+        look = lights + (stopped() || S.want.lights === 'R');
+      if (look !== S.look || !blinks()) {
+        S.look = look;
+        S.flashOn = true;
+        S.nextFlash = clock() + 250;
+      }
       const on = (role: string, v: boolean, arg?: number) => pinsOf(role, arg).forEach(p => (out[p] = v ? 1 : 0));
       on('power', power);
       on('full', full);
       on('greens', lights === 'G' || lights === 'A');
-      on('yellows', lights === 'Y' || lights === 'A');
+      on('yellows', (lights === 'Y' && S.flashOn) || lights === 'A');
       for (let r = 1; r <= 5; r++) on('red', lights === 'S' || lights === 'A' || (/^[1-5]$/.test(lights) && r <= Number(lights)), r);
-      on('flagred', lights === 'S');
-      on('flagyellow', lights === 'Y');
+      on('flagred', lights === 'S' && S.flashOn);
+      on('flagyellow', lights === 'Y' && S.flashOn);
       S.tests.forEach((x: { pin: string }) => (out[x.pin] = 1));
       S.outputs = out;
       const q = `Q ${power ? 1 : 0} ${full ? 1 : 0} ${lights} ${cause()}`;
@@ -182,7 +194,7 @@ const SlotMegaSimLib = (function (root: any) {
     };
     function dump() {
       Object.entries(S.layout as Record<string, PinRole>).forEach(([pin, p]) => send(`P ${pin} ${M.roleOf(p.role).code} ${p.arg} ${p.flags}`));
-      Object.entries(S.options).forEach(([k, v]) => send(`O ${k} ${v}`));
+      Object.entries(S.options).forEach(([k, v]) => (k !== 'flashred' || holds) && send(`O ${k} ${v}`));
       send('D.');
     }
     function command(c: string) {
@@ -222,7 +234,7 @@ const SlotMegaSimLib = (function (root: any) {
           apply();
           break;
         case 'L':
-          S.want.lights = /^[0-5GYSA]$/.test(f[1]) ? f[1] : '0';
+          S.want.lights = (holds ? /^[0-5GYSRA]$/ : /^[0-5GYSA]$/).test(f[1]) ? f[1] : '0';
           apply();
           break;
         case 'R':
@@ -266,14 +278,17 @@ const SlotMegaSimLib = (function (root: any) {
           break;
         case 'W':
           S.saved = { ...S.layout };
+          S.savedOptions = { ...S.options };
           send('E saved');
           break;
         case 'D':
           dump();
           break;
         case 'O':
-          if (f[1] in S.options && /^\d+$/.test(f[2])) S.options[f[1]] = Number(f[2]);
-          else send(`E unknown option ${f[1]}`);
+          if (f[1] in S.options && (f[1] !== 'flashred' || holds) && /^\d+$/.test(f[2])) {
+            S.options[f[1]] = Number(f[2]);
+            apply();
+          } else send(`E unknown option ${f[1]}`);
           break;
         default:
           if (c) send(`E unknown command ${f[0]}`);
@@ -286,6 +301,11 @@ const SlotMegaSimLib = (function (root: any) {
       if (now >= S.nextTick) {
         send(`T ${stamp()}`);
         S.nextTick = now + 250;
+      }
+      if (blinks() && now >= S.nextFlash) {
+        S.flashOn = !S.flashOn;
+        S.nextFlash = now + 250;
+        apply();
       }
       if (S.keepArmed && S.options.safe > 0 && !S.safe && now - S.lastKeep > S.options.safe) {
         S.safe = true;
@@ -351,6 +371,7 @@ const SlotMegaSimLib = (function (root: any) {
       S.keepArmed = false;
       S.finder = false;
       S.layout = { ...(S.saved || {}) };
+      if (S.savedOptions) S.options = { ...S.savedOptions }; // (as the board: what was not saved is gone after a restart)
       S.want = { power: false, full: false, lights: '0' };
       S.lastQ = '';
       // (1.2.0, as the sketch at start-up) a beam broken now is held from now on
