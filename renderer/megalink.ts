@@ -416,6 +416,7 @@ const SlotMegaLib = (function (root: any) {
       lastAck: 0,
       ticks: 0,
       hits: 0,
+      lastDataAt: 0, // (when the board last sent anything; it ticks every 250 ms: a race notices a board that went silent)
       lastLines: [] as string[]
     };
     const subs = new Set<(e: any) => void>(), // any: an event (its fields depend on its type)
@@ -439,7 +440,10 @@ const SlotMegaLib = (function (root: any) {
       GUARD_MS = 3000;
     // (1.2.0) a car standing on a finish-line beam: the lanes' state as the board says it (B), for the pit stops and the Service Stop
     let standing: boolean[] = [],
-      leaving: (ReturnType<typeof setTimeout> | null)[] = [];
+      leaving: (ReturnType<typeof setTimeout> | null)[] = [],
+      unsure: boolean[] = [], // (lanes that had a car standing when the link closed: asked again when the board says HELLO)
+      asking: boolean[] = [], // (lanes asked again after a HELLO: the board's report says again that the car stands, for the Service Stop too)
+      onAt: number[] = []; // (when the board last said a car stands on a lane's beam: the answer to '?' comes just before its HELLO)
     const sensorSubs = new Set<(s: { lane: number; on: boolean; at: number }) => void>();
     const standingChange = (lane: number, on: boolean, at: number) => {
       standing[lane] = on;
@@ -456,19 +460,26 @@ const SlotMegaLib = (function (root: any) {
     const clearLater = (lane: number, at: number) => {
       if (leaving[lane]) clearTimeout(leaving[lane]!);
       leaving[lane] = null;
-      if (!(L.holdQuietMs > 0) || typeof setTimeout !== 'function') return standingChange(lane, false, at);
+      if (!(L.holdQuietMs > 0) || typeof setTimeout !== 'function') {
+        asking[lane] = false;
+        return standingChange(lane, false, at);
+      }
       leaving[lane] = setTimeout(() => {
         leaving[lane] = null;
+        asking[lane] = false;
         if (standing[lane]) standingChange(lane, false, at);
       }, L.holdQuietMs);
     };
-    // (the link closed: a car that stood on a beam can no longer be seen to leave, so it is gone now; a pit stop waiting on it ends, none stays stuck)
+    // (the link closed: nothing is known about the beams until the board is back. Nothing is said: a car standing in the pits stays there, as with a Trackmate
+    // that goes away, so a stop is not ended (and judged) by a cable. When the board says HELLO those lanes are asked again: a car the board reports
+    // standing again keeps its stay, one it does not report within the quiet time has gone)
     const forgetStanding = () => {
       leaving.forEach(t => t && clearTimeout(t));
       leaving = [];
-      const t = clock();
-      standing.forEach((on, lane) => on && standingChange(lane, false, t));
+      standing.forEach((on, lane) => on && (unsure[lane] = true));
       standing = [];
+      asking = [];
+      onAt = [];
     };
     const quiet = () => {
       if (!guard || !L.connected) return false;
@@ -525,6 +536,7 @@ const SlotMegaLib = (function (root: any) {
       L.connected = on;
       openedAt = clock();
       heardAt = 0;
+      L.lastDataAt = 0; // (a board that comes back is not "silent" because of the time it was away)
       held = [];
       if (!on) L.reset();
       statusSubs.forEach(f => f(on));
@@ -589,6 +601,7 @@ const SlotMegaLib = (function (root: any) {
     L.feed = (bytes: Iterable<number> | ArrayLike<number>) => {
       const arrival = clock();
       heardAt = arrival;
+      L.lastDataAt = arrival;
       if (held.length) flushHeld();
       read(bytes).forEach(line => {
         L.lastLines.push(line);
@@ -609,8 +622,20 @@ const SlotMegaLib = (function (root: any) {
         }
         if (m.type === 'hello') {
           L.version = { version: m.version, proto: m.proto, board: m.board };
-          // (the board started again: a car still on a beam is reported again 250 ms later, which keeps its stay; one that went meanwhile is gone)
-          standing.forEach((on, lane) => on && clearLater(lane, arrival));
+          // (the board started again, or came back after the cable: a car still on a beam is reported again 250 ms later, which keeps its stay; one that went
+          // meanwhile is gone)
+          unsure.forEach((on, lane) => on && (standing[lane] = true));
+          unsure = [];
+          standing.forEach((on, lane) => {
+            if (!on) return;
+            // (the sketch answers '?' with the beams still broken first, then its HELLO, in one pass: a report just before is the answer)
+            if (arrival - (onAt[lane] ?? -Infinity) < 300) {
+              asking[lane] = false;
+              return standingChange(lane, true, arrival);
+            }
+            asking[lane] = true;
+            clearLater(lane, arrival);
+          });
           recent = [];
           offset = null;
           emit({ type: 'hello', version: m.version, proto: m.proto, board: m.board });
@@ -622,7 +647,9 @@ const SlotMegaLib = (function (root: any) {
             leaving[lane] = null;
           }
           if (m.on) {
-            if (!standing[lane]) standingChange(lane, true, at); // (on again before it was said to be gone: the same stay)
+            onAt[lane] = arrival;
+            if (!standing[lane] || asking[lane]) standingChange(lane, true, at); // (on again before it was said to be gone: the same stay; asked after a HELLO: said again)
+            asking[lane] = false;
           } else if (standing[lane]) clearLater(lane, at);
         } else if (m.type === 'hit') {
           L.hits++;

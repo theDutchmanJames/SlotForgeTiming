@@ -189,6 +189,15 @@ const SlotMegaSimLib = (function (root: any) {
       const f = c.split(/ +/);
       switch (f[0]) {
         case '?':
+          // (1.2.0, as the sketch: a car standing on a beam is reported again, in the same pass and before the HELLO)
+          if (holds)
+            Object.entries(S.broke as Record<string, number>).forEach(([pin, t]) => {
+              const p = S.layout[pin];
+              if (p && p.role === 'finish' && ms() - t >= HELD_MS) {
+                S.heldSent[pin] = true;
+                send(`B ${p.arg} 1 ${stamp(t)}`);
+              } else if (p) S.heldSent[pin] = false;
+            });
           send(`HELLO SFMEGA ${version} ${M.PROTO} ${board}`);
           S.lastQ = '';
           apply();

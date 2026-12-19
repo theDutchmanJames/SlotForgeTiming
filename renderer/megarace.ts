@@ -24,6 +24,7 @@
 //   o.holdCar(i, at)            optional: the car has stood on the sensor since at (its crossing was counted then) for the pit hold time: the stop starts
 //   o.unblockCar(i, at)         optional: the car that stood in the pits has gone (at: when its beam was clear)
 //   o.now()                     optional: the PC clock (ms), as the link's times (tests)
+//   (the board back after the cable or a restart, HELLO: the link asks again; a car in the pits that the board does not report standing has gone, and its stop ends)
 const SlotMegaRaceLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
   const M = typeof module !== 'undefined' ? require!('./megalink.js') : root.SlotMega;
@@ -87,19 +88,27 @@ const SlotMegaRaceLib = (function (root: any) {
       sync();
     };
     // (1.2.0) the pit stops: the lanes whose car stands on the beam (waiting for the pit hold time, or in the pits)
-    const holdMs = Math.max(250, Number(o.pitMs) || 2000),
+    // (a pit hold time of 0 in the race setup: the shortest stay the board reports, 250 ms; none given: 2 s)
+    const pitMsIn = o.pitMs === undefined || o.pitMs === null || o.pitMs === '' ? NaN : Number(o.pitMs),
+      holdMs = Number.isFinite(pitMsIn) && pitMsIn >= 0 ? Math.max(250, pitMsIn) : 2000,
       waits: (ReturnType<typeof setTimeout> | null)[] = [],
       inPits: boolean[] = [];
     const stopWait = (lane: number) => {
       if (waits[lane]) clearTimeout(waits[lane]!);
       waits[lane] = null;
     };
+    // the car of a lane is still in the pits (a Pit button or the Race Director may have ended its stop; a test car without blockAt: as the binding says)
+    const stillIn = (lane: number) => {
+      const c = (o.cars() || [])[carOf(lane)];
+      return !!inPits[lane] && !!c && (!('blockAt' in c) || c.blockAt != null);
+    };
     const held = (e: { lane: number; on: boolean; at: number }) => {
       const lane = e.lane;
       if (!o.holdCar) return;
       if (e.on) {
         stopWait(lane);
-        if (inPits[lane]) return;
+        if (stillIn(lane)) return; // (the board says again that the car stands: after a HELLO)
+        inPits[lane] = false;
         const fire = () => {
           waits[lane] = null;
           const i = carOf(lane);

@@ -385,12 +385,11 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
     }
   };
   // (audit 2026-11) a Trackmate that stays connected but sends nothing (a hung interface or USB adapter: it ticks every 200 ms): after 2.5 s in a running race
-  // it is a timing fault, as a disconnect is; the restart waits until it sends again
+  // it is a timing fault, as a disconnect is; the restart waits until it sends again. (2.10.3) The same for the SlotForge Mega, Nano and Uno (they tick every 250 ms)
+  const silentLink = (l: { connected?: boolean; lastDataAt?: number } | null | undefined) =>
+    !!l && !!l.connected && Number(l.lastDataAt) > 0 && performance.now() - Number(l.lastDataAt) > 2500;
   const tmSilent = () =>
-    hwUse === 'trackmate' &&
-    Trackmate.link.connected &&
-    Trackmate.link.lastDataAt > 0 &&
-    performance.now() - Trackmate.link.lastDataAt > 2500;
+    hwUse === 'trackmate' ? silentLink(Trackmate.link) : hwUse === 'mega' && typeof SlotMega !== 'undefined' && silentLink(SlotMega.link);
   live.tmSilent = tmSilent;
   clearInterval(live.tmWatch);
   const watchLive = live;
@@ -403,8 +402,13 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
     tmTickAt = performance.now();
     if (late) return;
     if (live.phase === 'running' && !live.linkFault && tmSilent()) {
-      live.linkFault = 'trackmate';
-      timingFault('Trackmate', 'No data for a few seconds: the interface stopped sending. Check the cable, then restart manually.');
+      live.linkFault = hwUse;
+      if (hwUse === 'mega')
+        timingFault(
+          Hardware.megaName(state.settings),
+          `No data for a few seconds: the ${Hardware.megaName(state.settings).replace('SlotForge ', '')} stopped sending (it switches the track off by itself when it no longer hears Timing). Check the cable and the board, then restart manually.`
+        );
+      else timingFault('Trackmate', 'No data for a few seconds: the interface stopped sending. Check the cable, then restart manually.');
     }
   }, 1000);
   if (live.tmWatch && live.tmWatch.unref) live.tmWatch.unref(); // (a test run in Node is not held open by it)
@@ -4794,7 +4798,18 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
           ? Trackmate.link.connected && !(live.tmSilent && live.tmSilent())
           : hardware === 'serlines'
             ? typeof SerialLines !== 'undefined' && SerialLines.link.connected
-            : hardware === 'mega' && typeof SlotMega !== 'undefined' && SlotMega.link.connected && !SlotMega.link.safe;
+            : hardware === 'mega' &&
+              typeof SlotMega !== 'undefined' &&
+              SlotMega.link.connected &&
+              !SlotMega.link.safe &&
+              !(live.tmSilent && live.tmSilent());
+      if (!back && live.tmSilent && live.tmSilent()) {
+        // (connected, but it sends nothing: a hung board or USB adapter)
+        ui('msg').textContent =
+          (hardware === 'mega' ? Hardware.megaName(state.settings) : 'The Trackmate') +
+          ' is connected but sends nothing. Check it (unplug it and plug it in again if needed), then restart manually.';
+        return false;
+      }
       if (!back) {
         ui('msg').textContent =
           (hardware === 'trackmate'

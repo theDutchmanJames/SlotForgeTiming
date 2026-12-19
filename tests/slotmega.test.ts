@@ -436,7 +436,7 @@ test('(1.2.0) the parser: B <lane> <1|0> <ms> is a car standing on (or gone from
 });
 
 // the virtual board and a race glued to it: the pit stops and the laps it is given
-function pitRig(o: { version?: string; pitMs?: number } = {}) {
+function pitRig(o: { version?: string; pitMs?: number; cars?: any[] } = {}) {
   let now = 0;
   const sim = Sim.createSim({ now: () => now, cars: [], layout: M.layout(2, ALL), version: o.version });
   const L = M.createLink({ now: () => now });
@@ -451,7 +451,7 @@ function pitRig(o: { version?: string; pitMs?: number } = {}) {
   const did: (string | number)[][] = [];
   const box = Race.bind({
     link: L,
-    cars: () => [{ lane: 0 }, { lane: 1 }],
+    cars: () => o.cars || [{ lane: 0 }, { lane: 1 }],
     crossCar: (i: number, at: number) => did.push(['lap', i, at]),
     holdCar: (i: number, at: number) => did.push(['hold', i, at]),
     unblockCar: (i: number, at: number) => did.push(['free', i, at]),
@@ -544,13 +544,107 @@ test('(1.2.0) a board on an older sketch never says a car stands: no pit stop fr
   assert.equal(n.L.canHold(), true);
 });
 
-test('(1.2.0, review) the link closes while a car stands in the pits: it is gone, the stop ends, and the lane can pit again later', () => {
+const pause = (ms: number) => new Promise(f => setTimeout(f, ms));
+
+test('(1.2.0, audit) the cable is pulled while a car stands in the pits: the stop stays (as with a Trackmate); back with the car still there, it goes on', async () => {
   const r = pitRig();
+  const seen: boolean[] = [];
+  r.L.onSensor((e: { lane: number; on: boolean }) => e.lane === 0 && seen.push(e.on));
   r.at(1000);
   r.sim.press('A8', 0);
   r.at(1300);
   assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold']);
+  r.L.holdQuietMs = 60;
   r.L.setConnected(false);
-  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free'], 'no stop stays stuck');
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold'], 'a cable does not end (and judge) the stop');
   assert.deepEqual(r.L.sensorLevels()[0].on, null, 'and the sketch is not known until the board says HELLO again');
+  r.L.setConnected(true);
+  r.sim.start(); // HELLO; the beam is still broken: the board reports it again
+  r.at(1700);
+  await pause(120);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold'], 'still in the pits');
+  assert.deepEqual(seen, [true, true], 'the Service Stop hears again that the car stands');
+  r.at(3000);
+  r.sim.press('A8', 1);
+  await pause(120);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free'], 'it ends when the car drives off');
+});
+
+test('(1.2.0, audit) the car left while the cable was out: when the board is back and does not report it, its stop ends', async () => {
+  const r = pitRig();
+  const seen: boolean[] = [];
+  r.L.onSensor((e: { lane: number; on: boolean }) => e.lane === 0 && seen.push(e.on));
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1300);
+  r.L.holdQuietMs = 60;
+  r.L.setConnected(false);
+  r.sim.press('A8', 1); // it drives off meanwhile
+  r.L.setConnected(true);
+  r.sim.start();
+  r.at(1400);
+  await pause(120);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free'], 'no stop stays stuck');
+  assert.deepEqual(seen, [true, false], 'the Service Stop hears that it has gone');
+  r.at(5000);
+  r.sim.press('A8', 0); // a later stop on the same lane
+  r.at(5300);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free', 'lap', 'hold'], 'the lane can pit again');
+});
+
+test('(1.2.0, review) the board restarts (or answers a ?) while a car stands in the pits: the stop goes on', async () => {
+  const r = pitRig();
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1300);
+  r.L.holdQuietMs = 60;
+  r.sim.start(); // HELLO on a link that stayed open
+  r.at(1560); // the board reports the broken beam again 250 ms after it starts (well within the link's quiet time)
+  await pause(120);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold'], 'not freed while the beam is still broken');
+  r.sim.press('A8', 1);
+  await pause(120);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free']);
+});
+
+test('(1.2.0, audit) the board answers a ? while a car stands in the pits: it reports the car again, and the stop goes on', async () => {
+  const r = pitRig();
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1300);
+  r.L.holdQuietMs = 60;
+  r.sim.write(new TextEncoder().encode('?\n'));
+  r.at(1320);
+  await pause(120);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold'], 'not freed: the board said again that the car stands');
+  assert.equal(r.L.lastLines.filter((l: string) => /^B 1 1/.test(l)).length, 2);
+  const tail = r.L.lastLines.slice(-3).map((l: string) => l.split(' ')[0]);
+  assert.ok(tail.indexOf('B') < tail.indexOf('HELLO'), 'as the sketch: the report comes before the HELLO (' + tail.join(',') + ')');
+});
+
+test('(1.2.0, audit) a stop ended by the Pit button: the next stay on the beam is a new stop', () => {
+  const cars = [
+    { lane: 0, blockAt: null as number | null },
+    { lane: 1, blockAt: null as number | null }
+  ];
+  const r = pitRig({ cars });
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1300);
+  cars[0].blockAt = 1000;
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold']);
+  cars[0].blockAt = null; // released by the Race Director while the beam was still broken (the board then misses the clear: a car lifted and put back)
+  r.sim.press('A8', 1);
+  r.at(1310);
+  r.sim.press('A8', 0);
+  r.at(1700);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold', 'free', 'lap', 'hold'], 'the new stay is a stop again');
+});
+
+test('(1.2.0, audit) a pit hold time of 0 in the race setup: the shortest stay the board reports (250 ms), not 2 s', () => {
+  const r = pitRig({ pitMs: 0 });
+  r.at(1000);
+  r.sim.press('A8', 0);
+  r.at(1260);
+  assert.deepEqual(r.did.map(d => d[0]), ['lap', 'hold']);
 });
