@@ -1,8 +1,9 @@
 // After the race (2.4.0, SlotForgeRestyle.md "Chequered Flag"): the screens the race page shows when a race is over, like the graphics of a race
-// broadcast. Race over (the winner big, with the lane's helmet, the highlights, the actions; the classification as a timing tower and the race story),
-// the same with the title fight of a championship next to it (as big as the race), the break between two heats (the next heat and its line-up,
-// the standings with a column per heat) and Event over (the last heat or final is done). Pure: it works out the figures and builds HTML; race.js
-// gives it what it knows and wires the buttons (data-ro="...").
+// broadcast, made to be read from a few metres away (2026-12): a band with who won and two or three facts, one subject at a time that fills the
+// screen (the result, the title fight of a championship, the photo finish, the race story; in a break the next heat, the last one, the standings,
+// the heats), and a bar with the actions and the subjects. Nothing scrolls unless there are more rows than fit. Every size is in --ro-u, a 1920th of
+// the width of the screen (styles.css), so it looks the same on every screen and on the second screen. Pure: it works out the figures and builds
+// HTML; race.js gives it what it knows and wires the buttons (data-ro="...").
 // (TypeScript, phase 2) the options race.js passes (laneColor, photo, tv, event, ...) are read by name: typed when race.js is converted
 type ROOptions = Record<string, any>; // any: the options race.ts passes (laneColor, photo, tv, event, ...), read by name
 const RaceOverLib = (function (root: any) {
@@ -25,6 +26,8 @@ const RaceOverLib = (function (root: any) {
   const pictureOf = (x: { avatar?: string } | null | undefined, lane: number | null | undefined): string =>
     (x && x.avatar) || (Number.isInteger(lane) && lane! >= 0 && lane! < 8 ? `avatars/Lane${lane! + 1}.png` : '');
 
+  const heatsOf = (session: { sessionType?: string }): boolean => session.sessionType === 'heats'; // (an event: places come from points or laps of heats)
+
   // ---- the figures (pure, tested) ----
   // rows: the standings of the session, each with lane (0-based or null) and avatar from race.js. recordBefore: the track record before this race (ms).
   function figures(session: SF.Session, laps: SF.LapFields[] | null | undefined, o: ROOptions = {}) {
@@ -39,9 +42,19 @@ const RaceOverLib = (function (root: any) {
       raw: typeof x.total === 'number' ? x.total : null, // (2.5.3: the time on the track, without penalties or corrections: the Photo finish)
       best: Number(x.best) > 0 ? Number(x.best) : null,
       points: x.points,
+      byPoints: session.resultBy === 'points' && Number.isFinite(x.points),
       gap: RR.gapText(session, all, i),
       out: x.dq ? 'Disqualified' : x.retired ? 'Retired' : ''
     }));
+    // (a penalty or a correction counts in the result: the gap is the one of the classified times, not of the times on the track)
+    if (!['practice', 'qualifying'].includes(String(session.sessionType)) && !heatsOf(session) && session.resultBy !== 'points')
+      (session.standings || []).forEach((x, i, all) => {
+        const lead = all[0],
+          own = (y: SF.Standing) => Number(y.penalty) || Number(y.adjMs) || 0;
+        if (!i || (!own(x) && !own(lead)) || x.laps !== lead.laps) return;
+        const d = Number(rows[i].total) - Number(rows[0].total);
+        if (rows[i].total !== null && rows[0].total !== null && d >= 0) rows[i].gap = `+${s3(d)} s`;
+      });
     const F = RR.facts(session, laps || []),
       S = RR.story(session, F),
       fastest = F.fastest ? { name: F.fastest.name, time: F.fastest.time, lap: F.fastest.n } : null;
@@ -94,72 +107,126 @@ const RaceOverLib = (function (root: any) {
   // ---- the parts ----
   const chip = (label: string, value: unknown, tone?: string): string =>
     `<span class="ro-chip${tone ? ' ' + tone : ''}"><small>${esc(label)}</small><b>${value}</b></span>`;
-  // the band on top: a chequered strip, the kicker, the headline (the second part grey), what happened, the highlights, the picture with its place, the actions
-  function hero({
-    kicker,
-    big,
-    more,
-    sub,
-    chips,
-    picture,
-    place,
-    bar,
-    saved
-  }: {
+  // how wide a capital of the headline's font is, as a share of its size, per look: the headline is as large as fits on one line, or on two
+  const CAP: Record<string, number> = { '': 0.45, heritage: 0.45, grandprix: 0.63, endurance: 0.7, nightrace: 0.68 };
+  function headline(text: string, look: string, chips: number, picture: boolean): number {
+    // chips: the width of the facts beside it
+    const room = 1920 - 80 - (picture ? 330 : 0) - chips,
+      n = Math.max(4, text.length) * (CAP[look] ?? 0.45);
+    return Math.round(
+      Math.max(44, Math.min(168, Math.max(room / n, Math.min(100, (2 * room * 0.82) / n), Math.min(70, (3 * room * 0.78) / n))))
+    );
+  }
+  // the band on top: a chequered strip, the kicker, the headline (the second part grey), the facts, the picture
+  function hero(o: {
     kicker?: string;
     big?: string;
     more?: string;
     sub?: string;
     chips?: string;
     picture?: string;
-    place?: unknown;
-    bar?: string;
-    saved?: unknown;
+    color?: string;
+    look?: string;
   }): string {
-    return `<div class="ro-hero"><div class="ro-chq" aria-hidden="true"></div><div class="ro-hin"><div class="ro-words"><div class="ro-k">${kicker}</div><h2 class="ro-big">${esc(big)}${more ? ` <em>${esc(more)}</em>` : ''}</h2>${sub ? `<p class="ro-sub">${sub}</p>` : ''}${chips ? `<div class="ro-chips">${chips}</div>` : ''}</div>${
-      picture
-        ? `<div class="ro-helm" aria-hidden="true">${place ? `<span class="ro-place p${esc(place)}">${esc(place)}</span>` : ''}<img src="${esc(picture)}" alt=""></div>`
+    const text = `${o.big || ''}${o.more ? ' ' + o.more : ''}`,
+      n = ((o.chips || '').match(/class="ro-chip( ch)?|class="ro-tvcount/g) || []).reduce((w, x) => w + (/ ch$/.test(x) ? 440 : 280), 0);
+    return `<div class="ro-hero"${o.color ? ` style="--c:${esc(o.color)}"` : ''}><div class="ro-chq" aria-hidden="true"></div><div class="ro-words"><div class="ro-k">${o.kicker || ''}</div><h2 class="ro-big" style="--bf:${headline(text, o.look || '', n, !!o.picture)}">${esc(o.big)}${o.more ? ` <em>${esc(o.more)}</em>` : ''}</h2>${o.sub ? `<p class="ro-sub">${o.sub}</p>` : ''}</div>${o.chips ? `<div class="ro-chips">${o.chips}</div>` : ''}${o.picture ? `<div class="ro-helm" aria-hidden="true"><img src="${esc(o.picture)}" alt=""></div>` : ''}</div>`;
+  }
+  type View = { id: string; name: string; html: string };
+  // the subjects, one shown at a time; on: the one that is shown (the first one when it is not there)
+  function viewsHtml(views: View[], on?: string): string {
+    const at = views.find(v => v.id === on) || views[0];
+    return `<div class="ro-views">${views.map(v => `<section class="ro-view${v === at ? ' on' : ''}" data-view="${esc(v.id)}" aria-label="${esc(v.name)}">${v.html}</section>`).join('')}</div>`;
+  }
+  // the bar along the bottom: the actions (the seldom used ones under More), what was saved, and the subjects as buttons
+  function barHtml(main: string, more: string, saved: string | undefined, views: View[], on?: string): string {
+    const at = views.find(v => v.id === on) || views[0];
+    return `<div class="ro-bar" role="group" aria-label="What next">${main}${more ? `<details class="ro-menu"><summary class="btn">More</summary><div class="ro-menuin">${more}</div></details>` : ''}${saved ? `<span class="ro-saved" role="status">${saved}</span>` : '<span class="ro-saved" role="status"></span>'}${
+      views.length > 1
+        ? `<div class="ro-tabs" role="group" aria-label="What to show">${views.map(v => `<button type="button" data-ro="view:${esc(v.id)}" aria-pressed="${v === at}">${esc(v.name)}</button>`).join('')}</div>`
         : ''
-    }</div><div class="ro-bar" role="group" aria-label="What next">${bar}${saved ? `<span class="ro-saved" role="status">${saved}</span>` : ''}</div></div>`;
+    }</div>`;
+  }
+  // another subject (in the page): true when it is there
+  function show(host: ParentNode | null | undefined, id: string): boolean {
+    const views = [...(host?.querySelectorAll?.('.ro-view') || [])] as HTMLElement[];
+    if (!views.some(v => v.dataset.view === id)) return false;
+    views.forEach(v => v.classList.toggle('on', v.dataset.view === id));
+    host!
+      .querySelectorAll('[data-ro^="view:"]')
+      .forEach(b => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.ro === 'view:' + id)));
+    return true;
   }
   const btn = (act: string, label: string, primary?: boolean): string =>
     `<button type="button" class="btn${primary ? ' primary' : ''}" data-ro="${act}">${esc(label)}</button>`;
-  const card = (title: string, note: string, body: string, cls?: string): string =>
-    `<section class="ro-card${cls ? ' ' + cls : ''}"><div class="ro-ch"><h3>${esc(title)}</h3>${note ? `<small>${note}</small>` : ''}</div>${body}</section>`;
-  // the classification as a timing tower: the place in gold, silver or bronze, the lane stripe and helmet, laps, time, the gap, the best lap (purple: the fastest of all)
+  // (the longest name of a list, so that every name fits: styles.css makes the names of the whole list smaller, not one of them)
+  const longest = (names: unknown[]): number => Math.max(6, Math.min(26, ...[Math.max(0, ...names.map(x => String(x ?? '').length))]));
+  // a list of rows that fills the screen; with more rows than fit it scrolls (on the second screen by itself)
+  const listHtml = (body: string): string => `<div class="ro-list" tabindex="-1">${body}</div>`;
+  // the first column of the winner: what the race was about (its time; its laps in a race by time; its points)
+  const leadText = (x: any, o: ROOptions): string =>
+    // any: a row of figures
+    KIND_WORD[kindOf(o)]
+      ? kindOf(o) === 'qualifying'
+        ? 'Pole'
+        : 'Fastest'
+      : x.byPoints
+        ? `${num(x.points)} pts`
+        : o.lead === 'laps' || !Number.isFinite(x.total) || !x.total
+          ? plural(x.laps ?? 0, 'lap', 'laps')
+          : t(x.total);
+  const bare = (gap: string): string => gap.replace(/ s$/, ''); // (a gap in seconds needs no unit)
+  // the classification: the place in gold, silver or bronze, the lane stripe and helmet, the name with the car, the gap, the best lap (purple: the
+  // fastest of all). o.points: a heat, with the points it gave in place of the best lap
   function tower(rows: any[], o: ROOptions = {}): string {
     // any: rows of figures (their avatar and laps are read loosely)
-    const fast = o.fastest ? o.fastest.time : null;
-    const head = `<div class="ro-row hd" aria-hidden="true"><span>Pos</span><span></span><span></span><span>Driver</span><span class="r">Laps</span><span class="r">Time</span><span class="r">Gap</span><span class="r">Best</span></div>`;
-    return `<div class="ro-tower" role="table" aria-label="Classification">${head}${rows
-      .map(x => {
-        const c = colorOf(o, x.lane),
-          pic = pictureOf(x, x.lane),
-          car = o.compact ? x.car.replace(/\s+#\d+$/, '') : x.car + (Number.isInteger(x.lane) ? ` · lane ${x.lane + 1}` : '');
-        return `<div class="ro-row" role="row"${c ? ` style="--c:${esc(c)}"` : ''}><span class="ro-pos p${esc(x.pos)}" role="cell">${esc(x.pos)}</span><span class="ro-str" aria-hidden="true"></span>${pic ? `<img class="ro-av" src="${esc(pic)}" alt="">` : '<span></span>'}<span class="ro-nm" role="cell"><b>${esc(x.name)}</b><small>${esc(car)}${x.out ? ' · ' + esc(x.out) : ''}</small></span><span class="r" role="cell">${esc(x.laps ?? '–')}</span><span class="r" role="cell">${esc(t(x.total))}</span><span class="ro-gap${x.gap ? '' : ' lead'}" role="cell">${esc(x.gap || (x.pos === 1 ? 'Winner' : '–'))}</span><span class="ro-best${fast && x.best === fast ? ' fl' : ''}" role="cell">${esc(x.best ? s3(x.best) : '–')}</span></div>`;
-      })
-      .join('')}</div>`;
+    const fast = o.fastest ? o.fastest.time : null,
+      last = o.points ? 'Points' : 'Best lap',
+      gapHead = KIND_WORD[kindOf(o)] ? 'Gap' : rows[0]?.byPoints ? 'Points and gap' : o.lead === 'laps' ? 'Laps and gap' : 'Time and gap';
+    const head = `<div class="ro-row hd"><h3>${esc(o.title || 'Classification')}</h3><span>${gapHead}</span><span>${last}</span></div>`;
+    return (
+      head +
+      listHtml(
+        `<div class="ro-tower" role="table" aria-label="${esc(o.title || 'Classification')}" style="--n:${rows.length};--len:${longest(rows.map(x => x.name))}">${rows
+          .map((x, i) => {
+            const c = colorOf(o, x.lane),
+              pic = pictureOf(x, x.lane),
+              gap = x.out || (x.gap ? bare(x.gap) : i === 0 ? leadText(x, o) : '–'),
+              end = o.points
+                ? Number.isFinite(x.points)
+                  ? `<span class="ro-best pts" role="cell">+${esc(num(x.points))}</span>`
+                  : '<span class="ro-best" role="cell"></span>'
+                : `<span class="ro-best${fast && x.best === fast ? ' fl' : ''}" role="cell"><i>${esc(x.best ? s3(x.best) : '–')}</i></span>`;
+            return `<div class="ro-row" role="row"${c ? ` style="--c:${esc(c)}"` : ''}><span class="ro-pos p${esc(x.pos)}" role="cell">${esc(x.pos)}</span><span class="ro-str" aria-hidden="true"></span>${pic ? `<img class="ro-av" src="${esc(pic)}" alt="">` : '<span class="ro-av"></span>'}<span class="ro-nm" role="cell"><b>${esc(x.name)}</b><small>${esc([x.car, x.out && x.laps !== undefined ? plural(x.laps, 'lap', 'laps') : ''].filter(Boolean).join(' · '))}</small></span><span class="ro-gap${x.out ? ' out' : i === 0 ? ' lead' : ''}" role="cell">${esc(gap)}</span>${end}</div>`;
+          })
+          .join('')}</div>`
+      )
+    );
   }
   // the race story: the place of every driver after every lap, in lane colours, and the moments under it
   function storyCard(f: ReturnType<typeof figures>, o: ROOptions = {}): string {
     const S = f.story;
     if (!S) return '';
-    const W = 520,
+    // (the lines on the left, every driver's name at the end of its line: no legend to look up)
+    const W = 1130,
       n = S.n,
-      H = Math.max(110, Math.min(220, 40 * n)),
-      L = 26,
-      T = 12,
-      B = 20,
-      pw = W - L - 10,
+      H = 560,
+      L = 40,
+      T = 34,
+      B = 62,
+      pw = 790,
       ph = H - T - B;
     const x = (k: number) => L + (S.K === 1 ? 0 : (k * pw) / (S.K - 1)),
       y = (p: number) => T + (n === 1 ? 0 : ((p - 1) * ph) / (n - 1));
-    const step = S.K > 150 ? 25 : S.K > 60 ? 10 : 5;
+    const step = Math.max(1, Math.ceil(S.K / 6)),
+      short = (x: string) => (x.length > 14 ? x.slice(0, 13).trim() + '…' : x),
+      long = Math.max(4, ...f.rows.map((r: { name: string }) => short(r.name).length)) + 2,
+      fs = Math.min(54, n > 1 ? (ph / (n - 1)) * 0.78 : 54, (W - L - pw - 30) / (long * (CAP[o.look] ?? 0.45)));
     let svg = `<svg class="ro-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="The place of every driver after every lap">`;
-    for (let p = 1; p <= n; p++)
-      svg += `<line class="ro-gl" x1="${L}" x2="${W - 10}" y1="${y(p)}" y2="${y(p)}"/><text class="ro-yl" x="${L - 8}" y="${y(p) + 4}">${p}</text>`;
+    for (let p = 1; p <= n; p++) svg += `<line class="ro-gl" x1="${L}" x2="${L + pw}" y1="${y(p).toFixed(1)}" y2="${y(p).toFixed(1)}"/>`;
     for (let k = 0; k < S.K; k++)
-      if (k === 0 || (k + 1) % step === 0) svg += `<text class="ro-xl" x="${x(k).toFixed(1)}" y="${H - 4}">${k + 1}</text>`;
+      if (k === 0 || ((k + 1) % step === 0 && x(k) > L + 90))
+        svg += `<text class="ro-xl" x="${x(k).toFixed(1)}" y="${H - 8}">${k === 0 ? 'Lap 1' : k + 1}</text>`;
     const colours = f.per.map(
       (_p: unknown, i: number) =>
         colorOf(o, Number.isInteger(f.rows[i] && f.rows[i].lane) ? f.rows[i].lane : i) || PALETTE[i % PALETTE.length]
@@ -169,44 +236,36 @@ const RaceOverLib = (function (root: any) {
       if (pts.length)
         svg += `<polyline class="ro-ln${i === 0 ? ' win' : ''}" points="${pts.join(' ')}" style="stroke:${esc(colours[i])}"/>`;
     }
-    svg += '</svg>';
     const names = f.per.map(
       (p: { x: { asTeam?: boolean; teamName?: string; driverName?: string } }) => (p.x.asTeam && p.x.teamName) || p.x.driverName
     );
-    const legend = `<div class="ro-legend">${names.map((nm: string, i: number) => `<span style="--c:${esc(colours[i])}">${esc(nm)}</span>`).join('')}</div>`;
+    names.slice(0, n).forEach((nm: string, i: number) => {
+      svg += `<text class="ro-yl" x="${L + pw + 26}" y="${(y(i + 1) + fs * 0.34).toFixed(1)}" style="font-size:${fs.toFixed(0)}px;--c:${esc(colours[i])}">${i + 1} ${esc(short(nm))}</text>`;
+    });
+    svg += '</svg>';
     const moments = f.moments.length
       ? `<ul class="ro-mom">${f.moments.map((m: { lap: number; who: number; text: string; kind?: string }) => `<li class="${esc(m.kind || '')}"><span class="lap">Lap ${esc(m.lap)}</span><i style="--c:${esc(colours[m.who] || 'var(--muted)')}"></i><span>${esc(m.text)}</span></li>`).join('')}</ul>`
       : '';
-    return card('Race story', 'place on every lap', svg + legend + moments, 'ro-story');
+    return `<div class="ro-story${moments ? '' : ' solo'}"><div class="ro-card">${svg}</div>${moments ? `<div class="ro-card">${moments}</div>` : ''}</div>`;
   }
-  // the highlights of a race, as chips: the fastest lap (purple), a new track record (gold), lead changes, laps
-  function raceChips(f: ReturnType<typeof figures>): string {
-    return (
-      (f.fastest ? chip('Fastest lap', `${esc(s3(f.fastest.time))} · ${esc(f.fastest.name)}`, 'fl') : '') +
-      (f.record ? chip('Track record', `${esc(s3(f.record.now))} · ${f.record.before ? 'new' : 'first'}`, 'rec') : '') +
-      (f.story && f.story.n > 1 && f.changes ? chip('Lead changes', esc(f.changes)) : '') +
-      chip('Laps', esc(f.laps))
-    );
+  // the facts of a race in the band: the margin, the fastest lap (purple) and who drove it, a new track record (gold). room: how many fit
+  function raceChips(f: ReturnType<typeof figures>, o: ROOptions = {}, room = 3): string {
+    const second = f.rows[1],
+      by = second && second.gap && !second.out ? bare(second.gap.replace(/^[+−]/, '')) : '',
+      word = { qualifying: 'Pole by', practice: 'Faster by' }[kindOf(o)] || 'Won by',
+      list = [
+        by ? chip(word, esc(by)) : '',
+        f.record && room < 3 ? '' : f.fastest ? chip(`Fastest lap · ${f.fastest.name}`, esc(s3(f.fastest.time)), 'fl') : '',
+        f.record ? chip(f.record.before ? 'New track record' : 'First track record', esc(s3(f.record.now)), 'rec') : ''
+      ].filter(Boolean);
+    return list.slice(0, room).join('');
   }
-  // what the winner did, in one line: car, lane, laps and time, the margin
-  function winLine(f: any): string {
-    // any: figures (the winner's lane and laps are read loosely)
-    const w = f.winner;
-    if (!w) return '';
-    const second = f.rows[1];
-    return [
-      w.car && esc(w.car),
-      Number.isInteger(w.lane) ? 'lane ' + (w.lane + 1) : '',
-      w.laps !== undefined ? `${esc(plural(w.laps, 'lap', 'laps'))} in <b>${esc(t(w.total))}</b>` : '',
-      second && second.gap ? `<b>${esc(second.gap.replace(/^\+/, ''))}</b> ahead of ${esc(second.name)}` : ''
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
-  const actionsBar = (o: ROOptions, first: string): string =>
+  // the actions after a race: the ones you need at once, and the others (under More)
+  const mainActions = (o: ROOptions, first: string): string =>
     first +
     (o.again ? btn('again', o.shootout ? 'Run the shootout again' : o.event ? 'Run the event again' : 'Race again') : '') +
-    btn('print', 'Print the race report') +
+    btn('print', 'Print the race report');
+  const moreActions = (o: ROOptions): string =>
     btn('results', 'Open in Results') +
     btn('share', 'Save a result card (PNG)') +
     (o.announce ? btn('announce', 'Announce the result') : '');
@@ -223,10 +282,6 @@ const RaceOverLib = (function (root: any) {
           .map((x: SF.ChampEntrant & SF.ChampFigures) => [x.driverId, x])
       ),
       top = after.length ? after[0].total : 0;
-    const cols = view.after.cols || [],
-      at = view.round - 1,
-      rounds = view.total || cols.length;
-    const track = `<ul class="ro-trk ch" aria-label="The rounds">${Array.from({ length: rounds }, (_, i) => `<li class="${i <= at ? 'done' : i === at + 1 ? 'next' : 'later'}"><b>R${i + 1}</b></li>`).join('')}</ul>`;
     const mv = (d: SF.ChampDriverRow) => {
       const g = gain.get(d.id),
         was = g && g.posBefore,
@@ -242,22 +297,15 @@ const RaceOverLib = (function (root: any) {
       return g && g.change ? `<span class="ro-plus">+${esc(num(g.change))}</span>` : '<span class="ro-plus none">0</span>';
     };
     const gapOf = (d: SF.ChampDriverRow) => (d.pos === 1 ? 'Leader' : top - d.total > 0 ? `−${num(top - d.total)}` : 'Level'); // (Level: as many points as the leader, behind on countback)
-    const pod = after
-      .slice(0, 3)
-      .map(
-        (d: SF.ChampDriverRow) =>
-          `<div class="ro-pc p${esc(d.pos)}"><div class="t"><i>${esc(d.pos)}</i><b>${esc(d.name)}</b></div><div class="v">${esc(num(d.total))} <small>pts</small></div><div class="d">${mv(d)} <span>${esc(gapOf(d))}</span> ${plus(d)}</div></div>`
-      )
-      .join('');
     // (a big roster: everyone with points (at least three rows); the drivers without a point are one line)
     const shown = after.filter(
         (d: SF.ChampDriverRow, i: number) => i < 3 || (gain.get(d.id) && gain.get(d.id)!.change) || Number(d.total) > 0
       ),
       zero = after.length - shown.length;
-    const table = `<table class="ro-st"><thead><tr><th>Pos</th><th>Driver</th><th class="c">Move</th><th class="r">This race</th><th class="r">Total</th></tr></thead><tbody>${shown
+    const table = `<table class="ro-st" style="--n:${shown.length};--len:${longest(shown.map((d: SF.ChampDriverRow) => d.name))};--nw:1150"><thead><tr><th colspan="2"><h3>Title fight</h3></th><th class="r">Gap</th><th class="c">Move</th><th class="r">This race</th><th class="r">Points</th></tr></thead><tbody>${shown
       .map(
         (d: SF.ChampDriverRow) =>
-          `<tr><td><span class="ro-pos sm p${esc(d.pos)}">${esc(d.pos)}</span></td><td><b>${esc(d.name)}</b> <small class="ro-mut">${esc(d.pos === 1 ? '' : gapOf(d))}</small></td><td class="c">${mv(d)}</td><td class="r">${plus(d)}</td><td class="ro-pts" style="--w:${top > 0 ? Math.round((100 * d.total) / top) : 0}%">${esc(num(d.total))}<i></i></td></tr>`
+          `<tr><td><span class="ro-pos sm p${esc(d.pos)}">${esc(d.pos)}</span></td><td><b>${esc(d.name)}</b></td><td class="r h">${esc(d.pos === 1 ? '' : gapOf(d))}</td><td class="c">${mv(d)}</td><td class="r">${plus(d)}</td><td class="ro-pts" style="--w:${top > 0 ? Math.round((100 * d.total) / top) : 0}%">${esc(num(d.total))}<i></i></td></tr>`
       )
       .join(
         ''
@@ -268,22 +316,17 @@ const RaceOverLib = (function (root: any) {
     const notes = (view.notes || []).length
       ? `<div class="ro-notes">${view.notes.map((n: string) => `<p>${esc(n)}</p>`).join('')}</div>`
       : '';
-    return card(
-      'Title fight',
-      `${esc(view.name)} · after ${esc(view.roundLabel || 'round ' + view.round)} of ${esc(rounds)}`,
-      track + `<div class="ro-pod">${pod}</div>` + table + award + notes,
-      'ro-title'
-    );
+    return listHtml(table) + `<div class="ro-title">${award}${notes}</div>`;
   }
   function nextRound(next: any, name: string): string {
     // any: the next round (race.ts roChamp), whose sessions may be missing
     if (!next)
-      return `<section class="ro-next done"><div><div class="ro-k">${esc(name)}</div><h3 class="ro-nh">The season is complete</h3><p class="ro-sub">Every round is driven. The final standings are in Database › Results › Championships.</p></div></section>`;
-    return `<section class="ro-next"><div><div class="ro-k">Next in ${esc(name)}</div><h3 class="ro-nh">${esc(next.label)}${next.track ? ' · ' + esc(next.track) : ''}</h3><p class="ro-sub">${[next.date, next.lanes ? plural(next.lanes, 'lane', 'lanes') : ''].filter(Boolean).map(esc).join(' · ')}</p>${
+      return `<section class="ro-next done"><span class="ro-k">${esc(name)}</span><h3 class="ro-nh">The season is complete</h3></section>`;
+    return `<section class="ro-next"><span class="ro-k">Next</span><h3 class="ro-nh">${esc(next.label)}${next.track ? ' · ' + esc(next.track) : ''}</h3><p class="ro-sub">${[next.date, next.lanes ? plural(next.lanes, 'lane', 'lanes') : ''].filter(Boolean).map(esc).join(' · ')}</p>${
       (next.sessions || []).length
-        ? `<div class="ro-ses">${next.sessions.map((s: string) => `<span>${esc(s)}</span>`).join('<i aria-hidden="true">→</i>')}</div>`
+        ? `<div class="ro-ses">${next.sessions.map((x: string) => `<span>${esc(x)}</span>`).join('<i aria-hidden="true">→</i>')}</div>`
         : ''
-    }</div><p class="ro-sub ro-nhint">${esc(next.goLabel || 'Go to the next round')} opens Home with its first session loaded.</p></section>`;
+    }</section>`;
   }
 
   // (2.5.3, SlotForgeRestyle.md "Photo Finish") where every car was when the winner crossed the line: a track strip with the finish line, each car of the
@@ -335,10 +378,10 @@ const RaceOverLib = (function (root: any) {
             : a.on
               ? a.gap === 0
                 ? '<small>Dead heat</small>'
-                : `<small${has ? ' class="t"' : ''}>${esc('+' + s3(a.gap!) + ' s')}</small>${has ? `<em>${esc(dist(a.m!))} behind</em>` : ''}`
+                : `<small${has ? ' class="t"' : ''}>${esc('+' + s3(a.gap!) + ' s')}</small>${has ? `<em>${esc(dist(a.m!))}</em>` : ''}`
               : `<small>${esc(x.out || x.gap || '')}</small>${back ? `<em>${esc(back)}</em>` : ''}`;
       const where = a.on ? Math.min(1, (Number(metric(a)) || 0) / far) : 0;
-      return `<div class="ro-pfr${a.on ? '' : ' down'}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="who"><span class="ro-pos p${esc(x.pos)}">${esc(x.pos)}</span><b>${esc(x.name)}</b>${s}</span><span class="ro-pfl" style="--p:${where.toFixed(3)}">${a.on ? `<i class="ro-pfcar"></i>${x !== w ? '<i class="ro-pfgap"></i>' : ''}` : ''}</span></div>`;
+      return `<div class="ro-pfr${a.on ? '' : ' down'}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="who"><span class="ro-pos p${esc(x.pos)}">${esc(x.pos)}</span><b>${esc(x.name)}</b>${s}</span><span class="ro-pfl" style="--p:${where.toFixed(3)}">${a.on ? `<i class="ro-pfcar">${Number.isInteger(x.lane) ? x.lane! + 1 : ''}</i>${x !== w ? '<i class="ro-pfgap"></i>' : ''}` : ''}</span></div>`;
     };
     // the length of a lap in the note: one length, or the shortest and the longest lane when they differ
     const used: number[] = [
@@ -361,12 +404,7 @@ const RaceOverLib = (function (root: any) {
       : next.gap === 0
         ? `${w.name} and ${next.x.name} crossed the line together.`
         : `${w.name} beat ${next.x.name} by ${next.m !== null && next.m !== undefined ? dist(next.m) : s3(next.gap!) + ' s'}.`;
-    return card(
-      'Photo finish',
-      `where every car was when ${esc(w.name)} crossed the line${lapText ? ' · ' + esc(lapText) : ''}`,
-      `<div class="ro-pfs" role="img" aria-label="${esc(say)}"><i class="ro-pfline" aria-hidden="true"></i><span class="ro-pffin" aria-hidden="true">Finish</span>${at.map(line).join('')}</div><p class="ro-pfnote">${esc(say)}${anyLen ? ' The distance is the gap in time at each car’s own speed on its best lap.' : ''}</p>`,
-      'ro-pf'
-    );
+    return `<div class="ro-row hd"><h3>Photo finish</h3><span class="ro-pfnote" title="The distance is the gap in time at each car’s own speed on its best lap">${esc(say.replace(/\.$/, ''))}${lapText ? ' · ' + esc(lapText) : ''}</span></div><div class="ro-pfs" role="img" aria-label="${esc(say)}" style="--n:${rows.length};--len:${longest(rows.map(x => x.name))}"><i class="ro-pfline" aria-hidden="true"></i>${at.map(line).join('')}</div>`;
   }
 
   // ---- the screens ----
@@ -379,62 +417,65 @@ const RaceOverLib = (function (root: any) {
       w = f.winner,
       ch = o.champ && o.champ.view && o.champ.view.state === 'race' ? o.champ : null;
     if (!w) return emptyHtml(o);
-    const leadsNow = ch && (ch.view.after.drivers || [])[0],
-      leads = !!(leadsNow && w && leadsNow.name === w.name && ch.awarded);
-    const champChip =
-      ch && leadsNow
-        ? chip(
-            ch.name,
-            `P${(ch.view.after.drivers || []).findIndex((d: SF.ChampDriverRow) => d.name === w.name) + 1 || '–'} · ${num(((ch.view.after.drivers || []).find((d: SF.ChampDriverRow) => d.name === w.name) || {}).total || 0)} pts`,
-            'ch'
-          )
-        : '';
-    const goLabel = ch && ch.next ? `Go to ${ch.next.short || 'the next round'}` : '';
-    const first = goLabel ? btn('champ-next', goLabel, true) + btn('home', 'Back to Home') : btn('home', 'Back to Home', true);
+    const after = (ch && ch.view.after.drivers) || [],
+      mine = after.findIndex((d: SF.ChampDriverRow) => d.name === w.name),
+      leads = !!(ch && ch.awarded && mine === 0);
+    const champChip = ch && after.length ? chip(ch.name, `P${mine + 1 || '–'} · ${num((after[mine] || {}).total || 0)} pts`, 'ch') : '';
     const kicker =
       (ch
         ? `<span class="ro-chk">${esc(ch.name)} · ${esc(ch.view.roundLabel || 'round ' + ch.view.round)} of ${esc(ch.view.total)}</span> · `
         : '') + esc(o.kicker || '');
     const top = hero({
       kicker,
-      big: o.event && !o.shootout ? w.name : `${w.name} ${KIND_WORD[kindOf(o)] || 'wins'}`, // (2.7.1: a Qualy Shootout is an event of rounds that ends in a pole)
-      more: o.shootout ? (leads ? '& leads' : '') : o.event ? 'wins the event' : leads ? '& leads' : '',
-      sub: o.eventLine || winLine(f),
-      chips: champChip + (o.eventChips || raceChips(f)),
+      big: w.name, // (2.7.1: a Qualy Shootout is an event of rounds that ends in a pole)
+      more: (o.event && !o.shootout ? 'wins the event' : KIND_WORD[kindOf(o)] || 'wins') + (leads ? ' & leads' : ''),
+      chips: champChip + (o.eventChips ? o.eventChips.slice(0, champChip ? 2 : 3).join('') : raceChips(f, o, champChip ? 2 : 3)),
       picture: pictureOf(w, w.lane),
-      place: 1,
-      bar: actionsBar({ ...o, again: o.again && !ch }, first), // (a championship goes on to its next session: Go to … instead of Race again)
-      saved: o.saved
+      color: colorOf(o, w.lane),
+      look: LOOKS.includes(o.look) ? o.look : ''
     });
-    const left = o.event
-      ? o.standingsCard
-      : card(
-          ch ? 'This race' : 'Classification',
-          esc(o.note || ''),
-          tower(f.rows, { ...o, fastest: f.fastest, compact: !!ch }) + checkedHtml(o.checked)
-        );
-    const right = ch
-      ? champCard(ch.view, ch)
-      : o.event
-        ? o.finalCard || card('Highlights', '', `<div class="ro-chips">${raceChips(f)}</div>`)
-        : storyCard(f, o) || card('Highlights', '', `<div class="ro-chips">${raceChips(f)}</div>`);
-    const photo = o.event || o.tv ? '' : photoFinish(f, o); // (2.5.3: not on the second screen, its screen has no room to spare)
-    return `<div class="ro-screen${lookCls(o)}${KIND_WORD[kindOf(o)] ? ' ro-kind-' + esc(kindOf(o)) : ''}">${top}${o.event ? o.trackCard || '' : ''}${photo}<div class="ro-main${ch ? ' eq' : ''}">${left}${right}</div>${ch && !o.tv ? nextRound(ch.next, ch.name) : ''}${o.tv ? tvFoot(o.foot) : ''}</div>`;
+    const views: View[] = [];
+    const add = (id: string, name: string, html: string) => html && views.push({ id, name, html });
+    if (o.event) {
+      add('result', o.shootout ? 'The rounds' : 'Standings', o.standings ? listHtml(o.standings) : '');
+      if (ch) add('title', 'Title fight', champCard(ch.view, ch) + (o.tv ? '' : nextRound(ch.next, ch.name)));
+      if (o.last) add('last', o.last.name, heatResult(o.last, o));
+      add('heats', o.shootout ? 'Every round' : 'The heats', (o.track || []).length ? heatTrack(o.track, !!o.shootout) : '');
+    } else {
+      add('result', 'Result', tower(f.rows, { ...o, fastest: f.fastest, title: ch ? 'This race' : 'Classification' }));
+      if (ch) add('title', 'Title fight', champCard(ch.view, ch) + (o.tv ? '' : nextRound(ch.next, ch.name)));
+      add('photo', 'Photo finish', photoFinish(f, o));
+      add('story', 'Race story', storyCard(f, o));
+    }
+    // (2.4.0) what the review changed: for the desk, not for the room
+    if (!o.tv) add('checked', 'Changes', checkedHtml(o.checked));
+    const goLabel = ch && ch.next ? `Go to ${ch.next.short || 'the next round'}` : '';
+    const first = goLabel ? btn('champ-next', goLabel, true) + btn('home', 'Back to Home') : btn('home', 'Back to Home', true);
+    const bar = o.tv
+      ? tvFoot(o.foot)
+      : barHtml(mainActions({ ...o, again: o.again && !ch }, first), moreActions(o), o.saved, views, o.view); // (a championship goes on to its next session: Go to … instead of Race again)
+    return `<div class="ro-screen${lookCls(o)}${KIND_WORD[kindOf(o)] ? ' ro-kind-' + esc(kindOf(o)) : ''}">${top}${viewsHtml(views, o.view)}${bar}</div>`;
   }
   // nothing to show (no driver in the standings): the actions only
   function emptyHtml(o: ROOptions): string {
-    return `<div class="ro-screen${lookCls(o)}">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', bar: actionsBar({ ...o, again: o.again }, btn('home', 'Back to Home', true)), saved: o.saved })}</div>`;
+    const bar = o.tv ? tvFoot(o.foot) : barHtml(mainActions(o, btn('home', 'Back to Home', true)), moreActions(o), o.saved, []);
+    return `<div class="ro-screen${lookCls(o)}">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', look: o.look })}<div class="ro-views"></div>${bar}</div>`;
   }
   // the heats as a strip: done (with the winner), next, later
   // fastest (2.7.1): a Qualy Shootout, whose rounds are not won: the fastest of each round
   function heatTrack(list: SF.HeatBoardEntry[], fastest?: boolean): string {
-    return `<section class="ro-card ro-heats"><ul class="ro-trk" aria-label="${fastest ? 'The rounds' : 'The heats'}">${list
-      .map(
-        h =>
-          `<li class="${h.state === 'done' ? 'done' : h.state === 'next' || h.state === 'current' ? 'next' : 'later'}"${h.state === 'next' ? ' aria-current="step"' : ''}><b>${esc(h.name)}</b><span>${h.state === 'done' && h.winner ? (fastest ? ((h.rows || []).some((y: { best?: number | null }) => Number(y.best) > 0) ? 'fastest: ' + esc(h.winner.name) : 'no lap') : esc(h.winner.name) + ' won') : h.again ? 'run again' : h.state === 'next' ? 'next' : '&nbsp;'}${h.state === 'done' && h.reruns ? ` <i class="ro-tag">${h.reruns === 1 ? 'Run twice' : 'Run ' + (h.reruns + 1) + ' times'}</i>` : ''}${h.state === 'done' && h.changes ? ` <i class="ro-tag">${h.changes} ${h.changes === 1 ? 'change' : 'changes'}</i>` : ''}</span></li>`
-      )
-      .join('')}</ul></section>`;
+    return listHtml(
+      `<ul class="ro-trk" aria-label="${fastest ? 'The rounds' : 'The heats'}" style="--n:${list.length}">${list
+        .map(
+          h =>
+            `<li class="${h.state === 'done' ? 'done' : h.state === 'next' || h.state === 'current' ? 'next' : 'later'}"${h.state === 'next' ? ' aria-current="step"' : ''}><b>${esc(h.name)}</b><span>${h.state === 'done' && h.winner ? (fastest ? ((h.rows || []).some((y: { best?: number | null }) => Number(y.best) > 0) ? 'fastest: ' + esc(h.winner.name) : 'no lap') : esc(h.winner.name) + ' won') : h.again ? 'run again' : h.state === 'next' ? 'next' : '&nbsp;'}${h.state === 'done' && h.reruns ? ` <i class="ro-tag">${h.reruns === 1 ? 'Run twice' : 'Run ' + (h.reruns + 1) + ' times'}</i>` : ''}${h.state === 'done' && h.changes ? ` <i class="ro-tag">${h.changes} ${h.changes === 1 ? 'change' : 'changes'}</i>` : ''}</span></li>`
+        )
+        .join('')}</ul>`
+    );
   }
+  // (many heats: H1, H2 … above their columns)
+  const shortHeat = (name: string, n: number): string =>
+    n > 5 ? name.replace(/^(H)eat (\d+)$/, '$1$2').replace(/^(R)ound (\d+).*$/, '$1$2') : name;
   // the standings of an event of heats: a column per heat (the best score of every heat lit), the final, this heat's points, the total with a bar
   // rows: [{ pos, name, lane, heats: [pts|null per heat], final, add, move, total }]; o.byPoints, o.heatNames, o.showAdd, o.showMove
   function heatStandings(rows: any[], o: ROOptions = {}) {
@@ -445,8 +486,9 @@ const RaceOverLib = (function (root: any) {
         rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && r.heats[k] > m ? r.heats[k] : m), -Infinity)
       ),
       top = rows.reduce((m, r) => (Number.isFinite(r.total) && r.total > m ? r.total : m), 0);
-    const head = `<tr><th>Pos</th><th>Driver</th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: string) => `<th class="c">${esc(n)}</th>`).join('')}${o.finals ? '<th class="c">Final</th>' : ''}${o.showAdd ? '<th class="r">This heat</th>' : ''}<th class="r">${o.byPoints ? 'Points' : 'Laps'}</th></tr>`;
+    const head = `<tr><th colspan="2"><h3>${esc(o.title || 'Standings')}</h3></th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: string) => `<th class="c h">${esc(shortHeat(n, names.length))}</th>`).join('')}${o.finals ? '<th class="c">Final</th>' : ''}${o.showAdd ? '<th class="r">This heat</th>' : ''}<th class="r">${o.byPoints ? 'Points' : 'Laps'}</th></tr>`;
     const body = rows
+      .slice(0, o.limit || rows.length)
       .map(r => {
         const c = colorOf(o, r.lane),
           mv = !o.showMove
@@ -462,7 +504,7 @@ const RaceOverLib = (function (root: any) {
           )}${o.finals ? `<td class="h">${esc(r.final || '–')}</td>` : ''}${o.showAdd ? `<td class="r">${Number.isFinite(r.add) ? `<span class="ro-plus">+${esc(num(r.add))}</span>` : ''}</td>` : ''}<td class="ro-pts" style="--w:${top > 0 ? Math.round((100 * (r.total || 0)) / top) : 0}%">${esc(num(r.total))}<i></i></td></tr>`;
       })
       .join('');
-    return `<table class="ro-st">${head}${body}</table>`;
+    return `<table class="ro-st" style="--n:${Math.min(rows.length, o.limit || rows.length)};--hn:${names.length};--len:${longest(rows.map(r => r.name))};--nw:${1864 - 260 - names.length * Math.max(62, 150 - names.length * 8) - (o.showMove ? 130 : 0) - (o.finals ? 130 : 0) - (o.showAdd ? 190 : 0)}"><thead>${head}</thead><tbody>${body}</tbody></table>`;
   }
   // (2.7.1) a Qualy Shootout: the best lap of every round (the fastest of the round lit) and the fastest of all, with the gap to pole
   function bestStandings(rows: any[], o: ROOptions = {}) {
@@ -472,8 +514,9 @@ const RaceOverLib = (function (root: any) {
         rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && (m === null || r.heats[k] < m) ? r.heats[k] : m), null as number | null)
       ),
       pole = rows.find(r => Number.isFinite(r.total));
-    const head = `<tr><th>Pos</th><th>Driver</th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: string) => `<th class="c">${esc(n)}</th>`).join('')}<th class="r">Best lap</th><th class="r">Gap</th></tr>`;
+    const head = `<tr><th colspan="2"><h3>${esc(o.title || 'The rounds')}</h3></th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: string) => `<th class="c h">${esc(shortHeat(n, names.length))}</th>`).join('')}<th class="r">Best lap</th><th class="r">Gap</th></tr>`;
     const body = rows
+      .slice(0, o.limit || rows.length)
       .map(r => {
         const c = colorOf(o, r.lane),
           mv = !o.showMove
@@ -488,24 +531,24 @@ const RaceOverLib = (function (root: any) {
           .join('')}<td class="r"><b>${Number.isFinite(r.total) ? esc(t(r.total)) : '–'}</b></td><td class="r">${esc(gap)}</td></tr>`;
       })
       .join('');
-    return `<table class="ro-st ro-best">${head}${body}</table>`;
+    return `<table class="ro-st ro-bestst" style="--n:${Math.min(rows.length, o.limit || rows.length)};--hn:${names.length};--len:${longest(rows.map(r => r.name))};--nw:${1864 - 560 - names.length * 170 - (o.showMove ? 130 : 0)}"><thead>${head}</thead><tbody>${body}</tbody></table>`;
   }
-  // the result of one heat (or a final) as a result board: the winner in a gold lower third, the others with the gap and the points
+  // the result of one heat (or a final): as the classification, with the points it gave
   function heatResult(h: any, o: ROOptions = {}): string {
     // any: a heat as the result board wants it (its lanes may be null)
     const rows = h.rows || [];
     if (!rows.length) return '';
-    const w = rows[0],
-      wc = colorOf(o, w.lane);
-    const pts = (r: { points?: number }) =>
-      o.byPoints && Number.isFinite(r.points) ? `<span class="ro-plus">+${esc(num(r.points))}</span>` : '';
-    return `<div class="ro-wb"><div class="w"${wc ? ` style="--c:${esc(wc)}"` : ''}>${pictureOf(w, w.lane) ? `<img src="${esc(pictureOf(w, w.lane))}" alt="">` : '<span></span>'}<div><b>${esc(w.name)}</b><small>${esc([w.car, Number.isInteger(w.lane) ? 'lane ' + (w.lane + 1) : '', w.laps !== undefined ? plural(w.laps, 'lap', 'laps') : ''].filter(Boolean).join(' · '))}</small></div>${pts(w)}</div>${rows
-      .slice(1)
-      .map((r: { pos: number; name: string; lane: number | null; gap?: string; points?: number }) => {
-        const c = colorOf(o, r.lane);
-        return `<div class="o"${c ? ` style="--c:${esc(c)}"` : ''}><span class="p">${esc(r.pos)}</span><span class="ro-dot"></span><span>${esc(r.name)}</span><span class="ro-gap">${esc(r.gap || '')}</span>${pts(r)}</div>`;
-      })
-      .join('')}</div>`;
+    // (a round of a Qualy Shootout is ranked by its best laps: the gap and the best lap, as a practice)
+    const round = !!(o.rounds || o.shootout);
+    return tower(rows, {
+      laneColor: o.laneColor,
+      look: o.look,
+      kind: round ? 'practice' : '',
+      lead: 'laps',
+      points: !!o.byPoints && !round,
+      fastest: h.fastest,
+      title: h.name
+    });
   }
   // (2.4.0, SlotForgeRestyle.md "Finalize Review") what the review changed in a race before it was saved, under its result: ck = { reruns, changes: [{ kind, name, text, from, to }] }
   const ord = (n: number | null | undefined): string =>
@@ -539,11 +582,12 @@ const RaceOverLib = (function (root: any) {
     )} is run again, only that run counts in the standings.</p></div>`;
   }
   // the break between two heats: the next heat big with its line-up as lane tiles and Start; the heats; the standings; the heat that was just driven
-  // o = { kicker, next: { name, line, drivers: [{ name, car, lane, avatar, total }] }, startable, startNote, track (heat list), standings, last, byPoints, saved }
+  // o = { kicker, next: { name, line, drivers: [{ name, car, lane, avatar, total }] }, startable, startNote, track (heat list), standings, top (the
+  // first few of them, when there are more than fit under the line-up), last, byPoints, saved, view }
   function breakHtml(o: ROOptions): string {
     const nx = o.next || { name: 'The next heat', drivers: [] };
     const tiles = nx.drivers.length
-      ? `<div class="ro-lu" aria-label="The line-up of ${esc(nx.name)}">${nx.drivers
+      ? `<div class="ro-lu" aria-label="The line-up of ${esc(nx.name)}" style="--ln:${nx.drivers.length};--len:${longest(nx.drivers.map((d: SF.RaceBreakDriver) => d.name))}">${nx.drivers
           .map((d: SF.RaceBreakDriver, i: number) => {
             // (a final before the lanes are chosen: no lane yet, so a helmet in grey)
             const c = colorOf(o, d.lane),
@@ -553,14 +597,43 @@ const RaceOverLib = (function (root: any) {
           })
           .join('')}</div>`
       : '';
-    const go = o.tv
-      ? `<div class="ro-tvcount" data-tv-left hidden><small>Starts in</small><b></b></div>`
-      : o.startable
-        ? `<div class="ro-go"><button type="button" class="btn primary ro-start" data-ro="start">Start ${esc(nx.name.replace(/^Heat/, 'heat').replace(/^Final/, 'final'))}</button><kbd>Space</kbd><span>starts it too</span></div>`
-        : `<div class="ro-go"><p class="ro-sub">${esc(o.startNote || 'Choose the lanes of the final first.')}</p></div>`;
-    const top = `<div class="ro-hero brk"><div class="ro-chq" aria-hidden="true"></div><div class="ro-hin"><div class="ro-words"><div class="ro-k">${esc(o.kicker || '')}</div><h2 class="ro-big">${esc(nx.name)} <em>${o.again ? 'run again' : 'next up'}</em></h2>${nx.line ? `<p class="ro-sub">${esc(nx.line)}</p>` : ''}${go}</div>${tiles}</div><div class="ro-bar" role="group" aria-label="The break">${btn('screen', 'Show the race screen')}${btn('heatprint', o.rounds ? 'Print the rounds' : 'Print the heat list')}<span class="ro-grow"></span><button type="button" class="btn ro-quietdanger" data-ro="endevent">${o.rounds ? 'End the shootout…' : 'End the event…'}</button>${o.saved ? `<span class="ro-saved" role="status">${o.saved}</span>` : ''}</div></div>`;
+    const start = nx.name.replace(/^Heat/, 'heat').replace(/^Final/, 'final');
+    const count = `<div class="ro-tvcount" data-tv-left hidden><small>Starts in</small><b></b></div>`,
+      won = o.last && o.last.rows && o.last.rows[0];
+    const chips =
+      count +
+      (won && !o.rounds ? chip(`${o.last.name} won by`, esc(won.name), 'rec') : '') +
+      (o.last && o.last.fastest ? chip(`Fastest lap · ${o.last.fastest.name}`, esc(s3(o.last.fastest.time)), 'fl') : '');
+    const top = hero({
+      kicker: esc(o.kicker || ''),
+      big: nx.name,
+      more: o.again ? 'run again' : 'next up',
+      sub: o.startable || o.tv ? esc(nx.line || '') : esc(o.startNote || 'Choose the lanes of the final first.'),
+      chips,
+      color: 'var(--accent)',
+      look: LOOKS.includes(o.look) ? o.look : ''
+    });
     const picks = o.picks && !o.tv ? `<div class="ro-picks" id="ro-picks"></div>` : '';
-    return `<div class="ro-screen${lookCls(o)}">${top}${picks}${heatTrack(o.track || [], !!o.rounds)}<div class="ro-main">${card('Standings', esc(o.standingsNote || ''), o.standings)}${o.aside ? card(o.aside.name, 'set aside · not counted', asideHtml(o.aside), 'ro-againcard') : o.last ? card(o.last.name, esc(o.last.note || ''), heatResult(o.last, o) + (o.last.fastest ? `<div class="ro-chips">${chip('Fastest lap', `${esc(s3(o.last.fastest.time))} · ${esc(o.last.fastest.name)}`, 'fl')}</div>` : '') + checkedHtml(o.last.checked)) : ''}</div>${o.tv ? tvFoot(o.foot) : ''}</div>`;
+    const views: View[] = [];
+    const add = (id: string, name: string, html: string) => html && views.push({ id, name, html });
+    add(
+      'next',
+      'Next heat',
+      `${tiles}${picks}${o.top || o.standings ? `<div class="ro-mini">${listHtml(o.top || o.standings)}</div>` : ''}`
+    );
+    if (o.aside) add('last', 'Set aside', asideHtml(o.aside));
+    else if (o.last) add('last', o.last.name, heatResult(o.last, o));
+    if (o.top) add('standings', 'Standings', listHtml(o.standings));
+    add('heats', o.rounds ? 'Every round' : 'The heats', (o.track || []).length ? heatTrack(o.track, !!o.rounds) : '');
+    if (!o.tv && o.last) add('checked', 'Changes', checkedHtml(o.last.checked));
+    const main =
+        (o.startable
+          ? `<button type="button" class="btn primary ro-start" data-ro="start" title="Space starts it too">Start ${esc(start)}</button>`
+          : '') +
+        btn('screen', 'Show the race screen') +
+        btn('heatprint', o.rounds ? 'Print the rounds' : 'Print the heat list'),
+      more = `<button type="button" class="btn ro-quietdanger" data-ro="endevent">${o.rounds ? 'End the shootout…' : 'End the event…'}</button>`;
+    return `<div class="ro-screen brk${lookCls(o)}">${top}${viewsHtml(views, o.view)}${o.tv ? tvFoot(o.foot) : barHtml(main, more, o.saved, views, o.view)}</div>`;
   }
 
   // (the second screen) the line along the bottom: a small kicker, what comes next in Barlow, and the name of the app on the right
@@ -648,7 +721,8 @@ ${fast}
     tvHtml,
     shareCardHtml,
     tvFoot,
-    card,
+    chip,
+    show,
     figures,
     overHtml,
     breakHtml,
@@ -663,7 +737,6 @@ ${fast}
     storyCard,
     photoFinish,
     raceChips,
-    winLine,
     pictureOf,
     hero
   };
