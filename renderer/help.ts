@@ -1116,7 +1116,7 @@ const Help = (() => {
           id: 'widgetstyles',
           title: 'Saved widget styles',
           note: 'Reusable looks with independent copies or linked updates',
-          body: `<ul>          <li><b>Saved styles</b> save colours, fonts, spacing and text effects. <b>Use it</b> applies a copy; <b>Use it and follow its changes</b> links, to update several widgets together. <b>Update linked widgets</b> replaces their appearance with the selected widget's appearance. Unlink keeps the current look. Styles belong to the layout and travel with its export; export/import a style separately to reuse it in another layout. Content, lane, position, number formatting and rules are never changed by a style.</li></ul>`
+          body: `<ul>          <li><b>Saved styles</b> keep the whole look of a widget: theme, colours, border, shape, fonts and text, glow, effects and slant, and for widgets of the same kind their own colours and style. A style saved before version 2.11 keeps what it held; <b>Update linked widgets</b> or saving it again completes it. <b>Use it</b> applies a copy; <b>Use it and follow its changes</b> links, to update several widgets together. <b>Update linked widgets</b> replaces their appearance with the selected widget's appearance. Unlink keeps the current look. Styles belong to the layout and travel with its export; export/import a style separately to reuse it in another layout. Content, lane, position, decimals and rules never change.</li></ul>`
         },
         {
           id: 'widgetformat',
