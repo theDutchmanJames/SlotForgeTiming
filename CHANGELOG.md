@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.0 — 2026-12-20
 
 - **Widget titles no longer push the value around.** A title is now a layer of its own: the value sits in the middle of the whole widget and is as large as the widget allows, with or without a title (often nearly twice as large in a small widget). A title without a size of its own grows and shrinks with its widget and stays in its corner. Only widgets that fill up with lines (Leaderboard, Heat List, Needs Attention and such) keep the title as their heading.
 - **Values are centred by their figures,** not by the line they are set on, so no font sits a little high or low; short phrases such as "14 laps to go" stay on one line.
@@ -10,7 +10,7 @@
 - **Fastest Lap Banner:** the clock fills the left edge, in the look of each theme. **Race Flag** in Grand Prix TV: the colour runs from top to bottom. **Endurance:** the slanted stripe beside the lane number is gone.
 - **Service Stop, Penalty to Serve and Fuel Range** show their value alone, without a second line under it; several waiting penalties are counted before the time ("2 × 00:10.0").
 - **The All-in-One cards are redesigned to be read from a distance:** Lane Card, Timing Bar, Driver Dashboard, Pit & Service Card, Strategy Card, Sector Bar and Best Sectors. Each card is divided into tiles that fill it completely, every value as large as its tile allows, with a layout of its own for a small, a normal, a wide and a tall card, in the look of each widget theme.
-- **You choose what the cards show.** On Lane Card, Timing Bar, Driver Dashboard and Best Sectors every value is a list in *What to show*: lap times, gaps, laps or time to go, fuel, tyres, Push & Save, penalties, repairs, stint time, or nothing, which gives its room to the others. Cards in your layouts keep what they showed.
+- **You choose what the cards show.** On Lane Card, Timing Bar, Driver Dashboard and Best Sectors every value is a list under *Content, Values*: lap times, gaps, laps or time to go, fuel, tyres, Push & Save, penalties, repairs, stint time, or nothing, which gives its room to the others. Cards in your layouts keep what they showed.
 - **Pit & Service Card says what to do next** in large letters (pit for a penalty, repair, fuel or tyres, or stay out), and counts the stop down in the pits. **Strategy Card** sets the laps the fuel and tyres last against the laps to go.
 - **The "Live" badge is gone** from the cards: a state shows only when it says something (in pits, retired, finished).
 - **More widgets redesigned in the same way,** with large values on tiles in the look of each theme: Race Info, Endurance Clock, Race Control Banner, Leaderboard, Heat List, Next Heat, Safety Car Target, Damage, Repair Timer, Car Failure, Balance of Power, Push & Save, Class, Class Position, Track Record, Stint Timeline and Race Lap Counter. Each shows a short label with every value; a title you type yourself takes the place of the first label.
@@ -25,6 +25,7 @@
 - **Saved styles keep the whole look as well,** as Copy the look does: the widget theme and its touches, glow, effects, slant and the widget's own colours were left out, and a theme's colours were fixed on the widgets that used the style. Styles you saved before keep working as they did; save them again, or use *Update linked widgets*, to complete them. A style never changes the colour rules, the decimals, a picture set, a row design or what a widget shows.
 - **The screens after a race are remade to be read from a few metres away.** Everything fits on one screen: the winner and at most three facts on top, under it one subject that fills the rest, with names and times about four times as large as before (the fewer cars, the larger). Buttons at the bottom right change the subject: *Result*, *Title fight*, *Photo finish* and *Race story*; in a break *Next heat*, the last heat, *Standings* and *The heats*. *Open in Results*, *Save a result card* and *Announce the result* are under *More*. All five looks keep their own style.
 - **The second screen shows every subject after a race in turn,** now with the photo finish too. A long list goes up and down by itself.
+- **The gaps in the result count time penalties and corrections,** as the places do: a car with a 5-second penalty still showed its gap from the track. A round of a Qualy Shootout shows its best laps.
 - **Removed widgets:** Driver Results Card, Starting Grid, Lap Validity and Ideal Lap. A layout that has one keeps working without it.
 
 ## 2.10.3 — 2026-12-19
