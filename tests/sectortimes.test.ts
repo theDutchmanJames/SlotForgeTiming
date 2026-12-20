@@ -160,12 +160,12 @@ test('the sector cards: tiles in the Timing Colours, the tower in race order, a 
     lastGap: 44,
     sec: { any: true, now: [cell(1402, 'best'), cell(1515, 'pb'), cell(840, 'run', 0.62)] }
   });
-  assert.match(bar, /aio-sec-t aio-tc-best"><small>Sector 1<\/small><b>1\.402/);
-  assert.match(bar, /aio-tc-run" style="--aio-sec-p:62%"><small>Sector 3<\/small><b>0\.8</);
-  assert.match(bar, /<i class="aio-sec-gap aio-tc-slow">\+0\.044<\/i>/);
+  assert.match(bar, /aio-sector aio-tc-best"[^>]*><small>S1<\/small><b>1\.402/);
+  assert.match(bar, /aio-tc-run" style="[^"]*;--p:62%"><small>S3<\/small><b>0\.8</);
+  assert.match(bar, /aio-tc-slow"[^>]*><small>To best<\/small><b>\+0\.044</);
   assert.doesNotMatch(bar, /aio-sec-none/);
   const none = A.html('aiobestsectors', { lane: 2, status: 'On track', sec: { any: false, best: [null, null, null], ideal: null } });
-  assert.match(none, /Lane 2 · Best sectors/);
+  assert.match(none, /Best S1/);
   assert.match(none, /Sector times need sector sensors/);
   const tower = A.html('aiosectortower', {
     tower: true,

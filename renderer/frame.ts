@@ -762,7 +762,15 @@ const FrameLib = (function (root: any) {
     'stints',
     'lastlap',
     'racechart',
-    'aiosectortower'
+    'aiosectortower',
+    // (the cards made of cells fill the whole widget: allinone.ts)
+    'aiolane',
+    'aiotiming',
+    'aiodriver',
+    'aiopit',
+    'aiostrategy',
+    'aiosectors',
+    'aiobestsectors'
   ]);
   // (the Lap Times List with one lap is a value, not a list)
   // (a widget made in the Widget Studio and a plugin's widget are laid out in blocks from the top: those keep the heading too)
@@ -1191,6 +1199,7 @@ const FrameLib = (function (root: any) {
     fitSize,
     fitText,
     textFits,
+    equalDigits,
     inkFor,
     stateText,
     themeKey,
