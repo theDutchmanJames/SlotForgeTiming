@@ -475,6 +475,8 @@ declare namespace SF {
     designRule?: unknown;
     components?: WidgetComponentDescriptor[];
     chartTrack?: unknown;
+    /** the rows of the classic leaderboard (its card: widgetcards.ts) */
+    rows?: LeaderboardRow[];
   }
 }
 

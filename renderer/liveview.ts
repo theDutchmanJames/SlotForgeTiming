@@ -485,7 +485,7 @@ const LiveView = (() => {
     if (b) {
       const o = b.opt,
         ms = G.maxSpan(g, b),
-        shown = Widgets.def('leaderboard').options.filter((d: SF.WidgetOptionSpec) => d.classic);
+        shown = Widgets.def('leaderboard').options.filter((d: SF.WidgetOptionSpec) => d.classic && d.key !== 'colHead'); // (these boards have their own header row)
       const countOver = Widgets.def('leaderboard').options.find((d: SF.WidgetOptionSpec) => d.key === 'countOver'); // (1.67.0: count over all heats so far)
       const span = (key: string, n: number, max: number, label: string) =>
         `<div class="field"><label for="lb-${key}">${label}</label><select id="lb-${key}" data-lbspan="${key}">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${n === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div>`;
@@ -1248,7 +1248,7 @@ const LiveView = (() => {
       D = DriverGrid;
     if (!el || lane === null) return;
     const st = S(),
-      W = (type: string) => Widgets.newWidget(type, lane, 0, 0),
+      W = (type: string) => ({ ...Widgets.newWidget(type, lane, 0, 0), rowCell: true }), // (a cell of the grid: plain text, not a card)
       c = st.carByLane(lane),
       html = (type: string) => Timing.content(W(type), st).html,
       dash = '–';

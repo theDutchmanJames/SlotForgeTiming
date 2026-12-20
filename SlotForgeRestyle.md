@@ -2967,6 +2967,20 @@ Read from a few metres away: no heading, no small second lines, no empty room.
 - **Heritage:** cream boxes ruled in navy ink (double with *Printed results sheet*), the place in a roundel, typed figures (*Typewriter*).
 - **Grand Prix TV:** dark blocks, the place and the large value on white, the large value with the red edge, the gap yellow, Titillium Web.
 
+### Widgets of their own made of cells
+
+`renderer/widgetcards.ts`, drawn with `AllInOne.cells`: the same cells, looks and fitter (`data-cut`: the widths at which the shape changes).
+
+- **Which:** Race Lap Counter, Race Info, Endurance Clock, Race Control Banner, Leaderboard, Heat List, Next Heat, Safety Car Target, Damage,
+  Repair Timer, Car Failure, Balance of Power, Push & Save (badge and wear), Class, Class Position, Track Record, Stint Timeline, the buttons.
+- **Only a placed widget is a card.** A cell of a row design, a part of a Widget Studio widget and the driver grid keep plain text.
+- **No title:** the labels say what there is. A title the user types is the label of the first cell, or a row above a list.
+- **A state fills its own cell** (`.aio-act`, in the colour the user chose for it), not the widget: the lane colour stays around it.
+- **Drivers** (`.aio-driver`): the lane number on the lane colour, then the name; names of one list have one size (`data-g`), a long one two lines.
+- **Leaderboard** (`.aio-lb`): `--rows` and `--em` give one text size for the board; the driver stands on the lane colour, the figures on tiles;
+  Night Race floods each row with its lane colour, as its Race Flag.
+- **Buttons:** an icon cell in the colour of the action, a word cell; an active flag fills both.
+
 ### The other cards
 
 - **Race Overview** (remade): the race board. A flag block in the flag's colour (green; yellow or *Safety car*; red; *Final lap* white;
@@ -3305,3 +3319,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Themed fuel bars on the widget | Endurance, Night Race, Heritage and Grand Prix TV fuel: the 460×130 SVG picture with its own frame (fuelsvg) replaced by markup on the widget's own surface (styles.css .fz, widgets.ts fuelThemed): percentage min(42cqh, 56cqw ÷ its digits), laps min(26cqh, 22cqw ÷ its digits) stacked on the right (--fz-d, --fz-l: 100% still fits), bar 26cqh; Endurance 10 slanted cells #16304f/#d5dbe3, low #f0a500 + PIT chip #c0262d; Night Race 16 skewed segments --fz #00f0ff glow, low #ff2bd6; Heritage sight glass (#1d2a44 rim, #e0a636 petrol, brass #b08d4a E/F caps, quarter ticks), low #c0392b + REFUEL; Grand Prix TV 20 slim white segments, low #e10600 + BOX. Text follows the widget's --ink |
 | 2026-12 | Serial Port Sensors page | New Timing Hardware page on the existing interface page template (HardwarePage, tm-* styles; no new CSS): Connection, Lane sensors (a tm-sensor card per pin CTS/DSR/DCD/RI with its light and lane choice), Race timing, and Live monitor behind Diagnostics (serlinesui.ts) |
 | 2026-12 | Race Cards | Changed: seven All-in-One cards made of cells (*Cell cards*), the user chooses their values |
+| 2026-12 | Race Cards | New: widgets of their own made of cells (`widgetcards.ts`): race, heats, car, class, stints, leaderboard, buttons |

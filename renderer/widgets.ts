@@ -57,7 +57,7 @@ const WidgetsLib = (function (root: any) {
   // Last lap: newest first, top-left; fills a column from the top, then continues in the next column.
   const LAST_OPTIONS = [
     { key: 'lapsPerColumn', label: 'Laps per column', type: 'number', default: 1, min: 1, max: 30, step: 1 },
-    { key: 'columns', label: 'Columns (1 to 3)', type: 'number', default: 1, min: 1, max: 3, step: 1 },
+    { key: 'columns', label: 'Columns (1 to 6)', type: 'number', default: 1, min: 1, max: 6, step: 1 },
     { key: 'lapNumbers', label: 'Show lap numbers (when more than one lap is shown)', type: 'checkbox', default: true },
     { key: 'rowGap', label: 'Space between lap rows', type: 'number', default: 3, min: 0, max: 16, step: 1 },
     {
@@ -93,7 +93,7 @@ const WidgetsLib = (function (root: any) {
   function lapListHtml(items: any, perColumn: number | undefined, columns?: number, numbers = true, opt: any = {}) {
     // any: a lap's text, or { n, t }: read as either; any: the widget's options (latestLap is tested with includes, which wants a string)
     const per = clampInt(perColumn, 1, 30, 1),
-      cols = clampInt(columns, 1, 3, 1),
+      cols = clampInt(columns, 1, 6, 1),
       shown = items.slice(0, per * cols);
     if (!shown.length) return '–';
     if (per * cols === 1) return esc(shown[0]?.t !== undefined ? shown[0].t : shown[0]); // (a single lap's colour is the widget's text colour: timing.ts)
@@ -1105,6 +1105,7 @@ const WidgetsLib = (function (root: any) {
         ['callsign', 'Callsign']
       ]
     },
+    { key: 'colHead', classic: true, label: 'Names of the columns above them', type: 'checkbox', default: true },
     { key: 'colFlag', classic: true, label: 'Driver flag', type: 'checkbox', default: true },
     { key: 'colLaps', classic: true, label: 'Laps', type: 'checkbox', default: true },
     { key: 'colBest', classic: true, label: 'Best lap', type: 'checkbox', default: true },
@@ -1128,10 +1129,11 @@ const WidgetsLib = (function (root: any) {
     return o && o[key] !== undefined ? o[key] : d!.default;
   };
   // rows: [{ pos, flag, name, nickname, callsign, laps, best, last, current, gap, color, bg }] (already formatted text)
-  function leaderHtml(rows: SF.LeaderboardRow[], opt: SF.WidgetOptions) {
+  // the columns of the classic leaderboard (what shows, its heading, whether it is the driver) and what stands in them
+  const leaderColumns = (opt: SF.WidgetOptions): [string, string, unknown][] => {
     const on = (k: string) => optOf(opt, k),
       by = on('driverBy');
-    const cols = [
+    return [
       ['Pos', 'pos', true],
       ['', 'flag', on('colFlag')],
       ['Driver', by, true],
@@ -1145,17 +1147,27 @@ const WidgetsLib = (function (root: any) {
       ['Tyres', 'tyres', on('colTyres')],
       ['Pace', 'pace', on('colPace')],
       ['Gap', 'gap', on('colGap')]
-    ].filter(c => c[2]);
-    const cell = (r: SF.LeaderboardRow, k: string) =>
-      k === 'flag'
-        ? r.flag
-          ? `<span class="fi fi-${esc(String(r.flag).toLowerCase())}"></span>`
-          : ''
-        : k === 'tyres'
-          ? r.tyres || '–'
-          : k === 'pace'
-            ? r.pace || '–'
-            : esc(r[k]); // (tyres and pace: the cells that tyrewidgets.js and pacewidgets.js made, already safe)
+    ].filter(c => c[2]) as [string, string, unknown][];
+  };
+  const leaderCols = (opt: SF.WidgetOptions) =>
+    leaderColumns(opt).map(([head, key]) => ({
+      key,
+      head: key === 'pos' ? '' : head,
+      name: ['name', 'nickname', 'callsign'].includes(key)
+    }));
+  const leaderCell = (r: SF.LeaderboardRow, k: string) =>
+    k === 'flag'
+      ? r.flag
+        ? `<span class="fi fi-${esc(String(r.flag).toLowerCase())}"></span>`
+        : ''
+      : k === 'tyres'
+        ? r.tyres || '–'
+        : k === 'pace'
+          ? r.pace || '–'
+          : esc(r[k]); // (tyres and pace: the cells that tyrewidgets.js and pacewidgets.js made, already safe)
+  function leaderHtml(rows: SF.LeaderboardRow[], opt: SF.WidgetOptions) {
+    const cols = leaderColumns(opt),
+      cell = leaderCell;
     return `<table class="lb">${rows
       .map((r: SF.LeaderboardRow) => {
         const F = frameModule(),
@@ -2270,7 +2282,7 @@ const WidgetsLib = (function (root: any) {
   // their static labels; they have no simulated hardware action.
   const sampleOf = (d: SF.WidgetKind, lane: number | null, widget: Partial<SF.Widget>) => {
     if (!d) return '';
-    if (d.button) return d.sample || d.label;
+    if (d.button) return (Number.isFinite(widget?.w) && root.WidgetCards?.button(d.type, d.sample || d.label)) || d.sample || d.label;
     return runtimeSample(d.type)(lane, widget);
   };
   const uid = () => Math.random().toString(36).slice(2, 10);
@@ -2846,6 +2858,12 @@ const WidgetsLib = (function (root: any) {
     prepareLights,
     picSites,
     heatListHtml,
+    hlOn,
+    hlFigure,
+    nhOn,
+    clockSecs,
+    leaderCols,
+    leaderCell,
     HEATLIST_OPTIONS,
     nextHeatHtml,
     NEXTHEAT_OPTIONS,

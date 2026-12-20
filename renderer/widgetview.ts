@@ -165,12 +165,20 @@ const WidgetViewLib = (function (root: any) {
     o: { cell?: boolean; refit?: unknown; note?: unknown } = {}
   ) {
     if (!n?.val?.style || !n.el?.classList) return;
+    // (2026-12, the widget review) a widget drawn as cells (widgetcards.ts) is laid out and sized as the All-in-One cards are
+    const box = n.val.querySelector?.(':scope > .aio-box') as HTMLElement | null,
+      card = !!box && !get('AllInOne')?.TYPES.has(n.w.type);
+    if (!get('AllInOne')?.TYPES.has(n.w.type)) {
+      n.el.classList.toggle?.('aio-widget', card);
+      n.el.classList.toggle?.('cell-card', card);
+      n.el.classList.toggle?.('card-notitle', card && !!box!.dataset.notitle);
+    }
     if (!o.cell) get('Frame').present(n.el, n.w, n.layout, out, o.refit);
     if (!o.cell) get('Frame').fitTitle?.(n.el, n.w);
     // (2026-12) a theme's flag (chip, plate, cloth, flooded glass) is words in a flag widget, which is otherwise a picture: fitted as text
     // (2.10.3: and so is the flag as plain text: "YELLOW FLAG" ran out of a small widget)
     const words = n.val.querySelector?.(':scope > .fl3') || (n.w.type === 'flag' && !n.val.firstElementChild && !!n.val.textContent);
-    const k = kind(n.w) === 'media' && words ? 'text' : kind(n.w);
+    const k = card ? 'aio' : kind(n.w) === 'media' && words ? 'text' : kind(n.w);
     const result = (adapters as Record<string, (n: SF.WidgetViewNode, o: { note?: unknown }) => unknown>)[k](n, o);
     updateComponents(n, out);
     return result;
