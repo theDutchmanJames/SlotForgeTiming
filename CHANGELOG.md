@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.1 — 2026-12-21
 
 - **Faults Grid found in the shared widgets, fixed here too:** Fuel Level with its value before or after the bar draws a bar of full height (it was 3 px thick, and the editor called the widget too small), and a theme's own fuel bar keeps clear of a slanted side. A widget title that is hard to read on the background really drawn (a purple best lap, a light theme, a car colour) takes the nearest shade that reads; on a slotcar or team picture it is white with a dark edge. Race Overview has a line of its own for the race up to 6 : 1, so its name, the lead and the fastest lap are not cut short. Head to Head fills its widget in Heritage and names keep their last letters. A delta widget's title and the record holder's name stop before the badge. Gap to Class Leader says "Leader".
 - **The screens after a race on the second screen** keep the headline font of their look, and the names under the slot cars are larger.
