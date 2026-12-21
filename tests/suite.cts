@@ -115,6 +115,7 @@ module.exports = [
   ['widgetsettings.test.js', 'plain'],
   ['allinone.test.js', 'plain'],
   ['widgetcards.test.js', 'node-test'],
+  ['readable.test.js', 'node-test'],
   ['auditrepairs.test.js', 'plain'],
   ['customtyres.test.js', 'plain'],
   ['widgetpolish.test.js', 'plain'],

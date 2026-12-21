@@ -414,6 +414,114 @@ const FrameLib = (function (root: any) {
       })
       .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  // ---- (2.11.1, from Grid 1.1.5) what can be read on the background that is really drawn (the theme's, a race state's, the car's colour: only the page knows)
+  type Rgba = [number, number, number, number];
+  // the colours in a computed style: rgb(1, 2, 3), rgba(...), color(srgb .1 .2 .3 / .5), also the stops of a gradient
+  function coloursIn(css: unknown): Rgba[] {
+    return [...String(css ?? '').matchAll(/(rgba?|color)\(([^()]*)\)/g)].flatMap(([, kind, body]) => {
+      const n = (body.replace('srgb', '').match(/-?[\d.]+(?:e-?\d+)?%?/g) || []).map(x =>
+          x.endsWith('%') ? parseFloat(x) / 100 : Number(x)
+        ),
+        k = kind === 'color' ? 255 : 1;
+      return n.length >= 3 && n.slice(0, 3).every(Number.isFinite) ? [[n[0] * k, n[1] * k, n[2] * k, n[3] ?? 1] as Rgba] : [];
+    });
+  }
+  const hexOf = (c: number[]) =>
+    '#' +
+    c
+      .slice(0, 3)
+      .map(v =>
+        Math.max(0, Math.min(255, Math.round(v)))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('');
+  // a colour laid over another
+  const over = (c: Rgba, under: string) => mixHex(hexOf(c), under, Math.max(0, Math.min(1, c[3])));
+  // layers: the computed background colour and picture of an element and of what is behind it, the front one first. '' when nothing is known
+  function surfaceOf(layers: { color: string; image: string }[]) {
+    let out = '';
+    for (const l of layers.slice().reverse()) {
+      const flat = coloursIn(l.color)[0];
+      if (flat && flat[3] > 0) out = out ? over(flat, out) : flat[3] > 0.5 ? hexOf(flat) : '';
+      // (a gradient: the mean of its stops, each as much as it covers)
+      const stops = l.image.includes('gradient') ? coloursIn(l.image) : [],
+        sum = stops.reduce((n, s) => n + s[3], 0);
+      if (sum > 0 && out)
+        out = over([...[0, 1, 2].map(i => stops.reduce((n, s) => n + s[i] * s[3], 0) / sum), sum / stops.length] as unknown as Rgba, out);
+    }
+    return out;
+  }
+  // the shade of a colour nearest to it that reads on a surface (need: the contrast); to: the side to go first, where that is known
+  // (a title goes the way its value goes)
+  function readableOn(base: string, surface: string, need: number, to = '') {
+    const good = (c: string) => contrast(c, surface);
+    if (good(base) >= need) return base;
+    let best = base;
+    for (let f = 0.05; to && f <= 1.001; f += 0.05) if (good(mixHex(to, base, f)) >= need) return mixHex(to, base, f);
+    for (let f = 0.05; f <= 1.001; f += 0.05)
+      for (const side of ['#000000', '#ffffff']) {
+        const c = mixHex(side, base, f);
+        if (good(c) >= need) return c;
+        if (good(c) > good(best)) best = c;
+      }
+    return best;
+  }
+  // the widgets whose title lies on a picture (what is under it is not known: white with a dark edge reads on any)
+  const PICTURES = new Set(['carpicture', 'teampicture']);
+  const readSeen = new WeakMap<HTMLElement, string>();
+  /** The title of a widget in a shade that reads on the background as it is drawn now (3:1). Looked at again only when the widget's look
+   *  changes (its classes, marks and own style). A colour the theme gives that reads already stays, and so does a text colour of the user's own. */
+  function readable(el: HTMLElement | null | undefined, w: SF.FrameWidget = {}) {
+    if (!el?.dataset || !el.style || !root.getComputedStyle || !el.querySelector) return;
+    const title = el.querySelector(':scope > .lw-title') as HTMLElement | null;
+    if (!title) return;
+    const picture = PICTURES.has(w.type || '') && !!el.querySelector(':scope > .lw-val img'),
+      seen = () =>
+        [
+          el.className,
+          el.style.cssText,
+          JSON.stringify(el.dataset),
+          title.className,
+          title.textContent,
+          picture,
+          w.textColor,
+          themeKey()
+        ].join('|');
+    if (readSeen.get(el) === seen()) return;
+    // (only what an earlier look here set: a colour the widget gives its own title, as a clock's muted one, stays)
+    if (title.dataset.readable) for (const k of ['color', 'opacity', 'text-shadow']) title.style.removeProperty(k);
+    delete title.dataset.readable;
+    if (picture) {
+      title.style.setProperty('color', '#fff', 'important');
+      title.style.setProperty('opacity', '1');
+      title.style.setProperty('text-shadow', '0 0 .12em #000,0 0 .3em #000,0 0 .6em rgba(0,0,0,.8)');
+      title.dataset.readable = '1';
+    } else if (!hex(w.textColor)) {
+      const layers: { color: string; image: string }[] = [];
+      for (let n: HTMLElement | null = el; n && layers.length < 8; n = n.parentElement) {
+        const s = root.getComputedStyle(n);
+        layers.push({ color: s.backgroundColor, image: s.backgroundImage });
+        if ((coloursIn(s.backgroundColor)[0]?.[3] ?? 0) >= 0.99) break;
+      }
+      const surface = surfaceOf(layers),
+        s = root.getComputedStyle(title),
+        ink = coloursIn(s.color)[0];
+      if (surface && ink) {
+        ink[3] *= Number(s.opacity) || 1;
+        // (its own colour as far as it goes: a quiet title stays quiet, only as dark or as light as it takes)
+        const drawn = over(ink, surface),
+          value = coloursIn(root.getComputedStyle(el.querySelector(':scope > .lw-val') || el).color)[0],
+          shade = readableOn(drawn, surface, 3.2, !value ? '' : luminance(hexOf(value)) > luminance(surface) ? '#ffffff' : '#000000');
+        if (shade !== drawn) {
+          title.style.setProperty('color', shade, 'important');
+          title.style.setProperty('opacity', '1');
+          title.dataset.readable = '1';
+        }
+      }
+    }
+    readSeen.set(el, seen());
+  }
   let paletteCache: Record<string, string> | null = null,
     paletteKey = '';
   const themeKey = () => {
@@ -676,7 +784,10 @@ const FrameLib = (function (root: any) {
     }
     const size = Math.max(min, Math.floor(lo * 10) / 10);
     apply(size);
-    return { size, fits: fits() };
+    if (fits()) return { size, fits: true };
+    // (a hair smaller can fit worse, where a line breaks elsewhere: the size that was seen to fit)
+    apply(lo);
+    return { size: lo, fits: fits() };
   }
   // Range bounds catch centred overflow that scrollWidth alone misses. Keep this
   // shared by the editor, live canvases, row cells and Builder text components.
@@ -1154,6 +1265,9 @@ const FrameLib = (function (root: any) {
             shrink: t.mode === 'auto' || t.shrink
           }) && ok;
       ok = layoutFits() && (fuelGauge ? targets.every(n => textFits(n, n, false)) : ok);
+      // (a theme's own fuel bar is sized by its widget, so it always fits: it is too small when its figure cannot be read)
+      const own = v.querySelector(':scope > .fz > .fz-pct,:scope > .fz > .fz-top > .fz-pct');
+      if (own) ok = ok && parseFloat(root.getComputedStyle(own).fontSize) >= supportMin;
     }
     el.classList.toggle('wf-crowded', !ok);
     el.dataset.fitStatus = ok ? 'fits' : 'too-small';
@@ -1198,6 +1312,10 @@ const FrameLib = (function (root: any) {
     fontEpoch: () => fontEpoch,
     fitSize,
     fitText,
+    readable,
+    surfaceOf,
+    readableOn,
+    contrast,
     textFits,
     equalDigits,
     inkFor,

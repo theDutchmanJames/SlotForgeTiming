@@ -3319,3 +3319,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Race Cards | New: widgets of their own made of cells (`widgetcards.ts`): race, heats, car, class, stints, leaderboard, buttons |
 | 2026-12 | Setting Lines | New: the widget settings in folders with subjects of one line that say how they are set, More settings, the amber dot with Back to standard |
 | 2026-12 | Chequered Flag, Photo Finish | Remade to be read from a few metres away: one subject at a time that fills the screen, sizes in one unit (--ro-u), rows as high as fit, at most three facts in the band, the bar along the bottom; the subjects take turns on the second screen; themes set no sizes |
+| 2026-12 | Widget titles (from Grid 1.1.5) | Changed: a title with less than 3:1 on the background really drawn gets the nearest shade that has it (`Frame.readable`), on a picture white with a dark edge. Race Overview up to 6:1: the race on a line of its own |

@@ -386,6 +386,9 @@ button.rspill:hover,button.rspill:focus-visible{border-color:var(--accent)}
 .lw.va-l .record-value{grid-column:1}.lw.va-l .record-line .rn{grid-column:2}
 .lw.va-r .record-line{display:flex;justify-content:flex-end}
 .rn{margin-left:.6em;font-size:.55em;opacity:.8;font-weight:500}
+/* (beside a badge: the time whole, the name as far as it goes, never under the badge) */
+.dlt-val>.record-line{display:flex;justify-content:center;min-width:0}
+.dlt-val>.record-line>.rn{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .flagimg{max-width:100%;max-height:100%;object-fit:contain}
 .lw-val:has(.lb){align-items:stretch;justify-content:flex-start;overflow:hidden}
 .lb{border-collapse:collapse;width:100%;font-size:.8em;font-weight:500}
@@ -427,7 +430,9 @@ button.rspill:hover,button.rspill:focus-visible{border-color:var(--accent)}
 /* Fuel styles share the widget's surface, fonts and layout; only quantity colours
    belong to the gauge. No timer, blinking or perpetual animation is involved. */
 .lw-val:has(.fuel-gauge){container-type:size;min-height:0}
-.fuel-gauge:is([data-fuel-placement=before],[data-fuel-placement=after]):not(.fg-vertical){flex-direction:row;align-items:center}
+.fuel-gauge:is([data-fuel-placement=before],[data-fuel-placement=after]):not(.fg-vertical){flex-direction:row;align-items:center;gap:clamp(4px,2.5cqw,12px)}
+/* (the value is centred beside the bar, but the bar's room is the whole height: its thickness is a share of that) */
+.fuel-gauge:is([data-fuel-placement=before],[data-fuel-placement=after]):not(.fg-vertical)>.fg-meter-space{align-self:stretch}
 .fuel-gauge{display:flex;flex-direction:column;gap:clamp(3px,2cqmin,10px);width:100%;height:100%;min-width:0;min-height:0;line-height:1.2}
 .fg-meter-space{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-width:0;min-height:12px;container-type:size}
 .fg-meter{position:relative;display:block;width:100%;height:calc(var(--th,60) * 1cqmin);max-height:100%;min-height:3px}
@@ -1405,7 +1410,7 @@ dialog:has(.vcard){width:min(640px,96vw)}
 /* (2026-12) the widget themes' fuel bars, drawn on the widget's own surface: the percentage large, the laps beside it, the bar across the
    bottom; everything a share of the widget (cqh/cqw), so it reads from across the room and grows with the widget (widgets.ts fuelThemed) */
 .lw-val:has(>.fz){container-type:size;min-height:0;padding:0}
-.fz{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4cqw;padding:7cqh 5cqw;box-sizing:border-box;line-height:.85;white-space:nowrap}
+.fz{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:4cqw;padding:7cqh 5cqw;box-sizing:border-box;line-height:.85;white-space:nowrap}
 .fz-top{display:flex;align-items:center;justify-content:space-between;gap:3cqw;min-width:0}
 .fz-above{flex-direction:column;align-items:stretch;gap:5cqh}
 .fz-above .fz-pct{font-size:min(42cqh,calc(56cqw / (.66 * var(--fz-d,2) + .4)))}
@@ -3010,7 +3015,7 @@ dialog.ss-choose{width:min(620px,94vw)}
 [data-theme="light"] .hm-pbchip.down,[data-theme="ocean"] .hm-pbchip.down{color:#b4282d}
 /* 2.4.0 app-wide titles: page titles, card and folder headings in Barlow Condensed (bold, italic, capitals). What you read (text, labels, buttons, tables, fields)
    stays in the plain type; the rules you write yourself and the widgets of a layout keep their own type. */
-#view :is(h1,h2,h3):not(:is(.rte,.lv-rules,.lw,.lsketch) *):not(.rte),dialog :is(h2,h3):not(:is(.rte,.lw) *),#view details.dbfolder>summary>strong{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.02em}
+#view :is(h1,h2,h3):not(:is(.rte,.lv-rules,.lw,.lsketch,.ro-host) *):not(.rte),dialog :is(h2,h3):not(:is(.rte,.lw) *),#view details.dbfolder>summary>strong{font-family:'SF Barlow Condensed','Bahnschrift',sans-serif;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.02em}
 #view details.dbfolder>summary>strong{font-size:1.12em}
 /* 2.4.0 app-wide buttons: one height (32px, 28px small), a flat fill, no raised edge, and four kinds: primary (the accent), secondary (a quiet fill),
    outline (.ghost, for tools used now and then) and danger (red text, a red tint on hover). The race screen, its pads and the big Start race button keep their own. */
@@ -6234,7 +6239,7 @@ html .ro-str{align-self:stretch;margin:calc(var(--ro-h)*.1) 0;border-radius:calc
 html .ro-av{align-self:stretch;width:100%;height:var(--ro-h);object-fit:cover;object-position:50% 0;background:linear-gradient(180deg,color-mix(in srgb,var(--c,var(--muted)) 34%,var(--panel)),transparent)}
 html .ro-nm{min-width:0;display:flex;align-items:baseline;gap:calc(24*var(--ro-u));white-space:nowrap}
 html .ro-nm b{--f:clamp(calc(var(--ro-h)*.38*var(--nk)),calc((930*var(--ro-u) - 2.1*var(--ro-h))/(var(--len,10)*var(--cap))),calc(var(--ro-h)*.72*var(--nk)));flex:0 1 auto;min-width:0;font:italic 800 var(--f)/1.1 var(--ro-hb);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;padding-right:.06em}
-html .ro-nm small{--f:calc(min(30*var(--ro-u),var(--ro-h)*.36));flex:0 100 auto;min-width:0;font-size:var(--f);font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+html .ro-nm small{--f:calc(min(30*var(--ro-u),var(--ro-h)*.44));flex:0 100 auto;min-width:0;font-size:var(--f);font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 html :is(.ro-gap,.ro-best){--f:calc(min(var(--ro-h)*.6,78*var(--ro-u))*var(--nk));text-align:right;font:700 var(--f)/1 var(--ro-fig);font-variant-numeric:tabular-nums;white-space:nowrap}
 html .ro-gap.out{--f:calc(var(--ro-h)*.42*var(--nk));color:var(--ro-down)}
 html .ro-best{padding-right:calc(24*var(--ro-u));color:color-mix(in srgb,var(--ink) 72%,transparent)}
@@ -6307,7 +6312,7 @@ html .ro-pfr .who small{--f:calc(min(34*var(--ro-u),var(--ro-h)*.4)*var(--nk));g
 html .ro-pfl{position:relative}
 html .ro-pfcar{--w:calc(126*var(--ro-u));position:absolute;top:22%;bottom:22%;right:calc(98*var(--ro-u) + var(--p)*(100% - 98*var(--ro-u) - var(--w) - 10*var(--ro-u)));width:var(--w);border-radius:calc(14*var(--ro-u)) calc(30*var(--ro-u)) calc(30*var(--ro-u)) calc(14*var(--ro-u));display:grid;place-items:center;background:var(--c,#98a0ab);color:#111;--f:calc(var(--ro-h)*.42);font:italic 800 var(--f)/1 var(--ro-hb)}
 html .ro-pfgap{position:absolute;top:calc(50% - 2.5*var(--ro-u));right:calc(98*var(--ro-u));width:calc(var(--p)*(100% - 98*var(--ro-u) - 126*var(--ro-u) - 10*var(--ro-u)));border-top:calc(5*var(--ro-u)) dashed color-mix(in srgb,var(--c,#98a0ab) 70%,transparent)}
-html .ro-pfr.down{opacity:.55}
+html .ro-pfr.down{opacity:.7}
 html .ro-pfr.down .who small:not(:empty)+em{display:none}
 html .ro-pfr.down .who em{--f:calc(var(--ro-h)*.5*var(--nk));grid-column:3/-1;color:var(--muted)}
 html .ro-pfr.down .who small{--f:calc(var(--ro-h)*.5*var(--nk));grid-column:3/-1}
