@@ -116,6 +116,7 @@ module.exports = [
   ['allinone.test.js', 'plain'],
   ['widgetcards.test.js', 'node-test'],
   ['readable.test.js', 'node-test'],
+  ['hasvalue.test.js', 'plain'],
   ['auditrepairs.test.js', 'plain'],
   ['customtyres.test.js', 'plain'],
   ['widgetpolish.test.js', 'plain'],
