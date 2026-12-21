@@ -1297,6 +1297,10 @@ heat has the band in the accent with *starts first*. A place is 40 px high: the 
 picture at the right; a free lane is dimmed. Under it who waits, up to six names. The first two rows show (six cards at least), then *Show all heats*.
 A place is dragged onto another one, or clicked and then the other: the ghost and the outlines are those of the Rotation Editor (`RotDrag`).
 
+**The Qualy Shootout** uses the same block: *Rounds*, a line of round tiles (`.hp-rounds`, the first in the accent, the break between them in grey), then a card
+per group. A driver stands once, with a lane plate for every round under R1, R2, R3 when the lanes rotate, or one plate in front when everybody keeps a
+lane. When everybody fits and keeps a lane there are no cards.
+
 ## Audience Home
 
 **The second screen before a race** (2.5.0): the race computer's Home page drawn read-only into the Live Race window (`renderHome({ into })`,

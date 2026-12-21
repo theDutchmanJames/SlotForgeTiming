@@ -1204,7 +1204,6 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 /* the plan of a heat race on the Home tab */
 .heatplan{margin:14px 0 6px;padding-top:6px;border-top:1px dashed var(--line)}
 .heatplan h4{margin:8px 0 4px}
-.heatplan .hpwarn{color:var(--accent-text,var(--accent));font-weight:600}
 .heatplan-table td,.heatplan-table th{white-space:nowrap}
 .hpcell{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 8px;cursor:pointer;text-align:left}
 .hpcell:hover,.hpcell:focus-visible{border-color:var(--line)}
@@ -1222,7 +1221,7 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .hp-tools .muted:empty{margin-right:-8px}
 .hp-warn{padding:9px 12px;border-left:3px solid var(--hs-warn);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--hs-warn) 9%,var(--panel));font-size:13.5px}
 .hp-note{font-size:13px;color:var(--muted)}
-.hp-heats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.hp-heats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--hp-w,250px)),1fr));gap:12px}
 .hp-heat{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
 .hp-heat[hidden],.hp-more[hidden]{display:none}
 .hp-heat h5{display:flex;align-items:baseline;gap:10px;margin:0;padding:9px 13px;background:color-mix(in srgb,var(--ink) 7%,var(--panel));color:var(--ink);font:italic 700 21px/1 var(--hm-cond,'SF Barlow Condensed','Bahnschrift',sans-serif);text-transform:uppercase}
@@ -1253,6 +1252,22 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .hp-out{margin:auto 0 0;padding:7px 13px 9px;border-top:1px solid var(--line);font-size:13px;color:var(--ink)}
 .hp-out i{font-style:normal;color:var(--muted);margin-right:4px}
 .hp-more{justify-self:start}
+/* a Qualy Shootout: the rounds on one line, and the lanes of a driver behind the name */
+.hp-rounds{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.hp-rounds>div{flex:1 1 170px;max-width:420px;display:flex;align-items:baseline;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 50%,var(--panel));white-space:nowrap}
+.hp-rounds>.first{border-color:transparent;background:var(--accent-fill,var(--accent));color:var(--on-accent)}
+.hp-rounds :is(b,span){font:700 21px/1 var(--hm-cond,'SF Barlow Condensed','Bahnschrift',sans-serif)}
+.hp-rounds b{font-style:italic;text-transform:uppercase}
+.hp-rounds span{margin-left:auto}
+.hp-rounds em{font-style:normal;font-size:12.5px}
+.hp-rounds>i{font-style:normal;font-size:12px;line-height:1.25;text-align:center;color:var(--muted)}
+.hp-row{position:relative;display:flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 4px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.hp-row>b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--c);color:var(--on);font:italic 700 18px/1 var(--hm-cond,'SF Barlow Condensed','Bahnschrift',sans-serif)}
+.hp-cols{display:flex;justify-content:flex-end;gap:8px;padding:7px 14px 0 8px}
+.hp-cols+ol{padding-top:5px}
+.hp-cols i{flex:none;width:30px;text-align:center;font-style:normal;font-size:12.5px;color:var(--muted)}
+.hp-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container (max-width:560px){.hp-heat:has(.hp-cols){overflow-x:auto}.hp-heat:has(.hp-cols)>:is(ol,.hp-cols){min-width:var(--hp-w)}}
 .ropool{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .rochip{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:3px 10px;cursor:pointer}
 .rochip small{color:var(--muted);margin-left:4px}

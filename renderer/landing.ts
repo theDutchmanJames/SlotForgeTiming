@@ -631,7 +631,12 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   // (audit 2026-11) Swap Seats: a car on every lane the heat plan uses (checked here, now the plan is known)
   if (seats)
     issues.push(...SwapSeats.problems(laneCarIds, heatPlan ? new Set(heatPlan.schedule.flat().map((e: SF.HeatSlot) => e.lane)) : null));
-  // (2.7.1) a Qualy Shootout: who drives which lane in every round, and whether every driver drives every lane equally often
+  const away = (r: SF.HomeLaneRow) => !!rot && r.absent === true; // (not here today: the places of this participant in the rotation stay empty)
+  const onLane = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
+  // (2.12.0) the picture of a driver in a row: their own, else a standard helmet; there are eight of those, so the ninth driver has the first one again (it had a broken picture)
+  const avatarSrc = (id: string, i: number): string =>
+    homeAvatarCache.get(id) || (typeof Avatars !== 'undefined' ? Avatars.forLane(null, i % Avatars.LANES) : '');
+  // (2.7.1, 2.12.0) a Qualy Shootout: the rounds on one line, and a card per group with every driver once and the lane of each round
   const shootPlanHtml = (() => {
     if (!shoot || !track || !lanes || rows.length < 1) return '';
     const minutes = Shootout.rounds(setup),
@@ -639,28 +644,64 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       plan = Shootout.plan(rows.length, lanes, minutes, rotate),
       G = Shootout.groupsOf(rows.length, lanes),
       w = Shootout.words(lanes, minutes, rotate),
-      name = (i: number) => {
-        const d = allDrivers.find((x: SF.Driver) => x.id === rows[i].driverId);
-        return d ? titleOf('drivers', d) : 'Driver ' + (i + 1);
-      };
-    const cell = (p: number, k: number) => {
-      for (let h = k * G; h < (k + 1) * G; h++) {
-        const e = plan[h].find(x => x.p === p);
-        if (e)
-          return `<td><span class="hl-lane" style="--c:${esc(laneHue(e.lane))}">Lane ${e.lane + 1}${G > 1 ? ` <span class="muted">· group ${(h % G) + 1}</span>` : ''}</span></td>`;
-      }
-      return '<td></td>';
+      N = minutes.length,
+      total = Math.round(minutes.reduce((t, m) => t + m, 0) * 10) / 10,
+      pause = Heats.breakOf(Shootout.effective(setup)).seconds,
+      turns = rotate && N > 1 && lanes > 1; // (one round, or one lane: there is nothing to turn over)
+    const name = (i: number) => {
+      const d = allDrivers.find((x: SF.Driver) => x.id === rows[i].driverId);
+      return d ? titleOf('drivers', d) : 'Driver ' + (i + 1);
     };
-    return `<div class="card heatplan" style="margin-top:12px"><h4>Rounds</h4><p class="hint2">${esc(w.short)}${G > 1 ? ` · ${G} groups a round` : ''}</p>${w.note ? `<p class="hint2 hpwarn">${esc(w.note)}</p>` : ''}
-      <div class="wrap"><table class="fields heatplan-table"><thead><tr><th>Driver</th>${minutes.map((m, k) => `<th>Round ${k + 1} <span class="muted">${esc(m)} min</span></th>`).join('')}</tr></thead><tbody>${rows
-        .map((_r: SF.HomeLaneRow, i: number) => `<tr><td>${esc(name(i))}</td>${minutes.map((_m, k) => cell(i, k)).join('')}</tr>`)
-        .join('')}</tbody></table></div></div>`;
+    const laneIn = (p: number, k: number) =>
+        plan
+          .slice(k * G, (k + 1) * G)
+          .flat()
+          .find(e => e.p === p)!.lane,
+      plate = (l: number, k: number) =>
+        `<b style="--c:${esc(laneHue(l))};--on:${onLane(laneHue(l))}" title="${turns ? `Round ${k + 1}: lane` : 'Lane'} ${l + 1}"><span class="hp-vh">${turns ? `round ${k + 1}, ` : ''}lane </span>${l + 1}</b>`,
+      face = (p: number) => {
+        const id = rows[p].driverId;
+        return id
+          ? `<span class="hp-face" aria-hidden="true" data-avatar-driver="${esc(id)}"><img src="${esc(avatarSrc(id, p))}" alt=""${homeAvatarCache.get(id) ? ' class="own"' : ''}></span>`
+          : '';
+      };
+    const row = (p: number) =>
+      turns
+        ? `<li class="hp-row">${face(p)}<span class="hp-who" title="${esc(name(p))}">${esc(name(p))}</span>${minutes.map((_m, k) => plate(laneIn(p, k), k)).join('')}</li>`
+        : `<li class="hp-row">${plate(laneIn(p, 0), 0)}<span class="hp-who" title="${esc(name(p))}">${esc(name(p))}</span>${face(p)}</li>`;
+    const card = (g: number) =>
+      `<section class="hp-heat"><h5>${G > 1 ? `Group ${g + 1}<em>${g ? `after group ${g}` : N > 1 ? 'drives first in every round' : 'drives first'}</em>` : 'Lane in every round'}</h5>${
+        turns ? `<div class="hp-cols" aria-hidden="true">${minutes.map((_m, k) => `<i>R${k + 1}</i>`).join('')}</div>` : ''
+      }<ol>${plan[g]
+        .map(e => e.p)
+        .sort((a, b) => a - b)
+        .map(row)
+        .join('')}</ol></section>`;
+    const cards = G > 1 || turns, // (everybody fits and keeps a lane: the numbers of the drivers above say it all)
+      facts = [
+        `${N} ${N === 1 ? 'round' : 'rounds'}, ${total} ${total === 1 ? 'minute' : 'minutes'} of driving${G > 1 ? ' for each group' : ''}.`,
+        turns ? 'Every round the drivers move one lane on.' : N > 1 ? 'Every driver keeps the same lane.' : '',
+        'The fastest lap counts.'
+      ].filter(Boolean),
+      note = [
+        !cards
+          ? 'Everyone fits on the track: the number of a driver above is the lane.'
+          : turns
+            ? 'The numbers are the lanes: R1 is round 1.'
+            : 'The number is the lane.',
+        G > 1 && pause ? `The break of ${Heats.clock(pause)} also comes between the groups.` : ''
+      ].filter(Boolean);
+    return `<div class="heatplan hp-plan"><div class="hp-head"><h4>Rounds</h4><p>${facts.map(t => `<span>${esc(t)}</span>`).join(' ')}</p></div>
+      ${w.note ? `<p class="hp-warn">${esc(w.note)}</p>` : ''}
+      <div class="hp-rounds">${minutes
+        .map(
+          (m, k) =>
+            `${k && pause ? `<i>break<br>${Heats.clock(pause)}</i>` : ''}<div${k ? '' : ' class="first"'}><b>Round ${k + 1}</b>${k ? '' : '<em>starts first</em>'}<span>${esc(m)} min</span></div>`
+        )
+        .join('')}</div>
+      ${cards ? `<div class="hp-heats" style="--hp-w:${turns ? 220 + N * 38 : 250}px">${Array.from({ length: G }, (_, g) => card(g)).join('')}</div>` : ''}
+      <p class="hp-note">${esc(note.join(' '))}</p></div>`;
   })();
-  const away = (r: SF.HomeLaneRow) => !!rot && r.absent === true; // (not here today: the places of this participant in the rotation stay empty)
-  const onLane = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
-  // (2.12.0) the picture of a driver in a row: their own, else a standard helmet; there are eight of those, so the ninth driver has the first one again (it had a broken picture)
-  const avatarSrc = (id: string, i: number): string =>
-    homeAvatarCache.get(id) || (typeof Avatars !== 'undefined' ? Avatars.forLane(null, i % Avatars.LANES) : '');
   const heatPlanHtml = !heatPlan
     ? ''
     : (() => {

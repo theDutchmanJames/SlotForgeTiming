@@ -18871,6 +18871,52 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         return !!first && !nine.includes('<img src=""') && nine.includes(`class="hs-avatar" aria-hidden="true" data-avatar-driver="hp8"><img src="${first}"`);
       })()
     );
+    {
+      // a Qualy Shootout: the rounds on one line, every driver once, with the lane of each round
+      const sets = store.racesetups;
+      const page = async (extra: Record<string, unknown>, n: number) => {
+        store.racesetups = [
+          { id: 'hs1', name: 'Pole', sessionType: 'shootout', track: 't1', shootRounds: '5, 5, 3', shootLanes: 'rotate', shootBreak: 120, ...extra }
+        ];
+        run('state.settings.assignments = ' + JSON.stringify({ hs1: asg(n) }));
+        await run('render()');
+        const v = E('view').innerHTML;
+        return v.slice(v.indexOf('<h4>Rounds</h4>'));
+      };
+      const lanesBy = (html: string, who: string) =>
+        ((html.match(/<li class="hp-row">.*?<\/li>/g) || []).find(x => x.includes('>' + who + '<')) || '')
+          .match(/<\/span>\d<\/b>/g)
+          ?.map(x => x.replace(/\D/g, ''))
+          .join('') || '';
+      let q = await page({}, 5);
+      say(
+        'a Qualy Shootout on Home: the rounds on one line with the break, a card per group, and every driver once',
+        (q.match(/<b>Round \d<\/b>/g) || []).length === 3 &&
+          (q.match(/break<br>2:00/g) || []).length === 2 &&
+          (q.match(/<section class="hp-heat"/g) || []).length === 3 &&
+          (q.match(/<li class="hp-row">/g) || []).length === 5 &&
+          q.includes('drives first in every round') &&
+          q.includes('after group 2') &&
+          q.includes('The break of 2:00 also comes between the groups.')
+      );
+      say(
+        '...the lanes of every round are those that are raced, and the note about the lanes stays',
+        lanesBy(q, 'Alex') === '121' && lanesBy(q, 'Lee') === '212' && q.includes('not every driver drives every lane equally often')
+      );
+      q = await page({ shootLanes: 'keep', shootBreak: 0 }, 5);
+      say(
+        '...when everybody keeps a lane there is one lane for a driver, and without a break nothing is said about it',
+        lanesBy(q, 'Lee') === '2' && !q.includes('break') && !q.includes('hp-warn')
+      );
+      q = await page({ shootLanes: 'keep' }, 2);
+      say(
+        '...and when everybody fits as well there are no cards: the numbers of the drivers say it',
+        !q.includes('hp-row') && q.includes('Everyone fits on the track') && !q.includes('between the groups')
+      );
+      store.racesetups = sets;
+      run('state.settings.assignments = ' + JSON.stringify({ hs1: asg(5) }));
+      await run('render()');
+    }
     const seed1 = run<number>('state.settings.heatSeeds.hs1');
     say('the shuffle is kept with the race setup, as a whole number from 1', Number.isInteger(seed1) && seed1 >= 1);
     const table = (html: string) => (html.match(/<div class="hp-heats"[\s\S]*?<\/div>/) || [''])[0];
