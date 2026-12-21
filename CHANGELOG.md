@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Linux: the app's own icon** in the menu and the dock. A grey gear showed instead, because the package had one very large picture, a size Linux does not look for.
+- **Race Control's order list:** a driver's name keeps its room when the driver has several labels (a call, in the pits, out); the labels go under each other.
+
 ## 2.12.0 — 2026-12-21
 
 - **The heat plan on Home is drawn as cards.** Every heat has its own card: the lanes with their number and colour, the driver with their picture, and under it who waits. The first heat is marked. The facts of the plan stand on one line beside its title, a warning (not everybody races as often) stands out, and with many heats the first two rows show, the rest after *Show all heats*. *Shuffle again*, *Print the heat list* and the list of how often every driver races stay.
