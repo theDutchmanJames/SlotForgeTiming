@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.12.1 — 2026-12-21
 
 - **Linux: the app's own icon** in the menu and the dock. A grey gear showed instead, because the package had one very large picture, a size Linux does not look for.
 - **Race Control's order list:** a driver's name keeps its room when the driver has several labels (a call, in the pits, out); the labels go under each other.
