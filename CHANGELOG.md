@@ -4,6 +4,7 @@
 
 - **The heat plan on Home is drawn as cards.** Every heat has its own card: the lanes with their number and colour, the driver with their picture, and under it who waits. The first heat is marked. The facts of the plan stand on one line beside its title, a warning (not everybody races as often) stands out, and with many heats the first two rows show, the rest after *Show all heats*. *Shuffle again*, *Print the heat list* and the list of how often every driver races stay.
 - **Swap two drivers by dragging** one onto the other, or onto a free lane; clicking one and then the other still works.
+- **A race no longer refuses to start with "The catalogue changed"** when only a setting was saved after Home was read: the first time a new heat race was opened, or when Start race followed a choice on Home within a few seconds. A driver, car, track, team or setup that really changed still asks to open Home again.
 - **The driver selection on Home** shows a helmet for the ninth and later drivers without a picture (it showed a broken picture).
 
 ## 2.11.1 — 2026-12-21

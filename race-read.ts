@@ -21,10 +21,25 @@ function options(o: any): SF.RaceInputRequest {
     throw Error('Invalid race input request.');
   return o;
 }
+// what Home made the race from: the race is refused when one of these changed after Home read its lists (what the race reads for itself below is always fresh)
+const MADE_FROM = [
+  'drivers',
+  'slotcars',
+  'tracks',
+  'teams',
+  'racesetups',
+  'rotationsetups',
+  'championships',
+  'multiclasssystems',
+  'raceclasses',
+  'virtualrivalsystems'
+];
 function read(source: any, value: unknown) {
   // any: a store of the records (jsonSource below, or the SQLite one; its rows are read by field)
   const o = options(value);
-  if (o.revision !== undefined && o.revision !== source.revision()) throw require('./catalogue-read').stale();
+  // (a setting that was saved since, such as the shuffle of the heats or the driver just chosen, changes nothing the race was made from; the JSON store keeps its settings in a file of their own, which its revision does not count)
+  if (o.revision !== undefined && o.revision !== source.revision() && !source.unchangedSince?.(MADE_FROM, o.revision))
+    throw require('./catalogue-read').stale();
   const setup = E.effective(o.setup),
     one = (entity: string, id?: unknown) => (typeof id === 'string' && id ? source.get(entity, id) : null),
     selected = (entity: string, ids: unknown[]) => [...new Set<unknown>(ids)].map(id => one(entity, id)).filter(Boolean);
@@ -93,5 +108,5 @@ function jsonSource(db: Database) {
       db.list(e).map((r: SF.RecordBase) => R.project(e, r.id, (p: string[]) => p.reduce((x: any, k: string) => x?.[k], r))) // any: dynamic key (a part of the record, dug into along a path)
   };
 }
-module.exports = { options, read, jsonSource, makers, makeKey };
+module.exports = { MADE_FROM, options, read, jsonSource, makers, makeKey };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
