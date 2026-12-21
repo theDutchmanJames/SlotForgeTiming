@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.12.2 — 2026-12-21
 
 - **The race screen asks less of the computer.** A new number restyles only the widget it is in, not every widget; a widget without a fault is no longer marked as such at every update; the pulsing dot of Race Control no longer redraws the page all the time; and Race Control is not drawn behind the full-screen race screen. Nothing looks different.
 
