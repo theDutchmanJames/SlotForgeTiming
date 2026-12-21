@@ -31,6 +31,8 @@ declare namespace SF {
     topic?: string;
     page?: string;
     heatSel?: { setupId: string; heat: number; lane: number } | null;
+    /** the race setup whose heat plan on Home shows all its heats (landing.ts) */
+    heatAll?: string;
     champMsg?: string;
     heatMsg?: string;
     /** a message about one race setup's rotation (landing.ts) */

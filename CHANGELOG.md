@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **The heat plan on Home is drawn as cards.** Every heat has its own card: the lanes with their number and colour, the driver with their picture, and under it who waits. The first heat is marked. The facts of the plan stand on one line beside its title, a warning (not everybody races as often) stands out, and with many heats the first two rows show, the rest after *Show all heats*. *Shuffle again*, *Print the heat list* and the list of how often every driver races stay.
+- **Swap two drivers by dragging** one onto the other, or onto a free lane; clicking one and then the other still works.
+- **The driver selection on Home** shows a helmet for the ninth and later drivers without a picture (it showed a broken picture).
+
 ## 2.11.1 — 2026-12-21
 
 - **Faults Grid found in the shared widgets, fixed here too:** Fuel Level with its value before or after the bar draws a bar of full height (it was 3 px thick, and the editor called the widget too small), and a theme's own fuel bar keeps clear of a slanted side. A widget title that is hard to read on the background really drawn (a purple best lap, a light theme, a car colour) takes the nearest shade that reads; on a slotcar or team picture it is white with a dark edge. Race Overview has a line of its own for the race up to 6 : 1, so its name, the lead and the fastest lap are not cut short. Head to Head fills its widget in Heritage and names keep their last letters. A delta widget's title and the record holder's name stop before the badge. Gap to Class Leader says "Leader".

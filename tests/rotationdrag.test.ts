@@ -167,6 +167,14 @@ const err = (r: { error?: string } | null) => (r && r.error) || '';
   up(100, 400); scrolls.length = 0; tick();
   say('...and when the drag is over the timer is gone', scrolls.length === 0 && timers.every(t => t === null)); flush();
 
+  { // the heat plan of Home: rules of its own, and the ghost outside the box; the page can go away under the drag
+    const host: DragTestGhost[] = [], box: any = {}, src: any = el({ cell: '0:0', p: '3', short: 'Kim' }), to: any = el({ cell: '1:0' }); let no = true; // any: stand-ins with only what the drag asks for
+    const own = RotDrag.attach(box, { plan: () => (no ? { error: 'no' } : {}), ghostIn: { appendChild: (g: DragTestGhost) => host.push(g) }, find: () => to, drop: () => true });
+    const pev = (x: number) => ({ target: src, pointerId: 1, button: 0, clientX: x, clientY: 300 });
+    box.onpointerdown(pev(10)); box.onpointermove(pev(60));
+    say('with a plan of its own (the heat plan of Home) its answer lights the place, and the ghost goes where the page says', host.length === 1 && host[0].textContent === 'Kim' && to.classes.has('dropno'));
+    no = false; box.onpointermove(pev(70)); say('...a drop that is possible is lit as such', to.classes.has('dropok') && !to.classes.has('dropno'));
+    src.isConnected = false; tick(); say('...when the page goes away under the drag, the ghost and the timer go too', host[0].removed && timers.every(t => t === null) && !own.suppressed()); }
   say('the click method is not touched: there is no handler for click in this file', !/onclick/.test(fs.readFileSync(path.join(__dirname, '../renderer/rotationdrag.js'), 'utf8').replace(/\/\/.*$/gm, ''))); }
 
 console.log(fails ? fails + ' ROTATION DRAG TESTS FAILED' : 'ALL ROTATION DRAG TESTS PASSED'); process.exit(fails ? 1 : 0);

@@ -18827,16 +18827,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     let h = E('view').innerHTML;
     say(
-      'a heat race shows its plan on the Home tab: the number of heats, how long they are, a table of the heats by lane',
+      'a heat race shows its plan on the Home tab: the number of heats, how long they are, a card per heat with its lanes',
       h.includes('<h4>Heat plan</h4>') &&
         h.includes('2 heats, each 6 laps.') &&
-        h.includes('<th>Lane 1</th><th>Lane 2</th>') &&
-        (h.match(/<tr><td>[12]<\/td>/g) || []).length >= 2
+        h.includes('aria-label="Heat 1, lane 1: ') &&
+        h.includes('aria-label="Heat 2, lane 2: ') &&
+        (h.match(/<section class="hp-heat/g) || []).length === 2
     );
     say(
       '...with the drivers in it (every driver once in this plan, "I choose" 2 heats on 2 lanes for 5 drivers: 4 places for 5 drivers, so the warning shows)',
       ['Alex', 'Sam', 'Kim', 'Lee', 'Max'].filter(n => h.includes('>' + n + '<')).length >= 4 &&
-        h.includes('class="hint2 hpwarn"') &&
+        h.includes('class="hp-warn"') &&
         h.includes('do not race the same number of heats')
     );
     say(
@@ -18846,9 +18847,33 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         h.includes('How often every driver races, and in which lane') &&
         h.includes('id="reshuffle"')
     );
+    say(
+      '...a card says who waits in its heat (3 of the 5 drivers on 2 lanes), and only the first card is marked as the first',
+      (h.match(/<p class="hp-out"><i>Wait<\/i> [^<]+, [^<]+, [^<]+<\/p>/g) || []).length === 2 &&
+        (h.match(/starts first/g) || []).length === 1 &&
+        /<section class="hp-heat first"><h5>Heat 1</.test(h)
+    );
+    say(
+      '...the ninth driver without a picture has the first helmet again (there are eight, and it had a broken picture)',
+      await (async () => {
+        const five = store.drivers,
+          cars = store.slotcars;
+        store.drivers = Array.from({ length: 9 }, (_, i) => ({ id: 'hp' + i, name: 'Driver ' + (i + 1) }));
+        store.slotcars = Array.from({ length: 9 }, (_, i) => ({ id: 'hc' + i, brand: 'Car ' + i }));
+        run('state.settings.assignments = ' + JSON.stringify({ hs1: asg(9) }));
+        await run('render()');
+        const nine = E('view').innerHTML,
+          first = run<string>('Avatars.forLane(null, 0)');
+        store.drivers = five;
+        store.slotcars = cars;
+        run('state.settings.assignments = ' + JSON.stringify({ hs1: asg(5) }));
+        await run('render()');
+        return !!first && !nine.includes('<img src=""') && nine.includes(`class="hs-avatar" aria-hidden="true" data-avatar-driver="hp8"><img src="${first}"`);
+      })()
+    );
     const seed1 = run<number>('state.settings.heatSeeds.hs1');
     say('the shuffle is kept with the race setup, as a whole number from 1', Number.isInteger(seed1) && seed1 >= 1);
-    const table = (html: string) => (html.match(/<table class="fields heatplan-table">[\s\S]*?<\/table>/) || [''])[0];
+    const table = (html: string) => (html.match(/<div class="hp-heats"[\s\S]*?<\/div>/) || [''])[0];
     const t1 = table(h);
     await run('render()');
     say(
@@ -18868,17 +18893,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'Start race hands the plan on Home to the race (the plan the race uses is the one that was shown)',
       run('state.race.schedule.length') === 2 && run<SF.HeatSlot[][]>('state.race.schedule').every(x => x.length === 2) && run('state.tab') === 'race'
     );
-    const lanesOf = (html: string, heat: number) => ((html.match(/<tr><td>\d+<\/td>.*?<\/tr>/g) || [])[heat - 1] || '').replace(/<[^>]+>/g, '|');
+    const lanesOf = (html: string, heat: number) =>
+      [...((html.match(/<section class="hp-heat[\s\S]*?<\/section>/g) || [])[heat - 1] || '').matchAll(/class="hp-who">([^<]*)</g)].map(m => m[1]);
     const sch = run<SF.HeatSlot[][]>('state.race.schedule'),
       names = ['Alex', 'Sam', 'Kim', 'Lee', 'Max'];
     say(
-      '...in the same drivers and lanes as the table',
+      '...in the same drivers and lanes as the cards',
       sch.every((heat, i) =>
         heat.every(
           e =>
-            lanesOf(planNow, i + 1)
-              .split('|')
-              .filter(Boolean)[1 + e.lane] === names[e.p]
+            lanesOf(planNow, i + 1)[e.lane] === names[e.p]
         )
       )
     );
@@ -18893,7 +18917,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'round robin with 3 drivers on 2 lanes: 3 heats of 4 minutes, 12 minutes of racing in total, everyone races 2',
       h.includes('3 heats, each 4 minutes (12 minutes of racing in total).') &&
         h.includes('Every driver races 2 heats.') &&
-        !h.includes('hpwarn')
+        !h.includes('hp-warn')
     );
     run('state.race = null');
     store.racesetups = [{ id: 'hs1', name: 'Club heats', sessionType: 'race', track: 't1', laps: 5 }];
@@ -18965,7 +18989,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       h.includes('6 heats, each 6 laps.') &&
         h.includes('Every driver races 3 heats.') &&
         h.includes('The lanes are shared evenly.') &&
-        !h.includes('hpwarn')
+        !h.includes('hp-warn')
     );
     h = await home({ heatPlan: 'rotation' }, 7);
     say(
@@ -18973,18 +18997,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       h.includes('7 heats, each 6 laps.') &&
         h.includes('Every driver races 4 heats.') &&
         h.includes('Every driver races once in every lane.') &&
-        !h.includes('hpwarn') &&
+        !h.includes('hp-warn') &&
         (h.match(/<td class="num">1<\/td>/g) || []).length >= 28
     );
     h = await home({ heatPlan: 'roundrobin' }, 7);
     say(
       'round robin for 7: the warning, and it says to turn on "Give everyone the same number of heats"',
-      h.includes('hpwarn') && h.includes('Give everyone the same number of heats')
+      h.includes('hp-warn') && h.includes('Give everyone the same number of heats')
     );
     h = await home({ heatPlan: 'roundrobin', heatEven: 'yes' }, 7);
     say(
       '...with that set to Yes there are 7 heats and everybody races 4, no warning',
-      h.includes('7 heats, each 6 laps.') && h.includes('Every driver races 4 heats.') && !h.includes('hpwarn')
+      h.includes('7 heats, each 6 laps.') && h.includes('Every driver races 4 heats.') && !h.includes('hp-warn')
     );
     h = await home({ heatPlan: 'manual', heatSeeding: 'speed' }, 8);
     say(
@@ -19132,7 +19156,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     let h = await home({});
     say(
       '3 heats for 7 drivers on 4 lanes: some race 2 heats, some 1, and added up that is flagged in red, with the way out (and the average as another)',
-      h.includes('hpwarn') &&
+      h.includes('hp-warn') &&
         h.includes('do not race the same number of heats: 1 to 2') &&
         h.includes('Or count the average per heat.') &&
         !h.includes('Overall result:')
@@ -19140,35 +19164,35 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     h = await home({ countBy: 'average' });
     say(
       'counted as the average per heat: the same plan is fair, no red, and the line says how it is counted',
-      !h.includes('hpwarn') &&
+      !h.includes('hp-warn') &&
         h.includes('The drivers race 1 to 2 heats. The result is the average per heat, so that is fair.') &&
         h.includes('Overall result: the average per heat.')
     );
     h = await home({ countBy: 'best', bestHeats: 1 });
     say(
       'only the best 1 heat counts: everybody counts one heat, so that is fair too',
-      !h.includes('hpwarn') &&
+      !h.includes('hp-warn') &&
         h.includes('but the same number of heats counts for everyone, so that is fair.') &&
         h.includes('only the best 1 heat of every driver counts.')
     );
     h = await home({ countBy: 'best', bestHeats: 2 });
     say(
       'only the best 2 heats count while some drivers race 1: flagged in red twice (it is not equal, and they have fewer than the others)',
-      h.includes('hpwarn') &&
+      h.includes('hp-warn') &&
         h.includes('do not race the same number of heats') &&
         h.includes('Some drivers race fewer than 2 heats (1): all their heats count')
     );
     h = await home({ dropWorst: 'yes' });
     say(
       'the worst heat dropped: drivers with 1 and with 2 heats both count 1, so that is fair',
-      !h.includes('hpwarn') &&
+      !h.includes('hp-warn') &&
         h.includes('but the same number of heats counts for everyone, so that is fair.') &&
         h.includes('Overall result: the worst heat of every driver is dropped.')
     );
     h = await home({ countBy: 'best', bestHeats: 3, dropWorst: 'yes' });
     say(
       '...the best 3 with the worst dropped while drivers race 1 or 2 heats: everybody counts 1, so it is fair and there is no line about fewer heats',
-      !h.includes('hpwarn') && h.includes('same number of heats counts for everyone') && !h.includes('Some drivers race fewer than')
+      !h.includes('hp-warn') && h.includes('same number of heats counts for everyone') && !h.includes('Some drivers race fewer than')
     );
     h = await home({ heatPlan: 'perdriver', heatsEach: 3, countBy: 'average', fastestBonus: 1, tieBreak: 'time' });
     say(
@@ -19487,7 +19511,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       (h.match(/class="hpcell/g) || []).length === 12 &&
         h.includes('data-hp="0:0"') &&
         h.includes('data-hp="2:3"') &&
-        h.includes('To change the plan, click a place and then another place') &&
+        h.includes('drag one onto the other, or click one and then the other') &&
         !h.includes('Reset my changes') &&
         !h.includes('You changed this plan by hand')
     );
@@ -19503,21 +19527,21 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     h = await click('0:0');
     say(
       'clicking a place selects it (marked, and the page says what to do next)',
-      h.includes('class="hpcell sel" data-hp="0:0" aria-pressed="true"') &&
+      /class="hpcell sel" data-hp="0:0"[^>]* aria-pressed="true"/.test(h) &&
         h.includes('Now click the place to swap it with.') &&
         (h.match(/class="hpcell sel"/g) || []).length === 1
     );
     h = await click('0:0');
     say(
       'clicking the same place again lets go of it (and says nothing about it)',
-      !h.includes('hpcell sel') && !edited() && h.includes('To change the plan') && !h.includes('role="alert"') && !h.includes('same place')
+      !h.includes('hpcell sel') && !edited() && h.includes('To swap two drivers') && !h.includes('role="alert"') && !h.includes('same place')
     );
     run("state.heatSel = { setupId: 'another-setup', heat: 0, lane: 0 }");
     await run('render()');
     h = E('view').innerHTML;
     say(
       'a place that was clicked in another race setup is not shown as selected here',
-      !h.includes('hpcell sel') && h.includes('To change the plan')
+      !h.includes('hpcell sel') && h.includes('To swap two drivers')
     );
     run('state.heatSel = null');
     await run('render()');
@@ -19534,10 +19558,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const nm = (i: number) => store.drivers[i].name,
       cellOf = (sch: SF.HeatSlot[][], hh: number, l: number) => {
         const e = sch[hh].find(x => x.lane === l);
-        return e ? nm(e.p) : '–';
+        return e ? nm(e.p) : 'free';
       };
     const cell = (hh: number, l: number, sch: SF.HeatSlot[][]) =>
-      `data-hp="${hh}:${l}" aria-pressed="false" title="Click this place, then another one, to swap the two">${cellOf(sch, hh, l)}</button>`;
+      `aria-label="Heat ${hh + 1}, lane ${l + 1}: ${cellOf(sch, hh, l)}"`;
     say(
       '...the table shows the swapped drivers, the page says the plan was changed by hand, and offers to reset it',
       h.includes(cell(0, pair!.l1, exp.schedule)) &&
@@ -19635,7 +19659,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       for (let a = 0; a < S1.length; a++) for (let l = 0; l < 4; l++) if (!S1[a].some(e => e.lane === l)) return { a, l };
       return null;
     })();
-    say('(7 drivers with 3 heats each make heats with a free place)', !!free && h.includes('<span class="muted">–</span>'));
+    say('(7 drivers with 3 heats each make heats with a free place)', !!free && h.includes('class="hpcell free"') && h.includes('>Free lane<'));
     if (free) {
       const src = S1.findIndex((x, i) => i !== free.a && x.length > 1 && !x.some(e => S1[free.a].some(f => f.p === e.p)));
       const mv = src >= 0 ? S1[src][0] : null;

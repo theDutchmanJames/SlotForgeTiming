@@ -201,7 +201,7 @@ const phase = () => run<string>('live.phase');
   hh = await change(2, 'teamId', 'T1');
   say('a team on two rows is told, as a driver would be', hh.includes('A team is used more than once.') && !hh.includes('A driver is used more than once.'));
   hh = await change(2, 'teamId', 'T3');
-  say('with three different teams and a car each there is nothing wrong, and a driver who is in two teams (Sam, Kim) is no problem here', !hh.includes('<ul class="issues">') && !/id="start"[^>]*disabled/.test(hh) && (hh.match(/class="hpcell/g) || []).length > 0 && /class="hpcell[^"]*"[^>]*>(Red Bulls|Blue Moons|Shared)</.test(hh));
+  say('with three different teams and a car each there is nothing wrong, and a driver who is in two teams (Sam, Kim) is no problem here', !hh.includes('<ul class="issues">') && !/id="start"[^>]*disabled/.test(hh) && (hh.match(/class="hpcell/g) || []).length > 0 && /class="hp-who">(Red Bulls|Blue Moons|Shared)</.test(hh));
   await clickHome({ id: 'start' }); const rt = JSON.parse(run<string>('JSON.stringify(state.race)'));
   say('Start gives the race the teams: byTeam, the team and the car of every row, and the plan as shown', rt.byTeam === true && rt.rows.map((r: LaneRow) => r.teamId).join() === 'T1,T2,T3' && rt.rows.map((r: LaneRow) => r.carId).join() === 'c1,c2,c3' && Array.isArray(rt.schedule) && rt.schedule.length === 2);
   run('state.race = null; live = null');

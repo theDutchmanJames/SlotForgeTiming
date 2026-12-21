@@ -39,6 +39,8 @@ const homeFieldId = (t: Element | null) => (t && typeof t.id === 'string' && t.i
 const laneCols = (n: number) => (n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : 4);
 
 let homeChampAuto = '';
+let heatDragNow: { cancel(): void } | null = null; // (2.12.0: a drag in the heat plan: it lets go when Home is drawn again)
+let heatFit: ResizeObserver | null = null; // (2.12.0: the heat cards of Home, watched for their width: how many fit in two rows)
 const homeAvatarCache = new Map(); // (2.4.0: the pictures of drivers in the lanes, by driver id: '' while it is read or when the driver has none) // (2.4.0: the session of a championship that Home loaded by itself last)
 
 function homeSoftDraw() {
@@ -654,33 +656,61 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         .map((_r: SF.HomeLaneRow, i: number) => `<tr><td>${esc(name(i))}</td>${minutes.map((_m, k) => cell(i, k)).join('')}</tr>`)
         .join('')}</tbody></table></div></div>`;
   })();
+  const away = (r: SF.HomeLaneRow) => !!rot && r.absent === true; // (not here today: the places of this participant in the rotation stay empty)
+  const onLane = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
+  // (2.12.0) the picture of a driver in a row: their own, else a standard helmet; there are eight of those, so the ninth driver has the first one again (it had a broken picture)
+  const avatarSrc = (id: string, i: number): string =>
+    homeAvatarCache.get(id) || (typeof Avatars !== 'undefined' ? Avatars.forLane(null, i % Avatars.LANES) : '');
   const heatPlanHtml = !heatPlan
     ? ''
     : (() => {
         const st = heatPlan.stats,
           nm = (i: number) => esc(heatPlan.names[i]),
           sel = state.heatSel && state.heatSel.setupId === setupId ? state.heatSel : null; // (the place that is clicked first, when you are swapping two places)
-        return `<div class="heatplan"><h4>Heat plan</h4>
-      ${[...Heats.summary({ stats: st, setup, names: heatPlan.names, custom: heatPlan.rotation, unit: Speed.distUnitOf(state.settings) }), ...heatPlan.notes].map(t => `<p class="hint2${/do not race the same|not shared evenly/.test(t) ? ' hpwarn' : ''}">${esc(t)}</p>`).join('')}
-      <div class="wrap"><table class="fields heatplan-table"><thead><tr><th>Heat</th>${Array.from({ length: lanes }, (_, l) => `<th>Lane ${l + 1}</th>`).join('')}</tr></thead><tbody>${heatPlan.schedule
-        .map(
-          (h: SF.HeatSlot[], i: number) =>
-            `<tr><td>${i + 1}${heatPlan.labels && heatPlan.labels[i] ? ` <span class="muted">${esc(heatPlan.labels[i])}</span>` : ''}</td>${Array.from(
-              { length: lanes },
-              (_, l) => {
-                const e = h.find((x: SF.HeatSlot) => x.lane === l),
-                  on = !!(sel && sel.heat === i && sel.lane === l);
-                return `<td><button type="button" class="hpcell${on ? ' sel' : ''}" data-hp="${i}:${l}" aria-pressed="${on}" title="Click this place, then another one, to swap the two">${e ? nm(e.p) : '<span class="muted">–</span>'}</button></td>`;
-              }
-            ).join('')}</tr>`
-        )
-        .join('')}</tbody></table></div>
-      <p class="hint2">${sel ? 'Now click the place to swap it with.' : 'To change the plan, click a place and then another place: the two swap. A place with a dash is empty, so a driver can move there.'}</p>
-      ${state.heatMsg ? `<p class="hint2 hpwarn" role="alert">${esc(state.heatMsg)}</p>` : ''}
+        // (2.12.0) every heat is a card: the lanes with their number and colour, who races there with their picture, and who waits
+        const lines = Heats.summary({
+            stats: st,
+            setup,
+            names: heatPlan.names,
+            custom: heatPlan.rotation,
+            unit: Speed.distUnitOf(state.settings)
+          }),
+          isWarn = (t: string) => /do not race the same|not shared evenly/.test(t),
+          rowOf = rot ? rows.map((_r: SF.HomeLaneRow, i: number) => i).filter((i: number) => !away(rows[i])) : null, // (a rotation leaves out who is not here: the row of every participant of the plan)
+          face = (p: number) => {
+            const i = rowOf ? rowOf[p] : p,
+              r = rows[i];
+            return r && r.driverId && !byTeam
+              ? `<span class="hp-face" aria-hidden="true" data-avatar-driver="${esc(r.driverId)}"><img src="${esc(avatarSrc(r.driverId, i))}" alt=""${homeAvatarCache.get(r.driverId) ? ' class="own"' : ''}></span>`
+              : '';
+          };
+        const place = (h: SF.HeatSlot[], i: number, l: number) => {
+          const e = h.find((x: SF.HeatSlot) => x.lane === l),
+            on = !!(sel && sel.heat === i && sel.lane === l);
+          return `<li style="--c:${esc(laneHue(l))};--on:${onLane(laneHue(l))}"><button type="button" class="hpcell${e ? '' : ' free'}${on ? ' sel' : ''}" data-hp="${i}:${l}" data-cell="${i}:${l}"${e ? ` data-p="${e.p}" data-short="${nm(e.p)}" data-color="${esc(laneHue(l))}"` : ''} aria-pressed="${on}" aria-label="Heat ${i + 1}, lane ${l + 1}: ${e ? nm(e.p) : 'free'}" title="${e ? nm(e.p) + ': click' : 'Click'} this place, then another one, to swap the two"><b>${l + 1}</b><span class="hp-who">${e ? nm(e.p) : 'Free lane'}</span>${e ? face(e.p) : ''}</button></li>`;
+        };
+        const card = (h: SF.HeatSlot[], i: number) => {
+          const out = heatPlan!.names.map((_n: string, p: number) => p).filter((p: number) => !h.some((e: SF.HeatSlot) => e.p === p)),
+            label = heatPlan!.labels && heatPlan!.labels[i];
+          return `<section class="hp-heat${i ? '' : ' first'}"><h5>Heat ${i + 1}${label ? `<small>${esc(label)}</small>` : ''}${i ? '' : '<em>starts first</em>'}</h5><ol>${Array.from({ length: lanes }, (_, l) => place(h, i, l)).join('')}</ol>${out.length && out.length <= 6 ? `<p class="hp-out"><i>${out.length === 1 ? 'Waits' : 'Wait'}</i> ${out.map(nm).join(', ')}</p>` : ''}</section>`;
+        };
+        return `<div class="heatplan hp-plan"><div class="hp-head"><h4>Heat plan</h4><p>${lines
+          .filter((t: string) => !isWarn(t))
+          .map((t: string) => `<span>${esc(t)}</span>`)
+          .join(
+            ' '
+          )}</p><div class="hp-tools"><span id="heatsheetmsg" class="muted" role="status"></span>${heatPlan.edited ? '<button class="btn" id="resetplan" title="Go back to the plan that was made, without your changes">Reset my changes</button>' : ''}${heatPlan.rotation ? '' : '<button class="btn" id="reshuffle" title="Make another plan with the same settings">Shuffle again</button>'}<button class="btn" id="heatsheet" title="Make a PDF of the heat list, to print or pin up">Print the heat list</button></div></div>
+      ${lines
+        .filter(isWarn)
+        .map((t: string) => `<p class="hp-warn">${esc(t)}</p>`)
+        .join('')}${heatPlan.notes.map((t: string) => `<p class="hp-note">${esc(t)}</p>`).join('')}
+      <div class="hp-heats" id="hpheats">${heatPlan.schedule.map(card).join('')}</div>
+      <button type="button" class="btn hp-more" id="hpmore" aria-controls="hpheats" hidden>Show all ${heatPlan.schedule.length} heats</button>
+      ${state.heatMsg ? `<p class="hp-warn" role="alert">${esc(state.heatMsg)}</p>` : ''}
+      <p class="hp-note">${sel ? 'Now click the place to swap it with.' : 'The number is the lane. To swap two drivers, drag one onto the other, or click one and then the other. A free lane works too.'}</p>
       <details class="hplanes"><summary>How often every driver races, and in which lane</summary><div class="wrap"><table class="fields heatplan-table"><thead><tr><th>Driver</th><th>Heats</th>${Array.from({ length: lanes }, (_, l) => `<th>Lane ${l + 1}</th>`).join('')}</tr></thead><tbody>${st.per
         .map((x, i) => `<tr><td>${nm(i)}</td><td class="num">${x.heats}</td>${x.lanes.map(n => `<td class="num">${n}</td>`).join('')}</tr>`)
-        .join('')}</tbody></table></div></details>
-      <div class="row">${heatPlan.rotation ? '' : '<button class="btn" id="reshuffle" title="Make another plan with the same settings">Shuffle again</button>'}${heatPlan.edited ? ' <button class="btn" id="resetplan" title="Go back to the plan that was made, without your changes">Reset my changes</button>' : ''} <button class="btn" id="heatsheet" title="Make a PDF of the heat list, to print or pin up">Print the heat list</button> <span id="heatsheetmsg" class="muted" role="status"></span></div></div>`;
+        .join('')}</tbody></table></div></details></div>`;
       })();
 
   const typeLabel = rawSetup
@@ -704,7 +734,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     lanes ? `<span class="hs-chip">${lanes} lane${lanes === 1 ? '' : 's'}</span>` : '',
     classCounts
   ].join('');
-  const away = (r: SF.HomeLaneRow) => !!rot && r.absent === true; // (not here today: the places of this participant in the rotation stay empty)
   // a row: the team (only in a session with teams: the team is the participant, or the team of an Endurance Race), the driver (the drivers of the team when there is one) and the car
   // 1.55.0: a session of a championship lists the drivers of its roster first (those who have joined by this round); anybody else drives as a guest
   const driverOpts = (list: SF.Driver[], chosen: string | undefined, blank = '(choose)', taken: Map<unknown, unknown> | null = null) => {
@@ -769,7 +798,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   // 1.58.0: a row is a dark inset row in the colour of its lane: the number in a circle, the choices with a little picture in front, and a tick when the row is filled in. What it still needs is said inside the row.
   const sel2 = (ico: string, html: string) =>
     `<div class="hs-sel${ico ? '' : ' hs-noico'}">${ico ? `<span class="hs-sico" aria-hidden="true">${Icons.svg(ico, { size: ico === 'car' ? 22 : 17 })}</span>` : ''}${html}<span class="hs-chev" aria-hidden="true">${Icons.svg('chevron', { size: 16, stroke: 2 })}</span></div>`;
-  const onLane = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) && typeof AdjustPad !== 'undefined' ? AdjustPad.textOn(c) : '#ffffff'); // (the number on a lane colour: dark or white, whichever reads better)
   // Swap Seats: how many heats a participant races, and how many of the lane cars that makes (the plan on Home; a rotation counts the participants who are here)
   const seatNote = (i: number) => {
     if (!seats || !heatPlan || rot) return '';
@@ -830,7 +858,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       <strong class="hs-num" style="--on:${onLane(laneHue(li))}" title="${esc(who)}"><span class="hs-vh">${esc(who)}</span><span aria-hidden="true">${li + 1}</span></strong>
       <div class="hs-fields">${byTeam ? sel2('', teamSelect(r, i)) : `${withTeam ? sel2('', teamSelect(r, i)) : ''}${sel2('driver', `<select data-k="driverId" aria-label="${enduSingle ? 'Starting driver' : 'Driver'} for row ${i + 1}"${away(r) ? ' disabled' : ''}>${driverOpts(enduSingle && !r.teamId ? [] : driverList(r), r.driverId, tokens ? 'Guest (no driver)' : enduSingle ? (setup.endurance.next === 'random' ? '(starting driver: by lot)' : '(starting driver: the first of the team)') : undefined, takenBy('driverId', i))}</select>`)}`}${isRival(r) && allowRival ? rivalSelect(r, i) : seats ? '' : sel2('car', `<select data-k="carId" aria-label="Car for row ${i + 1}"${away(r) ? ' disabled' : ''}>${optionsOf('slotcars', MultiClass.carsFor(r, mc, { cars, drivers, teams }), r.carId, mc?.assignment === 'roster' ? (MultiClass.assignedClass(r, mc, { cars, drivers, teams }) ? 'Choose a matching car' : 'Choose a class first') : tokens ? '(no car)' : undefined, takenBy('carId', i))}</select>`)}</div>
       ${more || (!isRival(r) && !seats && typeof PaddockBrowser !== 'undefined') ? `<div class="hs-more">${more}${!isRival(r) && !seats && typeof PaddockBrowser !== 'undefined' ? `<button type="button" class="btn hs-paddock-pick" data-paddock-pick="${i}"${away(r) || raceOn ? ' disabled' : ''} title="Browse available slotcars">Browse cars</button>` : ''}</div>` : ''}
-      ${r.driverId && !gone && !byTeam ? `<span class="hs-avatar" aria-hidden="true" data-avatar-driver="${esc(r.driverId)}"><img src="${esc(homeAvatarCache.get(r.driverId) || (typeof Avatars !== 'undefined' ? Avatars.forLane(null, i) : ''))}" alt=""${homeAvatarCache.get(r.driverId) ? ' class="own"' : ''}></span>` : ''}
+      ${r.driverId && !gone && !byTeam ? `<span class="hs-avatar" aria-hidden="true" data-avatar-driver="${esc(r.driverId)}"><img src="${esc(avatarSrc(r.driverId, i))}" alt=""${homeAvatarCache.get(r.driverId) ? ' class="own"' : ''}></span>` : ''}
       ${gone ? '<span class="hs-tick off" aria-hidden="true"></span>' : `<span class="hs-tick ${ready ? 'ok' : 'warn'}" role="img" aria-label="${ready ? 'Ready' : 'Not ready yet'}">${Icons.svg(ready ? 'check' : 'alert', { size: 13, stroke: 2.6 })}</span>`}
       ${note ? `<div class="hs-note">${note}</div>` : ''}</div>`;
   };
@@ -1512,7 +1540,63 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       persist();
     }
   };
+  // the plan is changed: two places swap (two clicks, or one place dragged onto the other)
+  const swapPlaces = (a: SF.RotDragPlace, b: SF.RotDragPlace) => {
+    const res = Heats.swap(heatPlan!.schedule, a, b, heatPlan!.count, lanes);
+    state.heatSel = null;
+    state.heatMsg = res.error || '';
+    if (res.error) {
+      renderHome();
+      return;
+    }
+    api.setSettings({ heatEdits: { ...(saved.heatEdits || {}), [setupId]: { key: heatPlan!.key, schedule: res.schedule } } }).then(s => {
+      state.settings = s;
+      renderHome();
+    });
+  };
+  // (2.12.0) the heat cards: the first two rows show (six cards at least), the rest after "Show all"; it follows the width of the window
+  const heatBox = !display && heatPlan ? document.getElementById('hpheats') : null;
+  const fitHeats = () => {
+    const more = document.getElementById('hpmore');
+    if (!heatBox || !more || !heatBox.children || typeof getComputedStyle !== 'function') return;
+    const cards = Array.from(heatBox.children) as HTMLElement[],
+      cols = String(getComputedStyle(heatBox).gridTemplateColumns || '').split(' ').length,
+      n = Math.max(6, cols * 2),
+      all = state.heatAll === setupId;
+    cards.forEach((c, i) => (c.hidden = !all && i >= n));
+    more.hidden = cards.length <= n;
+    more.textContent = all ? 'Show fewer heats' : `Show all ${cards.length} heats`;
+    more.setAttribute('aria-expanded', String(all));
+  };
+  if (!display) {
+    if (heatFit) heatFit.disconnect();
+    heatFit = null;
+    if (heatDragNow) heatDragNow.cancel();
+    heatDragNow = null;
+  }
+  fitHeats();
+  if (heatBox && typeof ResizeObserver !== 'undefined') {
+    heatFit = new ResizeObserver(() => requestAnimationFrame(fitHeats));
+    heatFit.observe(heatBox);
+  }
+  const heatDrag =
+    heatBox && typeof RotDrag !== 'undefined'
+      ? RotDrag.attach(heatBox, {
+          plan: (from, to) =>
+            from.kind === 'cell' && to.kind === 'cell' && !(from.heat === to.heat && from.lane === to.lane)
+              ? Heats.swap(heatPlan!.schedule, from, to, heatPlan!.count, lanes)
+              : null,
+          ghostIn: document.body,
+          drop: (from, to) => {
+            if (from.kind !== 'cell' || to.kind !== 'cell' || (from.heat === to.heat && from.lane === to.lane)) return false;
+            swapPlaces(from, to);
+            return true;
+          }
+        })
+      : null;
+  if (heatDrag) heatDragNow = heatDrag;
   hv.onclick = async (ev: MouseEvent & { target: Element }) => {
+    if (heatDrag && heatDrag.suppressed()) return; // (the click that comes after a drag is not a click)
     if (sharedSelecting) return;
     const b = ev.target.closest('button');
     if (!b) return;
@@ -1721,6 +1805,11 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       });
       return;
     }
+    if (b.id === 'hpmore') {
+      state.heatAll = state.heatAll === setupId ? '' : setupId;
+      fitHeats();
+      return;
+    }
     if (b.id === 'resetplan' && heatPlan) {
       state.heatSel = null;
       state.heatMsg = '';
@@ -1747,16 +1836,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         renderHome();
         return;
       } // the same place again: let go
-      const res = Heats.swap(heatPlan.schedule, first, { heat: h, lane: l }, heatPlan.count, lanes);
-      if (res.error) {
-        state.heatMsg = res.error;
-        renderHome();
-        return;
-      }
-      api.setSettings({ heatEdits: { ...(saved.heatEdits || {}), [setupId]: { key: heatPlan.key, schedule: res.schedule } } }).then(s => {
-        state.settings = s;
-        renderHome();
-      });
+      swapPlaces(first, { heat: h, lane: l });
       return;
     }
     if (b.dataset.remove !== undefined) {
@@ -2161,7 +2241,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       });
       d.laneColor = (i: number) => laneHue(i);
       d.avatarOf = (id: string) =>
-        homeAvatarCache.get(id) || (d.laneOf![id] && typeof Avatars !== 'undefined' ? Avatars.forLane(null, d.laneOf![id].lane - 1) : ''); // (2.5.3: the picture of a driver, as in the lanes: their own, else the helmet of their lane)
+        homeAvatarCache.get(id) ||
+        (d.laneOf![id] && typeof Avatars !== 'undefined' ? Avatars.forLane(null, (d.laneOf![id].lane - 1) % Avatars.LANES) : ''); // (2.5.3: the picture of a driver, as in the lanes: their own, else the helmet of their lane)
       d.now = now;
       if (referenceRevision('slotcars') && ['mileage', 'service'].includes(key) && HG.optionOf(b, 'pics'))
         pictureCards.push({ key, data: { ...d }, board: b });

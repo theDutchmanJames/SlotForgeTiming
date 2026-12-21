@@ -41,6 +41,7 @@ or add these class names to its markup. Keep the [Rules of the look](#rules-of-t
 | [Broadcast Hero](#broadcast-hero) | A header picture across the page with big titles on it | Home |
 | [Grid Slot](#grid-slot) | A lane of Start a race: name, car and Browse cars on the left, the driver as a full-height portrait on the right | Home › Start a race |
 | [Solo Bar](#solo-bar) | The lane the car is on in a Solo session, in its lane colour, with Switch lane; Starts on lane buttons on Home; the Followed lane button in the Layout Editor | Race page, Home, Layout Editor |
+| [Heat Cards](#heat-cards) | A card per heat: lane plates in the lane colour, the driver with their picture, who waits under it; the first heat in the accent | The heat plan on Home |
 | [Audience Home](#audience-home) | Home read-only on the second screen before a race: no menu or controls, "Next race" and a pulsing Starting soon panel where Start race was | The second screen (Live Race window) |
 | [Lane Cars](#lane-cars) | Swap Seats: a row of Grid Slots for the car of every lane, above the participants; the line-up between heats names the lane car | Home › Start a race, the break between heats |
 | [Safety Nets](#safety-nets) | The race night safety nets: Stop asks End this heat or End the event, Retire car on the lane cards, the recovery pill and Reconnect in the race bar, Save results to a file, the Live / Reconnecting pill and answering buttons on phones | Race tab, Race Director on a phone, the second screen |
@@ -1287,6 +1288,14 @@ one filled with its lane colour). In the Layout Editor the lane buttons get a wi
 .solo-bar .solo-lane>i{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--c);color:#fff}
 #hmc-start .hs-solostart>.btn.on{background:var(--c);border-color:var(--c);color:#fff}
 ```
+
+## Heat Cards
+
+**The heat plan on Home** (`.hp-plan`, landing.ts), after Grid's heat page. A title line with the facts of the plan and its buttons (`.hp-head`), warnings
+in a bar with an amber edge (`.hp-warn`), then a grid of cards of 250 px and up. A card has *Heat 1* in Barlow Condensed italic on a quiet band; the first
+heat has the band in the accent with *starts first*. A place is 40 px high: the plate with the lane number in the lane colour, the name, the driver's
+picture at the right; a free lane is dimmed. Under it who waits, up to six names. The first two rows show (six cards at least), then *Show all heats*.
+A place is dragged onto another one, or clicked and then the other: the ghost and the outlines are those of the Rotation Editor (`RotDrag`).
 
 ## Audience Home
 
@@ -3320,3 +3329,4 @@ Add a line here for every style change, so the other apps can follow.
 | 2026-12 | Setting Lines | New: the widget settings in folders with subjects of one line that say how they are set, More settings, the amber dot with Back to standard |
 | 2026-12 | Chequered Flag, Photo Finish | Remade to be read from a few metres away: one subject at a time that fills the screen, sizes in one unit (--ro-u), rows as high as fit, at most three facts in the band, the bar along the bottom; the subjects take turns on the second screen; themes set no sizes |
 | 2026-12 | Widget titles (from Grid 1.1.5) | Changed: a title with less than 3:1 on the background really drawn gets the nearest shade that has it (`Frame.readable`), on a picture white with a dark edge. Race Overview up to 6:1: the race on a line of its own |
+| 2026-12 | Heat Cards | New: the heat plan on Home (`.hp-plan`, landing.ts): a card per heat, lane plates in the lane colour with the driver's picture, the first heat in the accent, who waits under it; places are dragged or clicked to swap |

@@ -1211,6 +1211,48 @@ body.app-shell:not(.lv-window):has(>#app-footer:not([hidden])){display:flex;flex
 .hpcell.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .hplanes{margin:8px 0}
 .hplanes>summary{cursor:pointer;color:var(--muted)}
+/* (2.12.0) Heat Cards: the heat plan of Home, a card per heat with the lanes in their colour and the pictures of the drivers */
+.heatplan.hp-plan{margin:0;padding:16px 0 2px;border-top:1px solid var(--line);display:grid;gap:12px}
+.hp-plan>*{margin:0}
+.hp-head{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.hp-plan .hp-head h4{margin:0;color:var(--ink);font:italic 700 22px/1 var(--hm-cond,'SF Barlow Condensed','Bahnschrift',sans-serif);text-transform:uppercase}
+.hp-head p{flex:1 1 300px;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;font-size:13.5px;color:var(--muted)}
+.hp-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hp-tools .muted{font-size:13px}
+.hp-tools .muted:empty{margin-right:-8px}
+.hp-warn{padding:9px 12px;border-left:3px solid var(--hs-warn);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--hs-warn) 9%,var(--panel));font-size:13.5px}
+.hp-note{font-size:13px;color:var(--muted)}
+.hp-heats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.hp-heat{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.hp-heat[hidden],.hp-more[hidden]{display:none}
+.hp-heat h5{display:flex;align-items:baseline;gap:10px;margin:0;padding:9px 13px;background:color-mix(in srgb,var(--ink) 7%,var(--panel));color:var(--ink);font:italic 700 21px/1 var(--hm-cond,'SF Barlow Condensed','Bahnschrift',sans-serif);text-transform:uppercase}
+.hp-heat h5 :is(small,em){font:400 12.5px/1.2 "Segoe UI",system-ui,sans-serif;text-transform:none}
+.hp-heat h5 small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-heat h5 em{margin-left:auto;white-space:nowrap}
+.hp-heat.first{border-color:var(--accent)}
+.hp-heat.first h5{background:var(--accent-fill,var(--accent));color:var(--on-accent)}
+.hp-heat ol{list-style:none;margin:0;padding:8px;display:grid;gap:5px}
+.hp-heat li{min-width:0;margin:0}
+.hp-heat .hpcell{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 6px 0 4px;border:1px solid transparent;border-radius:9px;overflow:hidden;background:linear-gradient(100deg,color-mix(in srgb,var(--c) 18%,var(--panel)),var(--panel) 70%);touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.hp-heat .hpcell:not(.free){cursor:grab}
+.hp-heat .hpcell:is(:hover,:focus-visible){border-color:color-mix(in srgb,var(--c) 60%,var(--line))}
+.hp-heat .hpcell:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.hp-heat .hpcell>b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--c);color:var(--on);font:italic 700 18px/1 var(--hm-cond,'SF Barlow Condensed','Bahnschrift',sans-serif)}
+.hp-who{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 19px/1.2 var(--hm-cond,'SF Barlow Condensed','Bahnschrift',sans-serif);text-transform:uppercase}
+.hp-face{flex:none;align-self:flex-end;width:38px;height:36px}
+.hp-face img{display:block;width:100%;height:100%;object-fit:contain;object-position:right bottom;pointer-events:none}
+.hp-face img.own{object-fit:cover;object-position:50% 20%;border-radius:7px 7px 0 0}
+.hp-heat .hpcell.free{background:none}
+.hp-heat .hpcell.free>b{opacity:.35}
+.hp-heat .hpcell.free .hp-who{font:400 13px/1.2 "Segoe UI",system-ui,sans-serif;text-transform:none;color:var(--muted)}
+.hp-heat .hpcell.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.hp-heat .hpcell.mine{border-color:var(--c)}
+.hp-heat .hpcell.dropok{outline:3px solid var(--ink);outline-offset:-1px}
+.hp-heat .hpcell.dropno{outline:3px dashed #e5484d;outline-offset:-1px}
+.hp-heat .hpcell.dragging{opacity:.35}
+.hp-out{margin:auto 0 0;padding:7px 13px 9px;border-top:1px solid var(--line);font-size:13px;color:var(--ink)}
+.hp-out i{font-style:normal;color:var(--muted);margin-right:4px}
+.hp-more{justify-self:start}
 .ropool{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .rochip{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:3px 10px;cursor:pointer}
 .rochip small{color:var(--muted);margin-left:4px}

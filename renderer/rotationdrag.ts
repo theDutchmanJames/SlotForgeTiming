@@ -69,6 +69,7 @@ const RotDrag = (() => {
 
   // o: { d (the rotation being edited, or a function that gives it), find(x, y) (the element at a point; default: document.elementFromPoint),
   //      drop(from, to) (the page does the drop: it applies plan(); true when something changed), end(changed) (a drag is over: the page draws what it has to) }
+  //      plan(from, to) and ghostIn: for the heat plan of Home (landing.ts), which has rules of its own and a box that would hold a fixed ghost
   // gives { suppressed() (true just after a drag, so the click that follows is not taken for a click), cancel() }
   function attach(box: HTMLElement & { _rotDrag?: { cancel(): void } }, o: SF.RotDragOptions) {
     const find =
@@ -110,7 +111,11 @@ const RotDrag = (() => {
         st.ghost.style.top = st.y + 'px';
       }
       const target = targetOf(st.from, find(st.x, st.y)),
-        res: { rec?: unknown; error?: string } | null = target ? plan(getD(), st.from, target.to) : null;
+        res: { rec?: unknown; error?: string } | null = !target
+          ? null
+          : o.plan
+            ? o.plan(st.from, target.to)
+            : plan(getD()!, st.from, target.to);
       light(target, !(res && res.error));
     };
     const clean = () => {
@@ -151,11 +156,16 @@ const RotDrag = (() => {
         g.className = 'rodrag';
         g.textContent = st.text;
         if (g.style && g.style.setProperty && st.color) g.style.setProperty('--pc', st.color);
-        if (box.appendChild) box.appendChild(g);
+        const host = o.ghostIn || box;
+        if (host.appendChild) host.appendChild(g);
         st.ghost = g;
       }
       // near the top or the bottom of the window the page scrolls, so a place far away can be reached
       timer = setInterval(() => {
+        if (st && st.src && st.src.isConnected === false) {
+          stop(); // (the page went away under the drag: the ghost goes too)
+          return;
+        }
         if (!st || typeof window === 'undefined' || !window.scrollBy || typeof window.innerHeight !== 'number') return;
         const edge = 70,
           y = st.y,

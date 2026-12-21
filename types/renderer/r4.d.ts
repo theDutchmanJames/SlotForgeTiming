@@ -657,6 +657,8 @@ declare namespace SF {
 declare namespace SF {
   /** what a drag picks up: a participant (chip), a place with a participant, or a heat by its grip (rotationdrag.ts sourceOf) */
   type RotDragFrom = { kind: 'chip'; p: number } | { kind: 'cell'; heat: number; lane: number } | { kind: 'heat'; heat: number };
+  /** a place of a heat plan */
+  type RotDragPlace = { heat: number; lane: number };
   /** where a drag can drop: a place, the row of participants, or a heat (rotationdrag.ts targetOf) */
   type RotDragTo = { kind: 'cell'; heat: number; lane: number } | { kind: 'tray' } | { kind: 'heat'; heat: number };
   /** what is picked up, with the element, the participant and what the ghost shows (rotationdrag.ts sourceOf) */
@@ -676,7 +678,12 @@ declare namespace SF {
   type RotDragRotation = RotationRec;
   /** what the Rotation Editor gives a drag: the rotation, where the pointer is, what a drop does, and what happens after (rotationdrag.ts attach) */
   interface RotDragOptions {
-    d: RotDragRotation | (() => RotDragRotation);
+    /** the rotation being edited; not needed with a plan of its own */
+    d?: RotDragRotation | (() => RotDragRotation);
+    /** what a drop would do, instead of the rules of a rotation (the heat plan of Home) */
+    plan?: (from: RotDragFrom, to: RotDragTo) => { error?: string } | null;
+    /** where the ghost goes (default: the box itself) */
+    ghostIn?: HTMLElement;
     find?: (x: number, y: number) => Element | null;
     drop?: (from: RotDragFrom, to: RotDragTo) => boolean;
     end?: (changed: boolean) => void;

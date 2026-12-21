@@ -536,7 +536,7 @@ const Rot = require(R + 'renderer/rotation.js');
   const hp = (h: string) => (h.match(/class="hpcell/g) || []).length, assignments = () => run<{ driverId: string; carId: string; absent?: boolean }[]>('state.settings.assignments.hs1');
 
   let h = await home();
-  say('a race setup with a rotation: the Home tab plans the heats from it: 3 heats of 4 places, with their labels', h.includes('<h4>Heat plan</h4>') && hp(h) === 12 && h.includes('<span class="muted">A</span>') && h.includes('<span class="muted">C</span>') && h.includes('Rotation setup "Club night": 8 participants, 4 lanes, 3 heats.'));
+  say('a race setup with a rotation: the Home tab plans the heats from it: 3 heats of 4 places, with their labels', h.includes('<h4>Heat plan</h4>') && hp(h) === 12 && h.includes('<small>A</small>') && h.includes('<small>C</small>') && h.includes('Rotation setup "Club night": 8 participants, 4 lanes, 3 heats.'));
   say('...the participants are told apart by number and by the name the rotation gives them, and each has a Not here today tick', h.includes('Participant 1</span>') === false && h.includes('Participant 1 · Alex') && h.includes('Participant 2 · Sam') && h.includes('Participant 3</span>') && (h.match(/data-absent="/g) || []).length === 8 && h.includes('Not here today'));
   say('...it does not shuffle (no "Shuffle again"), does not add participants (no "Add participant"), and has no Remove buttons', !h.includes('id="reshuffle"') && !h.includes('id="addrow"') && !h.includes('data-remove='));
   say('...it says what the rotation means (Alex and the others race 2 heats, the rest 1: no advice about settings that are not used) and nothing is wrong', h.includes('do not race the same number of heats') && !h.includes('To avoid it') && !h.includes('<ul class="issues">'));
@@ -548,7 +548,7 @@ const Rot = require(R + 'renderer/rotation.js');
   await E('view').onchange({ target: { dataset: { k: 'driverId' }, value: 'd4', closest: () => ({ dataset: { row: '2' } }) } }); await E('view').onchange({ target: { dataset: { k: 'carId' }, value: 'c3', closest: () => ({ dataset: { row: '2' } }) } }); await wait(30);
   say('a driver and a car are chosen for a participant in the usual way (the choice is saved with the row)', assignments()[2].driverId === 'd4' && assignments()[2].carId === 'c3');
   h = await home(); h = await tick(0, true);
-  say('the first participant can be away too: the plan has no Alex, and the tick shows', /data-absent="0" checked/.test(h) && !/class="hpcell[^"]*"[^>]*>Alex</.test(h) && (h.match(/data-absent="\d+"[^>]* checked/g) || []).length === 1);
+  say('the first participant can be away too: the plan has no Alex, and the tick shows', /data-absent="0" checked/.test(h) && !/class="hp-who">Alex</.test(h) && (h.match(/data-absent="\d+"[^>]* checked/g) || []).length === 1);
   await clickHome({ id: 'start' }); const r0: RotScrRace = JSON.parse(run<string>('JSON.stringify(state.race)'));
   say('...and the race starts without them (7 participants, no Alex, the heats as planned with the new numbers)', r0.rows.length === 7 && r0.rows.every(r => r.driverId !== 'd1') && same(r0.schedule, Rot.scheduleFor(rotRec(), [0]).schedule));
   run('state.race = null; live = null');
@@ -560,9 +560,9 @@ const Rot = require(R + 'renderer/rotation.js');
   // not here today
   h = await home(); h = await tick(1, true);
   say('Not here today for Sam: saved with the participant, the row looks away and its choices are off', assignments()[1].absent === true && assignments()[0].absent === undefined && /class="lane rot away" data-row="1"/.test(h) && /data-k="driverId" aria-label="Driver for row 2" disabled/.test(h) && /data-absent="1" checked/.test(h));
-  say('...the plan leaves Sam out: heat A has 3 cars, and the lane that was his stays free (one empty place); the other heats are as they were; all 3 heats stay', hp(h) === 12 && !/class="hpcell[^"]*"[^>]*>Sam</.test(h) && (h.match(/<span class="muted">–<\/span>/g) || []).length === 1 && /data-hp="0:1"[^>]*><span class="muted">–/.test(h) && h.includes('Kim') && h.includes('Lee') && (h.match(/<td>\d <span class="muted">[ABC]<\/span>/g) || []).length === 3);
+  say('...the plan leaves Sam out: heat A has 3 cars, and the lane that was his stays free (one empty place); the other heats are as they were; all 3 heats stay', hp(h) === 12 && !/class="hp-who">Sam</.test(h) && (h.match(/class="hp-who">Free lane</g) || []).length === 1 && /class="hpcell free" data-hp="0:1"/.test(h) && h.includes('Kim') && h.includes('Lee') && (h.match(/Heat \d<small>[ABC]<\/small>/g) || []).length === 3);
   say('...nothing is wrong: Sam needs no driver and no car, and the others are enough', !h.includes('<ul class="issues">'));
-  h = await tick(1, false); say('unticking brings Sam back (the saved flag is gone)', assignments()[1].absent === undefined && hp(h) === 12 && (h.match(/<span class="muted">–<\/span>/g) || []).length === 0);
+  h = await tick(1, false); say('unticking brings Sam back (the saved flag is gone)', assignments()[1].absent === undefined && hp(h) === 12 && (h.match(/class="hp-who">Free lane</g) || []).length === 0);
   h = await home({}, 8, { 4: { driverId: '', carId: '' } }); h = await tick(4, true);
   say('a participant who is not here needs no driver and no car (P5 has none and is ticked: no problem)', !h.includes('Participant 5 needs a driver and a car.') && !h.includes('<ul class="issues">'));
   h = await tick(4, false); say('...but who is here needs both', h.includes('Participant 5 needs a driver and a car.') && /id="start"[^>]*disabled/.test(h));
@@ -615,7 +615,7 @@ const Rot = require(R + 'renderer/rotation.js');
   say('a rotation made for 6 lanes that only uses 4 fits a track with 4', !h.includes('this track has') && h.includes('<h4>Heat plan</h4>') && hp(h) === 12);
   { const two = { ...rotRec(), participants: 4, lanes: 2, names: [], groups: [], heats: [{ label: 'A', locked: false, places: [{ p: 0, lane: 0 }, { p: 1, lane: 1 }] }, { label: 'B', locked: false, places: [{ p: 2, lane: 0 }, { p: 3, lane: 1 }] }] };
     h = await home({}, 4, undefined, two);
-    say('a track with more lanes than the rotation uses is fine: the plan has a column for every lane of the track, and the lanes the rotation does not use stay empty', !h.includes('this track has') && !h.includes('<ul class="issues">') && hp(h) === 8 && (h.match(/<span class="muted">–<\/span>/g) || []).length === 4 && h.includes('<th>Lane 4</th>') && !/id="start"[^>]*disabled/.test(h));
+    say('a track with more lanes than the rotation uses is fine: the plan has a column for every lane of the track, and the lanes the rotation does not use stay empty', !h.includes('this track has') && !h.includes('<ul class="issues">') && hp(h) === 8 && (h.match(/class="hp-who">Free lane</g) || []).length === 4 && h.includes('<th>Lane 4</th>') && !/id="start"[^>]*disabled/.test(h));
     await clickHome({ id: 'start' }); const r2 = JSON.parse(run('JSON.stringify(state.race)'));
     say('...and the race is started with the heats as drawn, in lanes 1 and 2', r2.rows.length === 4 && same(r2.schedule, [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 3, lane: 1 }]]) && same(r2.labels, ['A', 'B']));
     run('state.race = null; live = null'); }
