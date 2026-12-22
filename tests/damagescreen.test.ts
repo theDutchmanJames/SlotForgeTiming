@@ -2,7 +2,7 @@
 // the repair in the pits, leaving too early, a car that damage retires, what is shared with other windows and what is saved, against a stand-in for the app window.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** The live race engine (live.engine()), its Damage System read without a check (a race of this test has one, or the test compares with null). */
 interface DamageScreenRace extends SF.Race { damage: SF.DamageSettings }
 /** What Damage.view gives the damage panel (renderer/damage.ts): a row for each lane. */

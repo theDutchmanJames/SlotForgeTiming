@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{createHash}=require('node:crypto');
-const methods=require('../paddock-shared-startup'),Launcher=require('../paddock-local-launch');
+const methods=require('../main/paddock-shared-startup'),Launcher=require('../main/paddock-local-launch');
 function context(connection: unknown=null,disabled: unknown=false){const p={...methods,connection:async()=>({connection}),storage:{sharedRead:async()=>({disabled})},localScan:async()=>[],launcherScan:async()=>[],connected:[],catalogue:async()=>{},connectLocal:async (x: unknown)=>p.connected.push(x)};return p;}
 const one={key:'a'.repeat(64)+'.json',databaseId:'db',name:'Local library'};
 test('startup selects exactly one eligible library; preserves network, opt-out and multiple-library choice',async()=>{

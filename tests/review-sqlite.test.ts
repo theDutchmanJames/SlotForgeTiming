@@ -6,14 +6,14 @@ const test = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const Database = require('../db'),
-  Transfer = require('../transfer'),
-  schema = require('../schema'),
-  Client = require('../sqlite-client'),
-  Bulk = require('../sqlite-bulk'),
-  Catalogue = require('../sqlite-catalogue');
-const { migrateCopy } = require('../sqlite-migration'),
-  { forkCopy, WorkingStore } = require('../sqlite-working');
+const Database = require('../main/db'),
+  Transfer = require('../main/transfer'),
+  schema = require('../main/schema'),
+  Client = require('../main/sqlite-client'),
+  Bulk = require('../main/sqlite-bulk'),
+  Catalogue = require('../main/sqlite-catalogue');
+const { migrateCopy } = require('../main/sqlite-migration'),
+  { forkCopy, WorkingStore } = require('../main/sqlite-working');
 /** The working SQLite store of these tests (sqlite-working.js WorkingStore), the parts resume() and names() use. */
 interface ReviewSqliteStore {
   command(c: Record<string, unknown>): unknown;
@@ -159,7 +159,7 @@ test('S5: Home orders tracks by their first lap of any kind, as JSON storage doe
   const s = f.open();
   const o = { boards: [{ key: 'glance' }], driverIds: [], grid: [], trackId: '' };
   const result = s.transaction(() =>
-    require('../sqlite-home').summary(s, o, { last: null, cars: new Map(), tracks: new Map(), now: Date.now() })
+    require('../main/sqlite-home').summary(s, o, { last: null, cars: new Map(), tracks: new Map(), now: Date.now() })
   );
   assert.deepEqual([...result.trackOrder.keys()], ['a', 'b']);
 });

@@ -5,17 +5,17 @@ const mode=process.env.SF_STARTUP_QA_MODE||'normal',out=process.env.SF_STARTUP_Q
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);process.env.LOCALAPPDATA=path.join(profile,'local');app.disableHardwareAcceleration();
 const engine=fromApp("vendor/slotforge-library/index.cjs"),engineOpen=engine.open;engine.open=(options: import('../../vendor/slotforge-library/index.cjs').OpenOptions)=>engineOpen({...options,sharedRoot:path.join(profile,'shared-library')});
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
-const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),runtime=fromApp("sqlite-runtime"),open=runtime.open;
+const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),runtime=fromApp("main/sqlite-runtime"),open=runtime.open;
 let release: (value?: unknown) => void,started=false,finished=false,directory: unknown,feedback: Electron.BrowserWindow,mainCount=0,verified=false,opened: any,writeFinished=false,renderDelayed=false;const errors: { title?: string; message?: string; writeError?: string }[]=[]; // any: untyped require (what the app's sqlite-runtime opens)
 dialog.showErrorBox=(title: string,message: string)=>{errors.push({title,message});console.error(title,message);};
-const Feedback=fromApp("startup-feedback"),createFeedback=Feedback.create;
+const Feedback=fromApp("main/startup-feedback"),createFeedback=Feedback.create;
 Feedback.create=(options: { BrowserWindow: typeof Electron.BrowserWindow })=>createFeedback({...options,BrowserWindow:class extends options.BrowserWindow{constructor(value: Electron.BrowserWindowConstructorOptions){super(value);feedback=this;}}});
 const gate=new Promise(resolve=>{release=resolve;});
 runtime.open=async(...args: unknown[])=>{started=true;directory=args[0];assert.ok(feedback?.isVisible(),'feedback is visible before storage opens');await gate;if(mode==='storage-failure')throw Error('QA storage unavailable');const result=await open(...args);opened=result;finished=true;return result;};
-const rollout=fromApp("storage-rollout"),rolloutStartup=rollout.startup;
+const rollout=fromApp("main/storage-rollout"),rolloutStartup=rollout.startup;
 rollout.startup=async(...args: unknown[])=>{if(mode.startsWith('large-')){started=true;assert.ok(feedback?.isVisible());await gate;}const result=await rolloutStartup(...args);if(mode==='large-json')finished=true;return result;};
 if(mode.startsWith('large-')){
- const dir=path.join(profile,'slotforge-timing');fs.mkdirSync(dir,{recursive:true});const db=new(fromApp("db"))(path.join(dir,'slotforge-timing.json'));
+ const dir=path.join(profile,'slotforge-timing');fs.mkdirSync(dir,{recursive:true});const db=new(fromApp("main/db"))(path.join(dir,'slotforge-timing.json'));
  db.data.drivers=Array.from({length:2000},(_,i)=>({id:'qa-driver-'+i,name:'QA Driver '+i}));
  db.data.sessions=[{id:'qa-session',name:'QA history',sessionType:'race',date:'2026-11-01T12:00:00Z',standings:[]}];
  db.data.laps=Array.from({length:20000},(_,i)=>({id:'qa-lap-'+i,sessionId:'qa-session',driverId:'qa-driver-0',time:5000+i%100,date:'2026-11-01T12:00:00Z'}));db.save();
@@ -65,9 +65,9 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
  }catch(error){console.error(error);clearTimeout(timer);app.exit(1);}});
 });
 app.on('will-quit',()=>{
- try{if(mode==='early-close'){assert.equal(mainCount,0);assert.equal(started,false);assert.deepEqual(errors,[]);require('./qa-completion.cts').complete();clearTimeout(timer);fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,mode,profile}));return;}assert.ok(finished);if(mode==='close'||mode==='load-failure'){assert.equal(mainCount,0);const s=new(fromApp("sqlite-working").WorkingStore)(path.join(directory,'working'));try{assert.equal(s.statement('PRAGMA integrity_check').get().integrity_check,'ok');if(mode==='load-failure'){assert.ok(writeFinished);assert.equal(s.statement("SELECT COUNT(*) n FROM fields WHERE entity='drivers' AND path='[\"name\"]' AND json=?").get(JSON.stringify('Accepted before page failure')).n,1);assert.ok(feedback.isDestroyed());assert.equal(errors.length,1);assert.match(errors[0].message,/QA main page could not load/);}verified=true;}finally{s.close();}}
+ try{if(mode==='early-close'){assert.equal(mainCount,0);assert.equal(started,false);assert.deepEqual(errors,[]);require('./qa-completion.cts').complete();clearTimeout(timer);fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,mode,profile}));return;}assert.ok(finished);if(mode==='close'||mode==='load-failure'){assert.equal(mainCount,0);const s=new(fromApp("main/sqlite-working").WorkingStore)(path.join(directory,'working'));try{assert.equal(s.statement('PRAGMA integrity_check').get().integrity_check,'ok');if(mode==='load-failure'){assert.ok(writeFinished);assert.equal(s.statement("SELECT COUNT(*) n FROM fields WHERE entity='drivers' AND path='[\"name\"]' AND json=?").get(JSON.stringify('Accepted before page failure')).n,1);assert.ok(feedback.isDestroyed());assert.equal(errors.length,1);assert.match(errors[0].message,/QA main page could not load/);}verified=true;}finally{s.close();}}
  if(mode!=='load-failure')assert.deepEqual(errors,[]);
  assert.ok(verified);fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({passed:true,mode,profile,mainCount,finished,writeFinished,renderDelayed,errors}));require('./qa-completion.cts').complete();clearTimeout(timer);
  }catch(error){console.error(error);app.exit(1);}
 });
-fromApp("main");
+fromApp("main/main");

@@ -7,7 +7,7 @@ interface VRTestDisplayRow extends SF.RaceStanding { physicalPos: number }
 /** The announcer as a page global (renderer/announcer.ts, put on global by the test): the calls of a result, and an announcer to watch a race. */
 interface VRTestAnnouncerGlobal { Announcer: { catalogue: { resultCalls(session: unknown): SF.ObservedCall[] }; create(o: object): SF.AnnouncerTestHandle } }
 global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as Record<string, unknown>).Icons=require('../renderer/icons');(global as Record<string, unknown>).Avatars=require('../renderer/avatars');
-const Results=require('../renderer/resultsview'),Timing=require('../renderer/timing'),Rows=require('../renderer/rows'),Widgets=require('../renderer/widgets'),Transfer=require('../transfer'),Database=require('../db');
+const Results=require('../renderer/resultsview'),Timing=require('../renderer/timing'),Rows=require('../renderer/rows'),Widgets=require('../renderer/widgets'),Transfer=require('../main/transfer'),Database=require('../main/db');
 let checks=0;function test(name: string,fn: () => void){fn();checks++;console.log('ok '+name);}
 const profile=(extra?: Record<string, unknown>)=>V.clean({name:'Replay',trackId:'track',trackName:'Club',laneLength:20,recording:[{time:8000,lap:1},{time:9000,lap:2},{time:18000,lap:3,pit:true},{time:2000,lap:4,invalid:true}],end:'repeat',...extra});
 const entry=(p?: unknown)=>({driverId:'virtual',driverName:'Rival',profile:p||profile()});

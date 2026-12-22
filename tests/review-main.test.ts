@@ -15,7 +15,7 @@ const temp = (t: import('node:test').TestContext) => {
 };
 
 test('F1: an import checks every item to replace first, and is not pending any more once its copies are in', () => {
-  const main = code('main.js');
+  const main = code('main/main.js');
   assert(has(main, 'for (const r of p.replace) if (!(await records.get(r.e, r.id))) throw Error('));
   const flat = main.replace(/\s+/g, '');
   const imported = flat.indexOf('constcounts=has?awaitbulkStorage.importItems(p.bundle):{};'),
@@ -26,8 +26,8 @@ test('F1: an import checks every item to replace first, and is not pending any m
 });
 
 test('F2: merging drivers relabels team members, stints, best lap by, class and heat rows, and virtual rivals', () => {
-  const RC = require('../record-cascades');
-  const d: any = Object.fromEntries(Object.keys(require('../schema')).map(k => [k, []])); // any: the database as JSON (a list for every kind of record), given its records below
+  const RC = require('../main/record-cascades');
+  const d: any = Object.fromEntries(Object.keys(require('../main/schema')).map(k => [k, []])); // any: the database as JSON (a list for every kind of record), given its records below
   d.drivers = [
     { id: 'a', name: 'A' },
     { id: 'b', name: 'B' }
@@ -51,7 +51,7 @@ test('F2: merging drivers relabels team members, stints, best lap by, class and 
 });
 
 test('F3: a save in the program’s own time tries the rename again when the file is held for a moment', (t: import('node:test').TestContext) => {
-  const Database = require('../db'),
+  const Database = require('../main/db'),
     dir = temp(t),
     file = path.join(dir, 'x.json');
   const real = fs.renameSync;
@@ -75,11 +75,11 @@ test('F3: a save in the program’s own time tries the rename again when the fil
     fs.renameSync = real;
   }
   assert.equal(fs.existsSync(file + '.tmp'), false, 'a rename that fails removes its temporary file');
-  assert(has(code('db.js'), 'renameSyncWithRetry(tmp, file);'));
+  assert(has(code('main/db.js'), 'renameSyncWithRetry(tmp, file);'));
 });
 
 test('F4: driver progress works for a driver with very many laps on one track', () => {
-  const P = require('../driver-progress');
+  const P = require('../main/driver-progress');
   const laps = Array.from({ length: 200000 }, (_, i) => ({ trackId: 't', time: 5000 + (i % 300), date: '2025-03-01' }));
   const r = P.progress(laps);
   assert.equal(r.tracks[0].best, 5000);
@@ -87,7 +87,7 @@ test('F4: driver progress works for a driver with very many laps on one track', 
 });
 
 test('F5: the track of a fuel rule, a safety car system and a push and save system goes along with an export', () => {
-  const T = require('../transfer');
+  const T = require('../main/transfer');
   const data = {
     tracks: [{ id: 't1', name: 'Home' }],
     fuelrules: [{ id: 'f1', name: 'F', paceSource: 'track', paceTrack: 't1' }],
@@ -106,7 +106,7 @@ test('F5: the track of a fuel rule, a safety car system and a push and save syst
 });
 
 test('F6: a replaced team or championship keeps no empty drivers', () => {
-  const T = require('../transfer');
+  const T = require('../main/transfer');
   const bundle = {
     format: T.FORMAT,
     fileVersion: 1,
@@ -122,7 +122,7 @@ test('F6: a replaced team or championship keeps no empty drivers', () => {
 });
 
 test('F7: a network server that could not start is closed again', async () => {
-  const { createServer } = require('../server');
+  const { createServer } = require('../main/server');
   const o = { root: __dirname, appRoot: __dirname, schema: {}, getSettings: () => ({}), list: () => [], customFields: () => [] };
   const first = createServer(o),
     port = await first.listen(0, '127.0.0.1');
@@ -130,11 +130,11 @@ test('F7: a network server that could not start is closed again', async () => {
   await assert.rejects(second.listen(port, '127.0.0.1'), (e: NodeJS.ErrnoException) => e.code === 'EADDRINUSE');
   await second.close(); // (resolves for a server that never listened)
   await first.close();
-  assert(has(code('main.js'), 'server.close().catch(() => {});'));
+  assert(has(code('main/main.js'), 'server.close().catch(() => {});'));
 });
 
 test('F8: a backup of another kind asked for during a run is made after it, and idle() waits for both', async (t: import('node:test').TestContext) => {
-  const A = require('../auto-backup'),
+  const A = require('../main/auto-backup'),
     dir = temp(t),
     made: string[] = [];
   let release;
@@ -159,16 +159,16 @@ test('F8: a backup of another kind asked for during a run is made after it, and 
   release!();
   await Promise.all([auto, hand, again, waiting]);
   assert.deepEqual(made, ['auto', 'hand'], 'the second automatic request joins the running one; the hand backup is made after it');
-  const main = code('main.js');
+  const main = code('main/main.js');
   assert(has(main, 'backupRunner?.stop(); await backupRunner?.idle();'));
 });
 
 test('F9: every PDF export has a temporary file of its own', () => {
-  assert(has(code('main.js'), "`slotforge-timing-${require('node:crypto').randomUUID()}.html`"));
+  assert(has(code('main/main.js'), "`slotforge-timing-${require('node:crypto').randomUUID()}.html`"));
 });
 
 test('F10: a restore that could not be staged leaves no copy of the backup', async (t: import('node:test').TestContext) => {
-  const Activation = require('../storage-activation'),
+  const Activation = require('../main/storage-activation'),
     profile = temp(t),
     generation = crypto.randomUUID(),
     working = path.join(profile, 'sqlite', generation, 'working');
@@ -193,16 +193,16 @@ test('F10: a restore that could not be staged leaves no copy of the backup', asy
     fs.readdirSync(path.join(profile, 'sqlite')).filter((n: string) => n.startsWith('restore-input-')),
     []
   );
-  assert(has(code('storage-activation.js'), 'fs.rmSync(target, { recursive: true, force: true });'));
+  assert(has(code('main/storage-activation.js'), 'fs.rmSync(target, { recursive: true, force: true });'));
 });
 
 test('F11: the backup index is written whole, and a backup note reads the index only after counting', (t: import('node:test').TestContext) => {
-  const BI = require('../backup-index'),
+  const BI = require('../main/backup-index'),
     dir = temp(t),
     file = path.join(dir, 'sub', 'backup-index.json');
   const ix = BI.record({ items: {} }, path.join(dir, 'a.json'), { kind: 'hand', note: 'x' });
   BI.write(file, ix);
   assert.equal(Object.keys(BI.read(file).items).length, 1);
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ['backup-index.json']);
-  assert(has(code('main.js'), 'const counts = await holdsNow().catch(() => null); const ix = BackupIndex.read(backupIndexFile);'));
+  assert(has(code('main/main.js'), 'const counts = await holdsNow().catch(() => null); const ix = BackupIndex.read(backupIndexFile);'));
 });

@@ -40,7 +40,7 @@ test('custom compound identity counts for mandatory dry choices and survives res
  const row=T.view(r,[0],25000).rows[0],html=TW.setsRowHtml({...row,setsMode:'car',sets:{[dry]:2,[wet]:1},setsStart:{[dry]:3,[wet]:2}},{look:'list'}).html;assert(html.includes('Club slick')&&html.includes('Club rain'));
 });
 test('exporting a car with dependencies carries custom definitions through import',()=>{
- const fs=require('fs'),os=require('os'),path=require('path'),DB=require('../db'),Transfer=require('../transfer'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-custom-'));
+ const fs=require('fs'),os=require('os'),path=require('path'),DB=require('../main/db'),Transfer=require('../main/transfer'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-custom-'));
  try{const a=new DB(path.join(dir,'a.json')),b=new DB(path.join(dir,'b.json'));a.add('tyrewearsystems',{name:'Club tyres',tyres,sets:{[dry]:4,[wet]:2}});const car=a.add('slotcars',{brand:'Club',model:'GT',tyreCompound:dry});
   const bundle=Transfer.collect(a.data,{slotcars:[car.id]},true);assert.equal(bundle.items.tyrewearsystems.length,1);assert.equal(Transfer.dependencies(a.data,{slotcars:[car.id]}).tyrewearsystems.length,1);assert(!Transfer.collect(a.data,{slotcars:[car.id]},false).items.tyrewearsystems);
   Transfer.apply(b,bundle);const imported=b.list('tyrewearsystems')[0],importedCar=b.list('slotcars')[0];assert.equal(importedCar.tyreCompound,dry);assert.equal(T.clean(imported).tyres[dry].wear,.125);assert.equal(W.withTyres(imported.tyres).tyreName(importedCar.tyreCompound),'Club slick');assert.equal(imported.sets[dry],4);

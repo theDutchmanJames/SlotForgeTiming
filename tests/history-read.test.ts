@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client'),SqliteRepository=require('../sqlite-repository');
-const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),CarStats=require('../renderer/carstats');
+const Database=require('../main/db'),Repository=require('../main/data-repository'),Client=require('../main/sqlite-client'),SqliteRepository=require('../main/sqlite-repository');
+const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),CarStats=require('../renderer/carstats');
 /** The JSON database a fixture fills (db.ts Database, required untyped). */
 interface HistoryFixtureDb {
  file: string;
@@ -67,7 +67,7 @@ test('overview and car queries do not reconstruct whole records or access image 
  const {store}=fixture(t);store.get=store.asset=()=>{throw Error('Unexpected broad read');};assert.equal(store.historyPage('racing').sessions.items.length,12);assert.equal(store.carStatistics('c').sessions,1);
 });
 test('large car histories avoid argument-spread limits',()=>{
- const H=require('../history-read');function* laps(){for(let i=0;i<200000;i++)yield {carId:'c',trackId:'t',sessionId:'s',time:5000,lapNumber:i};}
+ const H=require('../main/history-read');function* laps(){for(let i=0;i<200000;i++)yield {carId:'c',trackId:'t',sessionId:'s',time:5000,lapNumber:i};}
  const result=H.carDetails({id:'c'},laps(),()=>({name:'Track',length:20}),()=>null,0);assert.equal(result.tracks[0].laps,200000);assert.equal(result.mileage.distance,4000000);
 });
 test('Paddock names and Virtual Rival winners survive light summaries without copying host configurations',(t: import('node:test').TestContext)=>{
@@ -130,7 +130,7 @@ test('detail summaries, ordering and revisions roll back together, correct and d
 });
 
 test('existing and older-writer databases rebuild detail projections atomically and preserve source JSON',(t: import('node:test').TestContext)=>{
- const {store,db,work}=fixture(t),source=fs.readFileSync(db.file),before=store.historySession('racing','s26'),Detail=require('../sqlite-history-detail');
+ const {store,db,work}=fixture(t),source=fs.readFileSync(db.file),before=store.historySession('racing','s26'),Detail=require('../main/sqlite-history-detail');
  store.db.exec("DELETE FROM info WHERE key='historyDetailVersion'");const statement=store.statement.bind(store);
  store.statement=(sql: string)=>{if(sql==='INSERT INTO history_details VALUES(?,?,?,?)')throw Error('index build interrupted');return statement(sql);};
  assert.throws(()=>Detail.upgrade(store),/interrupted/);store.statement=statement;assert.deepEqual(store.historySession('racing','s26'),before);
@@ -144,7 +144,7 @@ test('existing and older-writer databases rebuild detail projections atomically 
 test('native backup restore retains complete token and team history and full exports',(t: import('node:test').TestContext)=>{
  const {store,dir}=fixture(t,(db)=>{db.data.sessions[26].standings[0].asTeam=true;db.data.sessions[26].standings[0].teamId='team';db.data.laps.forEach((l: SF.LapFields)=>{l.teamId='team';});});
  const expected=store.historySession('racing','s26',{exportAll:true}),tokens=store.historySession('tokens','s0');
- const backup=path.join(dir,'backup'),restored=path.join(dir,'restored');store.backupSnapshot(backup);require('../sqlite-bulk').restore(backup,restored);
+ const backup=path.join(dir,'backup'),restored=path.join(dir,'restored');store.backupSnapshot(backup);require('../main/sqlite-bulk').restore(backup,restored);
  const reopened=new WorkingStore(restored);try{
   // (2.4.0 review) the content is the same; the revision has the restore's new epoch, so no earlier cursor is taken for it
   const same=(a: { revision: unknown },b: { revision: unknown })=>{assert.notEqual(a.revision,b.revision);assert.deepEqual({...a,revision:null},{...b,revision:null});};
@@ -152,7 +152,7 @@ test('native backup restore retains complete token and team history and full exp
 });
 
 const roundedCar=(value: unknown)=>JSON.parse(JSON.stringify(value,(_k,v)=>typeof v==='number'?Math.round(v*1e7)/1e7:v));
-function carOracle(s: CarOracleStore,id: string){const data=Object.fromEntries(['slotcars','tracks','sessions','laps'].map(entity=>[entity,s.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(entity).map((r)=>s.get(entity,r.id,true).value)]));return require('../history-read').jsonCar({data},id);}
+function carOracle(s: CarOracleStore,id: string){const data=Object.fromEntries(['slotcars','tracks','sessions','laps'].map(entity=>[entity,s.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(entity).map((r)=>s.get(entity,r.id,true).value)]));return require('../main/history-read').jsonCar({data},id);}
 function sameCars(f: ReturnType<typeof fixture>){for(const id of ['c','other','empty','missing'])assert.deepEqual(roundedCar(f.store.carStatistics(id)),roundedCar(f.repo.carStatistics(id)),id);}
 function carFixture(t: import('node:test').TestContext){return fixture(t,(db)=>{
  db.data.slotcars.push({id:'other',model:'Other'},{id:'empty',model:'Unused'});
@@ -202,21 +202,21 @@ test('car summary failures roll back source, receipts and derived statistics ato
 });
 
 test('car projection upgrade, older-writer recovery and native restore preserve source and statistics',(t: import('node:test').TestContext)=>{
- const f=carFixture(t),s=f.store,Car=require('../sqlite-car-statistics'),before=s.carStatistics('c'),source=fs.readFileSync(f.db.file),original=s.statement.bind(s);
+ const f=carFixture(t),s=f.store,Car=require('../main/sqlite-car-statistics'),before=s.carStatistics('c'),source=fs.readFileSync(f.db.file),original=s.statement.bind(s);
  s.db.exec("DELETE FROM info WHERE key='carStatisticsVersion'");
  s.statement=(sql: string)=>{if(sql==='INSERT INTO car_stat_parts VALUES(?,?,?)')throw Error('car upgrade interrupted');return original(sql);};
  assert.throws(()=>Car.upgrade(s),/interrupted/);s.statement=original;assert.deepEqual(s.carStatistics('c'),before);Car.upgrade(s);sameCars(f);
- const backup=path.join(f.dir,'car-backup'),restored=path.join(f.dir,'car-restored');s.backupSnapshot(backup);require('../sqlite-bulk').restore(backup,restored);
+ const backup=path.join(f.dir,'car-backup'),restored=path.join(f.dir,'car-restored');s.backupSnapshot(backup);require('../main/sqlite-bulk').restore(backup,restored);
  s.db.exec("UPDATE car_stat_totals SET summary='{}'; UPDATE info SET value='-1' WHERE key='carStatisticsSequence'");s.close();
  for(const dir of [f.work,restored]){const reopened=new WorkingStore(dir);try{assert.deepEqual(reopened.carStatistics('c'),before);}finally{reopened.close();}}
  assert.deepEqual(fs.readFileSync(f.db.file),source);
 });
 
 test('car dependencies handle lap reassignment, session dates and removed track metadata',(t: import('node:test').TestContext)=>{
- const f=carFixture(t),s=f.store,Car=require('../sqlite-car-statistics');
+ const f=carFixture(t),s=f.store,Car=require('../main/sqlite-car-statistics');
  // Exercise the shared projection boundary with corrected imported records,
  // including identity changes the ordinary lap-eligibility editor forbids.
- function replace(entity: string,id: string,patch: Record<string, unknown>){s.transaction(()=>{s.changed=new Map();s.replace(entity,id,{...s.get(entity,id,true).value,...patch});require('../sqlite-history').sync(s);require('../sqlite-history-detail').sync(s);Car.sync(s);});}
+ function replace(entity: string,id: string,patch: Record<string, unknown>){s.transaction(()=>{s.changed=new Map();s.replace(entity,id,{...s.get(entity,id,true).value,...patch});require('../main/sqlite-history').sync(s);require('../main/sqlite-history-detail').sync(s);Car.sync(s);});}
  replace('laps','many1',{carId:'other',sessionId:'s24',trackId:'t2',time:1000});
  replace('sessions','s24',{date:'2026-12-01'});
  for(const id of ['c','other'])assert.deepEqual(roundedCar(s.carStatistics(id)),roundedCar(carOracle(s,id)));
@@ -251,7 +251,7 @@ test('record eligibility updates record lists and receipts without touching nume
 });
 
 test('transaction-local lap effects retain first inputs and invalidate only actual dependencies',(t: import('node:test').TestContext)=>{
- const {store:s}=fixture(t),Effects=require('../sqlite-lap-effects'),old=s.get('laps','l1',true).value;
+ const {store:s}=fixture(t),Effects=require('../main/sqlite-lap-effects'),old=s.get('laps','l1',true).value;
  s.transaction(()=>{
   s.changed=new Map();s.replace('laps','l1',{...old,time:9000});s.replace('laps','l1',{...old,noTrackRecord:true});
   for(const kind of ['detail','car','home'])assert.equal(Effects.changed(s,'l1',kind),false);

@@ -14,7 +14,7 @@ const profile=path.join(out,'appdata');fs.mkdirSync(profile);app.setPath('appDat
 process.env.LOCALAPPDATA=path.join(out,'private-discovery');delete process.env.SF_UI_QA_LOCAL_LIBRARY;delete process.env.PORTABLE_EXECUTABLE_DIR;
 app.setAsDefaultProtocolClient=()=>false;app.removeAsDefaultProtocolClient=()=>false;app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);
-assert.equal(require(path.join(archive,'package.json')).version,'2.2.0');assert.equal(require(path.join(archive,'paddock-rich-gate.js')).enabled(),true);
+assert.equal(require(path.join(archive,'package.json')).version,'2.2.0');assert.equal(require(path.join(archive,'main/paddock-rich-gate.js')).enabled(),true);
 const errors: (Electron.RenderProcessGoneDetails | { code: number; text: string })[]=[];let started=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(2),75000);
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{
  win.setOpacity(0);win.show=()=>{};win.showInactive=()=>{};
@@ -42,4 +42,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   }catch(error){console.error(error);app.exit(1);}
  });
 });
-require(path.join(archive,'main.js'));
+require(path.join(archive,'main/main.js'));

@@ -40,7 +40,7 @@ const ST = require('../renderer/sensortest.js'),
   E = require('../renderer/engine.js'),
   HD = require('../renderer/hwdetect.js'),
   WZ = require('../renderer/setupwizard.js'),
-  SCHEMA = require('../schema.js');
+  SCHEMA = require('../main/schema.js');
 
 // ---- the sensor test ----
 test('the sensor test counts crossings per lane, ignores a bouncing sensor, and names the lanes that saw no car', () => {
@@ -278,7 +278,7 @@ test('the guide puts the drivers on their lanes in order, with their cars, and n
 });
 
 // ---- DS lap times that do not fit Timing's arrival moments (2.3.1) ----
-const Mapper = require('../paddock-rich-mapper.js'),
+const Mapper = require('../main/paddock-rich-mapper.js'),
   { s: dsBase, L: dsRows } = require('./fixtures/rich-mapper-rounding/keyboard-race.json');
 const dsDb = Object.values<{ configuration: { databaseId: string } }>(dsBase.paddockJournal.captures)[0].configuration.databaseId;
 function dsRace(edit: (e: DsJournalEntry, row: (n: number) => SF.LapFields) => void) {

@@ -43,8 +43,8 @@ for(const backend of ['json','sqlite']){
   await assert.rejects(client.stateSave('timingSettingsWrite',{sourceId:'paddock-test'}),{code:'SOURCE_MISMATCH'});
  });
  test(backend+': joint fixture late delivery retains frozen identity, pending inclusion and one accepted result',async (t: import('node:test').TestContext)=>{
-  const f=await fixture(t,backend),{client,worker,db}=f,repo=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),outbox=worker||new(require('../json-delivery-store'))(db);
-  const pump=new(require('../shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),captured=await client.prepare(['old-car']);t.after(()=>pump.close());
+  const f=await fixture(t,backend),{client,worker,db}=f,repo=worker?new(require('../main/sqlite-app-repository'))(worker):new(require('../main/data-repository'))(db),outbox=worker||new(require('../main/json-delivery-store'))(db);
+  const pump=new(require('../main/shared-library-delivery'))(client,outbox),e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),captured=await client.prepare(['old-car']);t.after(()=>pump.close());
   e.session.paddockJournal.captures={'old-car':captured.captures['old-car']};e.session.paddockJournal.sharedLibrary=captured.sharedLibrary;
   e.session.paddockJournal.heats.forEach((h: {entries: SF.PaddockJournalEntry[]})=>h.entries.forEach((x: SF.PaddockJournalEntry)=>x.carId='old-car'));e.session.standings.forEach((x: SF.Standing)=>x.carId='old-car');e.laps.forEach((x: SF.Lap)=>x.carId='old-car');
   const sid=await repo.saveSession(e.session,e.laps),pending=(await outbox.outbox(captured.sharedLibrary.databaseId,{status:'pending'}))[0],snap=await outbox.deliverySnapshot(pending.key,{engineOriginals:true}),originalOperations=structuredClone(snap.guard.operations),ids=await merged(f);
@@ -60,7 +60,7 @@ for(const backend of ['json','sqlite']){
   // Correction/withdrawal use the same source/session, never recapture main.
   const lap=(await repo.list('laps')).find((l: SF.Lap)=>l.sessionId===sid);await repo.update('laps',lap.id,{noTrackRecord:true});assert.equal((await pump.flush()).sent,1);
   const corrected=ids.host.read().mergeInclusions.filter((i: MergeInclusion)=>i.late);assert(corrected.some((i: MergeInclusion)=>i.revision>intake.find((x: MergeInclusion)=>x.id===i.id).revision));
-  const records=require('../shared-library-records').wrap(repo,client),globalBefore=await records.historyPage('racing');
+  const records=require('../main/shared-library-records').wrap(repo,client),globalBefore=await records.historyPage('racing');
   for(const i of corrected)assert.equal(ids.command('includeHistory',{id:i.id,expectedRevision:i.revision,include:true}).status,'included');
   assert((await client.handle.timingRead({kind:'carStatistics',carId:ids.main})).summary.recordedLaps>0);
   const globalAfter=await records.historyPage('racing');
@@ -75,7 +75,7 @@ for(const backend of ['json','sqlite']){
   const request=structuredClone((await storage.sharedRead({kind:'get',id:pending.id})).request),now=await client.status();
   const result=await client.handle.restore({databaseId:now.databaseId,recoveryId:now.recoveryId,revision:now.revision,operationId:'restore-joint-fixture',source:backup});assert.notEqual(result.recoveryId,before.recoveryId);
   const restored=await client.currentSettings('old-car');assert.equal(restored.carId,ids.old);assert.equal(client.merges.edges.size,0);assert.equal((await client.retry(pending.id)).code,'RECOVERY_CHANGED');assert.deepEqual((await storage.sharedRead({kind:'get',id:pending.id})).request,request);
-  const reopened=await require('../shared-library-client').SharedLibraryClient.open(options);try{assert.equal((await reopened.currentSettings('old-car')).carId,ids.old);assert.equal((await reopened.catalogue({})).total,1);}finally{await reopened.close();}
+  const reopened=await require('../main/shared-library-client').SharedLibraryClient.open(options);try{assert.equal((await reopened.currentSettings('old-car')).carId,ids.old);assert.equal((await reopened.catalogue({})).total,1);}finally{await reopened.close();}
  });
  test(backend+': joint fixture old SQL handles cannot write after merge while compatible settings still commit',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t,backend),{client}=f,s=await client.status(),{DatabaseSync}=require('node:sqlite'),old=new DatabaseSync(s.file);
@@ -93,7 +93,7 @@ for(const backend of ['json','sqlite']){
  });
  test(backend+': excluded old history remains in normal global Results and records',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t,backend,(d: SF.TestDbData)=>{d.drivers=[{id:'driver',name:'James'}];d.tracks=[{id:'track',name:'Club',length:25}];d.sessions=[{id:'race',sessionType:'race',setupName:'Old race',trackId:'track',trackName:'Club',date:'2026-11-01T12:00:00.000Z',standings:[{carId:'old-car',driverId:'driver',driverName:'James',carName:'Historic',laps:1,total:6000,best:6000,pos:1}]}];d.laps=[{id:'lap',sessionId:'race',trackId:'track',carId:'old-car',driverId:'driver',lane:1,lapNumber:1,time:6000,date:'2026-11-01T12:00:00.000Z'}];});
-  const {client,worker,db}=f,base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client),before=await records.historyPage('racing');
+  const {client,worker,db}=f,base=worker?new(require('../main/sqlite-app-repository'))(worker):new(require('../main/data-repository'))(db),records=require('../main/shared-library-records').wrap(base,client),before=await records.historyPage('racing');
   const ids=await merged(f,{includeHistory:false}),page=await records.historyPage('racing');assert.deepEqual(page.tracks.items,before.tracks.items);assert.deepEqual(page.personal.items,before.personal.items);assert.equal(page.sessions.items.length,1);
   const detail=await records.historySession('racing','race',{revision:page.revision});assert.equal(detail.laps[0].carId,'old-car');assert.equal(detail.session.standings[0].total,6000);
   const contributions=await client.contributions({sourceId:client.installationId,sessionId:'race',limit:1});assert.equal(contributions.rows[0].status,'excluded');assert.equal(contributions.rows[0].originalCarId,ids.old);assert.equal(typeof contributions.token,'object');
@@ -106,7 +106,7 @@ for(const backend of ['json','sqlite']){
   assert.equal(client.merges.resolve(ids.old),ids.main);
   const binding=await client.currentSettings('old-car');assert.equal(binding.localCarId,'main-original');assert.equal(binding.effective.damageFactor,1.3);
   assert.deepEqual(await client.original('old-car'),original);
-  const base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
+  const base=worker?new(require('../main/sqlite-app-repository'))(worker):new(require('../main/data-repository'))(db),records=require('../main/shared-library-records').wrap(base,client);
   const page=await records.catalogue('slotcars');assert.equal(page.items.length,1);assert.equal(page.items[0].record.id,'main-original');assert.equal(page.items[0].record.damageFactor,1.3);
   const detail=await records.get('slotcars','main-original');assert.equal(detail.sharedLibrary.settingsBinding.bindingToken,binding.bindingToken);
   await assert.rejects(client.prepare(['old-car']),{code:'CAR_MERGED'});await assert.rejects(client.prepare(['old-car','main-original']),/physical car/);
@@ -124,7 +124,7 @@ for(const backend of ['json','sqlite']){
   assert.equal((await client.currentSettings(main)).effective.damageFactor,1);assert.equal((await client.currentSettings(main)).effective.failureFactor,0);
   const current=await client.car(main),bad=await client.save({...input,expectedRevision:current.revision,set:{name:'Must not commit'}});assert.equal(bad.state,'blocked');assert.equal(bad.code,'REVISION_CONFLICT');assert.equal((await client.car(main)).fields.name,'Renamed');
   assert.equal((await client.original('main-original')).value.damageFactor,2);
-  const reopened=await require('../shared-library-client').SharedLibraryClient.open(options);try{assert.equal((await reopened.currentSettings(main)).effective.failureFactor,0);}finally{await reopened.close();}
+  const reopened=await require('../main/shared-library-client').SharedLibraryClient.open(options);try{assert.equal((await reopened.currentSettings(main)).effective.failureFactor,0);}finally{await reopened.close();}
  });
  test(backend+': bind journal, receipt recovery and retired writes are durable and never rewritten',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t,backend),{client,storage}=f,s=await client.status(),b=await client.currentSettings('old-car');
@@ -150,7 +150,7 @@ for(const backend of ['json','sqlite']){
  });
 }
 test('mapping refresh never publishes partial or cyclic mappings',async()=>{
- const {MergeView}=require('../shared-library-merges'),status={databaseId:'db',recoveryId:'epoch',revision:1};let calls=0;
+ const {MergeView}=require('../main/shared-library-merges'),status={databaseId:'db',recoveryId:'epoch',revision:1};let calls=0;
  const client: {status: () => Promise<unknown>;loadAliases: () => Promise<void>;handle: {mergeMappings: () => Promise<unknown>}}={status:async()=>status,loadAliases:async()=>{},handle:{mergeMappings:async()=>{calls++;return {databaseId:'db',recoveryId:'epoch',mergeRevision:1,rows:[{id:'m',retiredCarId:'old',mainCarId:'new',revision:1}],nextCursor:'repeat'};}}};
  const view=new MergeView(client);view.edges.set('original','kept');await assert.rejects(view.refresh(),{code:'INVALID_QUERY'});assert.equal(view.edges.get('original'),'kept');assert.equal(calls,2);
  client.handle.mergeMappings=async()=>({databaseId:'db',recoveryId:'epoch',mergeRevision:1,rows:[{id:'m',retiredCarId:'old',mainCarId:'old',revision:1}],nextCursor:null});await assert.rejects(view.refresh(),{code:'MERGE_LINEAGE_CONFLICT'});
@@ -158,6 +158,6 @@ test('mapping refresh never publishes partial or cyclic mappings',async()=>{
 test('qualified artifact enables activation and validates published settings fixtures',()=>{
  assert.equal(require(source+'car-merge-storage.cjs').enabled(),true);
  const fixtures=require('../vendor/slotforge-library/merge-contract/fixtures/timing-settings.json'),schema=require('../vendor/slotforge-library/merge-contract/timing-settings.schema.json'),validate=require(source+'timing-schema.cjs').validate;
- for(const c of fixtures.cases){validate(c.response,schema.$defs.projection);require('../shared-library-merges').settings(c.response,c.response);}
- for(const bad of fixtures.invalidPatches)assert.equal(require('../shared-library-merges').validFields(bad),false);
+ for(const c of fixtures.cases){validate(c.response,schema.$defs.projection);require('../main/shared-library-merges').settings(c.response,c.response);}
+ for(const bad of fixtures.invalidPatches)assert.equal(require('../main/shared-library-merges').validFields(bad),false);
 });

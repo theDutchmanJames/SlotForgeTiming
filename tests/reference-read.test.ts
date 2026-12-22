@@ -1,9 +1,9 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
-const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
+const Database=require('../main/db'),Repository=require('../main/data-repository'),Client=require('../main/sqlite-client'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
 /** A page of references (referencePage of the repository and the working store): the records and the cursor of the next page. */
 interface RefTestPage { items: SF.RecordBase[]; next: unknown }
-const R=require('../reference-read'),media='data:image/png;base64,'+Buffer.alloc(32768,7).toString('base64');
+const R=require('../main/reference-read'),media='data:image/png;base64,'+Buffer.alloc(32768,7).toString('base64');
 function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-references-')),db=new Database(path.join(dir,'source.json'));
  db.data.drivers=Array.from({length:425},(_,i)=>({id:'d'+i,name:'Driver '+i,driverType:i===0?'virtual':'human',virtualRivalSystem:'rival',raceClass:'gt3',avatar:media,custom:{club:'private'},unknown:'keep'}));
  db.data.tracks=[{id:'t',name:'Circuit',lanes:2,length:20,laneLengths:[20,21],minLap:2,targetLap:5,notes:'complete notes',picture:media,trackDesign:{artwork:media,lanes:[{points:[[0,0],[1,1]]}],tuning:{speed:1}}}];

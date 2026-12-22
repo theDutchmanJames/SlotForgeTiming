@@ -1,7 +1,7 @@
 'use strict';
 // Audit 2.2.5, phase 5: Paddock shared-library history (#12, #13).
 const assert = require('node:assert/strict');
-const H = require('../shared-library-history');
+const H = require('../main/shared-library-history');
 /** A remembered local Paddock library (its descriptor file, paddock-local-discovery.ts), as this test offers it. */
 type PaddockAuditDescriptor = { format: string; version: number; instanceId: string; pid: number; address: string; token: string; databaseId: string; name: string; key: string };
 /** A command the delivery sends the store (shared-library-delivery.ts): the fields this test reads. */
@@ -102,7 +102,7 @@ const lastWithdrawal = (d: PaddockAuditDb) => d.paddock.withdrawals.at(-1);
     H.withdraw(again, e.session, 'Session deleted in Timing.'); assert.equal(e.session.paddockDelivery.status, 'withdrawn');
     const wo = again.paddock.withdrawals.at(-1)!.guard.operations; assert.equal(wo.length, 2); assert.ok(wo.every((o: { recoveryId: string }) => o.recoveryId === 'epoch2'));
     done('#14: after a second restore a race with a waiting correction is held, and can still be deleted (its withdrawal goes with the held correction, in its generation)'); }
-  { const P = require('../paddock-storage');
+  { const P = require('../main/paddock-storage');
     assert.deepEqual(P.nextGuard(undefined, { databaseId: 'library', recoveryId: 'e1' }, ['e0', 'e1', 'e0', 'bad id!']), { version: 1, databaseId: 'library', recoveryId: 'e1', older: ['e0'] });
     assert.deepEqual(P.nextGuard({ version: 1, databaseId: 'library', recoveryId: 'e1', older: ['e0'] }, { databaseId: 'library', recoveryId: 'e2' }, []), { version: 1, databaseId: 'library', recoveryId: 'e2', older: ['e0', 'e1'] });
     assert.deepEqual(P.nextGuard({ version: 1, databaseId: 'other', recoveryId: 'x', older: ['y'] }, { databaseId: 'library', recoveryId: 'e2' }, []), { version: 1, databaseId: 'library', recoveryId: 'e2', older: [] });
@@ -113,7 +113,7 @@ const lastWithdrawal = (d: PaddockAuditDb) => d.paddock.withdrawals.at(-1);
 }
 (async () => {
   { // #27 the local library is not looked for again at every poll
-    const fs = require('fs'), os = require('os'), path = require('path'), Database = require('../db'), { Paddock } = require('../paddock');
+    const fs = require('fs'), os = require('os'), path = require('path'), Database = require('../main/db'), { Paddock } = require('../main/paddock');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-')), db = new Database(path.join(dir, 'timing.json')), p = new Paddock(db), key = 'a'.repeat(64) + '.json';
     let descriptor: PaddockAuditDescriptor | null = { format: 'slotforge-local-library', version: 1, instanceId: 'instance-1', pid: 1, address: 'http://127.0.0.1:51000', token: 't'.repeat(43), databaseId: 'library-1', name: 'Test library', key }, scans = 0;
     p.localScan = async () => { scans++; return descriptor ? [{ ...descriptor }] : []; };
@@ -141,7 +141,7 @@ const lastWithdrawal = (d: PaddockAuditDb) => d.paddock.withdrawals.at(-1);
     p.stop?.(); await p.idle?.(); await db.writesIdle(); fs.rmSync(dir, { recursive: true, force: true });
   }
   { // #27 the plain check of a remembered descriptor
-    const fs = require('fs'), os = require('os'), path = require('path'), D = require('../paddock-local-discovery');
+    const fs = require('fs'), os = require('os'), path = require('path'), D = require('../main/paddock-local-discovery');
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-disc-')); fs.chmodSync(folder, 0o700); const key = 'b'.repeat(64) + '.json';
     const d = { format: 'slotforge-local-library', version: 1, instanceId: 'i1', pid: 7, address: 'http://127.0.0.1:51000', token: 't'.repeat(43), databaseId: 'lib', name: 'L' };
     const file = path.join(folder, key); fs.writeFileSync(file, JSON.stringify(d), { mode: 0o600 });
@@ -155,7 +155,7 @@ const lastWithdrawal = (d: PaddockAuditDb) => d.paddock.withdrawals.at(-1);
     done('a remembered library counts as offered only while its own descriptor file is there, private and unchanged');
   }
   { // #28 a delivery that keeps failing waits longer each time
-    const D = require('../shared-library-delivery');
+    const D = require('../main/shared-library-delivery');
     assert.deepEqual([0, 1, 2, 3, 4, 5, 50, undefined].map(D.retryAfter), [60000, 120000, 240000, 480000, 900000, 900000, 900000, 60000]);
     const commands: PaddockAuditCommand[] = [];
     const store = {
@@ -168,14 +168,14 @@ const lastWithdrawal = (d: PaddockAuditDb) => d.paddock.withdrawals.at(-1);
     done('a shared-library delivery that keeps failing waits 1, 2, 4, 8 and then 15 minutes, not 1 minute every time');
   }
   { // #14 storage: the generation is kept in JSON and SQLite, and reaches the preparation
-    const fs = require('fs'), os = require('os'), path = require('path'), Database = require('../db'), { JsonPaddockStorage } = require('../paddock-storage');
+    const fs = require('fs'), os = require('os'), path = require('path'), Database = require('../main/db'), { JsonPaddockStorage } = require('../main/paddock-storage');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-gen-')), file = path.join(dir, 'slotforge-timing.json'), db = new Database(file), st = new JsonPaddockStorage(db);
     assert.deepEqual(await st.setSharedLibraryGuard({ databaseId: 'library', recoveryId: 'epoch2' }), { changed: true });
     assert.deepEqual(await st.setSharedLibraryGuard({ databaseId: 'library', recoveryId: 'epoch2' }), { changed: false });
     await assert.rejects(st.setSharedLibraryGuard({ databaseId: 'library', recoveryId: 'bad id!' }), /Invalid shared library identity/);
     assert.deepEqual(new Database(file).data.paddock.sharedLibraryGuard, { version: 1, databaseId: 'library', recoveryId: 'epoch2', older: [] });
     done('#14: JSON storage keeps the generation (checked, and only written when it changes)');
-    const { migrateCopy } = require('../sqlite-migration'), { forkCopy, WorkingStore } = require('../sqlite-working');
+    const { migrateCopy } = require('../main/sqlite-migration'), { forkCopy, WorkingStore } = require('../main/sqlite-working');
     migrateCopy({ source: file, destination: path.join(dir, 'copy') }); forkCopy(path.join(dir, 'copy'), path.join(dir, 'work'));
     const w = new WorkingStore(path.join(dir, 'work'));
     assert.deepEqual(w.paddockState().paddock.sharedLibraryGuard, { version: 1, databaseId: 'library', recoveryId: 'epoch2', older: [] });
@@ -186,7 +186,7 @@ const lastWithdrawal = (d: PaddockAuditDb) => d.paddock.withdrawals.at(-1);
     done('#14: the conversion to SQLite keeps it, SQLite storage sets it, and its preparation state includes it');
   }
   { // #14 Retry for shared race results, and delivery to the restored library
-    const D = require('../shared-library-delivery'), commands: PaddockAuditCommand[] = [];
+    const D = require('../main/shared-library-delivery'), commands: PaddockAuditCommand[] = [];
     const rows = [{ key: 'a', sequence: 1, status: 'attention', payloadHash: 'ha' }, { key: 'b', sequence: 2, status: 'attention', payloadHash: 'hb' }, { key: 'c', sequence: 3, status: 'attention', payloadHash: 'hc' }, { key: 'd', sequence: 4, status: 'sent', payloadHash: 'hd' }];
     rows.push({ key: 'e', sequence: 5, status: 'attention', payloadHash: 'he' });
     const snaps = { a: { transport: 'engine', guard: { operations: [{ databaseId: 'library', recoveryId: 'now' }] } }, b: { transport: 'engine', guardBlocked: H.HELD }, c: { transport: 'network' }, e: { transport: 'engine', guard: { operations: [{ databaseId: 'library', recoveryId: 'before-restore' }] } } };

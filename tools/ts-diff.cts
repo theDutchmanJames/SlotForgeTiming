@@ -77,7 +77,11 @@ for (const f of files.sort()) {
   try {
     old = git(['show', `${rev}:${was}`]);
   } catch {
-    continue; // (not a .js file at that revision: a new file)
+    try {
+      old = git(['show', `${rev}:${was.replace(/^main\//, '')}`]); // (before 2.12.3 the files of main/ were in the project root)
+    } catch {
+      continue; // (not a .js file at that revision: a new file)
+    }
   }
   const now = strip(fs.readFileSync(path.join(root, f), 'utf8'), { mode: 'strip' });
   const same = JSON.stringify(tree(old)) === JSON.stringify(unwrap(tree(now)));

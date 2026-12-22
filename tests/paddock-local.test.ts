@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {Paddock,hash,request}=require('../paddock'),T=require('../paddock-local-transfers'),D=require('../paddock-local-discovery');
-const Database=require('../db'),{SqlitePaddockStorage}=require('../paddock-storage'),Client=require('../sqlite-client'),Repository=require('../sqlite-repository');
-const {migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');
+const {Paddock,hash,request}=require('../main/paddock'),T=require('../main/paddock-local-transfers'),D=require('../main/paddock-local-discovery');
+const Database=require('../main/db'),{SqlitePaddockStorage}=require('../main/paddock-storage'),Client=require('../main/sqlite-client'),Repository=require('../main/sqlite-repository');
+const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');
 const key='a'.repeat(64)+'.json';
 function profile(databaseId: string,carId: string | undefined){return {integrationVersion:1,databaseId,car:{id:carId,name:'Approved GT3',maker:'NSR',model:'GT3',raceClass:'GT3',archived:false},configuration:{databaseId,carId,carRevision:1,capturedAt:'2026-11-09T10:00:00.000Z',signature:'a'.repeat(64),technical:{weight:80}}};}
 async function fixture(t: import('node:test').TestContext,kind: string){
@@ -102,17 +102,17 @@ test('SQLite link and journal acknowledgement roll back together on disk failure
  const f=await fixture(t,'sqlite'),[x]=await f.p.createLocalTransfers([{localId:'car-a'}]);f.approve(x.id);
  await f.p.storage.localChange({action:'receipt',transferId:x.id,receipt:f.receipts.get(x.id)});
  f.p.stop();await f.p.idle();await f.worker.close();
- const {WorkingStore}=require('../sqlite-working');let s=new WorkingStore(path.join(f.dir,'work'),{checkpoint:(phase: string)=>{if(phase==='paddock-car-written')throw Error('Disk full injection');}});
+ const {WorkingStore}=require('../main/sqlite-working');let s=new WorkingStore(path.join(f.dir,'work'),{checkpoint:(phase: string)=>{if(phase==='paddock-car-written')throw Error('Disk full injection');}});
  const command={id:'apply-local-transfer',type:'localLibraryTransfer',action:'apply',transferId:x.id,profile:profile('library-1','remote-car-a')};
  assert.throws(()=>s.command(command),/Disk full/);assert.equal(s.get('slotcars','car-a',true).value.paddock,undefined);assert.equal(s.paddockRead('localTransfers',{kind:'list'})[0].state,'approved');s.close();
  s=new WorkingStore(path.join(f.dir,'work'));try{assert.equal(s.command(command).state,'linked');assert.equal(s.command(command).state,'linked');s.backupSnapshot(path.join(f.dir,'backup'));}finally{s.close();}
  s=new WorkingStore(path.join(f.dir,'work'));try{assert.equal(s.paddockRead('localTransfers',{kind:'list'})[0].state,'linked');assert.equal(s.get('slotcars','car-a',true).value.lapsDriven,123);}finally{s.close();}
- const backup=require('../sqlite-bulk').verify(path.join(f.dir,'backup','snapshot.sqlite'));assert(backup);
+ const backup=require('../main/sqlite-bulk').verify(path.join(f.dir,'backup','snapshot.sqlite'));assert(backup);
 });
 test('JSON journals survive reopening and migration; request dates and hashes stay exact',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'json'),[s]=await f.p.createLocalTransfers([{localId:'car-a'}]);const before=await f.p.storage.localRead({kind:'get',id:s.id,full:true});await f.db.saved();
  const reopened=new Database(f.db.file);assert.deepEqual(reopened.data.localLibraryTransfers.find((x: { id: string })=>x.id===s.id).request,before.request);await reopened.writesIdle();
- const copy=path.join(f.dir,'migrated'),work=path.join(f.dir,'converted');migrateCopy({source:f.db.file,destination:copy});forkCopy(copy,work);const store=new(require('../sqlite-working').WorkingStore)(work);
+ const copy=path.join(f.dir,'migrated'),work=path.join(f.dir,'converted');migrateCopy({source:f.db.file,destination:copy});forkCopy(copy,work);const store=new(require('../main/sqlite-working').WorkingStore)(work);
  try{const after=store.paddockRead('localTransfers',{kind:'get',id:s.id,full:true});assert.deepEqual(after.request,before.request);assert.equal(after.requestHash,before.requestHash);f.approve(s.id);store.command({id:'converted-receipt',type:'localLibraryTransfer',action:'receipt',transferId:s.id,receipt:f.receipts.get(s.id)});assert.equal(store.command({id:'converted-link',type:'localLibraryTransfer',action:'apply',transferId:s.id,profile:profile('library-1','remote-car-a')}).state,'linked');}finally{store.close();}
 });
 test('automatic reconnect and transfer work pause while racing; credential rotation is rediscovered',async (t: import('node:test').TestContext)=>{
@@ -134,7 +134,7 @@ test('SQLite: a real change to the details is still a conflict',async (t: import
 });
 test('SQLite stores each transfer separately and receipt updates leave request pictures untouched',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite');await f.edit('car-a',{picture:'data:image/png;base64,YWJjZA=='});const entries=await f.p.createLocalTransfers([{localId:'car-a'},{localId:'car-b'}]);const a=entries.find((x: { localId: string; id: string })=>x.localId==='car-a');
- f.p.stop();await f.p.idle();await f.worker.close();const s=new(require('../sqlite-working').WorkingStore)(path.join(f.dir,'work'));
+ f.p.stop();await f.p.idle();await f.worker.close();const s=new(require('../main/sqlite-working').WorkingStore)(path.join(f.dir,'work'));
  try{
   assert.equal(s.statement("SELECT count(*) n FROM records WHERE entity='localLibraryTransfers'").get().n,2);assert.equal(s.get('@meta','localLibraryTransfers'),null);
   const original=s.paddockRead('localTransfers',{kind:'get',id:a.id,full:true}).request;

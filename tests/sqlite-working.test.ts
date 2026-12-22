@@ -2,12 +2,12 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
-const { SqliteStore, hash } = require('../sqlite-store');
-const { migrateCopy, openCopy } = require('../sqlite-migration');
-const { WorkingStore, forkCopy } = require('../sqlite-working');
-const Client = require('../sqlite-client');
-const Database = require('../db');
-const PaddockRecords = require('../paddockrecords');
+const { SqliteStore, hash } = require('../main/sqlite-store');
+const { migrateCopy, openCopy } = require('../main/sqlite-migration');
+const { WorkingStore, forkCopy } = require('../main/sqlite-working');
+const Client = require('../main/sqlite-client');
+const Database = require('../main/db');
+const PaddockRecords = require('../main/paddockrecords');
 const image = 'data:image/png;base64,YWJjZA==';
 /** the JSON database the tests migrate (data() below); some tests add a field of their own */
 interface WorkingSource {
@@ -235,7 +235,7 @@ function resourceSnapshot() {
 
 test('resource checkpoint agrees with JSON backend, rejects tampering and closes atomically with finalization', async (t: import('node:test').TestContext) => {
   const f = fixture(t), s = f.store(), snapshot = resourceSnapshot();
-  const ResourceStore = require('../resource-store'), legacy = new Database(path.join(f.dir, 'resource.json'));
+  const ResourceStore = require('../main/resource-store'), legacy = new Database(path.join(f.dir, 'resource.json'));
   legacy.replaceAll(f.sourceData); const resources = new ResourceStore(legacy);
   await resources.save(snapshot);
   s.command({ id: 'checkpoint', type: 'resourceCheckpoint', snapshot, expectedRevision: 0 });
@@ -343,7 +343,7 @@ test('terminating a writer inside a transaction recovers all-or-nothing on reope
       if (stage === 'before-commit') { parentPort.postMessage('uncommitted'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0); }
     } });
     store.command(workerData.command);
-  `, { eval: true, workerData: { module: path.resolve(__dirname, '../sqlite-working.js'), work: f.work, command } });
+  `, { eval: true, workerData: { module: path.resolve(__dirname, '../main/sqlite-working.js'), work: f.work, command } });
   try { await once(worker, 'message', { signal: AbortSignal.timeout(10000) }); }
   finally { await worker.terminate(); }
   const s = f.store();
@@ -379,7 +379,7 @@ test('custom values validate their definition and preserve missing, empty and nu
 });
 
 test('checkpoint transition does not retain mutable references to caller snapshots', () => {
-  const { applyCheckpoint } = require('../resource-checkpoint'), snapshot = resourceSnapshot();
+  const { applyCheckpoint } = require('../main/resource-checkpoint'), snapshot = resourceSnapshot();
   const next = applyCheckpoint({ v: 1, accounts: {}, runs: {}, history: [], checkpoint: null }, snapshot);
   snapshot.race.resources.events[0].delta['tyre:M'] = -99;
   assert.equal(next.history[0].delta['tyre:M'], -1);
@@ -399,6 +399,6 @@ test('malformed imported resource state cannot close inherited keys or future le
   const s = fixture(t, source).store();
   assert.throws(() => s.command({ id: 'clear', type: 'resourceClear', runId: 'constructor', expectedRevision: 0 }), /resource run state/);
   assert.equal((Object as { closed?: unknown }).closed, undefined); assert.equal(s.receipt('clear'), null);
-  const { applyCheckpoint } = require('../resource-checkpoint');
+  const { applyCheckpoint } = require('../main/resource-checkpoint');
   assert.throws(() => applyCheckpoint({ ...source.resourceLedger, v: 2 }, resourceSnapshot()), /unsupported resource ledger/);
 });

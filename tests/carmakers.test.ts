@@ -4,7 +4,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const CM = require('../renderer/carmakers.js'),
-  RR = require('../race-read.js'),
+  RR = require('../main/race-read.js'),
   T = require('../renderer/timing.js'),
   Wd = require('../renderer/widgets.js'),
   { createRace } = require('../renderer/engine.js');

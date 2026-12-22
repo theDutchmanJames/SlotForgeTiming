@@ -1,7 +1,7 @@
 // 1.64.0: a race (or heat) limited by a time can compare its cars by the distance they drove (laps times the length of the lane) instead of by laps.
 // The sums (distance.js), the race engine (a timed race whose cars are compared by distance), the heat rows, the setup field, the Home warning and the note under a saved result.
 const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), St = require('../renderer/stats.js');
-const schema = require('../schema.js');
+const schema = require('../main/schema.js');
 /** A lane as distance.js compare gives it: its number and its length in metres. */
 interface CompareDistLane { lane: number; length: number }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };

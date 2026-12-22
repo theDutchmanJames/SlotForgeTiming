@@ -2,7 +2,7 @@
 // between two races) and the file on the Home tab, against a stand-in for the app window.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** A saved heat race as the app hands it to api.saveSession: the heats and the standings are always there. */
 interface HeatResumeSaved extends SF.NewSession { heatResults: SF.HeatResult[]; standings: SF.Standing[] }
 /** The race save the race screen writes (api.saveResume, race.ts), the parts read here. */

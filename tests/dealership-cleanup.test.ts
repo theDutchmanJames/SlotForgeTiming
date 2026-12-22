@@ -1,11 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
-const DB=require('../db'),{Paddock,hash}=require('../paddock');
+const DB=require('../main/db'),{Paddock,hash}=require('../main/paddock');
 for(const kind of ['json','sqlite'])test(kind+': migration backoff and changed address retain queue, identities and exact result',async (t: import('node:test').TestContext)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-dealership-test-')),file=path.join(dir,'source.json'),db=new DB(file);db.saveNow();const original=fs.readFileSync(file);let worker: { openWorking(dir: string): Promise<unknown>; close(): Promise<unknown> } | undefined,repo,client;
  if(kind==='sqlite'){
-  require('../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));
-  worker=new(require('../sqlite-client'))();await worker!.openWorking(path.join(dir,'work'));repo=new(require('../sqlite-repository'))(worker);client=new Paddock(null,{storage:new(require('../paddock-storage').SqlitePaddockStorage)(repo),deliveryStore:worker});
+  require('../main/sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../main/sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));
+  worker=new(require('../main/sqlite-client'))();await worker!.openWorking(path.join(dir,'work'));repo=new(require('../main/sqlite-repository'))(worker);client=new Paddock(null,{storage:new(require('../main/paddock-storage').SqlitePaddockStorage)(repo),deliveryStore:worker});
  }else client=new Paddock(db);
  const servers: import('node:http').Server[]=[];t.after(async()=>{client.stop();await client.idle();for(const s of servers)await new Promise(r=>s.close(r));await worker?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(file),original);fs.rmSync(dir,{recursive:true,force:true});});
  let phase='ready',hits=0,identity='paddock-demo';const received: { sessionId: string; revision: number }[]=[];

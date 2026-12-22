@@ -8,7 +8,7 @@ const { test } = require('node:test'),
   http = require('node:http');
 const Theme = require('../renderer/theme.js'),
   SI = require('../renderer/settingsindex.js'),
-  { createServer } = require('../server.js');
+  { createServer } = require('../main/server.js');
 const R = path.join(__dirname, '..', 'renderer');
 const css = fs.readFileSync(path.join(R, 'styles.css'), 'utf8');
 
@@ -190,7 +190,7 @@ test('hidden Race Setup systems leave the strip and the race setup form, unless 
     'resourceSystem'
   ])
     assert(src.includes(`: '${k}'`), k);
-  const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
+  const schemaKeys = require('../main/schema.js').racesetups.fields.map((f: { key: string }) => f.key);
   for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
     if (/System|Rules|safetyCar|tyreWear|weather|pushSave|bop|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
   assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));

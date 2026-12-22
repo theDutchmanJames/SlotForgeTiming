@@ -101,4 +101,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,report,checks:['10 theme palettes','11 widths from 360 to 2560px','one to five cards per row','primary action first on left','system icons wrap within card width','equal 42px switches','switch persistence and counts','filters','copy and delete','table view','edit form','group navigation and Escape','no runtime errors']},null,2));
   require('./qa-completion.cts').complete();clearTimeout(timer);app.quit();
  }catch(e){console.error(e);await shot('failure');app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

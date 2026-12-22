@@ -39,4 +39,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   assert.deepEqual(await run('return repairErrors;'),[]);
   console.log('TYRE REPAIRS ELECTRON PASSED: computed typography, icon sizes, literal names, single-fact geometry, three themes, saved layouts and actual editor compatibility controls');app.quit();
  }catch(e){console.error(e);await shot('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

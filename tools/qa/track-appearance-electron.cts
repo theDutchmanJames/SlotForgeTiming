@@ -52,4 +52,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
     fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,themes,checks:['Chart Editor appearance and tuning-profile pace saved','Imported artwork selectable in Layout Editor','Preview-only track choice never persisted','Imported shape in both views','Widget override and conditional controls','Save and reload','Identical positions and movement','Shared design isolated per widget','Eight themes and narrow width','No renderer errors']},null,2));
     console.log('TRACK APPEARANCE ELECTRON PASS');app.quit();
   }catch(e){console.error(e);await shot('failure');app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

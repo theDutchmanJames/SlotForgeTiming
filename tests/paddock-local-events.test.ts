@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
-const methods=require('../paddock-local');
+const methods=require('../main/paddock-local');
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 test('re-establishing a stream requires catch-up even when its first cursor repeats',async()=>{
  const d={key:'selected',databaseId:'db',instanceId:'restarted',token:'secret',address:'http://127.0.0.1:12345'};

@@ -8,7 +8,7 @@ const { test } = require('node:test'),
   path = require('node:path');
 const { open } = require('../vendor/slotforge-library/index.cjs'),
   L = require('../vendor/slotforge-library/engine/src/shared-library-location.cjs'),
-  { relocatable } = require('../shared-library-relocation.js');
+  { relocatable } = require('../main/shared-library-relocation.js');
 const identity = (s: { databaseId: string; recoveryId: string }) => ({ databaseId: s.databaseId, recoveryId: s.recoveryId });
 const names = async (h: { catalogue(): Promise<{ cars: { fields: { name: string } }[] }> }) =>
   (await h.catalogue()).cars.map(c => c.fields.name).sort();
@@ -80,6 +80,6 @@ test('while a move is going on (LIBRARY_BUSY) a call waits and tries again; othe
 });
 
 test('the library client of Timing uses it', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'shared-library-client.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'main/shared-library-client.js'), 'utf8');
   assert(src.includes("handle = require('./shared-library-relocation').relocatable("));
 });

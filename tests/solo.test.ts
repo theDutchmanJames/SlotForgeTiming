@@ -28,7 +28,7 @@ test('a Solo setup runs as a Free practice that knows it is solo', () => {
   assert.equal(So.effective(race), race, 'any other setup is given back as it is');
   assert.equal(So.auto({ soloSwitch: 'auto' }), true);
   assert.equal(So.auto({}), false, 'the button is the standard');
-  const f = require('../schema.js').racesetups.fields;
+  const f = require('../main/schema.js').racesetups.fields;
   assert.deepEqual(
     f.find((x: SF.SchemaFieldDef) => x.key === 'sessionType').options.map((o: string[]) => o[0]),
     ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance', 'tokens', 'solo']

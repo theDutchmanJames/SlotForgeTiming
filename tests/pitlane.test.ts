@@ -8,7 +8,7 @@ const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
 const P = require('../renderer/pitlane.js');
-const { PaddockKeep, reconnect } = require('../paddock-keep.js');
+const { PaddockKeep, reconnect } = require('../main/paddock-keep.js');
 const { code, has } = require('./source.cjs');
 /** A row of the results list (P.resultRows): the session, its state and its label. */
 interface PitTestResultRow {
@@ -261,7 +261,7 @@ test('reconnecting by itself: the saved address, then the Dealership found again
 test('the page is wired: one Paddock tab, Fix it, the remembered password, the menu light', () => {
   const app = code('renderer/app.js'),
     view = code('renderer/pitlaneview.js'),
-    main = code('main.js');
+    main = code('main/main.js');
   assert(has(app, "['paddock', 'Paddock']"));
   assert(has(app, "if (['dealership', 'library'].includes(connectionsTab)) connectionsTab = 'paddock';"));
   assert(has(app, "return typeof renderPitLane === 'function' ? renderPitLane(body) : PaddockUI.mount(api, body);"));
@@ -270,7 +270,7 @@ test('the page is wired: one Paddock tab, Fix it, the remembered password, the m
   assert(has(view, 'homeLibraryWaiting = S.counts.open;'));
   assert(has(main, "ipcMain.handle('paddock:keep'"));
   assert(has(main, 'safeStorage.encryptString(text)'));
-  assert(has(code('preload.js'), "paddockKeep: action => call('paddock:keep', action),"));
+  assert(has(code('main/preload.js'), "paddockKeep: action => call('paddock:keep', action),"));
   assert(has(code('renderer/mainbar.js'), "connectionsTab = 'paddock';"));
-  assert(has(code('paddock.js'), 'async ping() {'));
+  assert(has(code('main/paddock.js'), 'async ping() {'));
 });

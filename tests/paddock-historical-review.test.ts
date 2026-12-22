@@ -6,7 +6,7 @@ interface HistoryUploadPrepared { manifest: SF.HistoryUploadManifest; serialized
 /** The capabilities of a host that the upload test hands U.supported. */
 interface HistoryUploadCapabilityFake { features: { resumableUploads: boolean; historicalReview: boolean; resumableHistoricalImports?: boolean }; uploads: unknown; maxChunkBytes: unknown; maxUploadBytes: unknown }
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const E=require('../paddock-historical-evidence'),S=require('../paddock-historical-store'),{Paddock,hash}=require('../paddock'),Database=require('../db'),Client=require('../sqlite-client'),Repo=require('../sqlite-repository'),{JsonPaddockStorage,SqlitePaddockStorage}=require('../paddock-storage');
+const E=require('../main/paddock-historical-evidence'),S=require('../main/paddock-historical-store'),{Paddock,hash}=require('../main/paddock'),Database=require('../main/db'),Client=require('../main/sqlite-client'),Repo=require('../main/sqlite-repository'),{JsonPaddockStorage,SqlitePaddockStorage}=require('../main/paddock-storage');
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database')),hasHost=fs.existsSync(path.join(source,'src/history-imports.cjs'));
 function evidence(){return E.capture({id:'old-race',setupName:'Historical sprint',sessionType:'race',date:'2020-01-01',trackId:'old-track',trackName:'Original circuit',standings:[{carId:'old-car',driverName:'James',laps:1,pos:1}]},[{id:'lap-1',sessionId:'old-race',carId:'old-car',driverId:'driver-1',lane:1,heat:1,lapNumber:1,time:8500,valid:true,pit:false}]);}
 test('historical mapper preserves unknowns and never fabricates current links, clocks or awards',()=>{
@@ -22,11 +22,11 @@ function mockReceipt(q: HistoricalReceiptRequest,status='pending'){return {versi
 async function fixture(t: import('node:test').TestContext,kind: string,real=false,lapCount=1){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-historical-')),db=new Database(path.join(dir,'original.json')),e=evidence();if(lapCount>1)e.laps=Array.from({length:lapCount},(_,i)=>({...e.laps[0],id:'lap-'+i,lapNumber:i+1}));db.data.sessions=[e.session];db.data.laps=e.laps;db.data.slotcars=[{id:'old-car',model:'Keep me',lapsDriven:23}];db.saveNow();const original=fs.readFileSync(db.file);
  let worker: any,repo,p: any,host: any,store; // any: sqlite-client's Client, required untyped; any: paddock's Paddock, required untyped; any: the Paddock source's LocalLibrary, required untyped
- if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:db.file,destination:path.join(dir,'copy')});require('../sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
+ if(kind==='sqlite'){require('../main/sqlite-migration').migrateCopy({source:db.file,destination:path.join(dir,'copy')});require('../main/sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
  p=repo?new Paddock(null,{storage:new SqlitePaddockStorage(repo),deliveryStore:worker}):new Paddock(db);
  const timers=()=>{clearTimeout(p.timer);clearTimeout(p.localTimer);};
  t.after(async()=>{p.stop();await p.idle();await worker?.close();if(host){host.quiesce();await host.idle();host.close();}await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});
- if(real){const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));const profile=path.join(dir,'host');fs.mkdirSync(profile);store=new Store(path.join(profile,'database.json'));store.persist(store.data);host=new LocalLibrary({store,profile,folder:path.join(dir,'discovery')});await host.start();assert.equal(host.error,'');p.localScan=()=>require('../paddock-local-discovery').scan({folder:host.folder});p.launcherScan=async()=>[];const [found]=await p.discoverLocal();await p.connect({mode:'local',...found});timers();}
+ if(real){const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));const profile=path.join(dir,'host');fs.mkdirSync(profile);store=new Store(path.join(profile,'database.json'));store.persist(store.data);host=new LocalLibrary({store,profile,folder:path.join(dir,'discovery')});await host.start();assert.equal(host.error,'');p.localScan=()=>require('../main/paddock-local-discovery').scan({folder:host.folder});p.launcherScan=async()=>[];const [found]=await p.discoverLocal();await p.connect({mode:'local',...found});timers();}
  else{const c: SF.PaddockClientConnection={mode:'local',automatic:true,localKey:'b'.repeat(64)+'.json',address:'http://127.0.0.1:5001',name:'Synthetic',timing:true,results:true,databaseId:'collection',historyGuard:{version:1,databaseId:'collection',recoveryId:'recovery'}};await p.storage.setConnection(c,(await p.connection()).revision);p.historyCapability={features:{historicalReview:true}};p.ensureLocal=async()=>({});p.code='test';}
  async function reopen(){timers();if(worker){await worker.close();worker=new Client();await worker.openWorking(path.join(dir,'work'));p.storage=new SqlitePaddockStorage(new Repo(worker));p.deliveryStore=worker;}else{await db.writesIdle();p.storage=new JsonPaddockStorage(new Database(db.file));} }
  const preview=()=>p.historicalReview({action:'preview',sessionId:e.session.id});const submit=async()=>p.historicalReview({action:'submit',...await preview()});
@@ -71,16 +71,16 @@ test('review wording and evidence preview are explicit and escape untrusted name
 test('SQLite legacy export/restore and JSON conversion retain immutable evidence and receipts',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'json');f.p.call=async(_route: string,q: unknown)=>{if(q)return mockReceipt(q as HistoricalReceiptRequest);throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});};const row=await f.submit();await f.db.writesIdle();
  const frozen=await f.p.storage.historicalRead({kind:'get',id:row.id,full:true});
- const converted=path.join(f.dir,'converted');require('../sqlite-migration').migrateCopy({source:f.db.file,destination:converted});const work=path.join(f.dir,'converted-work');require('../sqlite-working').forkCopy(converted,work);const worker=new Client();await worker.openWorking(work);
+ const converted=path.join(f.dir,'converted');require('../main/sqlite-migration').migrateCopy({source:f.db.file,destination:converted});const work=path.join(f.dir,'converted-work');require('../main/sqlite-working').forkCopy(converted,work);const worker=new Client();await worker.openWorking(work);
  try{
   let storage=new SqlitePaddockStorage(new Repo(worker));assert.equal((await storage.historicalRead({kind:'list'}))[0].items[0].status,'pending');assert.deepEqual((await storage.historicalRead({kind:'get',id:row.id,full:true})).evidence,frozen.evidence);
-  const file=path.join(f.dir,'export.json');await worker.exportLegacy(file);const restored=require('../sqlite-bulk').restoreLegacy(file,path.join(f.dir,'restored'));const second=new Client();await second.openWorking(restored.destination);
+  const file=path.join(f.dir,'export.json');await worker.exportLegacy(file);const restored=require('../main/sqlite-bulk').restoreLegacy(file,path.join(f.dir,'restored'));const second=new Client();await second.openWorking(restored.destination);
   try{storage=new SqlitePaddockStorage(new Repo(second));const retained=await storage.historicalRead({kind:'get',id:row.id,full:true});assert.deepEqual(retained.request,frozen.request);assert.deepEqual(retained.receipt,frozen.receipt);assert.deepEqual(retained.evidence,frozen.evidence);}finally{await second.close();}
  }finally{await worker.close();}
 });
 test('SQLite failure after journal write rolls back, including command receipt',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite'),preview=await f.preview();await f.worker().close();let fail=true;
- const store=new(require('../sqlite-working').WorkingStore)(path.join(f.dir,'work'),{checkpoint:(phase: string)=>{if(fail&&phase==='domain-written')throw Error('Injected disk failure');}});
+ const store=new(require('../main/sqlite-working').WorkingStore)(path.join(f.dir,'work'),{checkpoint:(phase: string)=>{if(fail&&phase==='domain-written')throw Error('Injected disk failure');}});
  try{const cmd={id:'journal-save',type:'historicalReview',input:{...preview,action:'create'}};assert.throws(()=>store.command(cmd),/Injected disk/);assert.equal(store.receipt(cmd.id),null);assert.deepEqual(S.read(S.sqlAdapter(store),{kind:'list'}),[]);fail=false;const saved=store.command(cmd);assert.equal(saved.state,'queued');assert.equal(store.command(cmd).id,saved.id);}finally{store.close();}
 });
 for(const kind of ['json','sqlite'])test(kind+': cancellation intent survives restart and a lost cancellation reply',async (t: import('node:test').TestContext)=>{
@@ -103,7 +103,7 @@ test('preview verifies input limits and immutable snapshots with many laps',asyn
 });
 test('SQLite polling and status persistence never hydrate frozen lap evidence',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite');f.p.call=async(_route: string,q: unknown)=>{if(q)return mockReceipt(q as HistoricalReceiptRequest);throw Object.assign(Error('Missing'),{code:'OPERATION_NOT_FOUND'});};const row=await f.submit();await f.worker().close();
- const store=new(require('../sqlite-working').WorkingStore)(path.join(f.dir,'work'));try{
+ const store=new(require('../main/sqlite-working').WorkingStore)(path.join(f.dir,'work'));try{
   const before=store.get(S.ROOT,row.id,true).value,original=store.get.bind(store);store.get=(entity: unknown,id: unknown,full: unknown)=>{assert.notEqual(entity,S.ROOT,'lightweight polling must not get the full journal');return original(entity,id,full);};
   const a=S.sqlAdapter(store);assert.equal(S.read(a,{kind:'get',id:row.id}).request.items[0].bundle,undefined);assert.equal(S.read(a,{kind:'list'})[0].state,'pending');
   store.command({id:'small-receipt',type:'historicalReview',input:{action:'result',id:row.id,receipt:before.receipt}});store.get=original;
@@ -122,7 +122,7 @@ test('background poll is bounded, defers recently checked receipts and pauses ra
 
 for(const kind of ['json','sqlite']){
  test(kind+': real historical upload resumes after restart and lost commit without accepting evidence',{skip:!hasHost,timeout:60000},async (t: import('node:test').TestContext)=>{
-  const f=await fixture(t,kind,true,1800),p=f.p,U=require('../paddock-history-upload');assert(U.supported(p.historyCapability,'import'));
+  const f=await fixture(t,kind,true,1800),p=f.p,U=require('../main/paddock-history-upload');assert(U.supported(p.historyCapability,'import'));
   const call=p.call.bind(p),chunks: string[]=[];let fail=true,lost=true;
   p.call=async(...args: [string, ...unknown[]])=>{const route=args[0];if(route.includes('/chunks/')){chunks.push(route);if(fail&&route.endsWith('/1')){fail=false;throw Error('Interrupted connection');}}const r=await call(...args);if(route.endsWith('/commit')&&lost){lost=false;throw Error('Lost commit reply');}return r;};
   let row=await f.submit();assert.equal(row.state,'queued');assert.match(row.error,/Interrupted/);assert.equal((f.store.data.timing.imports||[]).length,0);
@@ -140,7 +140,7 @@ for(const kind of ['json','sqlite']){
  });
 }
 test('historical upload capability stays independent of ordinary result uploads',()=>{
- const U=require('../paddock-history-upload'),c: HistoryUploadCapabilityFake={features:{resumableUploads:true,historicalReview:true},uploads:U.ROOT,maxChunkBytes:U.CHUNK,maxUploadBytes:U.MAX};assert(U.supported(c));assert(!U.supported(c,'import'));c.features.resumableHistoricalImports=true;assert(U.supported(c,'import'));c.features.historicalReview=false;assert(!U.supported(c,'import'));
+ const U=require('../main/paddock-history-upload'),c: HistoryUploadCapabilityFake={features:{resumableUploads:true,historicalReview:true},uploads:U.ROOT,maxChunkBytes:U.CHUNK,maxUploadBytes:U.MAX};assert(U.supported(c));assert(!U.supported(c,'import'));c.features.resumableHistoricalImports=true;assert(U.supported(c,'import'));c.features.historicalReview=false;assert(!U.supported(c,'import'));
 });
 test('restore during historical upload blocks retries without rebinding the submission',{skip:!hasHost,timeout:60000},async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite',true,1800),p=f.p,call=p.call.bind(p);let fail=true;
@@ -154,12 +154,12 @@ test('older hosts receive the same large historical evidence inline',{skip:!hasH
  p.call=async(...args: [string, ...unknown[]])=>{assert(!args[0].includes('/uploads'));if(args[0]===S.BASE)inline++;return call(...args);};const row=await f.submit();assert.equal(row.state,'pending',row.error);assert.equal(inline,1);assert.equal(f.store.data.timing.sessions.length,0);
 });
 test('historical upload persistence failure prevents transport and keeps the frozen evidence',async (t: import('node:test').TestContext)=>{
- const f=await fixture(t,'sqlite',false,1800),p=f.p,U=require('../paddock-history-upload');p.historyCapability={features:{historicalReview:true,resumableHistoricalImports:true},uploads:U.ROOT,maxChunkBytes:U.CHUNK,maxUploadBytes:U.MAX};
+ const f=await fixture(t,'sqlite',false,1800),p=f.p,U=require('../main/paddock-history-upload');p.historyCapability={features:{historicalReview:true,resumableHistoricalImports:true},uploads:U.ROOT,maxChunkBytes:U.CHUNK,maxUploadBytes:U.MAX};
  const save=p.storage.historicalChange.bind(p.storage);p.storage.historicalChange=(o: { action: string })=>{if(o.action==='upload')throw Error('disk full before upload');return save(o);};let writes=0;p.call=async(_route: string,body: unknown)=>{if(body)writes++;throw Object.assign(Error('missing'),{code:'OPERATION_NOT_FOUND'});};
  const row=await f.submit();assert.match(row.error,/disk full/);assert.equal(writes,0);const frozen=await p.storage.historicalRead({kind:'get',id:row.id,full:true});assert.equal(frozen.request.items[0].bundle.race.participants[0].laps.length,1800);assert.equal(frozen.upload,undefined);
 });
 test('expired historical transport looks up its import receipt before replacing only the upload identity',async()=>{
- const U=require('../paddock-history-upload'),q={version:1,databaseId:'db',recoveryId:'epoch',operationId:'original-import',editor:{installationId:'timing',application:'SlotForge Timing',name:'Director'},items:[]};
+ const U=require('../main/paddock-history-upload'),q={version:1,databaseId:'db',recoveryId:'epoch',operationId:'original-import',editor:{installationId:'timing',application:'SlotForge Timing',name:'Director'},items:[]};
  let guard={operations:[q]},prepared=0,upload: HistoryUploadPrepared,received=false,lookedUp=false;const cap={maxUploadBytes:U.MAX};
  const prepare=async(id: string,replace?: string)=>{prepared++;const next=U.prepare(guard,id,replace,'import');guard=next.guard;return upload=next.upload;};await prepare(q.operationId);const old=upload!.manifest.uploadId;
  const status=()=>({version:1,...Object.fromEntries(['databaseId','recoveryId','uploadId','byteLength','sha256'].map(k=>[k,upload.manifest[k as keyof SF.HistoryUploadManifest]])),state:received?'committed':'staging',chunkBytes:U.CHUNK,received:received?[0]:[],expiresAt:new Date(Date.now()+3600000).toISOString(),receipt:received?mockReceipt(q):null});
@@ -169,6 +169,6 @@ test('expired historical transport looks up its import receipt before replacing 
 test('SQLite export and restore retain exact staged historical upload bytes without hydrating them during polling',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite',false,1800),p=f.p,row=await p.storage.historicalChange({action:'create',...await f.preview()});
  const upload=await p.storage.historicalChange({action:'upload',id:row.id});assert(upload.manifest.byteLength>262144);
- const file=path.join(f.dir,'staged-export.json');await f.worker().exportLegacy(file);const restored=require('../sqlite-bulk').restoreLegacy(file,path.join(f.dir,'restored-upload'));const worker=new Client();await worker.openWorking(restored.destination);
- try{const storage=new SqlitePaddockStorage(new Repo(worker)),full=await storage.historicalRead({kind:'get',id:row.id,full:true}),light=await storage.historicalRead({kind:'get',id:row.id});assert.deepEqual(full.upload,upload);assert.equal(light.upload,undefined);assert.equal(light.evidence,undefined);assert.equal(light.request.items[0].bundle,undefined);require('../paddock-history-upload').verify(full.upload,full.request,'import');const modified=structuredClone(full.upload);modified.serialized+=' ';assert.throws(()=>require('../paddock-history-upload').verify(modified,full.request,'import'));assert.deepEqual(await storage.historicalChange({action:'upload',id:row.id}),upload);}finally{await worker.close();}
+ const file=path.join(f.dir,'staged-export.json');await f.worker().exportLegacy(file);const restored=require('../main/sqlite-bulk').restoreLegacy(file,path.join(f.dir,'restored-upload'));const worker=new Client();await worker.openWorking(restored.destination);
+ try{const storage=new SqlitePaddockStorage(new Repo(worker)),full=await storage.historicalRead({kind:'get',id:row.id,full:true}),light=await storage.historicalRead({kind:'get',id:row.id});assert.deepEqual(full.upload,upload);assert.equal(light.upload,undefined);assert.equal(light.evidence,undefined);assert.equal(light.request.items[0].bundle,undefined);require('../main/paddock-history-upload').verify(full.upload,full.request,'import');const modified=structuredClone(full.upload);modified.serialized+=' ';assert.throws(()=>require('../main/paddock-history-upload').verify(modified,full.request,'import'));assert.deepEqual(await storage.historicalChange({action:'upload',id:row.id}),upload);}finally{await worker.close();}
 });

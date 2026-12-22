@@ -3,7 +3,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const styles = fs.readFileSync(R + 'renderer/styles.css', 'utf8');
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 let fails = 0;
 /** the static part the race window shares (api.liveStatic), the parts these tests read: the race config */
 interface PushSaveShared { cfg: { pushsave?: { normal: number }; entries: { psRec: number; [field: string]: unknown }[]; [field: string]: unknown } }

@@ -2,7 +2,7 @@
 // against a stand-in for the app window (the cards are built from a small page, tests/minidom.js, so the buttons can be found and pressed; the race is a real engine in the race window).
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** What Wx.view (renderer/weatherui.js) gives the weather panel, the part this test reads: the state buttons. */
 interface LaneCardsWxView { buttons: { state: string; on: boolean }[] }
 /** The lane cards of the race window (live.lcPanel, renderer/lanecards.js), the parts this test uses: a click, what they show, whether there is anything to adjust. */

@@ -43,4 +43,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
     }
     assert.deepEqual(await run('return qaErrors'),[]);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,examples:names,checks:['FreeForm sensor guidance and preview','600px scrollable import','Database save and reopen','Real LiveCanvas renderer in both appearances','All cars present, moving and synchronized','Pause stops movement, no invented laps','Eight themes','600px widgets','No renderer errors']},null,2));console.log('CIRCUIT ELECTRON PASS');app.quit();
   }catch(e: unknown){fs.writeFileSync(path.join(out,'failure.txt'),String((e as Error).stack||e));console.error(e);await shot('failure');app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

@@ -50,4 +50,4 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     console.log('RESULTS FOLLOW-UP ELECTRON PASSED: 12 layout cases, unchanged podium/card styles, proportional bars, aligned numeric axes, readable tick labels, dark/light');
     clearTimeout(timeout); app.quit();
   } catch(e: unknown) { console.error((e as Error).stack||e);fs.writeFileSync(path.join(out,'results-followup-failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1); }
-}); }); require('../../main');
+}); }); require('../../main/main');

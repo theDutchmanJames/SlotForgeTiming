@@ -20,4 +20,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   for(const theme of ['dark','light','ocean']){await run(`state.settings.theme='${theme}';applyTheme();tyreLive.nodes.resize();paintTyres();`);await shot(theme);}
   assert.deepEqual(await run('return tyreErrors;'),[]);console.log('TYRE STYLES ELECTRON PASSED: editor, save/reopen, 60 geometry cases, real live renderer and nine icons in 3 themes');app.quit();
  }catch(e){console.error(e);await shot('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

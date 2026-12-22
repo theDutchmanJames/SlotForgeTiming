@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),path=require('node:path'),{fork}=require('node:child_process');
-const Rules=require('../renderer/ruleplugin'),P=require('../pluginpackage'),E=require('../renderer/engine'),Tw=require('../renderer/tyrewear'),{Store}=require('../pluginstore'),{Runtime}=require('../pluginruntime'),{RuleHost}=require('../pluginrulehost'),{make}=require('../tools/fixtures/rule-plugin.cjs');
+const Rules=require('../renderer/ruleplugin'),P=require('../main/pluginpackage'),E=require('../renderer/engine'),Tw=require('../renderer/tyrewear'),{Store}=require('../main/pluginstore'),{Runtime}=require('../main/pluginruntime'),{RuleHost}=require('../main/pluginrulehost'),{make}=require('../tools/fixtures/rule-plugin.cjs');
 const pack=P.validate(make());assert.deepEqual(P.validate(pack),pack);
 const old=make();delete old.manifest.rules;assert(!Object.hasOwn(P.validate(old).manifest,'rules'));
 for(const v of [{x:1},{points:{var:'constructor'}},{fuelMultiplier:NaN},{points:{op:'eval',args:[]}},{points:{op:'add',args:[1]}}])assert.throws(()=>Rules.plan(v));
@@ -44,11 +44,11 @@ const tag=Champ.tagOf(championship,0,0,{setups:[{id:'race',sessionType:'race'}],
 const championshipResult=CP.sessionResult(championship,{champ:tag,standings:preview.rows.map((x: { participant: number })=>({...x,driverId:cfg.entries[x.participant].driverId}))});assert(championshipResult.ok);assert.equal(championshipResult.rows[0].pts,27);
 const noFuel=E.createRace({...cfg,fuel:{on:false},tyrewear:null,rulePlugin:rules});noFuel.start(0);noFuel.cross(0,9000);assert.equal(noFuel.cars[0].fuel,0,'Plugin does not activate a disabled fuel system');
 const disabled=E.createRace({...cfg,systemsDisabled:['fuel','tyrewear'],rulePlugin:rules});disabled.start(0);const oldFuel=disabled.cars[0].fuel;disabled.cross(0,9000);assert.equal(disabled.cars[0].fuel,oldFuel);assert.equal(disabled.cars[0].twLife,100);
-const DB=require('../db'),Transfer=require('../transfer');// macOS exposes its temporary directory through /var -> /private/var.
+const DB=require('../main/db'),Transfer=require('../main/transfer');// macOS exposes its temporary directory through /var -> /private/var.
 // Use the physical fixture path without weakening plugin symlink protection.
 const root=require('node:fs').realpathSync(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'sf-plugin-rules-')));const db=new DB(path.join(root,'source.json')),dest=new DB(path.join(root,'dest.json'));
 const setup=db.add('racesetups',{name:'Rules race',rulePlugin:pack.manifest.id});Transfer.apply(dest,Transfer.collect(db.data,{racesetups:[setup.id]}));assert.equal(dest.data.racesetups.at(-1).rulePlugin,pack.manifest.id);
-const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
+const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../main/pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
 (async()=>{const store=new Store(path.join(root,'plugins'),'1.99.2'),runtime=new Runtime(store,launch),host=new RuleHost(runtime);try{
  store.install(pack);assert.equal(host.catalog()[0].state,'stopped');await assert.rejects(()=>host.prepare(pack.manifest.id),/Start/);await runtime.start(pack.manifest.id);
  const frozen=await host.prepare(pack.manifest.id);assert.equal(frozen.plan.fuelMultiplier,1.2);assert.equal(frozen.settings.target,10);await runtime.stop(pack.manifest.id);

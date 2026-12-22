@@ -2,7 +2,7 @@
 // They are only a face for the settings that were there before, so the main thing to prove is that nothing that is stored changed: every setting of the race setup has the type, group, default and values
 // that it had in 1.69.0 (the list below is that version, kept here), and an old setup opens with the same answers.
 require('../renderer/listnum.js'); // (the list of the points is read by it, as in the app)
-const F = require('../renderer/formui.js'), W = require('../renderer/setupwords.js'), schema = require('../schema.js'); const Tw = require('../renderer/tyrewear.js'), Sc = require('../renderer/safetycar.js'), Icons = require('../renderer/icons.js');
+const F = require('../renderer/formui.js'), W = require('../renderer/setupwords.js'), schema = require('../main/schema.js'); const Tw = require('../renderer/tyrewear.js'), Sc = require('../renderer/safetycar.js'), Icons = require('../renderer/icons.js');
 /** a field of a kind of record in schema.js, with the parts of a form control (formui.js) that these tests read */
 interface FormSchemaField extends SF.SchemaPickFieldDef {
   ask?: string;

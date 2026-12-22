@@ -12,9 +12,9 @@ const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-joint-')),profile=path.j
 app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local-app-data');app.disableHardwareAcceleration();
 const engine=require('../../vendor/slotforge-library/index.cjs'),open=engine.open;
 engine.open=(options: import('../../vendor/slotforge-library/index.cjs').OpenOptions)=>open({...options,sharedRoot:root,legacyProfiles:[]});
-const db=new(require('../../db'))(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'joint-native-timing',connection:null,withdrawals:[]};db.saveNow();
+const db=new(require('../../main/db'))(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'joint-native-timing',connection:null,withdrawals:[]};db.saveNow();
 fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-assert.equal(require('../../shared-library-activation').enabled,true);
+assert.equal(require('../../main/shared-library-activation').enabled,true);
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(exchange,'diagnostics.log'),()=>app.exit(1));
 dialog.showErrorBox=(title: string,message: string)=>{console.error(title,message);app.exit(1);};
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let started=false;
@@ -50,4 +50,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   require('./qa-completion.cts').complete();clearTimeout(timeout);app.quit();
  }catch(e: unknown){let ui;try{ui=await run(`return {text:document.body.innerText,invalid:[...document.querySelectorAll('input:invalid,select:invalid')].map(e=>({field:e.dataset,value:e.value,message:e.validationMessage}))}`);}catch{}publish('failure.json',{message:(e as Error).message,stack:(e as Error).stack,ui});console.error(e);clearTimeout(timeout);app.exit(1);}
  });});
-require('../../main');
+require('../../main/main');

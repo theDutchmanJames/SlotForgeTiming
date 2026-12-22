@@ -12,12 +12,12 @@ interface HistoricalReceipt { version: number; databaseId: string; recoveryId: s
 /** The journal row of a historical review the fixture stores (fixture() below), as paddock-historical-store.ts keeps it. */
 interface HistoricalQueueRow { id: string; name: string; request: HistoricalRequest; identity: unknown; requestHash: string; evidence: unknown; state: string; nextAttempt: number; createdAt: string; bundleHashes?: string[]; summary?: unknown }
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const S=require('../paddock-historical-store'),{hash,Paddock}=require('../paddock'),Database=require('../db'),Client=require('../sqlite-client'),Repo=require('../sqlite-repository');
-const {JsonPaddockStorage,SqlitePaddockStorage}=require('../paddock-storage');
+const S=require('../main/paddock-historical-store'),{hash,Paddock}=require('../main/paddock'),Database=require('../main/db'),Client=require('../main/sqlite-client'),Repo=require('../main/sqlite-repository');
+const {JsonPaddockStorage,SqlitePaddockStorage}=require('../main/paddock-storage');
 const read=<T = unknown>(n: string): T=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-historical-approval',n+'.json')));
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
 const hasHost=fs.existsSync(path.join(source,'tests/support/historical-approval-preload.cjs'));
-const gateFiles=[require.resolve('../paddock-rich-gate'),...(hasHost?['src/historical-approval-gate.cjs','src/rich-history-gate.cjs'].map(f=>path.join(source,f)):[])];
+const gateFiles=[require.resolve('../main/paddock-rich-gate'),...(hasHost?['src/historical-approval-gate.cjs','src/rich-history-gate.cjs'].map(f=>path.join(source,f)):[])];
 const initialGates=gateFiles.map(f=>fs.readFileSync(f));
 function gatesUnchanged(){gateFiles.forEach((f,i)=>assert.deepEqual(fs.readFileSync(f),initialGates[i],'Qualification must not modify production gates'));}
 function response(q: HistoricalRequest,states=['approved','pending','rejected']){return {version:1,databaseId:q.databaseId,recoveryId:q.recoveryId,operationId:q.operationId,requestHash:hash(q),items:q.items.map((i,n)=>({itemId:i.itemId,sourceId:i.sourceId,sessionId:i.sessionId,status:states[n],accepted:states[n]==='approved'?{revision:1,state:'active',contentHash:hash(i.bundle)}:null,message:'Owner decision'}))};}
@@ -37,7 +37,7 @@ async function fixture(t: import('node:test').TestContext,kind: string,{old=fals
  const evidence={session:{id:q.items[0].sessionId,setupName:'Original saved race',date:'2020-01-01'},laps:[]};q.items.forEach(i=>i.originHash=hash(evidence));
  const row: HistoricalQueueRow={id:q.operationId,name:'Three original historical items',request:q,identity:{...q,items:q.items.map(({bundle,...i})=>i)},requestHash:hash(q),evidence,state:'queued',nextAttempt:0,createdAt:new Date().toISOString(),...(!old?{bundleHashes:q.items.map(i=>hash(i.bundle))}:{})};
  row.summary=S.summary(row);db.data[S.ROOT]=[row];db.data.sessions=[evidence.session];db.data.slotcars=[{id:'original-car',model:'Unchanged',lapsDriven:23}];db.data.paddock={sourceId:q.editor.installationId,withdrawals:[],connection:{mode:'local',automatic:true,databaseId:q.databaseId,historyGuard:{databaseId:q.databaseId,recoveryId:q.recoveryId}}};db.saveNow();const original=fs.readFileSync(db.file);let worker: any,p; // any: sqlite-client.ts's Client, required untyped
- const work=path.join(root,'work');if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../sqlite-working').forkCopy(path.join(root,'copy'),work);worker=new Client();await worker.openWorking(work);}
+ const work=path.join(root,'work');if(kind==='sqlite'){require('../main/sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../main/sqlite-working').forkCopy(path.join(root,'copy'),work);worker=new Client();await worker.openWorking(work);}
  p=worker?new Paddock(null,{storage:new SqlitePaddockStorage(new Repo(worker)),deliveryStore:worker}):new Paddock(db);p.code='synthetic';p.historyCapability={features:{historicalReview:true,historicalImports:false}};p.ensureLocal=async()=>({});
  t.after(async()=>{p.stop();await p.idle();await worker?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(db.file),original);assert.equal(path.dirname(root),os.tmpdir());fs.rmSync(root,{recursive:true,force:true});});
  const refresh=()=>p.historicalReview({action:'refresh',id:row.id}),full=()=>p.storage.historicalRead({kind:'get',id:row.id,full:true});
@@ -78,12 +78,12 @@ test('JSON failed approval save rolls back receipt and can recover the same batc
  const failed=await f.refresh();assert.equal(failed.state,'queued');assert.equal((await f.full()).receipt,undefined);await f.reopen();const result=await f.refresh();assert.equal(result.items[0].status,'approved');assert.equal(result.state,'pending');
 });
 test('SQLite approval decision, summary and command receipt roll back together',async (t: import('node:test').TestContext)=>{
- const f=await fixture(t,'sqlite');await f.worker().close();let fail=true;const store=new(require('../sqlite-working').WorkingStore)(f.work,{checkpoint:(phase: string)=>{if(fail&&phase==='domain-written')throw Error('Injected write failure');}});
+ const f=await fixture(t,'sqlite');await f.worker().close();let fail=true;const store=new(require('../main/sqlite-working').WorkingStore)(f.work,{checkpoint:(phase: string)=>{if(fail&&phase==='domain-written')throw Error('Injected write failure');}});
  try{const cmd={id:'approval-save',type:'historicalReview',input:{action:'result',id:f.row.id,receipt:response(f.q)}};assert.throws(()=>store.command(cmd),/Injected/);assert.equal(store.receipt(cmd.id),null);assert.equal(store.paddockRead('historicalReview',{kind:'get',id:f.row.id}).receipt,undefined);fail=false;const saved=store.command(cmd);assert.equal(saved.items[0].status,'approved');assert.deepEqual(store.command(cmd),saved);}finally{store.close();}
  await f.reopen();assert.equal((await f.full()).receipt.items[0].status,'approved');
 });
 test('SQLite approved polling uses stored hashes instead of hydrating lap evidence',async (t: import('node:test').TestContext)=>{
- const f=await fixture(t,'sqlite');await f.worker().close();const store=new(require('../sqlite-working').WorkingStore)(f.work);
+ const f=await fixture(t,'sqlite');await f.worker().close();const store=new(require('../main/sqlite-working').WorkingStore)(f.work);
  try{const get=store.get.bind(store);store.get=(entity: unknown,...args: unknown[])=>{assert.notEqual(entity,S.ROOT);return get(entity,...args);};assert.equal(store.paddockRead('historicalReview',{kind:'verifyReceipt',id:f.row.id,receipt:response(f.q)}).items[0].status,'approved');store.command({id:'approved-light',type:'historicalReview',input:{action:'result',id:f.row.id,receipt:response(f.q)}});}finally{store.close();}
 });
 test('UI shows each decision and distinguishes original approval from current history',()=>{

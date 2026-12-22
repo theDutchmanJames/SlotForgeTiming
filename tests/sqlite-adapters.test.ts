@@ -2,11 +2,11 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
-const Database = require('../db'), schema = require('../schema');
-const { migrateCopy,openCopy } = require('../sqlite-migration');
-const { WorkingStore,forkCopy } = require('../sqlite-working');
-const Client = require('../sqlite-client'), Repository = require('../sqlite-repository'), Delivery = require('../sqlite-delivery');
-const Paddock = require('../paddock');
+const Database = require('../main/db'), schema = require('../main/schema');
+const { migrateCopy,openCopy } = require('../main/sqlite-migration');
+const { WorkingStore,forkCopy } = require('../main/sqlite-working');
+const Client = require('../main/sqlite-client'), Repository = require('../main/sqlite-repository'), Delivery = require('../main/sqlite-delivery');
+const Paddock = require('../main/paddock');
 const image = 'data:image/png;base64,YWJjZA==';
 const profile = () => JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
 /** what a delivery of a result to Paddock carries, as ack reads it (sqlite-delivery.js deliveryPayload) */

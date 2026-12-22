@@ -1,7 +1,7 @@
 // 1.89.0: the Safety Car editor keeps its rules global to yellow, with optional
 // Random Flag pit-exit holds that only use the existing Service Stop mechanism.
 const assert = require('assert');
-const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../schema.js'), W = require('../renderer/systemwords.js');
+const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../main/schema.js'), W = require('../renderer/systemwords.js');
 
 /** The plain words of a system (systemwords describe), the part the test reads. */
 interface SrTestWords { say: { t: string }[] }

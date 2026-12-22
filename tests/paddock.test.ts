@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const Database=require('../db'),Records=require('../paddockrecords'),{Paddock,address,privateIP,request}=require('../paddock'),Journal=require('../renderer/paddockrace'),Engine=require('../renderer/engine');
+const Database=require('../main/db'),Records=require('../main/paddockrecords'),{Paddock,address,privateIP,request}=require('../main/paddock'),Journal=require('../renderer/paddockrace'),Engine=require('../renderer/engine');
 /** a lap of the Paddock journal of the session the tests make (sessionData below): its time of day (at) can be deleted, as an old journal has none */
 interface PaddockTestLap { number: number; time: number; at?: number; driverId: string; driverName: string; valid: boolean; pit: boolean }
 /** an entry of a heat of that journal; a test adds the driver changes of a team */
@@ -72,7 +72,7 @@ test('repaired corrections advance beyond the retained revision',()=>{
   const db={paddock:{sourceId:'source',withdrawals:[]},laps:[]},s: PaddockTestSession=sessionData();s.id='corrected';Records.prepare(db,s,[]);const lap=s.paddockJournal.heats[0].entries[0].laps[0];delete lap.at;Records.revise(db,s);lap.at=110000;Records.revise(db,s);assert.equal(s.paddockDelivery!.status,'pending');assert.equal(s.paddockDelivery!.payload!.revision,2);
 });
 test('ordinary exports and imports cannot clone a live Paddock link or outbox',(t: import('node:test').TestContext)=>{
-  const T=require('../transfer'),db=database(t),car=db.add('slotcars',{model:'Linked',paddock:{databaseId:'host',carId:'remote'}}),sid=db.saveSession({...sessionData(),standings:[{carId:car.id,pos:1,laps:2,total:21000}]},[]);
+  const T=require('../main/transfer'),db=database(t),car=db.add('slotcars',{model:'Linked',paddock:{databaseId:'host',carId:'remote'}}),sid=db.saveSession({...sessionData(),standings:[{carId:car.id,pos:1,laps:2,total:21000}]},[]);
   const bundle=T.collect(db.data,{slotcars:[car.id],sessions:[sid]},false);assert.equal(bundle.items.slotcars[0].paddock,undefined);assert.equal(bundle.items.sessions[0].paddockJournal,undefined);assert.equal(bundle.items.sessions[0].paddockDelivery,undefined);
   bundle.items.slotcars[0].paddock={databaseId:'other',carId:'remote'};bundle.items.sessions[0].paddockDelivery={payload:{}};const before=db.data.slotcars.length;T.apply(db,bundle);assert.equal(db.data.slotcars[before].paddock,undefined);assert.equal(db.data.sessions.at(-1).paddockDelivery,undefined);assert.ok(db.data.slotcars[0].paddock);
 });
@@ -85,13 +85,13 @@ test('one physical Paddock car cannot race as two entries at once',async (t: imp
 test('an unsaved correction or withdrawal is never uploaded after a disk failure',async (t: import('node:test').TestContext)=>{const db=database(t);await db.saveSessionAsync(sessionData(),[]);const client=new Paddock(db);t.after(()=>client.stop());client.storage.state().connection={databaseId:'paddock-demo'};client.code='test';let posted=0;client.call=async(route: string)=>{if(route==='/v1/status')return {id:'paddock-demo',permissions:{timingResults:true}};posted++;throw Error('Should not upload');};db.commit=()=>{throw Error('disk full');};await client.flush();assert.equal(posted,0);assert.match(client.error,/disk full/);});
 
 test('credentials preserve case and repeated spaces, reject invalid header text and support generated codes',()=>{
-  const {credential}=require('../paddock');
+  const {credential}=require('../main/paddock');
   for(const code of ['a'.repeat(24),'Club  Timing #42','A'.repeat(128),'12345678','Ab!4','five5','six!66','seven77','A  b'])assert.equal(credential(code),code);
   for(const code of [null,12345678,'','a','ab','abc','x'.repeat(129),' password','password ','password\r\nHeader: injected','pass\tword','Café racing'])assert.throws(()=>credential(code),/4–128/);
 });
 
 test('Retry-After supports seconds and dates with a safe fallback for missing or malformed values',()=>{
-  const {retryDelay}=require('../paddock'),now=Date.parse('2026-10-31T12:00:00Z');
+  const {retryDelay}=require('../main/paddock'),now=Date.parse('2026-10-31T12:00:00Z');
   assert.equal(retryDelay('125',now),125000);assert.equal(retryDelay('Sat, 31 Oct 2026 12:02:00 GMT',now),120000);
   for(const v of [undefined,'','nonsense','-1','1.5'])assert.equal(retryDelay(v,now),60000);
   assert.equal(retryDelay('0',now),1000);assert.equal(retryDelay('999999999999',now),86400000);
@@ -135,7 +135,7 @@ test('actual Paddock accepts custom Timing passwords and retains results through
 });
 
 test('actual Paddock JSON export imports independent cars, images and shared classes and survives reopening',{skip:!paddockSource},async (t: import('node:test').TestContext)=>{
-  const {Store}=require(path.join(paddockSource,'src/store.cjs')),{timingExport}=require(path.join(paddockSource,'src/timing-export.cjs')),T=require('../transfer');
+  const {Store}=require(path.join(paddockSource,'src/store.cjs')),{timingExport}=require(path.join(paddockSource,'src/timing-export.cjs')),T=require('../main/transfer');
   const store=new Store(),image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   const ids=['First','Second'].map(name=>store.mutate('car.save',{data:{name,maker:'NSR',marque:'Aston Martin',model:name,raceClass:'GT3',picture:image,technical:{rearTyres:'Rear rubber',frontTyres:'Front foam',pinion:'9',gear:'27',motor:'King',weight:'84'}}}).result);
   store.data.cars[0].photos=[{id:'photo',name:'Extra',data:image}];

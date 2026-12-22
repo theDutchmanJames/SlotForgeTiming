@@ -51,4 +51,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
     const result={passed:true,photoCollectionBytes:Buffer.byteLength(JSON.stringify(cars)),...initial,checks:['lightweight catalogue IPC','40 visible images only','serial photo loading','unchanged DOM and zero image requests on refresh','pagination','search','renamed car and replacement photo','600px fit','teardown cancels image queue','connection dialogue pagination and search','keyboard focus during polling','selection queued during refresh']};
     fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));await new Promise(resolve=>server.close(resolve));app.quit();
   }catch(e){console.error(e);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());server?.close();app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

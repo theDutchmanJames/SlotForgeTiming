@@ -7,8 +7,8 @@ interface DashboardDb {
   writesIdle(): Promise<void>;
 }
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Repo=require('../data-repository'),Client=require('../sqlite-client'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
-const D=require('../dashboard-read'),Home=require('../renderer/homestats'); require('../catalogue-read');
+const Database=require('../main/db'),Repo=require('../main/data-repository'),Client=require('../main/sqlite-client'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
+const D=require('../main/dashboard-read'),Home=require('../renderer/homestats'); require('../main/catalogue-read');
 // Count grouping changes only floating-point accumulation order, below a micrometre.
 const equivalent=(a: unknown,b: unknown)=>assert.deepEqual(JSON.parse(JSON.stringify(a, (k,v)=>k==='distance'&&typeof v==='number'?Math.round(v*1e6)/1e6:v)),JSON.parse(JSON.stringify(b,(k,v)=>k==='distance'&&typeof v==='number'?Math.round(v*1e6)/1e6:v)));
 const now='2026-11-03T12:00:00.000Z',media='data:image/png;base64,'+Buffer.alloc(10000,7).toString('base64');
@@ -34,7 +34,7 @@ test('persistent worker delivers dashboard summaries and selected race assets',a
 
 test('empty history returns no invented races, records or mileage',()=>{const source={sessions:()=>[],laps:()=>[],meta:()=>[]};const result=D.home(source,request());assert.equal(result.last,null);assert.deepEqual(result.cards.glance.glance,{races:0,laps:0,distance:null,wins:null});assert.deepEqual(result.cards.mileage.mileage,[]);assert.deepEqual(result.cards.record.rec,{record:null,line:''});});
 test('ordinary race preparation rejects a changed catalogue revision on both backends',(t: import('node:test').TestContext)=>{const {repo,store}=fixture(t);for(const reader of [repo,store]){const o: ReturnType<typeof race> & { revision?: string }=race();o.revision=reader.referencePage('tracks').revision;assert(reader.raceInputs(o).collections.layouts.length);o.revision+='stale';assert.throws(()=>reader.raceInputs(o),{code:'CATALOGUE_CHANGED'});}});
-test('what a race is made from is named as the collections are',()=>{const schema=require('../schema');for(const e of require('../race-read').MADE_FROM)assert(schema[e],e);});
+test('what a race is made from is named as the collections are',()=>{const schema=require('../main/schema');for(const e of require('../main/race-read').MADE_FROM)assert(schema[e],e);});
 test('a setting saved after Home read its lists does not stop the race, but a changed driver or rotation setup does',(t: import('node:test').TestContext)=>{
  const {store}=fixture(t,db=>{db.data.rotationsetups=[{id:'r',name:'Club night'}];}),o: ReturnType<typeof race> & { revision?: string }=race(),home=()=>{o.revision=store.referencePage('tracks').revision;};
  home();store.command({id:'seed',type:'setSettings',expectedRevision:store.revision('@meta','settings'),patch:{heatSeeds:{hs1:7}}});
@@ -50,7 +50,7 @@ test('Home labels retain unnamed records and Paddock display names',()=>{const s
 
 test('SQLite Home parses only winning lap records, not its full history',(t: import('node:test').TestContext)=>{
  const {store}=fixture(t); // Count complete lap projections, excluding typed SQL aggregates.
- const catalogue=require('../sqlite-catalogue'),original=catalogue.read;let parsed=0;
+ const catalogue=require('../main/sqlite-catalogue'),original=catalogue.read;let parsed=0;
  const mock=t.mock.method(catalogue,'read',(...args: unknown[])=>{if(args[1]==='laps')parsed++;return original(...args);});
  store.homeStatistics({...request(),boards:[{key:'glance',count:5,scope:'all',period:'all'}]});assert(parsed<=1);parsed=0;
  store.homeStatistics(request());assert(parsed<30);mock.mock.restore();
@@ -71,7 +71,7 @@ test('Home index changes atomically with results, eligibility, metadata and dele
 test('Home index rebuilds after older writers and rolls back an interrupted upgrade',(t: import('node:test').TestContext)=>{
  const {store,db,work}=fixture(t);store.db.exec("DELETE FROM home_laps;UPDATE info SET value='old' WHERE key='homeIndexSequence'");
  const original=store.statement.bind(store),mock=t.mock.method(store,'statement',(sql: string)=>{if(sql==='INSERT INTO home_laps VALUES(?,?,?,?,?,?,?,?,?,?)')throw Error('upgrade interrupted');return original(sql);});
- assert.throws(()=>require('../sqlite-home').upgrade(store),/upgrade interrupted/);mock.mock.restore();assert.equal(store.statement('SELECT count(*) n FROM home_laps').get().n,0);
+ assert.throws(()=>require('../main/sqlite-home').upgrade(store),/upgrade interrupted/);mock.mock.restore();assert.equal(store.statement('SELECT count(*) n FROM home_laps').get().n,0);
  store.close();const reopened=new WorkingStore(work);try{equivalent(reopened.homeStatistics(request()),expected(db,request()));}finally{reopened.close();}
 });
 
@@ -97,11 +97,11 @@ test('weekly fallback dates, numeric lap strings and invalid-lap flags retain th
 test('abrupt exit during Home index rebuilding preserves history and rebuilds on reopen',(t: import('node:test').TestContext)=>{
  const {store,db,work}=fixture(t);store.db.exec("DELETE FROM info WHERE key='homeIndexVersion'");store.close();
  const script="const S=require(process.argv[1]).SqliteStore,p=S.prototype.statement;S.prototype.statement=function(sql){const q=p.call(this,sql);if(sql.startsWith('INSERT INTO home_laps VALUES'))return {run(...args){q.run(...args);process.exit(73)}};return q};new(require(process.argv[2]).WorkingStore)(process.argv[3]);";
- const r=require('node:child_process').spawnSync(process.execPath,['-e',script,require.resolve('../sqlite-store'),require.resolve('../sqlite-working'),work],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(r.status,73,String(r.stderr));
+ const r=require('node:child_process').spawnSync(process.execPath,['-e',script,require.resolve('../main/sqlite-store'),require.resolve('../main/sqlite-working'),work],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(r.status,73,String(r.stderr));
  const reopened=new WorkingStore(work);try{equivalent(reopened.homeStatistics(request()),expected(db,request()));assert.equal(reopened.statement('PRAGMA integrity_check').get().integrity_check,'ok');}finally{reopened.close();}
 });
 
 test('native backup and restore retain accurate Home totals and permit subsequent writes',(t: import('node:test').TestContext)=>{
- const {store,db,dir}=fixture(t),Bulk=require('../sqlite-bulk'),backup=path.join(dir,'home-backup'),restored=path.join(dir,'home-restored');Bulk.snapshot(store,backup);Bulk.restore(backup,restored);
+ const {store,db,dir}=fixture(t),Bulk=require('../main/sqlite-bulk'),backup=path.join(dir,'home-backup'),restored=path.join(dir,'home-restored');Bulk.snapshot(store,backup);Bulk.restore(backup,restored);
  const copy=new WorkingStore(restored);try{equivalent(copy.homeStatistics(request()),expected(db,request()));copy.command({id:'remove',type:'deleteSession',sessionId:'s1',expectedRevision:copy.revision('sessions','s1')});db.data.sessions=db.data.sessions.filter((x: SF.Session)=>x.id!=='s1');db.data.laps=db.data.laps.filter((x: SF.LapFields)=>x.sessionId!=='s1');equivalent(copy.homeStatistics(request()),expected(db,request()));}finally{copy.close();}
 });

@@ -1,6 +1,6 @@
 // Real Timing UI with an isolated Paddock host; never touches either user's database.
 const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const Database=require('../../db'),originalList=Database.prototype.list;let slotcarReads=0;
+const Database=require('../../main/db'),originalList=Database.prototype.list;let slotcarReads=0;
 Database.prototype.list=function(entity: string){if(entity==='slotcars')slotcarReads++;return originalList.call(this,entity);};
 if(!(process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE))throw Error('Set PADDOCK_SOURCE.');
 const {Network}=require(path.join((process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE),'src/network.cjs')),{Store,migrate}=require(path.join((process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE),'src/store.cjs'));
@@ -50,4 +50,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
     fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,themes:8,widths:[1280,600],checks:['Local/Paddock isolation','Direct race car selection','Stable cache identity','Rename refresh','Offline selection','Multi-Class filters after remote reclassification','Remote view avoids local photo reads','Local car deep-link after remote browsing','No renderer errors']},null,2));
     console.log('PADDOCK CATALOGUE ELECTRON PASS');await host.stop();app.quit();
   }catch(e){console.error(e);await shot('failure');await host.stop();app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

@@ -7,8 +7,8 @@ const { test } = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const SR = require('../shared-library-reads.js'),
-  Records = require('../shared-library-records.js');
+const SR = require('../main/shared-library-reads.js'),
+  Records = require('../main/shared-library-records.js');
 
 function fakeLibrary(cars: unknown[], revision = 1) {
   const calls = { catalogue: 0, settings: 0, custom: 0, service: 0 };
@@ -143,7 +143,7 @@ test('records of races not yet in the library come from the delivery list; with 
 });
 
 test('developers can trace how long the core takes for every request (SF_IPC_TRACE), and it costs nothing when it is off', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main/main.js'), 'utf8');
   assert(main.includes('const ipcTrace = process.env.SF_IPC_TRACE'));
   assert(main.includes('if (!ipcTrace) return appWork.run(() => handler(...args));'));
 });

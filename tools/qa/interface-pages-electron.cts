@@ -51,4 +51,4 @@ try{
  assert.deepEqual(await run('return qaErrors'),[]);
  fs.writeFileSync(path.join(out,'electron-results.json'),JSON.stringify({passed:true,checks:['virtual Trackmate connection and crossings','SlotForge Nano and Uno pages at every width','section navigation and redraw persistence','DS serial configuration and immutable connected model','56000 baud reference setting and DS-0045 selection','offline binary capture validation without port writes','latest capture file wins and NOTE payload counts','pending port picker locks connection and model','failed-close ownership and retry recovery','connection error persistence','DS receive stream and notes without protocol writes','disconnect controls','no overflow at 1540/1000/600/420 across themes','no duplicate IDs','no runtime errors']},null,2));console.log('INTERFACE PAGES ELECTRON PASS');clearTimeout(timer);app.quit();
 }catch(e){console.error(e);console.error(await run('return qaErrors'));fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

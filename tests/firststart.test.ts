@@ -12,12 +12,12 @@ const V = 'vendor/slotforge-library/';
 const LAP_FILES = [
   'integration/timing-legacy/index.cjs',
   V + 'engine/src/timing-legacy/index.cjs',
-  'paddock-historical-store.js',
-  'sqlite-bulk.js',
-  'sqlite-dashboard.js',
-  'sqlite-records.js',
-  'sqlite-store.js',
-  'sqlite-working.js'
+  'main/paddock-historical-store.js',
+  'main/sqlite-bulk.js',
+  'main/sqlite-dashboard.js',
+  'main/sqlite-records.js',
+  'main/sqlite-store.js',
+  'main/sqlite-working.js'
 ];
 
 test('the laps of a race, a driver or a track are found through the lap index first', () => {
@@ -83,7 +83,7 @@ test('the first-start copy keeps its view of the library between saves, and says
   const I = code(V + 'index.cjs');
   assert.ok(has(I, 'const {thumbnailEncoder,onProgress,...workerOptions}=options;'), 'the function is not sent to the worker');
   assert.ok(has(I, 'if(m&&m.progress&&m.id===undefined){try{onProgress?.(m.progress)}catch{}return;}'));
-  const M = code('main.js');
+  const M = code('main/main.js');
   assert.ok(has(M, 'onProgress: p => startupFeedback?.status?.(libraryProgressText(p))'));
   assert.ok(has(M, '`Copying your race history into the car library: ${n(p.done)}${of} races`'));
 });
@@ -120,7 +120,7 @@ test('the opening screen shows a new status line and title, the newest replacing
     }
     destroy() {}
   }
-  const f = require('../startup-feedback').create({ BrowserWindow: Window, quit: () => {} });
+  const f = require('../main/startup-feedback').create({ BrowserWindow: Window, quit: () => {} });
   f.status('Copying your cars into the car library: 10 of 800');
   await new Promise(r => setImmediate(r));
   f.status('Copying your race history into the car library: 5 of 2,500 races');
@@ -146,6 +146,6 @@ test('a car lap count looks only at the races of its own cars, and the original-
     assert.ok(code(V + 'engine/src/' + f).includes('FROM record_fields p CROSS JOIN records r ON r.key=p.record'), f);
   const L = code(V + 'engine/src/timing-legacy/index.cjs');
   assert.ok(has(L, 'if (!st) prepared.set(sql, (st = db.prepare(sql)));'), 'the reader prepares its queries once');
-  const M = code('main.js');
+  const M = code('main/main.js');
   assert.ok(has(M, "if (p.phase === 'service') return `Setting the service counters of your cars: ${n(p.done)}${of}`;"));
 });

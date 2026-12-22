@@ -2,7 +2,7 @@
 // the race setup field, the engine the race window builds, the Tyre Change folder (life, grip effect, what is left, the state) and what is shared with the other windows, against a stand-in for the app window.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** the fake app interface: a stand-in for every api call the page makes; the tests add some */
 interface TwFakeApi {
   [call: string]: (...args: any[]) => any; // any: test fake (a stand-in takes what its app call takes); any: test fake (and returns what it returns)

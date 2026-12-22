@@ -65,4 +65,4 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     } catch (e: unknown) { console.error(e); fs.writeFileSync(path.join(out, 'failure.txt'), String((e as Error).stack || e)); app.exit(1); }
   });
 });
-require('../../main');
+require('../../main/main');

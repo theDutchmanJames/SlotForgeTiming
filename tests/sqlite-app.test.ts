@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const D=require('../db'),Runtime=require('../sqlite-runtime'),{migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');
+const D=require('../main/db'),Runtime=require('../main/sqlite-runtime'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');
 /** The JSON database a test starts from (db.js), the parts a seed changes and the fixture uses. */
 interface SqliteAppDb { data: Record<string, unknown[]>; saveNow(): void; writesIdle(): Promise<void> }
 /** A result the Paddock client sends to the host (paddock.js hostRequest's body), the parts the stand-in host answers with. */
@@ -73,7 +73,7 @@ test('application session save queues Paddock delivery and reopen retains acknow
  p.hostRequest=async(_base: string,route: string,_code: string,_id: string | undefined,body: SqliteAppDelivery | undefined)=>{
   if(route==='/v1/status')return {id:remote.databaseId,name:'Fixture',permissions:{timingResults:true},capabilities:{timing:{versions:[1]}}};
   if(route.startsWith('/v1/timing/cars/'))return remote;
-  if(body){sent.push(body);return {ok:true,databaseId:body.databaseId,sourceId:body.source.id,sessionId:body.sessionId,revision:body.revision,state:body.state,contentHash:require('../paddock').hash(body)};}
+  if(body){sent.push(body);return {ok:true,databaseId:body.databaseId,sourceId:body.source.id,sessionId:body.sessionId,revision:body.revision,state:body.state,contentHash:require('../main/paddock').hash(body)};}
   return {};
  };
  try{

@@ -30,4 +30,4 @@ app.on('browser-window-created', (_e: Electron.Event, win: Electron.BrowserWindo
     } catch (x) { console.error(x); app.exit(1); }
   });
 });
-require('../../main');
+require('../../main/main');

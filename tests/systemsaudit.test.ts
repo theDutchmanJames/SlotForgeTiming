@@ -1,5 +1,5 @@
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
-const E=require('../renderer/engine'),M=require('../renderer/multiclass'),R=require('../renderer/resources'),T=require('../renderer/tyrewear'),Temp=require('../renderer/tyretemperature'),LS=require('../renderer/liveshare'),En=require('../renderer/endurance'),Store=require('../resource-store'),C=require('../renderer/championship'),CP=require('../renderer/champpoints'),Transfer=require('../transfer'),schema=require('../schema');
+const E=require('../renderer/engine'),M=require('../renderer/multiclass'),R=require('../renderer/resources'),T=require('../renderer/tyrewear'),Temp=require('../renderer/tyretemperature'),LS=require('../renderer/liveshare'),En=require('../renderer/endurance'),Store=require('../main/resource-store'),C=require('../renderer/championship'),CP=require('../renderer/champpoints'),Transfer=require('../main/transfer'),schema=require('../main/schema');
 /** A row of a heat race's class standings (Engine heat race classOverall). */
 interface SysTestClassRow { driverId: string; participant: number; classPos: number | null; laps: number; best: number | null; classPoints: number; scoreLaps: number; dq?: boolean; dropped: number[]; wins: number; classBest: number | null }
 /** A driver's line of the championship standings (ChampPoints.standings). */

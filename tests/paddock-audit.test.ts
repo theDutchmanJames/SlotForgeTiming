@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),{Paddock,hash}=require('../paddock'),Records=require('../paddockrecords'),Journal=require('../renderer/paddockrace'),Engine=require('../renderer/engine'),En=require('../renderer/endurance');
+const Database=require('../main/db'),{Paddock,hash}=require('../main/paddock'),Records=require('../main/paddockrecords'),Journal=require('../renderer/paddockrace'),Engine=require('../renderer/engine'),En=require('../renderer/endurance');
 const fixture=(n: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures',n+'.json')));
 function dbFor(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-audit-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return new Database(path.join(dir,'db.json'));}
 function clientFor(t: import('node:test').TestContext){const db=dbFor(t),client=new Paddock(db);t.after(()=>client.stop());client.storage.state().connection={databaseId:'paddock-demo',timing:true};client.code='test';return {db,client};}

@@ -265,7 +265,7 @@ test('the page: Garage lists in the manager, the menus, retire and merge; the Bu
   assert(has(p, 'data-bs-calc') && has(p, 'data-look') && has(p, 'data-avail') && has(p, 'opts.copyOf'));
   assert(has(p, '<details class="bs-more"><summary class="btn">More</summary>'), 'Archive, Reload and Save history under More');
   assert(has(code('renderer/landing.js'), "allDrivers.filter(d => d.driverType !== 'virtual' && !d.retired)"));
-  const S = require('../schema.js');
+  const S = require('../main/schema.js');
   assert.deepEqual(
     S.slotcars.rail.map((r: { id: string }) => r.id),
     ['basics', 'technical', 'pictures', 'stats']

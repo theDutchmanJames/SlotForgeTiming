@@ -1,5 +1,5 @@
 // 1.42.0: Tyre Wear release 3: the audio calls of the group "Tyre wear" (the wear levels, worn out, new tyres, the last set, queued, left too early), the tyre stints of every car, and how the results and the PDF show them.
-const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js'), A = require('../renderer/announcer.js'), So = require('../renderer/sound.js'), ST = require('../renderer/stats.js'), R = require('../renderer/report.js'), S = require('../schema.js');
+const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js'), A = require('../renderer/announcer.js'), So = require('../renderer/sound.js'), ST = require('../renderer/stats.js'), R = require('../renderer/report.js'), S = require('../main/schema.js');
 /** how a test race is made (race below): the cars, their tyres, what the system is given (laneLen, disp), the kind of race */
 interface TyreRaceOptions {
   type?: string;

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
-const Database=require('../../db'),Client=require('../../sqlite-client'); require('../../paddockrecords'); const R=require('../../paddock-rich-delivery'),H=require('../../paddock-history-write');
+const Database=require('../../main/db'),Client=require('../../main/sqlite-client'); require('../../main/paddockrecords'); const R=require('../../main/paddock-rich-delivery'),H=require('../../main/paddock-history-write');
 const {evidence}=require('../../tools/qa/rich-mapper-fixtures.cts');
 const [root,flag]=process.argv.slice(2),enabled=flag==='true';
 assert(root&&path.dirname(path.resolve(root))===path.resolve(require('node:os').tmpdir())&&path.basename(root).startsWith('timing-activation-'),'Only a disposable activation profile is allowed');
@@ -14,14 +14,14 @@ interface ActTestClient {
   close(): Promise<unknown>;
 }
 async function main(){
- assert.equal(require('../../paddock-rich-gate').enabled(),enabled);
+ assert.equal(require('../../main/paddock-rich-gate').enabled(),enabled);
  for(const kind of ['json','sqlite'])for(const mode of ['local','network'])for(const hostEnabled of [false,true]){
   const dir=path.join(root,`${kind}-${mode}-${hostEnabled}`);fs.mkdirSync(dir);
   const file=path.join(dir,'source.json');let db=new Database(file),client: ActTestClient | undefined;
   db.data.paddock={sourceId:'timing-test',withdrawals:[],connection:{mode,databaseId:'paddock-demo',...(mode==='local'?{historyGuard:{version:1,databaseId:'paddock-demo',recoveryId:'original-generation',richWrites:hostEnabled}}:{})}};
   db.saveNow();const original=fs.readFileSync(file),work=path.join(dir,'work');
   try{
-   if(kind==='sqlite'){require('../../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../../sqlite-working').forkCopy(path.join(dir,'copy'),work);client=new Client() as ActTestClient;await client.openWorking(work);}
+   if(kind==='sqlite'){require('../../main/sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../../main/sqlite-working').forkCopy(path.join(dir,'copy'),work);client=new Client() as ActTestClient;await client.openWorking(work);}
    const e=evidence(),id=client?(await client.command({id:randomUUID(),type:'finalizeSession',session:e.session,laps:e.laps})).sessionId:await db.saveSessionAsync(e.session,e.laps);
    async function snapshot(){return client?(await client.snapshot('sessions',id,true)).record.value.paddockDelivery:db.data.sessions.find((s: SF.Session)=>s.id===id).paddockDelivery;}
    const first=await snapshot(),rich=enabled&&mode==='local'&&hostEnabled;
@@ -39,7 +39,7 @@ async function main(){
     let calls=0;await assert.rejects(H.send(async()=>{calls++;},first,()=>false,{capability:{...capability,formats:['timing-v1']}}),{code:'HISTORY_REVIEW_REQUIRED'});assert.equal(calls,0,'host downgrade never falls back to legacy');
     R.preflight(first);assert.equal(first.guard.operations[0].recoveryId,'original-generation');
     // A rollback to a closed release must preserve bytes, not resend legacy.
-    const gatePath=require.resolve('../../paddock-rich-gate'),saved=require.cache[gatePath]!.exports;
+    const gatePath=require.resolve('../../main/paddock-rich-gate'),saved=require.cache[gatePath]!.exports;
     require.cache[gatePath]!.exports={enabled:()=>false,assertEnabled:()=>{throw Object.assign(Error('Closed'),{code:'HISTORY_REVIEW_REQUIRED'});}};
     try{await assert.rejects(H.send(async()=>{calls++;},first,()=>false,{capability}),{code:'HISTORY_REVIEW_REQUIRED'});assert.equal(calls,0);}finally{require.cache[gatePath]!.exports=saved;}
     assert.deepEqual(await snapshot(),first);

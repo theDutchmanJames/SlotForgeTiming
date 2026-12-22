@@ -1,24 +1,24 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
-const {Paddock}=require('../paddock'),Discovery=require('../paddock-local-discovery');
+const {Paddock}=require('../main/paddock'),Discovery=require('../main/paddock-local-discovery');
 async function fixture(t: import('node:test').TestContext,kind='json'){
  const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs'));
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-shared-test-')),profile=path.join(root,'paddock');fs.mkdirSync(profile);
  const store=new Store(path.join(profile,'database.json'));store.persist(store.data);
  const host=new LocalLibrary({store,profile,folder:path.join(root,'discovery')});await host.start();assert.equal(host.error,'');
- const db=new(require('../db'))(path.join(root,'timing.json'));db.data.slotcars=[{id:'existing',model:'Original car',lapsDriven:999,custom:{keep:'yes'}}];db.saveNow();const original=fs.readFileSync(db.file);
+ const db=new(require('../main/db'))(path.join(root,'timing.json'));db.data.slotcars=[{id:'existing',model:'Original car',lapsDriven:999,custom:{keep:'yes'}}];db.saveNow();const original=fs.readFileSync(db.file);
  let worker: any,repo,p; // any: sqlite-client.js, required untyped
  if(kind==='sqlite'){
-  require('../sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../sqlite-working').forkCopy(path.join(root,'copy'),path.join(root,'work'));
-  worker=new(require('../sqlite-client'))();await worker.openWorking(path.join(root,'work'));repo=new(require('../sqlite-repository'))(worker);p=new Paddock(null,{storage:new(require('../paddock-storage').SqlitePaddockStorage)(repo),deliveryStore:worker});
+  require('../main/sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../main/sqlite-working').forkCopy(path.join(root,'copy'),path.join(root,'work'));
+  worker=new(require('../main/sqlite-client'))();await worker.openWorking(path.join(root,'work'));repo=new(require('../main/sqlite-repository'))(worker);p=new Paddock(null,{storage:new(require('../main/paddock-storage').SqlitePaddockStorage)(repo),deliveryStore:worker});
  }else p=new Paddock(db);
  p.localScan=()=>Discovery.scan({folder:host.folder});p.launcherScan=async()=>[];
  t.after(async()=>{p.stop();await p.idle();host.quiesce();await host.idle();host.close();await worker?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(root,{recursive:true,force:true});});
  const [found]=await p.discoverLocal();await p.connect({mode:'local',...found});clearTimeout(p.timer);clearTimeout(p.localTimer);
  return {p,db,store,host,root,worker,repo,reopen:async()=>{
-  if(worker){await worker.close();worker=new(require('../sqlite-client'))();await worker.openWorking(path.join(root,'work'));repo=new(require('../sqlite-repository'))(worker);p.storage=new(require('../paddock-storage').SqlitePaddockStorage)(repo);p.deliveryStore=worker;}
-  else p.storage=new(require('../paddock-storage').JsonPaddockStorage)(new(require('../db'))(db.file));
+  if(worker){await worker.close();worker=new(require('../main/sqlite-client'))();await worker.openWorking(path.join(root,'work'));repo=new(require('../main/sqlite-repository'))(worker);p.storage=new(require('../main/paddock-storage').SqlitePaddockStorage)(repo);p.deliveryStore=worker;}
+  else p.storage=new(require('../main/paddock-storage').JsonPaddockStorage)(new(require('../main/db'))(db.file));
  }};
 }
 for(const kind of ['json','sqlite'])test(kind+': shared CRUD, conflict, lost acknowledgement and original Timing history',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: import('node:test').TestContext)=>{
@@ -66,11 +66,11 @@ test('installed components and unrelated Paddock fields are preserved',{skip:!fs
  const saved=await p.sharedSave({...input,set:{weight:83}});assert.equal(saved.state,'committed');car=(await p.sharedCar(id)).car;assert.equal(car.fields.motor,'Installed motor');const old=before.cars.find((c: { id: string })=>c.id===id),now=store.data.cars.find((c: { id: string })=>c.id===id);for(const k of Object.keys(old).filter(k=>!['technical','revision','updatedAt','updated'].includes(k)))assert.deepEqual(now[k],old[k],k);
 });
 test('receipt identity/hash failures cannot be accepted as committed',()=>{
- const {validateReceipt}=require('../paddock-shared'),dir=path.join(source,'integration-handoff/shared-car-library-v1/fixtures');
+ const {validateReceipt}=require('../main/paddock-shared'),dir=path.join(source,'integration-handoff/shared-car-library-v1/fixtures');
  if(!fs.existsSync(dir))return;
  const r=JSON.parse(fs.readFileSync(path.join(dir,'create-response.json')));const request={version:1,databaseId:r.databaseId,recoveryId:r.recoveryId,sourceId:r.sourceId,operationId:r.operationId,action:r.action,set:{name:'Fixture'}};
  assert.throws(()=>validateReceipt(r,request),/does not match/);
- const valid={...r,requestHash:require('../paddock').hash(request)};assert.equal(validateReceipt(valid,request),valid);
+ const valid={...r,requestHash:require('../main/paddock').hash(request)};assert.equal(validateReceipt(valid,request),valid);
  assert.equal(validateReceipt({...valid,current:{present:false,archived:false,revision:null}},request).current.present,false);
 });
 for(const kind of ['json','sqlite'])test(kind+': acknowledgement disk failure survives reopen and backup without a duplicate post',{skip:!fs.existsSync(path.join(source,'src/shared-car-library.cjs'))},async (t: import('node:test').TestContext)=>{

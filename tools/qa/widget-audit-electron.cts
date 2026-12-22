@@ -60,4 +60,4 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     } catch(e) { console.error(e); app.exit(1); }
   });
 });
-require(path.join(root,'main'));
+require(path.join(root,'main/main'));

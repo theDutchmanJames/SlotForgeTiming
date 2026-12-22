@@ -174,7 +174,7 @@ interface LiveSavedLap extends SF.NewLap {
 }
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 let fails = 0;
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
 const fakeStyle=()=>({borderRadius:'',get cssText(): string{return (this as Record<string, string>)._cssText||'';},set cssText(text){(this as Record<string, string>)._cssText=text;for(const field of text.split(';')){const colon=field.indexOf(':');if(colon<0)continue;const k=field.slice(0,colon).trim().replace(/-([a-z])/g,(_: string,c: string)=>c.toUpperCase());(this as Record<string, string>)[k]=field.slice(colon+1).trim();}}});

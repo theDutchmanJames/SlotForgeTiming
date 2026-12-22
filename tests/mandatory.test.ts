@@ -1,5 +1,5 @@
 // 1.52.0: mandatory stops in the Tyre Wear System: stops for tyres and two different dry tyres, judged when a car finishes, and what a car gets that did not keep the rule.
-const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), S = require('../schema.js'), LS = require('../renderer/liveshare.js');
+const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), S = require('../main/schema.js'), LS = require('../renderer/liveshare.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 /** What race below is told about the race it makes: its kind and laps, the cars and their tyres, no penalties, and more of the race setup. */

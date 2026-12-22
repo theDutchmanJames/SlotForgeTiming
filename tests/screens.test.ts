@@ -18,7 +18,7 @@ const localDay = (iso: string) => {
   return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
 }; // (the day as the club sees it: these pages show local dates)
 const R = require('path').join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** a handler the page adds to the fake window or document */
 type FakeListener = (ev?: unknown) => void;
 /** the fake document the page scripts run against (below); the tests swap some of its members */

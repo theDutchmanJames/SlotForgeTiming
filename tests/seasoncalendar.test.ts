@@ -52,7 +52,7 @@ test('fill the dates: one step after the round before; the calendar file', () =>
   assert(lines.includes('DTSTART;VALUE=DATE:20261105') && lines.includes('DTEND;VALUE=DATE:20261106'));
   assert(lines.includes('SUMMARY:Winter Cup · Round 1') && lines.includes('LOCATION:Club Oval') && lines.includes('DESCRIPTION:Club race'));
   assert.equal(lines[0], 'BEGIN:VCALENDAR');
-  assert(has(code('main.js'), "ics: ['Calendar', 'ics']"), 'a calendar file can be saved');
+  assert(has(code('main/main.js'), "ics: ['Calendar', 'ics']"), 'a calendar file can be saved');
 });
 
 test('adjustments: a driver of the roster, points and a reason; they count in the standings and the table', () => {

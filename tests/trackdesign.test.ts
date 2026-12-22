@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),os=require('os');
-const D=require('../renderer/trackdesign'),I=require('../renderer/trackbuilder/integration'),C=require('../renderer/chartwidgets'),X=require('../renderer/chartextras'),DB=require('../db'),T=require('../transfer'),Share=require('../renderer/liveshare');
+const D=require('../renderer/trackdesign'),I=require('../renderer/trackbuilder/integration'),C=require('../renderer/chartwidgets'),X=require('../renderer/chartextras'),DB=require('../main/db'),T=require('../main/transfer'),Share=require('../renderer/liveshare');
 const dir=path.join(__dirname,'fixtures/trackbuilder'),read=(n: string)=>JSON.parse(fs.readFileSync(path.join(dir,n),'utf8'));
 let checks=0;const test=(name: string,fn: () => void)=>{fn();console.log('ok '+name);checks++;};
 const doc=D.normalize(read('01-two-lane.slotforge.json')),ids=doc.track.lanes.map((l: {id: string})=>l.id),saved=D.configure(doc,ids,true);

@@ -8,9 +8,9 @@ interface RichGuardedDelivery { guard: { operations: RichOperation[] } }
 interface RichRecordsDb { laps: unknown; paddock: { sourceId: string; withdrawals: SF.PaddockStoredDelivery[]; connection: { mode: string; historyGuard: { databaseId: string; recoveryId: string; richWrites?: boolean } } } }
 /** an error of the Paddock host's code: its api code is copied to code, as the real transport does */
 interface RichHostError { apiCode?: string; code?: string }
-const Records=require('../paddockrecords'),R=require('../paddock-rich-delivery'),H=require('../paddock-history-write'),{hash,checkedReceipt}=require('../paddock');
+const Records=require('../main/paddockrecords'),R=require('../main/paddock-rich-delivery'),H=require('../main/paddock-history-write'),{hash,checkedReceipt}=require('../main/paddock');
 const {evidence}=require('../tools/qa/rich-mapper-fixtures.cts');
-const gatePath=require.resolve('../paddock-rich-gate'),sourceGate=require(gatePath);
+const gatePath=require.resolve('../main/paddock-rich-gate'),sourceGate=require(gatePath);
 function compiledGate(enabled: boolean){
  const m=new Module(gatePath,module);m.filename=gatePath;m.paths=module.paths;
  const code=fs.readFileSync(gatePath,'utf8');assert.equal((code.match(/const VERIFIED = (?:false|true);/g)||[]).length,1);
@@ -27,20 +27,20 @@ function qualify(t: import('node:test').TestContext,enabled=true){
 }
 const oldPayload=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/normal.json')));
 for(const kind of ['json','sqlite'])test(kind+': negotiated rich capability survives connection command and reopen, and downgrade clears it without rebinding queued results',async (t: import('node:test').TestContext)=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-negotiation-')),Database=require('../db'),Client=require('../sqlite-client'),Repo=require('../sqlite-repository'),{Paddock}=require('../paddock'),{JsonPaddockStorage: _JsonPaddockStorage,SqlitePaddockStorage}=require('../paddock-storage');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-negotiation-')),Database=require('../main/db'),Client=require('../main/sqlite-client'),Repo=require('../main/sqlite-repository'),{Paddock}=require('../main/paddock'),{JsonPaddockStorage: _JsonPaddockStorage,SqlitePaddockStorage}=require('../main/paddock-storage');
  const originalFile=path.join(root,'original.json'),work=path.join(root,'work');let db=new Database(originalFile),client: any,p: any; // any: an instance of a class required untyped (sqlite-client.ts Client); any: an instance of a class required untyped (paddock.ts Paddock)
  const base={address:'http://127.0.0.1:51234',databaseId:'paddock-demo',name:'Test host',mode:'local',localKey:'a'.repeat(64)+'.json',automatic:true,timing:true,results:true};
  db.data.paddock={sourceId:'timing',connection:{...base,historyGuard:{version:1,databaseId:base.databaseId,recoveryId:'old-generation'}},withdrawals:[]};
  const saved=evidence();Records.prepare(db.data,saved.session,saved.laps);db.data.sessions=[saved.session];db.data.laps=saved.laps;db.saveNow();const original=fs.readFileSync(originalFile),queued=structuredClone(saved.session.paddockDelivery);
  t.after(async()=>{p?.stop();await p?.idle();await client?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(originalFile),original);fs.rmSync(root,{recursive:true,force:true});});
- if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:originalFile,destination:path.join(root,'copy')});require('../sqlite-working').forkCopy(path.join(root,'copy'),work);}
+ if(kind==='sqlite'){require('../main/sqlite-migration').migrateCopy({source:originalFile,destination:path.join(root,'copy')});require('../main/sqlite-working').forkCopy(path.join(root,'copy'),work);}
  async function reopen(){p?.stop();await p?.idle();if(kind==='sqlite'){await client?.close();client=new Client();await client.openWorking(work);p=new Paddock(null,{storage:new SqlitePaddockStorage(new Repo(client)),deliveryStore:client});}else{await db.writesIdle();db=new Database(originalFile);p=new Paddock(db);}}
  await reopen();
  let formats=['timing-v1','history-v1'],generation='current-generation';
  const capability=()=>({version:1,features:{guardedWrites:true},formats,writeScope:'trusted-local',operations:H.ROOT+'/operations',receipt:H.ROOT+'/operations/{installationId}/{operationId}',recovery:H.ROOT+'/status'});
  async function negotiate(){p.hostRequest=async(_address: string,route: string)=>route==='/v1/status'?{id:base.databaseId,localInstanceId:'instance',capabilities:{sharedHistory:capability()}}:{version:1,databaseId:base.databaseId,recoveryId:generation,capability:capability()};await p.negotiateHistory({address:base.address,databaseId:base.databaseId,instanceId:'instance',token:'synthetic'});}
  await negotiate();await reopen();assert.equal((await p!.connection()).connection.historyGuard.richWrites,true);
- assert.equal(require('../paddock-rich-gate').enabled(),sourceGate.enabled(),'A saved host flag never changes the compiled gate');
+ assert.equal(require('../main/paddock-rich-gate').enabled(),sourceGate.enabled(),'A saved host flag never changes the compiled gate');
  formats=['timing-v1'];generation='after-restore';await negotiate();await reopen();let c=await p!.connection();assert.equal(Object.hasOwn(c.connection.historyGuard,'richWrites'),false);assert.equal(c.connection.historyGuard.recoveryId,generation);
  const retained=kind==='sqlite'?(await client!.snapshot('sessions',saved.session.id,true)).record.value.paddockDelivery:db.data.sessions[0].paddockDelivery;assert.deepEqual(retained,queued);assert.equal(retained.guard.operations[0].recoveryId,'old-generation');
  if(kind==='sqlite'){
@@ -53,10 +53,10 @@ test('closed gate resists host capability, stored settings or environment claims
  qualify(t,false);
  assert.equal(gate.enabled(),false);assert(Object.isFrozen(gate));const e=evidence(),db={paddock:{sourceId:'source',connection:{mode:'local',historyGuard:{databaseId:'paddock-demo',recoveryId:'generation',richWrites:true}}},settings:{richHistory:true}};
  process.env.SLOTFORGE_RICH_HISTORY='1';try{Records.prepare(db,e.session,e.laps);assert.equal(e.session.paddockDelivery.payload.integrationVersion,1);assert.equal(e.session.paddockDelivery.guard.operations[0].bundle.format,'timing-v1');assert.equal(gate.enabled(),false);}finally{delete process.env.SLOTFORGE_RICH_HISTORY;}
- const bundle=require('../paddock-rich-mapper').measured(e.session,e.laps,'paddock-demo').bundle,p={format:'history-v1',databaseId:'paddock-demo',source:{id:'source'},sessionId:e.session.id,revision:1,state:'active',reason:'',bundle};
+ const bundle=require('../main/paddock-rich-mapper').measured(e.session,e.laps,'paddock-demo').bundle,p={format:'history-v1',databaseId:'paddock-demo',source:{id:'source'},sessionId:e.session.id,revision:1,state:'active',reason:'',bundle};
  const op={version:1,databaseId:p.databaseId,sourceId:'source',sessionId:p.sessionId,operationId:'operation',recoveryId:'generation',editor:{installationId:'source'},action:'create',expected:null,bundle};let calls=0;
  await assert.rejects(H.send(async()=>{calls++;}, {payload:p,guard:{operations:[op]}},()=>false,{capability:{formats:['timing-v1','history-v1']}}),/disabled/);assert.equal(calls,0);
- assert.equal(require('../paddock-historical-store').receipt instanceof Function,true);
+ assert.equal(require('../main/paddock-historical-store').receipt instanceof Function,true);
 });
 test('gate-qualified new writes stay local-only, never promote existing legacy or uncertain identities',(t: import('node:test').TestContext)=>{
  qualify(t);const e=evidence(),db={paddock:{sourceId:'source',connection:{mode:'local',historyGuard:{databaseId:'paddock-demo',recoveryId:'generation',richWrites:true}}}};
@@ -67,10 +67,10 @@ test('gate-qualified new writes stay local-only, never promote existing legacy o
  const mixed: SF.PaddockStoredDelivery={payload:{...oldPayload(),revision:2},status:'pending'};H.attach(db,mixed,e.session.paddockDelivery);assert(mixed.guardBlocked);assert.equal(mixed.status,'attention');
 });
 test('production SQLite worker follows the compiled gate when a stored host advertises rich writes',async (t: import('node:test').TestContext)=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-delivery-worker-')),Database=require('../db'),Client=require('../sqlite-client');let client: any; // any: an instance of a class required untyped (sqlite-client.ts Client)
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-delivery-worker-')),Database=require('../main/db'),Client=require('../main/sqlite-client');let client: any; // any: an instance of a class required untyped (sqlite-client.ts Client)
  t.after(async()=>{await client?.close();fs.rmSync(root,{recursive:true,force:true});});
  const db=new Database(path.join(root,'original.json'));db.data.paddock={sourceId:'source',withdrawals:[],connection:{mode:'local',databaseId:'paddock-demo',historyGuard:{databaseId:'paddock-demo',recoveryId:'generation',richWrites:true}}};db.saveNow();const original=fs.readFileSync(db.file);
- require('../sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../sqlite-working').forkCopy(path.join(root,'copy'),path.join(root,'work'));
+ require('../main/sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../main/sqlite-working').forkCopy(path.join(root,'copy'),path.join(root,'work'));
  client=new Client();await client.openWorking(path.join(root,'work'));const e=evidence();await client.command({id:randomUUID(),type:'finalizeSession',session:e.session,laps:e.laps});const rows=await client.outbox('paddock-demo',{}),s=await client.deliverySnapshot(rows[0].key);
  assert.equal(R.isRich(s.payload),sourceGate.enabled());assert.equal(s.guard.operations[0].bundle.format,sourceGate.enabled()?'history-v1':'timing-v1');assert.deepEqual(fs.readFileSync(db.file),original);
  await client.close();client=new Client();await client.openWorking(path.join(root,'work'));assert.deepEqual((await client.deliverySnapshot(rows[0].key)).payload,s.payload);
@@ -119,17 +119,17 @@ function hostFixture(root: string){
  return {call,capability,recoveryId,events,shared,remote,get store(){return store;},reopen(){store=new Store(file,{deferred:true});}};
 }
 async function fixture(t: import('node:test').TestContext,kind: string){
- qualify(t);const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-delivery-')),host=hostFixture(root),Database=require('../db');let db=new Database(path.join(root,'original.json')),store: any,client: any; // any: an instance of a class required untyped (sqlite-working.ts WorkingStore), or none; any: the JSON delivery store or a wrapper of that WorkingStore (both required untyped)
+ qualify(t);const root=fs.mkdtempSync(path.join(os.tmpdir(),'rich-delivery-')),host=hostFixture(root),Database=require('../main/db');let db=new Database(path.join(root,'original.json')),store: any,client: any; // any: an instance of a class required untyped (sqlite-working.ts WorkingStore), or none; any: the JSON delivery store or a wrapper of that WorkingStore (both required untyped)
  db.data.paddock={sourceId:'timing-editor-a',withdrawals:[],connection:{mode:'local',databaseId:'paddock-demo',historyGuard:{databaseId:'paddock-demo',recoveryId:host.recoveryId,richWrites:true}}};db.saveNow();const original=fs.readFileSync(db.file);
- if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../sqlite-working').forkCopy(path.join(root,'copy'),path.join(root,'work'));store=new(require('../sqlite-working').WorkingStore)(path.join(root,'work'));}
- const makeClient=()=>store?{outbox:async(...a: unknown[])=>store.outbox(...a),deliverySnapshot:async(...a: unknown[])=>store.deliverySnapshot(...a),deliveryPayload:async(...a: unknown[])=>store.deliveryPayload(...a),command:async (c: unknown)=>store.command(c)}:new(require('../json-delivery-store'))(db);
- client=makeClient();const service=new(require('../delivery-service'))(client,{call:host.call,historyCapability:()=>host.capability});
+ if(kind==='sqlite'){require('../main/sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});require('../main/sqlite-working').forkCopy(path.join(root,'copy'),path.join(root,'work'));store=new(require('../main/sqlite-working').WorkingStore)(path.join(root,'work'));}
+ const makeClient=()=>store?{outbox:async(...a: unknown[])=>store.outbox(...a),deliverySnapshot:async(...a: unknown[])=>store.deliverySnapshot(...a),deliveryPayload:async(...a: unknown[])=>store.deliveryPayload(...a),command:async (c: unknown)=>store.command(c)}:new(require('../main/json-delivery-store'))(db);
+ client=makeClient();const service=new(require('../main/delivery-service'))(client,{call:host.call,historyCapability:()=>host.capability});
  const save=async(count=2)=>{const e=evidence();if(count>2){const h=e.session.paddockJournal.heats[0],entry=h.entries[0];h.endedAt=h.startedAt+count*10000;entry.laps=Array.from({length:count},(_,i)=>({...entry.laps[0],number:i+1,time:10000,at:h.startedAt+(i+1)*10000}));e.laps=entry.laps.map((l: { number: number; time: number })=>({carId:'local',driverId:'driver',lane:1,lapNumber:l.number,time:l.time}));e.session.standings[0].laps=count;}
   return store?store.command({id:randomUUID(),type:'finalizeSession',session:e.session,laps:e.laps}).sessionId:db.saveSessionAsync(e.session,e.laps);};
  const edit=async (id: string)=>{if(store){const lap=store.lapsFor(id)[0];store.command({id:randomUUID(),type:'setRecordEligibility',sessionId:id,expectedRevision:store.revision('sessions',id),edits:[{lapId:lap.id,flags:{noTrackRecord:true}}]});}else{db.update('laps',db.data.laps.find((l: SF.Lap)=>l.sessionId===id).id,{noTrackRecord:true});await db.saved();}};
  const remove=async (id: string)=>{if(store)store.command({id:randomUUID(),type:'deleteSession',sessionId:id,expectedRevision:store.revision('sessions',id)});else{db.removeSession(id);await db.saved();}};
  const snapshot=async (id: string)=>{for(const row of await client.outbox('paddock-demo',{limit:200})){const s=await client.deliverySnapshot(row.key);if(s.payload.sessionId===id)return s;}return null;};
- const reopen=async()=>{if(store){store.close();store=new(require('../sqlite-working').WorkingStore)(path.join(root,'work'));}else{await db.writesIdle();db=new Database(db.file);}client=makeClient();service.client=client;host.reopen();};
+ const reopen=async()=>{if(store){store.close();store=new(require('../main/sqlite-working').WorkingStore)(path.join(root,'work'));}else{await db.writesIdle();db=new Database(db.file);}client=makeClient();service.client=client;host.reopen();};
  t.after(async()=>{store?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(root,{recursive:true,force:true});});
  return {host,service,save,edit,remove,snapshot,reopen,client:()=>client,db:()=>db,store:()=>store};
 }
@@ -161,9 +161,9 @@ for(const kind of ['json','sqlite'])test(kind+': closed gate blocks queued write
 for(const kind of ['json','sqlite'])test(kind+': central Results matches only acknowledged results of the same format',{skip:!hostAvailable},async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,kind),id=await f.save();await f.service.flush('paddock-demo');const s=await f.snapshot(id),p=s.payload;
  const row={sourceId:p.source.id,sessionId:p.sessionId,revision:p.revision,state:p.state,format:'history-v1'},key=JSON.stringify([row.sourceId,row.sessionId]);
- const matches=(rows: unknown[])=>kind==='sqlite'?f.store().paddockRead('historyMatches',{rows,databaseId:p.databaseId}):new(require('../paddock-storage').JsonPaddockStorage)(f.db()).historyMatches(rows,p.databaseId);
+ const matches=(rows: unknown[])=>kind==='sqlite'?f.store().paddockRead('historyMatches',{rows,databaseId:p.databaseId}):new(require('../main/paddock-storage').JsonPaddockStorage)(f.db()).historyMatches(rows,p.databaseId);
  assert.equal((await matches([row]))[key],id);for(const patch of [{format:'timing-v1'},{revision:2},{sourceId:'another'}])assert.equal(Object.values(await matches([{...row,...patch}]))[0],null);
- const summary=kind==='sqlite'?f.store().paddockRead('summary'):new(require('../paddock-storage').JsonPaddockStorage)(f.db()).summary();assert.equal(summary.deliveries[0].format,'history-v1');assert(summary.deliveries[0].name);
+ const summary=kind==='sqlite'?f.store().paddockRead('summary'):new(require('../main/paddock-storage').JsonPaddockStorage)(f.db()).summary();assert.equal(summary.deliveries[0].format,'history-v1');assert(summary.deliveries[0].name);
 });
 test('qualified transport refuses an unguarded rich payload instead of using the legacy POST',{skip:!hostAvailable},async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'json'),id=await f.save(),s=f.db().data.sessions.find((x: SF.Session)=>x.id===id);delete s.paddockDelivery.guard;f.db().touch(s);await f.db().commit();

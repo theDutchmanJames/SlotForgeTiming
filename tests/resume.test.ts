@@ -14,7 +14,7 @@ interface ResumeTestCar extends SF.Car {
   en: SF.EnduranceCar;
 }
 const fs = require('fs'), os = require('os'), path = require('path');
-const RE = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), Database = require('../db.js');
+const RE = require('../renderer/engine.js'), En = require('../renderer/endurance.js'), Database = require('../main/db.js');
 let fails = 0;
 const ok: (name: string, cond: unknown, more?: unknown) => void = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -127,7 +127,7 @@ const drive = (R: SF.Race, i: number, from: number, to: number, lapMs = 30 * SEC
   fs.writeFileSync(db.resumeFile(), JSON.stringify({ ...between, heat: undefined })); ok('...without the state of the heats it is nothing (there is nothing to carry on with)', db.getResume() === null);
   fs.writeFileSync(db.resumeFile(), JSON.stringify({ ...between, race: undefined })); ok('...and neither is it without the race', db.getResume() === null);
   db.setResume(snap); ok('clearing removes the file (and clearing twice is fine)', db.clearResume() === true && db.getResume() === null && !fs.existsSync(db.resumeFile()) && db.clearResume() === true);
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), pre = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main/main.js'), 'utf8'), pre = fs.readFileSync(path.join(__dirname, '..', 'main/preload.js'), 'utf8');
   ok('the main program and the preload script have the three calls (get, save, clear)', ['resume:get', 'resume:save', 'resume:clear'].every(c => main.includes("ipcMain.handle('" + c + "'") && pre.includes("call('" + c + "'")) && /getResume: \(\) =>/.test(pre) && /saveResume: snap =>/.test(pre) && /clearResume: \(\) =>/.test(pre));
 }
 

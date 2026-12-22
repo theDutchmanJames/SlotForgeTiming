@@ -2,7 +2,7 @@
 // count the lowest total time, then laps (as before); Points stays everywhere. The setup, the old setups, the engine, the words and the choices in the form.
 const fs = require('fs'), os = require('os'), path = require('path');
 const RL = require('../renderer/racelimit.js'), En = require('../renderer/endurance.js'), E = require('../renderer/engine.js'), Ht = require('../renderer/heats.js');
-const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
+const Database = require('../main/db.js'), T = require('../main/transfer.js'), schema = require('../main/schema.js');
 /** A row of the overall result of a heat race (H.overall() of renderer/engine.js), with the fields this test reads. */
 interface HeatScoringRow {
   participant: number;

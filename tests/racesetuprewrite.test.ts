@@ -1,7 +1,7 @@
 // Race Settings rewrite (1.86.0): this deliberately checks the contract of the
 // new form rather than the old controls it replaces.
 const assert = require('assert');
-const schema = require('../schema.js').racesetups;
+const schema = require('../main/schema.js').racesetups;
 const RaceSystems = require('../renderer/racesystems.js');
 const Words = require('../renderer/setupwords.js');
 

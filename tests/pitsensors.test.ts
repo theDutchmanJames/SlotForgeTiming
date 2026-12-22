@@ -47,7 +47,7 @@ const tick = () => new Promise(r => setImmediate(r));
     assert.deepEqual(seen.map(e => [e.on, e.at]), [[false, 0], [true, 220], [false, 280]]);
   });
   await test('authenticated release commands validate lane bounds and require director password', async () => {
-    const { createServer } = require('../server'), http = require('http'), path = require('path'), commands = [];
+    const { createServer } = require('../main/server'), http = require('http'), path = require('path'), commands = [];
     const srv = createServer({ root: path.join(__dirname, '../renderer'), appRoot: path.join(__dirname, '..'), schema: {}, getSettings: () => ({ netPassword: 'pit-test' }), list: () => [], customFields: () => [], getLive: () => ({}), onCommand: (c: unknown) => commands.push(c), failDelay: 1 });
     const port = await srv.listen(0, '127.0.0.1');
     const post = (url: string, data: unknown): Promise<PitSensorReply> => new Promise((resolve, reject) => { const req = http.request({ host: '127.0.0.1', port, path: url, method: 'POST', headers: { 'Content-Type': 'application/json' } }, (res: import('node:http').IncomingMessage) => { let text = ''; res.on('data', (x: Buffer) => text += x); res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(text) })); }); req.on('error', reject); req.end(JSON.stringify(data)); });

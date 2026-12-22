@@ -54,4 +54,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,checks:['Editor controls','Save/reopen','Layout defaults','All-in-One and scalar widgets','Fuel semantics','Lane isolation','Leaderboard row','Global exclusion','No repaint/restart','Late viewer and fresh shared event','Red-flag invalidity','Off override','Disposal']},null,2));
   console.log('LAP HIGHLIGHTS ELECTRON PASSED');app.quit();
  }catch(e){console.error(e);await capture('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

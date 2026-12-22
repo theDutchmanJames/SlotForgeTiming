@@ -55,7 +55,7 @@ test('SlotForge board start-up commands and bytes read after Disconnect belong t
 });
 
 test('parallel port: a Disconnect while connecting leaves no error', async () => {
-  const { createController } = require('../parallelport'),
+  const { createController } = require('../main/parallelport'),
     P = require('../renderer/parallel');
   const launch = () => {
     const c = new EventEmitter();

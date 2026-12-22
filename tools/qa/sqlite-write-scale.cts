@@ -1,12 +1,12 @@
 // Disposable synthetic workload. Not an application startup or hardware timing benchmark.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { performance } = require('node:perf_hooks');
-const Client = require('../../sqlite-client');
-const { hash } = require('../../sqlite-store');
+const Client = require('../../main/sqlite-client');
+const { hash } = require('../../main/sqlite-store');
 async function main() {
   const out = path.resolve(__dirname, '../../../outputs/sqlite-conversion'); fs.mkdirSync(out, { recursive: true });
   const dir = fs.mkdtempSync(path.join(out, 'writes-')), source = path.join(dir, 'source.json'), copy = path.join(dir, 'copy'), work = path.join(dir, 'work');
-  const files = ['sqlite-store.js', 'sqlite-working.js', 'sqlite-worker.js', 'sqlite-client.js', 'resource-checkpoint.js'];
+  const files = ['main/sqlite-store.js', 'main/sqlite-working.js', 'main/sqlite-worker.js', 'main/sqlite-client.js', 'main/resource-checkpoint.js'];
   const hashes = Object.fromEntries(files.map(file => [file, hash(fs.readFileSync(path.resolve(__dirname, '../..', file)))]));
   // Decodable PCM WAV media: 64 unique 256 KiB files.
   const sounds = Array.from({ length: 64 }, (_, i) => {

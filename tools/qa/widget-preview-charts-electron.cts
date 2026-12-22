@@ -14,4 +14,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
  }
  assert.deepEqual(await run('return chartErrors;'),[]);console.log('Chart Editor: three styles rendered with shared preview race');app.exit(0);
  }catch(e){console.error(e);app.exit(1);}
-});});require('../../main.js');
+});});require('../../main/main.js');

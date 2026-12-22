@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitt
 test('thumbnail bridge accepts only the main window and rejects interrupted jobs',async()=>{
  const ipcMain=new EventEmitter(),wc=new EventEmitter();wc.mainFrame={};const sent: [channel: string, job: { id: string }][]=[];wc.send=(...args: [channel: string, job: { id: string }])=>sent.push(args);
  const win={isDestroyed:()=>false,webContents:wc},event={sender:wc,senderFrame:wc.mainFrame};
- const encode=require('../shared-thumbnail-encoder')({ipcMain,getMain:()=>win});
+ const encode=require('../main/shared-thumbnail-encoder')({ipcMain,getMain:()=>win});
  await assert.rejects(encode('photo'),/not ready/);
  ipcMain.emit('library:thumbnail-ready',event);const first=encode('original');const id=sent[0][1].id;
  ipcMain.emit('library:thumbnail-result',{sender:{},senderFrame:{}},id,'wrong');

@@ -2,7 +2,7 @@
 // the Championships page of Results and Records (standings, teams, rounds, PDF) and the standings on the Home card, against a stand-in for the app window.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** What sess() below is told about the saved race it makes: its kind, whether it is awarded or not counted, and changes to the championship of its tag. */
 interface ChampPointsSessOpts {
   champ?: Record<string, unknown>;

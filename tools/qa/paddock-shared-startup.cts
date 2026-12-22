@@ -6,14 +6,14 @@ const out=path.resolve(__dirname,'../../../outputs/shared-car-library-startup');
 const isolated=fs.mkdtempSync(path.join(out,'profile-')),profile=path.join(isolated,'paddock');fs.mkdirSync(profile);
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||path.resolve(__dirname,'../../../../SlotForge Slotcar Database');
 const {Store}=require(path.join(source,'src/store.cjs')),{Launcher}=require(path.join(source,'src/local-library-launcher.cjs'));
-const Discovery=require('../../paddock-local-discovery'),Launch=require('../../paddock-local-launch');
+const Discovery=require('../../main/paddock-local-discovery'),Launch=require('../../main/paddock-local-launch');
 const previous=process.env.LOCALAPPDATA;process.env.LOCALAPPDATA=path.join(isolated,'local-app-data');
 const folder=Discovery.directory(),store=new Store(path.join(profile,'database.json'));store.persist(store.data);
 const registration=new Launcher({folder,profile,command:{executable:require(path.join(source,'node_modules/electron')),args:[source]}});
 let pid: number | undefined,p: any;const timer=setTimeout(()=>{console.error('Background qualification timed out');process.exitCode=1;},45000);timer.unref(); // any: the app's Paddock connection, required untyped
 (async()=>{
  await require(path.join(source,'src/local-library-security.cjs')).secureDirectory(folder);await registration.prepare();registration.publish(store);
- p=new(require('../../paddock').Paddock)(new(require('../../db'))(path.join(isolated,'timing.json')));
+ p=new(require('../../main/paddock').Paddock)(new(require('../../main/db'))(path.join(isolated,'timing.json')));
  p.localScan=()=>Discovery.scan({folder});p.launcherScan=()=>Launch.scan({folder:path.join(folder,'launchers')});p.localLaunch=async (value: unknown)=>{pid=await Launch.launch(value);};
  await p.startSharedLibrary();assert(p.connected,p.error);assert(pid,'used the registered command');
  assert.equal((await p.connection()).connection.databaseId,store.data.id);

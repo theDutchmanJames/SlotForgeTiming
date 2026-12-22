@@ -2,7 +2,7 @@
 // at its lap or time, the stop in the pits that clears it (with the damage, the longest job counts), a failure that retires or disqualifies the car, the deadline, leaving too early, an interrupted race,
 // what the other windows are told. The Car Failure widget, the texts {failure} and {failures}, the Failure factor of a slot car, and the fields of the Damage System.
 const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js'), Fl = require('../renderer/failures.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js');
-const LS = require('../renderer/liveshare.js'), schema = require('../schema.js');
+const LS = require('../renderer/liveshare.js'), schema = require('../main/schema.js');
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000;

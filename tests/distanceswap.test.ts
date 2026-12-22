@@ -2,7 +2,7 @@
 // the Swap Timer and the Swap Signal widgets, the setup fields, the check on Home and the words in the results.
 const En = require('../renderer/endurance.js'), E = require('../renderer/engine.js'), Ds = require('../renderer/distance.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'),
   St = require('../renderer/stats.js'), Hs = require('../renderer/homestats.js'), An = require('../renderer/announcer.js');
-const schema = require('../schema.js'), Dm = require('../renderer/damage.js');
+const schema = require('../main/schema.js'), Dm = require('../renderer/damage.js');
 /** A driver of the roster as endurance.js choices, totals and short give him: his id, the distance he drove (m), and whether he may take over. */
 interface DistSwapDriver { id: string; m: number; ok?: boolean; why?: string }
 /** A stint as endurance.js stints and the engine's enLook give it: the distance driven in it (m) and where it ended. */

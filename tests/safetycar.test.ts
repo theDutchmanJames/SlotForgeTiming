@@ -1,8 +1,8 @@
 // 1.53.0: the Safety Car System: the rules and words (safetycar.js), the record and the race setup field (schema.js), and the race engine (engine.js):
 // the Safety Car is out while the yellow flag is up, a lap must be slower than the limit, the work in a pit stop takes less time.
 const fs = require('fs'), os = require('os'), path = require('path');
-const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), T = require('../renderer/tyrewear.js'), Dm = require('../renderer/damage.js'), S = require('../schema.js'), LS = require('../renderer/liveshare.js');
-const Database = require('../db.js'), Tr = require('../transfer.js');
+const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), T = require('../renderer/tyrewear.js'), Dm = require('../renderer/damage.js'), S = require('../main/schema.js'), LS = require('../renderer/liveshare.js');
+const Database = require('../main/db.js'), Tr = require('../main/transfer.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 /** What race() is told besides the record: the cars, the laps, the kind, no fuel or no penalty system (false), and more of the race config. */
@@ -180,7 +180,7 @@ const stopRepair = (rec: Partial<SF.SafetyCarSystem> | null, scOut: boolean, ex:
   const imp = y.data.safetycarsystems.find((q: SF.SafetyCarSystem) => q.name === 'GP (imported)'), ns = y.data.racesetups[0];
   ok('...an import keeps the link (to the imported copy, with a new id), the numbers, and marks the clash of names', y.data.safetycarsystems.length === 2 && imp && imp.target === 20 && imp.pitPercent === 30 && ns.safetyCar === imp.id && imp.id !== sy.id);
   ok('...a safety car system can also be exported on its own', (Tr.collect(x.data, { safetycarsystems: [sy.id] }, false).items.safetycarsystems || []).length === 1); }
-{ const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8'), tw = html.indexOf('src="tyrewear.js"'), sc2 = html.indexOf('src="safetycar.js"'), eng = html.indexOf('src="engine.js"');
+{ const server = fs.readFileSync(path.join(__dirname, '..', 'main/server.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8'), tw = html.indexOf('src="tyrewear.js"'), sc2 = html.indexOf('src="safetycar.js"'), eng = html.indexOf('src="engine.js"');
   ok('a phone that runs a race can read the safety car systems from the web server', /const READABLE = \[[^\]]*'safetycarsystems'/.test(server));
   ok('the page loads the rules before the screens that use them (after the tyre wear rules, and before the race screen)', tw > 0 && sc2 > tw && sc2 < html.indexOf('src="race.js"') && eng > 0); }
 

@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {Scalable,car,media}=require('../paddock-scalable'),{Paddock}=require('../paddock'),Database=require('../db');
-const Client=require('../sqlite-client'),Repo=require('../sqlite-repository'),{SqlitePaddockStorage}=require('../paddock-storage');
-const {migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');
+const {Scalable,car,media}=require('../main/paddock-scalable'),{Paddock}=require('../main/paddock'),Database=require('../main/db');
+const Client=require('../main/sqlite-client'),Repo=require('../main/sqlite-repository'),{SqlitePaddockStorage}=require('../main/paddock-storage');
+const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');
 const seed=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
 function photo(text='a'.repeat(300000)){const picture='data:image/png;base64,'+Buffer.from(text).toString('base64'),hash=crypto.createHash('sha256').update(picture).digest('hex');return {picture,ref:{hash,size:Buffer.byteLength(picture),mime:'image/png',encoding:'utf8-data-uri',url:'/v1/scalable/cars/car-a/media/'+hash}};}
 function remote(){const p=seed();p.car.picture='';const pic=photo();let cursor='initial',changes: {carId:string;operation:string}[]=[],reset=false;const requests: string[]=[];
@@ -112,7 +112,7 @@ test('database mismatch and malformed pages keep the last complete cache',async 
 });
 test('SQLite catalogue failure rolls back profile, class, photo hash and cursor atomically',async (t: import('node:test').TestContext)=>{
  const f=await setup(t,'sqlite');await f.client.catalogue(true,false);const linked=await f.client.link('car-a'),before=await f.get(linked.id),cache=await f.client.storage.cache();await f.worker!.close();
- const {WorkingStore}=require('../sqlite-working'),store=new WorkingStore(f.work,{checkpoint:(p: string)=>{if(p==='catalogue-written')throw Error('simulated disk full');}});
+ const {WorkingStore}=require('../main/sqlite-working'),store=new WorkingStore(f.work,{checkpoint:(p: string)=>{if(p==='catalogue-written')throw Error('simulated disk full');}});
  try{const profile={...structuredClone(f.r.p),media:f.r.pic.ref};profile.car.name='Unsaved';profile.car.raceClass='Unsaved class';const revision=store.revision('slotcars',linked.id);
   assert.throws(()=>store.command({id:'failed-scalable',type:'applyPaddockCatalogue',databaseId:f.r.p.databaseId,expectedRevision:store.revision('@meta','paddock'),cache:{...cache,scalableCursor:'unsaved'},updates:[{recordId:linked.id,expectedRevision:revision,profile,preservePicture:true}]}),/disk full/);
   assert.deepEqual(store.get('slotcars',linked.id,true).value,before);assert.deepEqual(store.paddockRead('cache'),cache);assert.equal(store.statement("SELECT count(*) n FROM fields WHERE entity='raceclasses' AND json=?").get(JSON.stringify('Unsaved class')).n,0);

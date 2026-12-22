@@ -9,14 +9,14 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('F1: a refused service save does not lock the car for later saves', async () => {
-  const S = require('../paddock-shared-store'),
+  const S = require('../main/paddock-shared-store'),
     rows = new Map(),
     a = { get: (id: string) => rows.get(id), put: (r: { id: string }) => rows.set(r.id, structuredClone(r)), policy() {} },
     storage = {
       sharedRead: async (o: { kind: string; id?: string }) => (o.kind === 'get' ? structuredClone(rows.get(o.id) || null) : [...rows.values()].map(S.summary)),
       sharedChange: async (i: unknown) => S.change(a, i)
     };
-  const { SharedLibraryClient } = require('../shared-library-client');
+  const { SharedLibraryClient } = require('../main/shared-library-client');
   const handle: Record<string, () => Promise<unknown>> = {
     status: async () => ({ databaseId: 'db', recoveryId: 'rc' }),
     receipt: async () => {
@@ -43,7 +43,7 @@ test('F1: a refused service save does not lock the car for later saves', async (
 });
 
 test('F2: a long car change backlog becomes a full listing; a failed catalogue refresh does not stop the local sync', async () => {
-  const { Scalable } = require('../paddock-scalable');
+  const { Scalable } = require('../main/paddock-scalable');
   let page = 0;
   const s = new Scalable(async () => {
     page++;
@@ -58,14 +58,14 @@ test('F2: a long car change backlog becomes a full listing; a failed catalogue r
     };
   }, 'db');
   assert.deepEqual(await s.changes('c0'), { reset: true });
-  const local = code('paddock-local.js');
+  const local = code('main/paddock-local.js');
   assert(has(local, 'try { await this.browseScalable(status);'));
   assert(has(local, 'this.catalogueError = safeError(e);'));
 });
 
 test('F3: a value hashes the same before and after it is saved as JSON; plain JSON hashes as before', () => {
-  const H = require('../paddock-value-hash'),
-    P = require('../paddock').hash;
+  const H = require('../main/paddock-value-hash'),
+    P = require('../main/paddock').hash;
   const v = { a: 1, b: undefined, c: [undefined, 2, { d: undefined, e: 'x' }], when: new Date(0) };
   const saved = JSON.parse(JSON.stringify(v));
   assert.equal(H(v), H(saved));
@@ -89,7 +89,7 @@ test('F3: a value hashes the same before and after it is saved as JSON; plain JS
 });
 
 test('F4: after a move the new handle is opened first (waiting while busy), then the old one is closed', async () => {
-  const { relocatable } = require('../shared-library-relocation');
+  const { relocatable } = require('../main/shared-library-relocation');
   const order: string[] = [];
   const old = {
       status: async () => {
@@ -130,15 +130,15 @@ test('F4: after a move the new handle is opened first (waiting while busy), then
 });
 
 test('F5/F6: a local tick keeps its credential after an ordinary error, and keeps one timer chain', () => {
-  const local = code('paddock-local.js');
+  const local = code('main/paddock-local.js');
   assert(has(local, 'if (credentialCodes.includes(e.code)) { this.localDescriptor = null;'));
   assert(has(local, "const credentialCodes = ['UNAUTHENTICATED', 'INSTANCE_CHANGED', 'DATABASE_MISMATCH', 'LOCAL_UNAVAILABLE'];"));
   assert(has(local, 'clearTimeout(this.localTimer); if (!this.stopped && !this.quiescing) this.localTimer = setTimeout('));
 });
 
 test('F7: racing a car while its transfer is reviewed is no conflict; an edit of what was sent still is', () => {
-  const T = require('../paddock-local-transfers'),
-    { hash } = require('../paddock');
+  const T = require('../main/paddock-local-transfers'),
+    { hash } = require('../main/paddock');
   const rows = new Map(),
     car = { id: 'car1', brand: 'Brand', model: 'Model', lapsDriven: 0, custom: {} };
   let linked = false;
@@ -183,19 +183,19 @@ test('F7: racing a car while its transfer is reviewed is no conflict; an edit of
 });
 
 test('F8: a DNF in a shared classification is shown as retired', () => {
-  assert(has(code('shared-library-results.js'), "retired: a?.status === 'dnf' || a?.status === 'retired'"));
+  assert(has(code('main/shared-library-results.js'), "retired: a?.status === 'dnf' || a?.status === 'retired'"));
 });
 
 test('F9: an approved car that is already linked elsewhere needs attention instead of a retry at every tick', () => {
   assert(
-    has(code('paddock-storage.js'), "throw Object.assign(Error('This physical car already has a link.'), { code: 'LINK_CONFLICT' });")
+    has(code('main/paddock-storage.js'), "throw Object.assign(Error('This physical car already has a link.'), { code: 'LINK_CONFLICT' });")
   );
-  const local = code('paddock-local.js');
+  const local = code('main/paddock-local.js');
   assert(has(local, "'LINK_CONFLICT' ].includes(e.code) || /already (has a link|linked)/.test(e.message || '');"));
 });
 
 test('F10: a held restore whose staging folder was removed does not block reading the journal', (t: import('node:test').TestContext) => {
-  const R = require('../shared-library-restore');
+  const R = require('../main/shared-library-restore');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'review-paddock-')),
     id = randomUUID();
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
@@ -208,10 +208,10 @@ test('F10: a held restore whose staging folder was removed does not block readin
 });
 
 test('F11: records of races still on their way are merged into every records page', () => {
-  const reads = code('shared-library-reads.js');
+  const reads = code('main/shared-library-reads.js');
   assert(!has(reads, 'if (!(o[section]?.offset > 0)) {'));
   assert(has(reads, 'if (page.nextOffset === null && o[section]?.offset > 0) {'));
-  const { mergeRecords } = require('../shared-library-reads');
+  const { mergeRecords } = require('../main/shared-library-reads');
   const page2 = [{ trackId: 't', time: 9000 }];
   assert.equal(mergeRecords('tracks', page2, [{ trackId: 't', time: 8000, pendingLibrary: true }], false)[0].time, 8000);
 });

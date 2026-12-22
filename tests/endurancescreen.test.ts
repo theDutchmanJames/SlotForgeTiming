@@ -2,7 +2,7 @@
 // the laps saved for the driver who drove them), the swap panel, and what is saved, against a stand-in for the app window.
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 /** a handler the page adds to the fake document */
 type EnListener = (ev: unknown) => void;
 /** the fake document the page scripts run against (below) */

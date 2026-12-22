@@ -6,12 +6,12 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('A1: the computer stays awake while a race is on, and is let go when the race is left', () => {
-  const main = code('main.js'),
+  const main = code('main/main.js'),
     race = code('renderer/race.js');
   assert(has(main, "awakeId = powerSaveBlocker.start('prevent-display-sleep');"));
   assert(has(main, 'if (awakeId !== null && powerSaveBlocker.isStarted(awakeId)) powerSaveBlocker.stop(awakeId);'));
   assert(has(main, "wc.on('render-process-gone', off);") && has(main, "wc.on('did-start-navigation', nav);"), 'a reload or a crash of the window lets go too');
-  assert(has(code('preload.js'), "raceAwake: on => call('race:awake', !!on),"));
+  assert(has(code('main/preload.js'), "raceAwake: on => call('race:awake', !!on),"));
   assert(has(race, "const awake = ['countdown', 'running', 'paused', 'between', 'review'].includes(live.phase) || !!live.saving || !!live.rescue;"), 'also while the results are saved, or wait for Retry');
   assert(has(race, 'if (live.awake && api.raceAwake) api.raceAwake(false).catch(() => {});'), 'leaving the race lets the computer sleep again');
 });
@@ -61,7 +61,7 @@ test('A3: Undo DNF in the review classifies the car by its laps again, and can b
   assert.equal(r.setDnf(0, false), false, 'a car that was not retired by the Race Director is left alone');
   assert.equal(r.setDnf(0, true), false, 'and a DNF is not made in the check for a car that raced on (a phone cannot either)');
   assert.equal(r.cars[1].retiredAt !== null, true, 'the time of the DNF is back with it');
-  assert.equal(require('../server.js').cleanCommand({ type: 'review', op: 'undnf', car: 1 }).op, 'undnf', 'the phone may send it');
+  assert.equal(require('../main/server.js').cleanCommand({ type: 'review', op: 'undnf', car: 1 }).op, 'undnf', 'the phone may send it');
 });
 
 test('A4–A6: the race in the phone header, a quick reconnect, Saving the results…', () => {
@@ -148,7 +148,7 @@ test('Personal bests on the grid give the car and the day of the lap, also from 
   assert.equal(g[0].time, 6574);
   assert.equal(g[0].car, 'Audi');
   assert.equal(g[0].date, '2026-11-07');
-  const R = code('shared-library-reads.js');
+  const R = code('main/shared-library-reads.js');
   assert(has(R, "car: (r && r.carName) || '',") && has(R, "date: (r && (r.startedAt || r.savedAt)) || ''"));
 });
 

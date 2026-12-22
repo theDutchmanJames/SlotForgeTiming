@@ -266,7 +266,7 @@ ok('what a percentage does, in words: hindered, helped, only what is switched on
   ok('the other screens get the settings (the engine is built from them), what every car has and the state of the comparison', ve.bop && ve.bop.mode === 'auto' && ve.cars[0].bop === -20 && ve.cars[0].bopHold === false && ve.cars[1].bop === 0 && ve.cars[1].bopHold === true && ve.bopActive === true && near(ve.bopSpread, r.bopSpread));
   ok('...so the controls look the same there as on the main computer', same(B.view(ve, [0, 1], 'running'), B.view(r, [0, 1], 'running')));
   ok('...and the race log is there, so the review can say what it did', ve.bopNoteOf(0) === r.bopNoteOf(0) && ve.bopNoteOf(0) !== ''); }
-{ const S = require('../server.js');
+{ const S = require('../main/server.js');
   ok('the commands of the Race Director page: a lane from 0 to 15 and one of the five buttons', ['hinder', 'help', 'off', 'auto', 'accept'].every(how => S.bopCommand({ type: 'bop', lane: 3, how })) && S.bopCommand({ type: 'bop', lane: 0, how: 'off' }) && S.bopCommand({ type: 'bop', lane: 15, how: 'off' }));
   ok('...nothing else gets through (a lane that is not a whole number or out of range, a missing lane, another word, a number, no word); other commands are not its business', [{ lane: -1 }, { lane: 16 }, { lane: 1.5 }, { lane: '1' }, { lane: null }, { lane: undefined }, { how: 'x' }, { how: 5 }, { how: undefined }, { how: null }].every(x => S.bopCommand({ type: 'bop', lane: 1, how: 'off', ...x }) === false)
     && S.bopCommand({ type: 'start' }) === true && S.bopCommand({ type: 'penalty', lane: 99 }) === true); }

@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),{Paddock,hash}=require('../paddock');
+const Database=require('../main/db'),{Paddock,hash}=require('../main/paddock');
 function setup(t: import('node:test').TestContext){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-paddock-perf-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -56,7 +56,7 @@ test('cached offline pictures remain accessible but removed cars release image c
 });
 test('catalogue refresh only invalidates changed linked cars',async (t: import('node:test').TestContext)=>{
   const {db,client}=setup(t),remote={id:'a',name:'First',maker:'Maker',model:'Model',picture:'data:image/png;base64,AAAA'};
-  const row={id:'local',...require('../paddock').profilePatch({car:remote,databaseId:'host',configuration:{technical:{}}},db.data.raceclasses)};db.data.slotcars.push(row);
+  const row={id:'local',...require('../main/paddock').profilePatch({car:remote,databaseId:'host',configuration:{technical:{}}},db.data.raceclasses)};db.data.slotcars.push(row);
   const writes=watch(db,row);client.call=async()=>({id:'host',revision:1,cars:[remote],nextOffset:null});
   await client.browse();assert.equal(writes(),0);
   remote.name='Renamed';await client.browse();assert.equal(writes(),1);assert.equal(JSON.parse(fs.readFileSync(db.file)).slotcars[0].paddock.name,'Renamed');

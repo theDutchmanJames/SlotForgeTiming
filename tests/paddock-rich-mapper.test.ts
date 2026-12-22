@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const M=require('../paddock-rich-mapper'),Records=require('../paddockrecords'),E=require('../paddock-historical-evidence');
+const M=require('../main/paddock-rich-mapper'),Records=require('../main/paddockrecords'),E=require('../main/paddock-historical-evidence');
 const Engine=require('../renderer/engine'); require('../renderer/paddockrace');
 const fixture=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-rich-history/create.json')));
 const source=process.env.PADDOCK_SOURCE||process.env.SLOTFORGE_PADDOCK_SOURCE||([path.resolve(__dirname,'../../../SlotForge Slotcar Database'),path.resolve(__dirname,'../../Paddock')].find(p=>require('fs').existsSync(p))||path.resolve(__dirname,'../../../SlotForge Slotcar Database'));
@@ -78,11 +78,11 @@ test('system changes keep unknown wall times; captured heat penalties explain to
 });
 for(const backend of ['json','sqlite'])test(backend+': finalisation/reopen preserves heat identity and leaves ordinary delivery timing-v1',async (t: import('node:test').TestContext)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mapper-reopen-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- const Database=require('../db'),db=new Database(path.join(root,'original.json'));db.saveNow();const original=fs.readFileSync(db.file),e=heatEvidence();let session,laps;
+ const Database=require('../main/db'),db=new Database(path.join(root,'original.json'));db.saveNow();const original=fs.readFileSync(db.file),e=heatEvidence();let session,laps;
  if(backend==='json'){
   const id=await db.saveSessionAsync(e.session,e.laps);await db.writesIdle();const reopened=new Database(db.file);session=reopened.data.sessions.find((s: SF.Session)=>s.id===id);laps=reopened.data.laps.filter((l: SF.Lap)=>l.sessionId===id);
  }else{
-  require('../sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});const {forkCopy,WorkingStore}=require('../sqlite-working');forkCopy(path.join(root,'copy'),path.join(root,'work'));let store=new WorkingStore(path.join(root,'work'));
+  require('../main/sqlite-migration').migrateCopy({source:db.file,destination:path.join(root,'copy')});const {forkCopy,WorkingStore}=require('../main/sqlite-working');forkCopy(path.join(root,'copy'),path.join(root,'work'));let store=new WorkingStore(path.join(root,'work'));
   try{const saved=store.command({id:'mapper-finalize',type:'finalizeSession',session:e.session,laps:e.laps});store.close();store=new WorkingStore(path.join(root,'work'));session=store.get('sessions',saved.sessionId,true).value;const ids=store.statement("SELECT id FROM records WHERE entity='laps' ORDER BY ordinal").all();laps=ids.map((r: {id: string})=>store.get('laps',r.id,true).value);assert.deepEqual(fs.readFileSync(db.file),original);}finally{store.close();}
  }
  assert.equal(session.standings[0].participant,0);const before=structuredClone(session.paddockDelivery);const result=Records.richCandidate(session,laps,'paddock-demo');assert.equal(result.bundle.context.classification.length,4);assert.deepEqual(session.paddockDelivery,before);assert.equal(before.payload.integrationVersion,1);assert(!before.payload.format);

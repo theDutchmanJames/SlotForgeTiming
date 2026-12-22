@@ -1,6 +1,6 @@
 // The browser side of network access (renderer/webapi.js) against a real server on this computer.
 const vm = require('vm'), fs = require('fs'), http = require('http'), path = require('path');
-const { createServer } = require('../server.js');
+const { createServer } = require('../main/server.js');
 /** A command the race gets from a Live Race page through the server: its type and the fields of that command. */
 interface WebTestCommand {
   type: string;
@@ -57,7 +57,7 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
     for (const bad of [{ type: 'addtime', lane: 1, minutes: 0 }, { type: 'addtime', lane: 1, minutes: -5 }, { type: 'addtime', lane: 1, minutes: 1441 }, { type: 'addtime', lane: 1, minutes: '10' }, { type: 'addtime', lane: 1 }, { type: 'addtime', lane: 1, minutes: null }, { type: 'addtime', lane: -1, minutes: 5 }, { type: 'addtime', lane: 16, minutes: 5 }, { type: 'addtime', lane: 1.5, minutes: 5 }, { type: 'addtime', lane: '1', minutes: 5 }, { type: 'addtime', minutes: 5 }, { type: 'reducetime', lane: 1, minutes: 0 }, { type: 'reducetime', lane: 1, minutes: -1 }, { type: 'reducetime', lane: 1, minutes: 1441 }, { type: 'reducetime', lane: 1, minutes: '5' }, { type: 'reducetime', lane: 16, minutes: 5 }, { type: 'reducetime', minutes: 5 },
       { type: 'undotime' }, { type: 'endtime', lane: 'x' }, { type: 'cleartime', lane: null }, { type: 'setdriver', lane: 1, driverId: 5 }, { type: 'setdriver', lane: 1 }, { type: 'setdriver', lane: 1, driverId: 'x'.repeat(81) }, { type: 'settime', lane: 1, minutes: 5 }]) await send(bad);
     ok('...a lane or a number that makes no sense is refused by the server and never reaches the race (24 tries)', cmds.length === n);
-    const T = require('../server.js').tokenCommand;
+    const T = require('../main/server.js').tokenCommand;
     ok('...the check itself: only the Tokens page commands are looked at, the others pass as before', T({ type: 'start' }) && T({ type: 'penalty', lane: 'x', n: 1 }) && T({ type: 'addtime', lane: 15, minutes: 1440 }) && T({ type: 'reducetime', lane: 3, minutes: 1 }) && !T({ type: 'reducetime', lane: 3, minutes: Infinity }) && T({ type: 'addtime', lane: 0, minutes: 0.5 }) && !T({ type: 'addtime', lane: 0, minutes: Infinity }) && !T({ type: 'addtime', lane: 0, minutes: NaN }));
   }
   { // Balance of Power (the lane controls of the Race Director page) uses the same login and the same way to the race
@@ -74,7 +74,7 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
     const n = cmds.length;
     for (const bad of [{ type: 'weather' }, { type: 'weather', state: 'sunny' }, { type: 'weather', state: 5 }, { type: 'weather', state: null }, { type: 'weather', state: ['wet'] }, { type: 'weather', state: 'WET' }, { type: 'weather', state: '' }]) await send(bad);
     ok('...a weather that is not one is refused by the server and never reaches the race (7 tries)', cmds.length === n);
-    ok('...the check itself is exported, and looks only at the weather command', require('../server.js').weatherCommand({ type: 'weather', state: 'wet' }) && !require('../server.js').weatherCommand({ type: 'weather', state: 'hail' }) && require('../server.js').weatherCommand({ type: 'start' })); }
+    ok('...the check itself is exported, and looks only at the weather command', require('../main/server.js').weatherCommand({ type: 'weather', state: 'wet' }) && !require('../main/server.js').weatherCommand({ type: 'weather', state: 'hail' }) && require('../main/server.js').weatherCommand({ type: 'start' })); }
   { // 1.31.0 / 1.32.0: the Race Director gives a car another tyre (a lane, one of the six tyres, and whether the Slotcar in the Database changes too)
     const before = cmds.length, send = async (c: unknown) => { await api.liveCommand(c); await new Promise(r => setTimeout(r, 15)); };
     for (const c of [{ type: 'tyre', lane: 0, tyre: 'H' }, { type: 'tyre', lane: 3, tyre: 'SS', save: true }, { type: 'tyre', lane: 15, tyre: 'M', save: false }, { type: 'tyre', lane: 1, tyre: 'S' }, { type: 'tyre', lane: 2, tyre: 'INT' }, { type: 'tyre', lane: 4, tyre: 'W', save: true }]) await send(c);
@@ -82,7 +82,7 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
     const n = cmds.length;
     for (const bad of [{ type: 'tyre' }, { type: 'tyre', lane: 0 }, { type: 'tyre', tyre: 'H' }, { type: 'tyre', lane: 0, tyre: 'I' }, { type: 'tyre', lane: 0, tyre: 'Wet' }, { type: 'tyre', lane: 0, tyre: 'int' }, { type: 'tyre', lane: 0, tyre: 'h' }, { type: 'tyre', lane: 0, tyre: '' }, { type: 'tyre', lane: 0, tyre: 5 }, { type: 'tyre', lane: 0, tyre: ['H'] }, { type: 'tyre', lane: -1, tyre: 'H' }, { type: 'tyre', lane: 16, tyre: 'H' }, { type: 'tyre', lane: 1.5, tyre: 'H' }, { type: 'tyre', lane: '1', tyre: 'H' }, { type: 'tyre', lane: 0, tyre: 'H', save: 'yes' }, { type: 'tyre', lane: 0, tyre: 'H', save: 1 }, { type: 'tyre', lane: 0, tyre: 'H', save: null }]) await send(bad);
     ok('...a lane that is not a whole number from 0 to 15, a tyre that is not one of the six (I, Wet, int, h, another letter, a number), or a save that is not true or false is refused by the server and never reaches the race (16 tries)', cmds.length === n);
-    const S = require('../server.js');
+    const S = require('../main/server.js');
     ok('...the check itself is exported, and looks only at the tyre command', S.tyreCommand({ type: 'tyre', lane: 2, tyre: 'SS', save: true }) && S.tyreCommand({ type: 'tyre', lane: 0, tyre: 'M' }) && S.tyreCommand({ type: 'tyre', lane: 0, tyre: 'W' }) && S.tyreCommand({ type: 'tyre', lane: 0, tyre: 'INT' }) && !S.tyreCommand({ type: 'tyre', lane: 2, tyre: 'I' }) && !S.tyreCommand({ type: 'tyre', lane: 16, tyre: 'H' }) && !S.tyreCommand({ type: 'tyre', lane: 0, tyre: 'H', save: 'true' }) && S.tyreCommand({ type: 'start' }) && S.tyreCommand({ type: 'weather', state: 'hail' })); }
   { // 1.41.0: the Race Director queues a tyre for the next stop (Tyre Wear): a lane and one of the six tyres, or an empty tyre for "the same"
     const before = cmds.length, send = async (c: unknown) => { await api.liveCommand(c); await new Promise(r => setTimeout(r, 15)); };
@@ -91,7 +91,7 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
     const n = cmds.length;
     for (const bad of [{ type: 'tyrenext' }, { type: 'tyrenext', lane: 0 }, { type: 'tyrenext', tyre: 'H' }, { type: 'tyrenext', lane: 16, tyre: 'H' }, { type: 'tyrenext', lane: -1, tyre: 'H' }, { type: 'tyrenext', lane: 1.5, tyre: 'H' }, { type: 'tyrenext', lane: '1', tyre: 'H' }, { type: 'tyrenext', lane: 0, tyre: 'I' }, { type: 'tyrenext', lane: 0, tyre: 'h' }, { type: 'tyrenext', lane: 0, tyre: 5 }, { type: 'tyrenext', lane: 0, tyre: null }, { type: 'tyrenext', lane: 0, tyre: ['H'] }]) await send(bad);
     ok('...a lane that is not a whole number from 0 to 15, or a tyre that is not one of the six (or empty), is refused by the server and never reaches the race (12 tries)', cmds.length === n);
-    const S = require('../server.js');
+    const S = require('../main/server.js');
     ok('...the check itself is exported, and looks only at the next-stop command', S.tyreNextCommand({ type: 'tyrenext', lane: 2, tyre: 'SS' }) && S.tyreNextCommand({ type: 'tyrenext', lane: 0, tyre: '' }) && !S.tyreNextCommand({ type: 'tyrenext', lane: 0, tyre: 'X' }) && !S.tyreNextCommand({ type: 'tyrenext', lane: 0 }) && S.tyreNextCommand({ type: 'tyre', lane: 99 }) && S.tyreNextCommand({ type: 'pause' }));
     ok('...it is one of the commands the Race Director page may send, and the tyre command does not accept an empty tyre (that is only for the next stop)', typeof S.createServer === 'function' && !S.tyreCommand({ type: 'tyre', lane: 0, tyre: '' })); }
   { // 1.9.0: the swaps of an Endurance Race can be pressed on the Race Director page (a lane, and for the driver who steps in the id of a driver)
@@ -101,7 +101,7 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
     const n = cmds.length;
     for (const bad of [{ type: 'swap' }, { type: 'swap', lane: -1 }, { type: 'swap', lane: 16 }, { type: 'swap', lane: 1.5 }, { type: 'swap', lane: '1' }, { type: 'swap', lane: 0, to: 5 }, { type: 'swap', lane: 0, to: 'x'.repeat(81) }, { type: 'swapnext', lane: 0 }, { type: 'swapnext', lane: 0, id: '' }, { type: 'swapnext', lane: 0, id: 7 }, { type: 'swapnext', id: 'd1' }, { type: 'swapnext', lane: 99, id: 'd1' }]) await send(bad);
     ok('...a lane that is not a whole number from 0 to 15, a driver that is not an id, or a missing choice is refused by the server and never reaches the race (12 tries)', cmds.length === n);
-    const S = require('../server.js');
+    const S = require('../main/server.js');
     ok('...the check itself is exported, and looks only at the swap commands', S.swapCommand({ type: 'swap', lane: 2 }) && S.swapCommand({ type: 'swapnext', lane: 2, id: 'a' }) && !S.swapCommand({ type: 'swap', lane: 99 }) && !S.swapCommand({ type: 'swapnext', lane: 0 }) && S.swapCommand({ type: 'start' }) && S.swapCommand({ type: 'penalty', lane: 99 })); }
   { // 1.10.0: damage points of the Damage System can be given on the Race Director page (a lane, and a whole number of points; negative takes points back)
     const before = cmds.length, send = async (c: unknown) => { await api.liveCommand(c); await new Promise(r => setTimeout(r, 15)); };
@@ -110,7 +110,7 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
     const n = cmds.length;
     for (const bad of [{ type: 'damage' }, { type: 'damage', lane: 0 }, { type: 'damage', lane: 0, n: 0 }, { type: 'damage', lane: 0, n: 21 }, { type: 'damage', lane: 0, n: -21 }, { type: 'damage', lane: 0, n: 1.5 }, { type: 'damage', lane: 0, n: '2' }, { type: 'damage', lane: -1, n: 1 }, { type: 'damage', lane: 16, n: 1 }, { type: 'damage', lane: '1', n: 1 }, { type: 'damage', n: 1 }]) await send(bad);
     ok('...a lane that is not a whole number from 0 to 15, or points that are not a whole number from -20 to 20 (not 0), are refused by the server and never reach the race (11 tries)', cmds.length === n);
-    const S = require('../server.js');
+    const S = require('../main/server.js');
     ok('...the check itself is exported, and looks only at the damage command', S.damageCommand({ type: 'damage', lane: 2, n: 3 }) && !S.damageCommand({ type: 'damage', lane: 2, n: 0 }) && !S.damageCommand({ type: 'damage', lane: 99, n: 1 }) && S.damageCommand({ type: 'start' }) && S.damageCommand({ type: 'penalty', lane: 99 })); }
   { // 1.12.0: the adjust pads of the Race Director page (a group, a lane and an amount that is not 0)
     const before = cmds.length, send = async (c: unknown) => { await api.liveCommand(c); await new Promise(r => setTimeout(r, 15)); };
@@ -119,7 +119,7 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
     const n = cmds.length;
     for (const bad of [{ type: 'pad' }, { type: 'pad', group: 'time', lane: 0 }, { type: 'pad', group: 'time', lane: 0, amount: 0 }, { type: 'pad', group: 'x', lane: 0, amount: 1 }, { type: 'pad', lane: 0, amount: 1 }, { type: 'pad', group: 'time', lane: -1, amount: 1 }, { type: 'pad', group: 'time', lane: 16, amount: 1 }, { type: 'pad', group: 'time', lane: 1.5, amount: 1 }, { type: 'pad', group: 'time', lane: '1', amount: 1 }, { type: 'pad', group: 'time', lane: 1, amount: '5' }, { type: 'pad', group: 'time', lane: 1, amount: 100001 }, { type: 'pad', group: 'time', lane: 1, amount: -100001 }, { type: 'pad', group: 'time', lane: 1, amount: null }, { type: 'pad', group: ['time'], lane: 1, amount: 1 }, { type: 'pad', group: 'damage', lane: 1, amount: 21 }, { type: 'pad', group: 'damage', lane: 1, amount: -21 }, { type: 'pad', group: 'damage', lane: 1, amount: 1.5 }]) await send(bad);
     ok('...a group that is not one of the four, a lane that is not a whole number from 0 to 15, or an amount that is not a number, zero or enormous is refused by the server and never reaches the race (17 tries, damage points as the damage command: a whole number from -20 to 20)', cmds.length === n);
-    const S = require('../server.js');
+    const S = require('../main/server.js');
     ok('...the check itself is exported, and looks only at the pad command', S.padCommand({ type: 'pad', group: 'laps', lane: 2, amount: 1 }) && !S.padCommand({ type: 'pad', group: 'laps', lane: 99, amount: 1 }) && S.padCommand({ type: 'start' }) && S.padCommand({ type: 'damage', lane: 99 })); }
   settings.netPassword = 'new'; await api.liveCommand({ type: 'stop' });
   ok('after the password changes the login is gone', cmds.length === 2 + 8 + 5 + 4 + 6 + 4 + 3 + 3 + 6 && api.directorAuthed() === false);

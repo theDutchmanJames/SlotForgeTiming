@@ -5,7 +5,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const EC = require('../renderer/emptycard.js'),
-  schema = require('../schema.js');
+  schema = require('../main/schema.js');
 const S = schema.schema || schema.SCHEMA || schema.default || schema;
 
 test('every kind: a title, a lead, what it adds and the New button that clicks the page’s own', () => {

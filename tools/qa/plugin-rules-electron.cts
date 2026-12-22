@@ -37,7 +37,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   assert(await run2(`return ${JSON.stringify(totals)}.every(t=>document.body.textContent.includes(t));`),'Second screen displays effective rule-adjusted totals');
   fs.writeFileSync(path.join(out,'second-screen.png'),(await second.webContents.capturePage()).toPNG());
   const wire=await run('return await api.liveGet();');
-  const server=require('../../server').createServer({root:path.resolve(__dirname,'../../renderer'),appRoot:path.resolve(__dirname,'../..'),schema:require('../../schema'),getSettings:()=>({theme:'dark',resultsView:{summary:['total','best','laps','invalid']}}),list:()=>[],customFields:()=>[],getLive:()=>wire,onCommand:()=>{}});
+  const server=require('../../main/server').createServer({root:path.resolve(__dirname,'../../renderer'),appRoot:path.resolve(__dirname,'../..'),schema:require('../../main/schema'),getSettings:()=>({theme:'dark',resultsView:{summary:['total','best','laps','invalid']}}),list:()=>[],customFields:()=>[],getLive:()=>wire,onCommand:()=>{}});
   const port=await server.listen(0,'127.0.0.1'),web=new BrowserWindow({show:false,width:1100,height:800,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});
   await web.loadURL('http://127.0.0.1:'+port+'/#live');await wait(800);await web.webContents.executeJavaScript(`LiveView.go('results')`);await wait(400);
   assert(await web.webContents.executeJavaScript(`${JSON.stringify(totals)}.every(t=>document.body.textContent.includes(t))`),'HTTP viewer shows the same effective totals without a plugin worker');
@@ -63,4 +63,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Real plugin worker preparation','Race Setup selection saved/reopened','Eight-theme setup and finalize screens','Lap buttons use shared sensor crossing','Raw times and personal-best eligibility unchanged','Plugin time separated and saved','Second Electron window and HTTP viewer display adjusted totals','Second screen receives lap review updates','Lap invalidation removes consequence','Rejected rule ledger blocks start and preserves checkpoint','Frozen checkpoint and result provenance','Competition bonus persisted','Race-time mutation lock','Stopped/new and missing/resume dependency blocked','Saved plan verified without worker execution','No renderer errors']},null,2));
   console.log('PLUGIN RULE ELECTRON PASSED');app.quit();
  }catch(e){console.error(e);console.error(await run('return {errors:qaErrors,alerts:qaAlerts,body:document.body.innerText.slice(-2000)};'));await shot('failure');app.exit(1);}
-}));require('../../main');
+}));require('../../main/main');

@@ -10,7 +10,7 @@ interface ChampEditorDraft { teamMode: string; tie: string; sprintRound: string;
 /** A championship as the stand-in database keeps it (championship.ts clean), as far as the checks read it. */
 interface ChampStored extends SF.Championship { rounds: { id: string; sessions: ChampSessionRef[] }[]; roster: unknown[] }
 const R = path.join(__dirname, '..') + '/';
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 let fails = 0;
 process.on('unhandledRejection', (e: unknown) => { console.log('UNHANDLED:', (e as Error).stack || (e as Error).message); process.exit(1); });
 const mk = () => new Proxy({ innerHTML: '', style: {}, dataset: {}, hidden: false, value: '', checked: false, disabled: false, classList: { add() {}, remove() {}, toggle() {} } },

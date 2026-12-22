@@ -6,8 +6,8 @@ const test = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const H = require('../shared-library-history'),
-  { deliverySummary } = require('../paddock-storage');
+const H = require('../main/shared-library-history'),
+  { deliverySummary } = require('../main/paddock-storage');
 const saved = '2026-10-25T12:34:56.789Z';
 const lib = () => ({
   sharedLibrary: { version: 1, databaseId: 'library', recoveryId: 'epoch', sourceId: 'source' },
@@ -120,11 +120,11 @@ function source() {
 test('JSON database: Retry converts the race again, Remove drops a never-shared one from the list', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-libres-'));
   try {
-    const DB = require('../db'),
+    const DB = require('../main/db'),
       file = path.join(dir, 'db.json');
     fs.writeFileSync(file, JSON.stringify(source()));
     const db = new DB(file),
-      repo = new (require('../data-repository'))(db, {});
+      repo = new (require('../main/data-repository'))(db, {});
     assert.equal(await repo.libraryResult('a', 'reconvert'), true);
     assert.equal(await repo.libraryResult('b', 'reconvert'), true, 'tried again (it still cannot be converted)');
     assert.equal(H.failed(db.data.sessions.find((x: SF.Session) => x.id === 'b').paddockDelivery), true);
@@ -132,7 +132,7 @@ test('JSON database: Retry converts the race again, Remove drops a never-shared 
     assert.equal(await repo.libraryResult('b', 'remove'), true);
     await db.saved?.();
     const again = new DB(file),
-      list = new (require('../paddock-storage').JsonPaddockStorage)(again).summary().deliveries;
+      list = new (require('../main/paddock-storage').JsonPaddockStorage)(again).summary().deliveries;
     assert.deepEqual(
       list.map((d: { sessionId: string; status: string }) => [d.sessionId, d.status]),
       [['a', 'pending']]
@@ -143,8 +143,8 @@ test('JSON database: Retry converts the race again, Remove drops a never-shared 
 });
 
 test('SQLite database: the same two actions as storage commands', (t: import('node:test').TestContext) => {
-  const { migrateCopy } = require('../sqlite-migration'),
-    { WorkingStore, forkCopy } = require('../sqlite-working');
+  const { migrateCopy } = require('../main/sqlite-migration'),
+    { WorkingStore, forkCopy } = require('../main/sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-libres-sql-'));
   let s: any; // any: sqlite-working.js's WorkingStore, required untyped
   t.after(() => {
@@ -160,7 +160,7 @@ test('SQLite database: the same two actions as storage commands', (t: import('no
   s = new WorkingStore(work);
   // (the list App Settings shows is read from SQLite fields: it has to tell a failed conversion and a race that never reached the library)
   const list = () =>
-    require('../sqlite-paddock-read')
+    require('../main/sqlite-paddock-read')
       .read(s, 'summary')
       .deliveries.filter((d: { transport: string }) => d.transport === 'engine');
   const before = Object.fromEntries(list().map((d: { sessionId: string; convertFailed: boolean; neverShared: boolean }) => [d.sessionId, [d.convertFailed, d.neverShared]]));

@@ -1,8 +1,8 @@
 // 1.54.0: the Push and Save System: the rules and words (pushsave.js), the record and the race setup field (schema.js), and the race engine (engine.js):
 // the pace of a lap (against the reference lap of the driver) changes how fast the tyres and the fuel are used up. Lap times and grip are never touched.
 const fs = require('fs'), os = require('os'), path = require('path');
-const E = require('../renderer/engine.js'), Ps = require('../renderer/pushsave.js'), T = require('../renderer/tyrewear.js'), S = require('../schema.js'), LS = require('../renderer/liveshare.js');
-const Database = require('../db.js'), Tr = require('../transfer.js');
+const E = require('../renderer/engine.js'), Ps = require('../renderer/pushsave.js'), T = require('../renderer/tyrewear.js'), S = require('../main/schema.js'), LS = require('../renderer/liveshare.js');
+const Database = require('../main/db.js'), Tr = require('../main/transfer.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 /** What PushSave.lapEffect() says of a lap: what it does to the tyres and the fuel, and its kind. */
@@ -240,11 +240,11 @@ const USUAL = 4.5; // what the Tyre Wear System takes in a lap on the Soft (the 
   const imp = y.data.pushsavesystems.find((q: SF.PushSaveSystem) => q.name === 'Strong (imported)'), ns = y.data.racesetups[0];
   ok('...an import keeps the link (to the imported copy, with a new id), the numbers, and marks the clash of names', y.data.pushsavesystems.length === 2 && imp && imp.tyreExtra === 80 && imp.saveAt === 10 && ns.pushSave === imp.id && imp.id !== sy.id);
   ok('...a push and save system can also be exported on its own', (Tr.collect(x.data, { pushsavesystems: [sy.id] }, false).items.pushsavesystems || []).length === 1); }
-{ const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8'), sc2 = html.indexOf('src="safetycar.js"'), ps = html.indexOf('src="pushsave.js"'), eng = html.indexOf('src="engine.js"');
+{ const server = fs.readFileSync(path.join(__dirname, '..', 'main/server.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8'), sc2 = html.indexOf('src="safetycar.js"'), ps = html.indexOf('src="pushsave.js"'), eng = html.indexOf('src="engine.js"');
   const pw = html.indexOf('src="pacewidgets.js"'), wd = html.indexOf('src="widgets.js"'), pu = html.indexOf('src="pushsaveui.js"');
   ok('a phone that runs a race can read the push and save systems from the web server', /const READABLE = \[[^\]]*'pushsavesystems'/.test(server));
   ok('the page loads the rules before the engine and the screens that use them, the widget before the register of the widgets, and the folder before the app starts', sc2 > 0 && ps > sc2 && ps < eng && pw > 0 && pw < wd && pu > 0 && pu < html.indexOf('src="app.js"') && html.indexOf('src="pacewidgets.js"') < html.indexOf('src="timing.js"')); }
-{ const t = fs.readFileSync(path.join(__dirname, '..', 'transfer.js'), 'utf8'), ui = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'transferui.js'), 'utf8');
+{ const t = fs.readFileSync(path.join(__dirname, '..', 'main/transfer.js'), 'utf8'), ui = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'transferui.js'), 'utf8');
   const { flat } = require('./source.cjs'), ft = flat(t), fui = flat(ui); // (without spaces, see source.cjs)
   ok('export and import know the table, in the order that a setup finds it first', /ORDER=\[[^\]]*'safetycarsystems','pushsavesystems','weathersystems'/.test(ft) && /TR_GROUPS=[^;]*'pushsavesystems'/.test(fui) && /ORDER_DEPS=\[[^\]]*'pushsavesystems'/.test(fui)); }
 

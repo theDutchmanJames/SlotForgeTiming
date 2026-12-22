@@ -30,4 +30,4 @@ try{
  fs.writeFileSync(path.join(out,'visual-results.json'),JSON.stringify({screens:30,performance:perf,economy,errors:await run('return chartErrors'),checks:['all five editor styles at 1200 and 600','save and reopen options','shared LiveCanvas at 1200 / 600 / 360 and light','text bounds','marker identity / 10 Hz cap / zero SVG rebuilds','pause freezes / offscreen stops / disposal','4 Hz economy cap / reduced motion']},null,2));
  console.log('EXPANDED CHART ELECTRON QA PASSED',JSON.stringify(perf));clearTimeout(timeout);app.quit();
 }catch(e){console.error(e);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

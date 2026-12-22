@@ -8,9 +8,9 @@ interface StorageReviewData {
 // field/name matching, track deletion and Virtual Rival Systems, backup identities,
 // the old-name migration of race-resume.json and generic session removal.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Transfer=require('../transfer'),Packs=require('../contentpacks'),Import=require('../shared-library-import'),Cascades=require('../record-cascades');
-const Backup=require('../backup'),{migrate}=require('../migrate'),Database=require('../db'),Repository=require('../data-repository'),schema=require('../schema');
-const {migrateCopy}=require('../sqlite-migration'),{WorkingStore,forkCopy}=require('../sqlite-working');
+const Transfer=require('../main/transfer'),Packs=require('../main/contentpacks'),Import=require('../main/shared-library-import'),Cascades=require('../main/record-cascades');
+const Backup=require('../main/backup'),{migrate}=require('../main/migrate'),Database=require('../main/db'),Repository=require('../main/data-repository'),schema=require('../main/schema');
+const {migrateCopy}=require('../main/sqlite-migration'),{WorkingStore,forkCopy}=require('../main/sqlite-working');
 const empty=()=>{const d: StorageReviewData={customFields:{}};for(const k of Object.keys(schema)){d[k]=[];d.customFields[k]=[];}return d;};
 const temp=(t: import('node:test').TestContext)=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;};
 

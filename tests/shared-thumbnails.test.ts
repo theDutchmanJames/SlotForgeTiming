@@ -29,7 +29,7 @@ for(const backend of ['json','sqlite']){
  });
  test(backend+': one overview read preserves fields and coalesces duplicate catalogue requests',async (t: import('node:test').TestContext)=>{
   const {client,db,worker,peer}=await fixture(t,backend,(d: SF.TestDbData)=>{d.slotcars[0].picture=original;d.slotcars[0].extraPictures=[original];for(let n=0;n<55;n++)d.slotcars.push({id:'car-'+n,brand:'NSR',model:'Car '+String(n).padStart(2,'0'),picture:original,tyreCompound:'H',damageFactor:1.2,custom:{keep:n}});});
-  const base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
+  const base=worker?new(require('../main/sqlite-app-repository'))(worker):new(require('../main/data-repository'))(db),records=require('../main/shared-library-records').wrap(base,client);
   let reads=0;const read=client.handle.catalogueOverview;client.handle.catalogueOverview=(o: unknown)=>{reads++;return read(o);};
   const pages=await Promise.all(Array.from({length:20},()=>records.catalogue('slotcars',{limit:48})));
   assert.equal(reads,1);assert.equal(pages[0].items.length,48);assert(pages[0].next);

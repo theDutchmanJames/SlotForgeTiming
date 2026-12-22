@@ -20,6 +20,8 @@ async function main(){
  // A packaged Paddock normally registers its URL protocol. A disposable test
  // executable must never become the user's Windows handler.
  boot=require('./installed-history-adapter.cts').isolateBootstrap(boot);
+ // (Paddock's scripts name Timing's files where they were before main/)
+ boot=boot.replace("require('./main.js')","require('./main/main.js')");
  // Hidden Chromium windows can return an old compositor frame despite correct
  // DOM assertions. Paint without taking focus before recording visual evidence.
  // Fault injection only: drop an actual successful first-chunk response. The
@@ -36,7 +38,7 @@ const timer=setInterval`);
  boot=replace(boot,"else if(cmd.action==='status')value={errors,packaged:app.isPackaged,profile:app.getPath('userData')};","else if(cmd.action==='arm-upload-interruption'){if(role!=='timing')throw Error('Timing only');interruptUpload=true;value=true;}else if(cmd.action==='status')value={errors,packaged:app.isPackaged,profile:app.getPath('userData'),uploadInterrupted,uploadRequests};");
  fs.writeFileSync(bootstrap,boot);
  for(const name of ['prepare-installed-history.cjs','qualify-installed-history.cjs','qualify-installed-recovery.cjs','qualify-installed-rich.cjs','verify-installed-history.cjs']){
-  let code=driver(name);
+  let code=driver(name).replaceAll("['paddock-rich-gate.js']","['main/paddock-rich-gate.js']");
   const qaRoot=/path\.resolve\(__dirname,\s*'\.\.\/\.qa\/installed-history'\)/;
   if(qaRoot.test(code))code=code.replace(qaRoot,()=>JSON.stringify(root));
   else assert(code.includes("require('./qualify-installed-history.cjs')"),'Expected imported qualification root');

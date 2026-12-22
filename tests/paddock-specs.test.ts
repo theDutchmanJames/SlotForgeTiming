@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const Specs=require('../renderer/paddockspecs'),Database=require('../db'),{Paddock}=require('../paddock');
+const Specs=require('../renderer/paddockspecs'),Database=require('../main/db'),{Paddock}=require('../main/paddock');
 /** A group of the public fields of renderer/paddockspecs.js (its groups): id, title, colour, and the fields as [key, label]. */
 type SpecsGroup = [string, string, string, [string, string][]];
 /** A field of a group of what paddockspecs.js model() gives: its key, its label and the text of the signed configuration. */
@@ -33,14 +33,14 @@ test('installed components render at most 50 at a time and paging cannot submit 
 });
 for(const kind of ['json','sqlite'])test(kind+': rich profile survives link, local edit, offline reopen and render without changing signed data',async (t: import('node:test').TestContext)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-specs-')),file=path.join(dir,'database.json'),db=new Database(file);db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any,client; // any: sqlite-client.js, required untyped; any: sqlite-repository.js, required untyped
- if(kind==='sqlite'){const {migrateCopy}=require('../sqlite-migration'),{forkCopy}=require('../sqlite-working');migrateCopy({source:file,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new(require('../sqlite-client'))();await worker.openWorking(path.join(dir,'work'));repo=new(require('../sqlite-repository'))(worker);client=new Paddock(null,{storage:new(require('../paddock-storage').SqlitePaddockStorage)(repo),deliveryStore:worker});}else client=new Paddock(db);
+ if(kind==='sqlite'){const {migrateCopy}=require('../main/sqlite-migration'),{forkCopy}=require('../main/sqlite-working');migrateCopy({source:file,destination:path.join(dir,'copy')});forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new(require('../main/sqlite-client'))();await worker.openWorking(path.join(dir,'work'));repo=new(require('../main/sqlite-repository'))(worker);client=new Paddock(null,{storage:new(require('../main/paddock-storage').SqlitePaddockStorage)(repo),deliveryStore:worker});}else client=new Paddock(db);
  t.after(async()=>{client.stop();await client.idle();await worker?.close();await db.writesIdle();if(repo)assert.deepEqual(fs.readFileSync(file),original);fs.rmSync(dir,{recursive:true,force:true});});
  const p=profile();p.configuration.technical.frontAxlePlay='0.15 mm';p.configuration.technical.measuredRpm='21800';p.configuration.components=[{partId:'part',name:'Motor screws',quantity:2,field:'fasteners',position:'Rear',assemblyId:null}];const signed=structuredClone(p.configuration);
  client.hostRequest=async(_b: string,route: string)=>route==='/v1/status'?{id:p.databaseId,name:'Test host',permissions:{timingResults:true},capabilities:{timing:{versions:[1]}}}:structuredClone(p);
  await client.connect({address:'127.0.0.1:5050',code:'test'});const car=await client.link(p.car.id);
  if(repo){await repo.update('slotcars',car.id,{damageFactor:1.4,motor:'Attempted overwrite',paddock:{configuration:{}}},{commandId:'local-edit',expectedRevision:(await repo.get('slotcars',car.id)).revision});}
- else {const R=require('../data-repository');await new R(db).update('slotcars',car.id,{damageFactor:1.4,motor:'Attempted overwrite',paddock:{configuration:{}}});}
+ else {const R=require('../main/data-repository');await new R(db).update('slotcars',car.id,{damageFactor:1.4,motor:'Attempted overwrite',paddock:{configuration:{}}});}
  client.stop();let saved;
- if(repo){await worker.close();worker=new(require('../sqlite-client'))();await worker.openWorking(path.join(dir,'work'));repo=new(require('../sqlite-repository'))(worker);saved=(await repo.get('slotcars',car.id,true)).record.value;}else{await db.writesIdle();saved=new Database(file).data.slotcars.find((c: SF.Slotcar)=>c.id===car.id);}
+ if(repo){await worker.close();worker=new(require('../main/sqlite-client'))();await worker.openWorking(path.join(dir,'work'));repo=new(require('../main/sqlite-repository'))(worker);saved=(await repo.get('slotcars',car.id,true)).record.value;}else{await db.writesIdle();saved=new Database(file).data.slotcars.find((c: SF.Slotcar)=>c.id===car.id);}
  assert.equal(saved.damageFactor,1.4);assert.equal(saved.motor,p.configuration.technical.motor);assert.deepEqual(saved.paddock.configuration,signed);const before=JSON.stringify(saved);assert.match(Specs.html(saved),/21800/);assert.match(Specs.html(saved),/Motor screws/);assert.equal(JSON.stringify(saved),before);
 });

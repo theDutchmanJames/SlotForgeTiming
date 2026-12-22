@@ -7,11 +7,11 @@ const test = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const Database = require('../db'),
-  Bulk = require('../sqlite-bulk'),
-  Client = require('../sqlite-client');
-const { migrateCopy } = require('../sqlite-migration'),
-  { WorkingStore, forkCopy } = require('../sqlite-working');
+const Database = require('../main/db'),
+  Bulk = require('../main/sqlite-bulk'),
+  Client = require('../main/sqlite-client');
+const { migrateCopy } = require('../main/sqlite-migration'),
+  { WorkingStore, forkCopy } = require('../main/sqlite-working');
 const { code, has } = require('./source.cjs');
 
 test('a backup made through the database worker is checked aside, holds the latest saves and restores', async (t: import('node:test').TestContext) => {
@@ -61,9 +61,9 @@ test('a backup made through the database worker is checked aside, holds the late
 });
 
 test('the worker answers a request that finishes later, and the backup is published only after its checks', () => {
-  const W = code('sqlite-worker.js');
+  const W = code('main/sqlite-worker.js');
   assert.ok(has(W, "if (value && typeof value.then === 'function')"));
-  const B = code('sqlite-bulk.js');
+  const B = code('main/sqlite-bulk.js');
   assert.ok(has(B, "const done = free * 10 <= pages ? store.statement('PRAGMA wal_checkpoint(TRUNCATE)').get() : null;"));
   assert.ok(
     has(
@@ -73,7 +73,7 @@ test('the worker answers a request that finishes later, and the backup is publis
   );
   assert.ok(has(B, "else store.db.prepare('VACUUM INTO ?').run(staging);"), 'the old copy when the log cannot be emptied');
   assert.ok(has(B, 'return publish(destination, staging, checked.counts, checked.sha256, info);'));
-  assert.ok(has(code('sqlite-bulk-check.js'), 'const counts = Bulk.verify(workerData.file);'));
+  assert.ok(has(code('main/sqlite-bulk-check.js'), 'const counts = Bulk.verify(workerData.file);'));
 });
 
 test("Timing's part and the library's part of a backup run side by side, and either failing leaves no finished backup", async (t: import('node:test').TestContext) => {
@@ -100,7 +100,7 @@ test("Timing's part and the library's part of a backup run side by side, and eit
     fs.writeFileSync(path.join(target, 'snapshot.sqlite'), 'x');
     events.push('timing done');
   };
-  const { create } = require('../shared-library-backup');
+  const { create } = require('../main/shared-library-backup');
   const ok = path.join(dir, 'ok');
   await create({ client, destination: ok, privateBackup: privateBackup(false), backend: 'sqlite' });
   assert.ok(events.indexOf('library done') < events.indexOf('timing done'), events.join(', '));
@@ -133,5 +133,5 @@ test('a restore uses the collection that staging validated, the same as opening 
   assert.equal(require(E + 'portable-backup.cjs').stageBackup(source, path.join(dir, 'plain.sqlite')).data, undefined);
   const R = code('vendor/slotforge-library/engine/src/shared-library-restore.cjs');
   assert.ok(has(R, 'const validated = keyed === false && staged.data ? staged.data : new Store(stage).data;'));
-  assert.ok(has(code('main.js'), "startupFeedback?.status?.('Restoring the car library from your backup."));
+  assert.ok(has(code('main/main.js'), "startupFeedback?.status?.('Restoring the car library from your backup."));
 });

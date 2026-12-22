@@ -41,4 +41,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    openForm('tyrewearsystems',saved);document.querySelector('[data-twremove]').click();await document.getElementById('frm').onsubmit({preventDefault(){}});const removed=(await api.list('tyrewearsystems')).find(x=>x.id===saved.id);ck(!removed.tyres[customCode]&&!Object.hasOwn(removed.sets,customCode),'Delete definition and sets');ck(!qaErrors.length,qaErrors.join(';'));`);
   console.log('CUSTOM TYRE ELECTRON PASSED: create, save, reopen, rename, delete, slotcar choices and 600px controls');clearTimeout(timeout);app.quit();
  }catch(e){console.error(e);fs.writeFileSync(path.join(out,'custom-tyres-failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
-});});require('../../main');
+});});require('../../main/main');

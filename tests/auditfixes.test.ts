@@ -8,10 +8,10 @@ const test = require('node:test'),
 const { code, has } = require('./source.cjs');
 
 test('SQLite: after the worker crashed, the next request starts a new worker and opens the same database again', async (t: import('node:test').TestContext) => {
-  const Database = require('../db'),
-    Client = require('../sqlite-client'),
-    { migrateCopy } = require('../sqlite-migration'),
-    { forkCopy } = require('../sqlite-working');
+  const Database = require('../main/db'),
+    Client = require('../main/sqlite-client'),
+    { migrateCopy } = require('../main/sqlite-migration'),
+    { forkCopy } = require('../main/sqlite-working');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-revive-')),
     db = new Database(path.join(dir, 'source.json'));
   db.data.tracks = [{ id: 't', name: 'Circuit', lanes: 2 }];
@@ -49,7 +49,7 @@ test('Resume asks the timing hardware about the lanes of the race that was inter
 });
 
 test('two copies of the app share the backup folder: each keeps its own newest automatic backups and leaves the other one alone', async () => {
-  const AB = require('../auto-backup.js');
+  const AB = require('../main/auto-backup.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
     folder = path.join(dir, 'backups');
   let t = Date.parse('2026-11-01T19:00:00Z');
@@ -104,7 +104,7 @@ test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
     'the second screen leaves Home when the race data arrives later'
   );
   assert(has(lv, 'api.onSettingsChanged(() => {'), 'and follows the theme');
-  assert(has(code('main.js'), "liveWin.webContents.send('settings:changed');"));
+  assert(has(code('main/main.js'), "liveWin.webContents.send('settings:changed');"));
 });
 
 test('the race: judged when stopped after the end, abort start, review kept, the break waits, restart lights, stopping kept, tokens saved in turn', () => {
@@ -147,7 +147,7 @@ test('hardware: power off when the device comes back in a fault, at the finish a
       "(act === 'disconnect' || act === 'order' || act === 'use') && typeof raceKept === 'function' && raceKept()"
     )
   );
-  assert(has(code('plugintiming.js'), 'this.clock() - this.lastAlive > 4000'));
+  assert(has(code('main/plugintiming.js'), 'this.clock() - this.lastAlive > 4000'));
   assert(has(code('native/parallel/SlotForgeParallel.cs'), 'Clock() - LastHeartbeat > 4000'));
   const HD = require('../renderer/hwdetect.js');
   const info = { usbVendorId: 1, usbProductId: 2 },
@@ -207,7 +207,7 @@ test('Live screens and phones: the race-over screen once, commands for the right
   assert.equal(b.ok, true);
   assert.equal(b.state.after.html, after.html, 'the receiver keeps the one it has');
   assert.equal(LS.applyDynamic(null, m2).ok, false, 'without it, the message does not fit: the whole state is fetched');
-  const S = require('../server.js');
+  const S = require('../main/server.js');
   assert.equal(S.cleanCommand({ type: 'pause', want: 'resume', raceId: 'abc123' }).want, 'resume');
   assert.equal(S.cleanCommand({ type: 'pause', raceId: 'abc123' }).raceId, 'abc123');
   assert.equal(S.cleanCommand({ type: 'start', raceId: '<x>' }).raceId, undefined, 'only a plain race id is passed on');
@@ -219,7 +219,7 @@ test('Live screens and phones: the race-over screen once, commands for the right
   assert(has(view, "if ((V.stat() ? V.stat().raceId : '') !== asked) {") && has(view, 'Not sent: the race changed while you decided'), 'the Stop question is about one heat (follow-up audit: and says so)');
   const web = code('renderer/webapi.js');
   assert(has(web, 'retryT = setTimeout(stream, retryMs);'), 'a closed stream is made again');
-  assert(has(code('main.js'), "relay('live:push', d, e.sender);"), 'not echoed to the race window');
+  assert(has(code('main/main.js'), "relay('live:push', d, e.sender);"), 'not echoed to the race window');
   // logins: 12 h after the last use, and kept over a restart of the server
   const http = require('node:http'),
     tokens = new Map(),
@@ -291,7 +291,7 @@ test('Speed: results remembered while nothing changed, one query per session, on
   r.cross(0, 12000);
   assert.equal(r.classStandings()[0].car.driverId, 'a', 'not the remembered order');
   // one query for the fields of a session, as the field-by-field read gives them
-  const C = require('../sqlite-catalogue.js');
+  const C = require('../main/sqlite-catalogue.js');
   const rows = [
     ['["id"]', '"s1"'],
     ['["date"]', '"2026-11-26"'],
@@ -312,8 +312,8 @@ test('Speed: results remembered while nothing changed, one query per session, on
   const keys = ['id', 'date', 'champ', 'standings', 'trackId'];
   const old = Object.fromEntries(keys.map(k => [k, C.read(fake, 'sessions', 's1', [k])]).filter(([, v]) => v !== undefined));
   assert.deepEqual(JSON.parse(JSON.stringify(C.readFields(fake, 'sessions', 's1', keys))), JSON.parse(JSON.stringify(old)));
-  assert(has(code('sqlite-dashboard.js'), "yield C.readFields(s, 'sessions', id, D.SESSION);"));
-  assert(has(code('shared-library-reads.js'), 'looked.push(...(await base.historyReferences(wanted.slice(at, at + 100))));'), 'the records page asks for its references together');
+  assert(has(code('main/sqlite-dashboard.js'), "yield C.readFields(s, 'sessions', id, D.SESSION);"));
+  assert(has(code('main/shared-library-reads.js'), 'looked.push(...(await base.historyReferences(wanted.slice(at, at + 100))));'), 'the records page asks for its references together');
   const canvas = code('renderer/canvas.js');
   assert(has(canvas, 'fits.forEach(([n, fit]) => protect(n, fit));'), 'widgets are written first, then fitted');
   assert(has(code('renderer/race.js'), "racehost.classList.contains('parked')"), 'a parked race does not paint its widgets');
@@ -356,7 +356,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
   h.cross(0, 9000);
   assert.equal(H.record(h).rows.find((x: { participant: number }) => x.participant === 1).dnf, true);
   // the server passes the new fields on, checked
-  const S = require('../server.js');
+  const S = require('../main/server.js');
   assert.equal(S.cleanCommand({ type: 'stop', how: 'heat' }).how, 'heat');
   assert.equal(S.cleanCommand({ type: 'stop', how: 'x' }).how, undefined);
   assert.equal(S.cleanCommand({ type: 'retire', lane: 1 }).lane, 1);
@@ -376,7 +376,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
   V.freeze(null);
   assert.equal(V.clock(9999), 9999);
   // a rescued race is skipped on import when it was saved here after all; the links it keeps stay
-  const T = require('../transfer.js');
+  const T = require('../main/transfer.js');
   const bundle = {
     format: T.FORMAT,
     fileVersion: 1,
@@ -402,7 +402,7 @@ test('Safety nets (2.5.2) and the follow-up audit: Retire, Stop with a choice, r
   assert(has(raceCode, "if (live.raceId !== asked && !(live.heatIds || []).includes(asked)) return;"), 'Retire does not land on the next heat');
   assert(has(raceCode, "const late = performance.now() - tmTickAt > 1500;"), 'a window that stood still is no silent Trackmate');
   // every editor save is a write (JSON storage too); SQLite keeps its error when it cannot reopen
-  assert(has(code('preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
-  assert(has(code('sqlite-client.js'), 'this.failure = x;'));
-  assert(has(code('main.js'), "if (typeof bulkStorage.assertExportTarget === 'function') bulkStorage.assertExportTarget(filePath);"), 'checked before the old backup is moved');
+  assert(has(code('main/preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
+  assert(has(code('main/sqlite-client.js'), 'this.failure = x;'));
+  assert(has(code('main/main.js'), "if (typeof bulkStorage.assertExportTarget === 'function') bulkStorage.assertExportTarget(filePath);"), 'checked before the old backup is moved');
 });

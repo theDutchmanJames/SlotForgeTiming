@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Repository=require('../data-repository'),Client=require('../sqlite-client'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),UI=require('../renderer/editordata'),H=require('../setup-history-read'),V=require('../renderer/virtualrival'),C=require('../renderer/championship'),P=require('../renderer/champpoints');
+const Database=require('../main/db'),Repository=require('../main/data-repository'),Client=require('../main/sqlite-client'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working'),UI=require('../renderer/editordata'),H=require('../main/setup-history-read'),V=require('../renderer/virtualrival'),C=require('../renderer/championship'),P=require('../renderer/champpoints');
 function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-setup-history-')),db=new Database(path.join(dir,'source.json')),seed=require('./fixtures/setup-history.cjs')(db);db.saveNow();const original=fs.readFileSync(db.file),copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);const store=new WorkingStore(work),repo=new Repository(db);t.after(async()=>{store.close();await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {db,store,repo,work,...seed};}
 /** A store the setup editor reads its history through (the JSON repository, the SQLite working store or the worker client): editorRead(kind, entity, options). */
 interface SetupHistReadSource { editorRead(...args: unknown[]): unknown }
@@ -31,12 +31,12 @@ test('championship screens discard superseded selections and detached editor rea
 });
 test('source choices preserve physical/token eligibility and original session order without lap payloads',async (t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t),ids=new Set(db.data.laps.filter((l: SF.Lap)=>!l.virtualRival&&!l.token).map((l: SF.Lap)=>l.sessionId));
- const expected=db.data.sessions.filter((s: SF.Session)=>ids.has(s.id)).map((s: SF.Session)=>require('../history-read').pick(s,H.RIVAL));
+ const expected=db.data.sessions.filter((s: SF.Session)=>ids.has(s.id)).map((s: SF.Session)=>require('../main/history-read').pick(s,H.RIVAL));
  for(const source of [repo,store]){const p=await read(source,'rival-sources');assert.deepEqual(p.items,expected);assert(!JSON.stringify(p).includes('base64'));assert(!p.items.some((s: SF.Session)=>s.id==='virtual-only'||s.id==='token-only'||s.id==='empty'));}
 });
 test('selected recordings page all laps without changing order, replay, heat identity or lane lengths',async (t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t);
- for(const source of [repo,store]){const p=await read(source,'rival-laps',{id:'recording'});assert.equal(p.items.length,1201);assert.deepEqual(p.items,db.data.laps.filter((l: SF.Lap)=>l.sessionId==='recording').map((l: SF.Lap)=>require('../history-read').pick(l,H.LAP)));
+ for(const source of [repo,store]){const p=await read(source,'rival-laps',{id:'recording'});assert.equal(p.items.length,1201);assert.deepEqual(p.items,db.data.laps.filter((l: SF.Lap)=>l.sessionId==='recording').map((l: SF.Lap)=>require('../main/history-read').pick(l,H.LAP)));
   for(const driver of ['d','b'])for(const heat of ['0','1','']){const before=V.capture(db.data.sessions[1],db.data.laps,driver,heat),after=V.capture(p.session,p.items,driver,heat);assert.deepEqual(after,before);for(const speed of [80,100,120])for(const includePits of [true,false])assert.deepEqual(V.sequence({...after,speed,includePits}),V.sequence({...before,speed,includePits}));}
   assert.deepEqual(p.track.laneLengths,[20,22]);assert.equal((await read(source,'rival-laps',{id:'deleted'})).session,null);
  }

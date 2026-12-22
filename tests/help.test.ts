@@ -9,7 +9,7 @@ const fs = require('fs'),
   path = require('path');
 const R = path.join(__dirname, '..') + '/';
 const Help = require(R + 'renderer/help.js');
-const schema = require(R + 'schema.js');
+const schema = require(R + 'main/schema.js');
 let fails = 0;
 const say: (m: string, c: unknown, ...more: unknown[]) => void = (m, c) => {
   console.log((c ? 'ok   ' : 'FAIL ') + m);
@@ -50,7 +50,7 @@ const src =
     .map(read)
     .join('\n') +
   '\n' +
-  read('schema.js');
+  read('main/schema.js');
 const folders = Help.folders();
 const allContent = Help.WELCOME + folders.map((f: HelpTestFolder) => f.title + ' ' + f.note + ' ' + f.body).join('');
 const allHelp = plain(allContent);
@@ -78,7 +78,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   const folders = Help.folders(),
     f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
     tw = f('tyrewear'),
-    schema = require(R + 'schema.js'),
+    schema = require(R + 'main/schema.js'),
     W = require(R + 'renderer/widgets.js');
   say(
     'Tyre Wear help explains its scope, Push & Save ownership and fresh tyres each heat',

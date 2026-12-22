@@ -1,6 +1,6 @@
 // 1.59.0: Random flags in the Safety Car System: the yellow flag (the Safety Car) goes up at random moments, as if other cars on the track caused it. The rules and the words (safetycar.js), the folder of the
 // form (schema.js), the plan that is rolled when the race starts and the flags it raises and lifts (engine.js), the warning beforehand, the race log, and the snapshot of a race that is carried on.
-const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../schema.js');
+const E = require('../renderer/engine.js'), Sc = require('../renderer/safetycar.js'), S = require('../main/schema.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

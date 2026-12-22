@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
-const gatePath=require.resolve('../paddock-rich-gate');
+const gatePath=require.resolve('../main/paddock-rich-gate');
 // A test-process preload is inherited by real SQLite workers. This exercises
 // both compiled release states without a production environment/IPC override.
 for(const enabled of [false,true])test(`activation ${enabled}: JSON and SQLite worker compatibility matrix`,(t: import('node:test').TestContext)=>{

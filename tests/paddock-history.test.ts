@@ -6,8 +6,8 @@ interface HistoryParticipant {
   laps: unknown[];
 }
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const H=require('../paddock-history'),{Paddock}=require('../paddock'),Database=require('../db');
-const Client=require('../sqlite-client'),Repo=require('../sqlite-repository'),{SqlitePaddockStorage}=require('../paddock-storage');
+const H=require('../main/paddock-history'),{Paddock}=require('../main/paddock'),Database=require('../main/db');
+const Client=require('../main/sqlite-client'),Repo=require('../main/sqlite-repository'),{SqlitePaddockStorage}=require('../main/paddock-storage');
 const sample=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/normal.json')));
 function remote(){
  const p=sample(),token='a'.repeat(64),participants=p.participants.map(({laps,...e}: HistoryParticipant)=>e);
@@ -25,7 +25,7 @@ function remote(){
 }
 async function fixture(t: import('node:test').TestContext,kind: string,delivered=false){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-history-')),file=path.join(dir,'original.json'),db=new Database(file);db.data.slotcars=[{id:'untouched',model:'Original',lapsDriven:123}];if(delivered){const payload=sample();db.data.sessions=[{id:payload.sessionId,date:payload.startedAt,setupName:'Local race',standings:[],paddockDelivery:{payload,status:'sent'}}];}db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any; // any: a sqlite-worker-client of the app (required untyped); any: its repository (required untyped)
- if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
+ if(kind==='sqlite'){require('../main/sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../main/sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
  const p=repo?new Paddock(null,{storage:new SqlitePaddockStorage(repo),deliveryStore:worker}):new Paddock(db),r=remote();
  const before=await p.connection();await p.storage.setConnection({mode:'local',localKey:'b'.repeat(64)+'.json',address:'http://127.0.0.1:5001',databaseId:r.p.databaseId,name:'Synthetic',results:true,timing:true},before.revision);
  p.code='test';p.call=r.call;
@@ -36,7 +36,7 @@ for(const kind of ['json','sqlite'])test(kind+': lazy central heads and paged la
  const f=await fixture(t,kind),{p,r,db,dir}=f;let worker=f.worker;const list=await p.historyRead({kind:'list'});assert.equal(list.value.results.length,1);assert(!r.calls.some(x=>x.includes('/laps/')));
  const o={sourceId:r.p.source.id,sessionId:r.p.sessionId,token:r.token};const head=await p.historyRead({kind:'head',...o});assert.equal(head.value.payload.name,r.p.name);assert(!r.calls.some(x=>x.includes('/laps/')));
  const laps=await p.historyRead({kind:'laps',...o,participantId:r.p.participants[0].id,offset:0});assert.deepEqual(laps.value.laps,r.p.participants[0].laps);
- if(worker){worker=await f.reopen();}else{await db.writesIdle();p.storage=new(require('../paddock-storage').JsonPaddockStorage)(new Database(db.file));}
+ if(worker){worker=await f.reopen();}else{await db.writesIdle();p.storage=new(require('../main/paddock-storage').JsonPaddockStorage)(new Database(db.file));}
  p.code='';assert.equal((await p.historyRead({kind:'list',offset:0,snapshot:'first'})).value.snapshot,'first');const offline=await p.historyRead({kind:'head',...o});assert.equal(offline.offline,true);assert.deepEqual(offline.value,head.value);
  assert.equal((await p.historyRead({kind:'laps',...o,participantId:'missing',offset:0})).value,null);
  assert.equal(db.data.slotcars[0].lapsDriven,123);assert.equal(db.data.sessions.length,0);assert.equal(db.data.laps.length,0);
@@ -59,7 +59,7 @@ test('strict routes, duplicate identities, token mixing and impossible lap pages
  assert.throws(()=>H.validate({version:1,databaseId:r.p.databaseId,resultToken:r.token,sourceId:o.sourceId,sessionId:o.sessionId,participantId:'entry-1',laps:[lap],total:1,nextOffset:null},{...o,kind:'laps',participantId:'entry-1'},r.p.databaseId));
 });
 test('deduplication requires exact database, source, session, revision and acknowledged state',()=>{
- const r=remote(),result=r.listing.results[0],delivery={key:require('../delivery-key').keyOf(r.p),status:'sent',sessionId:r.p.sessionId};
+ const r=remote(),result=r.listing.results[0],delivery={key:require('../main/delivery-key').keyOf(r.p),status:'sent',sessionId:r.p.sessionId};
  assert.equal(H.matches(result,[delivery],r.p.databaseId),r.p.sessionId);
  for(const changed of [{...result,sourceId:'another'},{...result,revision:2},{...result,state:'withdrawn'}])assert.equal(H.matches(changed,[delivery],r.p.databaseId),null);
  assert.equal(H.matches(result,[{...delivery,status:'pending'}],r.p.databaseId),null);assert.equal(H.matches(result,[delivery],'other-db'),null);
@@ -76,7 +76,7 @@ test('actual protected Paddock host: fresh Timing sees existing history; multi-p
  for(const payload of [f.normal,f.multi,f.endurance])T.receive(store,payload);
  const large=structuredClone(f.normal);large.sessionId='long-session';large.endedAt='2026-10-31T10:11:00.000Z';large.heats[0].endedAtMs=600000;large.participants[0].stints[0].endedAtMs=600000;
  large.participants[0].laps=Array.from({length:601},(_,i)=>({...large.participants[0].laps[0],id:'lap-'+i,number:i+1,durationMs:500,endedAtMs:(i+1)*500}));T.receive(store,large);
- const host=new LocalLibrary({store,profile,folder:path.join(dir,'discovery')}),db=new Database(path.join(dir,'timing.json')),p=new Paddock(db);p.localScan=()=>require('../paddock-local-discovery').scan({folder:host.folder});p.launcherScan=async()=>[];
+ const host=new LocalLibrary({store,profile,folder:path.join(dir,'discovery')}),db=new Database(path.join(dir,'timing.json')),p=new Paddock(db);p.localScan=()=>require('../main/paddock-local-discovery').scan({folder:host.folder});p.launcherScan=async()=>[];
  t.after(async()=>{p.stop();await p.idle();host.quiesce();await host.idle();host.close();await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
  await host.start();assert.equal(host.error,'');const [found]=await p.discoverLocal();await p.connect({mode:'local',...found});clearTimeout(p.timer);clearTimeout(p.localTimer);
  let list=await p.historyRead({kind:'list'});assert.equal(list.value.results.length,4);assert.equal(db.data.sessions.length,0);

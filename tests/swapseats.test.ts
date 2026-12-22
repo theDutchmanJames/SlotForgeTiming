@@ -12,7 +12,7 @@ test('the setting: heats only, the cars stay on their lane', () => {
   assert.equal(SS.on({ sessionType: 'heats', heatCars: 'driver' }), false);
   assert.equal(SS.on({ sessionType: 'heats' }), false, 'a heat race of before brings its own cars');
   assert.equal(SS.on({ sessionType: 'race', heatCars: 'lanes' }), false);
-  const f = require('../schema.js').racesetups.fields.find((x: { key: string }) => x.key === 'heatCars');
+  const f = require('../main/schema.js').racesetups.fields.find((x: { key: string }) => x.key === 'heatCars');
   assert.equal(f.default, 'driver');
   assert.deepEqual(
     f.options.map((o: string[]) => o[1]),

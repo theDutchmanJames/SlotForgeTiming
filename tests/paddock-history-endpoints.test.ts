@@ -1,13 +1,13 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const U=require('../paddock-history-upload'),R=require('../paddock-history-read-v1'),H=require('../paddock-history-write');
+const U=require('../main/paddock-history-upload'),R=require('../main/paddock-history-read-v1'),H=require('../main/paddock-history-write');
 /** A request the stand-in Paddock was sent (mock() call): the route, its body and the method. */
 interface PheTestCall { route: string; body: unknown; method?: string }
 /** What U.prepare keeps of an upload, the part the stand-in reads (its manifest). */
 interface PheTestUpload { manifest: Record<string, unknown>; [field: string]: unknown }
 const read=(n: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock-history-write',n+'.json')));
 test('older host negotiation disables new routes without rewriting saved operations',async()=>{
- const local=require('../paddock-local'),op=read('create'),saved=structuredClone(op);let connection={mode:'local',databaseId:op.databaseId,historyGuard:{version:1,databaseId:op.databaseId,recoveryId:op.recoveryId,reads:true,statistics:true}};
+ const local=require('../main/paddock-local'),op=read('create'),saved=structuredClone(op);let connection={mode:'local',databaseId:op.databaseId,historyGuard:{version:1,databaseId:op.databaseId,recoveryId:op.recoveryId,reads:true,statistics:true}};
  const client: { hostRequest(): Promise<unknown>; connection(): Promise<unknown>; storage: { setConnection(v: typeof connection): Promise<void> }; historyCapability?: unknown }={hostRequest:async()=>({id:op.databaseId,localInstanceId:'instance',capabilities:{}}),connection:async()=>({connection,revision:1}),storage:{setConnection:async (v: typeof connection)=>{connection=v;}}};
  await local.negotiateHistory.call(client,{databaseId:op.databaseId,instanceId:'instance'});assert.equal(connection.historyGuard,undefined);assert.equal(client.historyCapability,null);assert.deepEqual(op,saved);
 });
@@ -41,7 +41,7 @@ test('shared heads support zero-lap entries without inventing eligible bests',()
 function mock(){
  const op=read('create');op.bundle.payload.notes='large'.repeat(70000);let guard={operations:[op]},stored: PheTestUpload | null=null,prepared=0,interrupted=false,accepted=false;const calls: PheTestCall[]=[],received=new Set();
  const prepare=async(id: string,replace: unknown)=>{prepared++;const next=U.prepare(guard,id,replace);guard=next.guard;stored=next.upload;return stored;};
- const receipt=()=>({version:1,...Object.fromEntries(['databaseId','recoveryId','operationId','sourceId','sessionId'].map(k=>[k,op[k]])),status:'committed',requestHash:require('../paddock').hash(op),accepted:H.tuple(op.bundle.payload),current:H.tuple(op.bundle.payload),committedAt:new Date().toISOString(),duplicate:false});
+ const receipt=()=>({version:1,...Object.fromEntries(['databaseId','recoveryId','operationId','sourceId','sessionId'].map(k=>[k,op[k]])),status:'committed',requestHash:require('../main/paddock').hash(op),accepted:H.tuple(op.bundle.payload),current:H.tuple(op.bundle.payload),committedAt:new Date().toISOString(),duplicate:false});
  const status=()=>({version:1,...Object.fromEntries(['databaseId','recoveryId','uploadId','byteLength','sha256'].map(k=>[k,stored!.manifest[k]])),state:accepted?'committed':'staging',chunkBytes:U.CHUNK,received:[...received],expiresAt:new Date(Date.now()+86400000).toISOString(),receipt:accepted?receipt():null});
  const call=async(
   route: string,

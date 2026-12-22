@@ -56,10 +56,10 @@ if(role==='paddock'){
  const actual=path.join(appData,'slotforge-timing');fs.mkdirSync(actual,{recursive:true});
  const file=path.join(actual,'slotforge-timing.json');
  if(!fs.existsSync(file)){
-  const Database=require('../../db'),db=new Database(file);db.saveNow();
+  const Database=require('../../main/db'),db=new Database(file);db.saveNow();
   fs.copyFileSync(file,path.join(root,'timing-original.json'));
   if(backend==='json')fs.writeFileSync(path.join(actual,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-  else require('../../storage-activation').request(actual);
+  else require('../../main/storage-activation').request(actual);
  }
- require('../../main');
+ require('../../main/main');
 }

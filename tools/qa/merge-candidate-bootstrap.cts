@@ -21,4 +21,4 @@ const timer=setInterval(async()=>{if(busy||!mainWindow||mainWindow.isDestroyed()
  else if(cmd.action==='quit'){value=true;setTimeout(()=>app.quit(),100);}
  else throw Error('Unknown QA command');fs.writeFileSync(path.join(control,cmd.id+'.json'),JSON.stringify({ok:true,value:value??null}));
  }catch(e: unknown){fs.writeFileSync(path.join(control,cmd.id+'.json'),JSON.stringify({ok:false,error:(e as Error).stack}));}finally{busy=false;}},50);timer.unref();
-require('./main.js');
+require('./main/main.js');

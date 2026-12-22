@@ -1,7 +1,7 @@
 // Behavioural regressions from the October code/integration audit.
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path');
 const E = require('../renderer/engine'), Ps = require('../renderer/pushsave'), Tw = require('../renderer/tyrewear'), Pw = require('../renderer/pacewidgets');
-const Results = require('../renderer/resultsview'), Review = require('../renderer/review'), DB = require('../db');
+const Results = require('../renderer/resultsview'), Review = require('../renderer/review'), DB = require('../main/db');
 global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as { Icons?: unknown }).Icons=require('../renderer/icons');
 (global as { esc?: unknown }).esc=(s: string | null | undefined)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string, string>)[c]);
 let groups = 0;

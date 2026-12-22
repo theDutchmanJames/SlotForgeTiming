@@ -34,6 +34,6 @@ function cases(){
  add('historical-unknowns',evidence(),(e)=>{delete e.session.paddockJournal;e.session.date='unknown';delete e.session.standings;});
  return list;
 }
-function generated(){return cases().map(f=>({...f,bundle:f.historical?require('../../paddock-historical-evidence').bundle(f.evidence,'paddock-demo'):require('../../paddock-rich-mapper').measured(f.evidence.session,f.evidence.laps,'paddock-demo').bundle}));}
+function generated(){return cases().map(f=>({...f,bundle:f.historical?require('../../main/paddock-historical-evidence').bundle(f.evidence,'paddock-demo'):require('../../main/paddock-rich-mapper').measured(f.evidence.session,f.evidence.laps,'paddock-demo').bundle}));}
 if(require.main===module){const root=path.resolve(__dirname,'../../tests/fixtures/paddock-rich-mapper');fs.mkdirSync(root,{recursive:true});for(const f of generated())fs.writeFileSync(path.join(root,f.name+'.json'),JSON.stringify(f,null,2)+'\n');}
 module.exports={evidence,heatEvidence,cases,generated};

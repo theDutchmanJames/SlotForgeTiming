@@ -2,7 +2,7 @@
 // Two faults found by running a real keyboard race: the finished race was refused by the shared library for
 // sub-microsecond rounding, and the race page went blank after the director finalized or deleted the results.
 const assert=require('node:assert/strict');
-const M=require('../paddock-rich-mapper');
+const M=require('../main/paddock-rich-mapper');
 /** A lap of a participant of the race paddock-rich-mapper.js measured builds for the shared library (the parts read here). */
 interface RacingReviewLap { number: number; durationMs: number; endedAtMs: number; trackRecordEligible?: boolean }
 const {s,L}=require('./fixtures/rich-mapper-rounding/keyboard-race.json');

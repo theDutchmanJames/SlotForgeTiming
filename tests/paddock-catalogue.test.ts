@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),{Paddock}=require('../paddock');
+const Database=require('../main/db'),{Paddock}=require('../main/paddock');
 function setup(t: import('node:test').TestContext){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-catalogue-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const db=new Database(path.join(dir,'db.json')),client=new Paddock(db);t.after(()=>client.stop());

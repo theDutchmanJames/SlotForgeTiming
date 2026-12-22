@@ -1,5 +1,5 @@
 // Audit regressions; native tests use in-memory ports, never a physical driver.
-const assert=require('node:assert/strict'),P=require('../renderer/parallel'),PR=require('../renderer/parallelrace'),{createController}=require('../parallelport'),{spawn}=require('node:child_process'),path=require('node:path');
+const assert=require('node:assert/strict'),P=require('../renderer/parallel'),PR=require('../renderer/parallelrace'),{createController}=require('../main/parallelport'),{spawn}=require('node:child_process'),path=require('node:path');
 /** A parallel port link (renderer/parallel.js createLink), the part feed() uses: a sample of the port's pins at a time. */
 interface ParallelAuditLink { feed(s: { at: number; status: number; control: number }): unknown }
 /** A message of the native helper as parallelport.js hands it on (onEvent): its kind and, for a sample, the port's registers. */

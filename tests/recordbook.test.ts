@@ -191,11 +191,11 @@ test('the page: the Record Book for Racing Records, a race opened in place, Corr
     html.indexOf('recordbook.js') < html.indexOf('database/results.js') &&
       html.indexOf('database/recordbookview.js') > html.indexOf('database/results.js')
   );
-  assert(has(code('sqlite-records.js'), 'function correctResult(s, { sessionId, standings, correction, expectedRevision }) {'));
-  assert(has(code('sqlite-app-repository.js'), "await this.commands.execute(commandId, 'correctResult', {"));
+  assert(has(code('main/sqlite-records.js'), 'function correctResult(s, { sessionId, standings, correction, expectedRevision }) {'));
+  assert(has(code('main/sqlite-app-repository.js'), "await this.commands.execute(commandId, 'correctResult', {"));
   assert(
     has(
-      code('sqlite-editor-save.js'),
+      code('main/sqlite-editor-save.js'),
       "command('correctResult', { sessionId: id, standings: value.standings, correction: value.correction || [], expectedRevision });"
     )
   );
@@ -273,7 +273,7 @@ test("(2.5.4) the driver's page: in place of the window, its tabs, a race opened
 
 test('(2.5.4 review) the lane is saved with a result; a personal best without a race here keeps its track; no gap below the record', () => {
   assert.ok(has(code('renderer/race.js'), '...(!solo && Number.isInteger(x.car.lane) && x.car.lane >= 0 ? { lane: x.car.lane } : {}),'));
-  assert.ok(has(code('shared-library-results.js'), '...(Number.isInteger(lane) && lane >= 0 ? { lane } : {}),'));
+  assert.ok(has(code('main/shared-library-results.js'), '...(Number.isInteger(lane) && lane >= 0 ? { lane } : {}),'));
   const ss = [S('k1', '2026-03-01T20:00:00Z', 'race', 't1', [row(1, 'a', 6500)])];
   const p = R.profile(ss, 'a', {
     records: [{ trackId: 't1', driverId: 'b', carId: 'cb', time: 6600 }],

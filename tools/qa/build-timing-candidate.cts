@@ -6,14 +6,14 @@ const digest=(b: Buffer)=>crypto.createHash('sha256').update(b).digest('hex');
 async function main(){
  const pkg=require('../../package.json'),lock=require('../../package-lock.json');
  assert.equal(pkg.version,'2.2.0');assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
- assert.equal(require('../../paddock-rich-gate').enabled(),true);
+ assert.equal(require('../../main/paddock-rich-gate').enabled(),true);
  const parent=fs.mkdtempSync(path.join(outputs,'timing-2.2.0-candidate-')),dist=path.join(parent,'dist');
  const {build,Platform}=require('electron-builder');
  await build({projectDir:root,targets:Platform.WINDOWS.createTarget(['nsis','portable']),publish:'never',config:{directories:{output:dist},electronDist:path.join(root,'node_modules/electron/dist'),npmRebuild:false}});
  const asar=require('@electron/asar'),archive=path.join(dist,'win-unpacked/resources/app.asar');
  const meta=JSON.parse(asar.extractFile(archive,'package.json'));
- assert.equal(meta.version,pkg.version);assert.equal(meta.main,'main.js');assert.equal(meta.installedQaRole,undefined);
- const gate=asar.extractFile(archive,'paddock-rich-gate.js');assert(gate.equals(fs.readFileSync(path.join(root,'paddock-rich-gate.js'))));assert.match(gate.toString(),/const VERIFIED = true;/);
+ assert.equal(meta.version,pkg.version);assert.equal(meta.main,'main/main.js');assert.equal(meta.installedQaRole,undefined);
+ const gate=asar.extractFile(archive,'main/paddock-rich-gate.js');assert(gate.equals(fs.readFileSync(path.join(root,'main/paddock-rich-gate.js'))));assert.match(gate.toString(),/const VERIFIED = true;/);
  const files=asar.listPackage(archive).map((f: string)=>f.replace(/^[/\\]/,'').replaceAll('\\','/')),sources=[];
  for(const file of files){
   const stat=asar.statFile(archive,path.normalize(file));if(stat.files)continue;

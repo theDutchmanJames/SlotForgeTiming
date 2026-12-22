@@ -62,7 +62,7 @@ test('class championship teams split their own class points between actual drive
  const unawarded={...s,champ:{...s.champ,awarded:undefined},multiclass:profile({pointsMode:'class'})};assert(CP.awardView(c,unawarded,[unawarded],{classId:'gt'}));
 });
 test('saved class identities export and remap exactly once, including team members',()=>{
- const T=require('../transfer'),schema=require('../schema'),data: Record<string, unknown>=Object.fromEntries(Object.keys(schema).map(k=>[k,[]]));data.customFields={};
+ const T=require('../main/transfer'),schema=require('../main/schema'),data: Record<string, unknown>=Object.fromEntries(Object.keys(schema).map(k=>[k,[]]));data.customFields={};
  data.raceclasses=profile().classes;data.drivers=[{id:'a',name:'Alex',raceClass:'gt'}];data.slotcars=[{id:'car',brand:'Car',raceClass:'gt'}];data.teams=[{id:'team',name:'Team',drivers:['a'],raceClass:'gt'}];
  const row={raceClass:'gt',driverId:'a',carId:'car',teamId:'team',bestBy:'a',drivers:[{driverId:'a',laps:3}],stints:[{driverId:'a',laps:3}]};data.sessions=[{id:'session',multiclass:profile(),standings:[structuredClone(row)],classStandings:[structuredClone(row)],heatResults:[{rows:[structuredClone(row)]}]}];
  const bundle=T.collect(data,{sessions:['session']}),target: any={data:Object.fromEntries(Object.keys(schema).map(k=>[k,[]])),save(){}};target.data.customFields={};T.apply(target,JSON.parse(JSON.stringify(bundle))); // any: test fake (the database T.apply fills, read back through team drivers and stints that SF.Standing leaves unknown)

@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path');
 const projectionRoot = fs.existsSync(path.join(__dirname, 'projection'))
   ? path.join(__dirname, 'projection')
-  : path.resolve(__dirname, '../..');
+  : path.resolve(__dirname, '../../main');
 const E = require(path.join(projectionRoot, 'paddock-historical-evidence.js'));
 const PROJECTION_VERSION = 2; // Native omission semantics; no public intake permission.
 function car(

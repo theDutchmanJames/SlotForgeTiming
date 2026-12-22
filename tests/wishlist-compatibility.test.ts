@@ -31,17 +31,17 @@ interface WishlistCodedError extends Error {
   code?: string;
 }
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
-require('../vendor/slotforge-library'); const {SharedLibraryClient}=require('../shared-library-client');
+require('../vendor/slotforge-library'); const {SharedLibraryClient}=require('../main/shared-library-client');
 const {Store}=require('../vendor/slotforge-library/engine/src/store.cjs');
 async function fixture(t: import('node:test').TestContext,backend: string){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'timing-wishlist-')),profile=path.join(root,'private');fs.mkdirSync(profile);
- const db=new(require('../db'))(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'timing-wishlist'};db.data.slotcars=[{id:'original',model:'Existing car',damageFactor:1.3}];
+ const db=new(require('../main/db'))(path.join(profile,'slotforge-timing.json'));db.data.paddock={sourceId:'timing-wishlist'};db.data.slotcars=[{id:'original',model:'Existing car',damageFactor:1.3}];
  db.data.sessions=[{id:'old-session',sessionType:'practice',date:'2026-10-01T12:00:00Z',trackId:'track',standings:[{carId:'original',laps:1}]}];db.data.laps=[{id:'old-lap',sessionId:'old-session',carId:'original',trackId:'track',lane:1,lapNumber:1,time:8000}];db.saveNow();const original=fs.readFileSync(db.file);
  let worker: any,storage,client; // any: the sqlite-client.cts worker, required untyped (set only for the sqlite backend)
- if(backend==='sqlite'){const copy=path.join(root,'copy'),work=path.join(root,'working');require('../sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../sqlite-working').forkCopy(copy,work);worker=new(require('../sqlite-client'))();await worker.openWorking(work);storage=new(require('../paddock-storage').SqlitePaddockStorage)(new(require('../sqlite-repository'))(worker));}
- else storage=new(require('../paddock-storage').JsonPaddockStorage)(db);
+ if(backend==='sqlite'){const copy=path.join(root,'copy'),work=path.join(root,'working');require('../main/sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../main/sqlite-working').forkCopy(copy,work);worker=new(require('../main/sqlite-client'))();await worker.openWorking(work);storage=new(require('../main/paddock-storage').SqlitePaddockStorage)(new(require('../main/sqlite-repository'))(worker));}
+ else storage=new(require('../main/paddock-storage').JsonPaddockStorage)(db);
  const options={installationId:'timing-wishlist',storage,sharedRoot:path.join(root,'shared'),legacyProfiles:[profile]};client=await SharedLibraryClient.open(options);
- const base=worker?new(require('../sqlite-app-repository'))(worker):new(require('../data-repository'))(db),records=require('../shared-library-records').wrap(base,client);
+ const base=worker?new(require('../main/sqlite-app-repository'))(worker):new(require('../main/data-repository'))(db),records=require('../main/shared-library-records').wrap(base,client);
  t.after(async()=>{await client.close();await worker?.close();await db.writesIdle();if(worker)assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(root,{recursive:true,force:true});});
  return {client,options,storage,base,records,db,worker,store:await Store.open((await client.status()).file)};
 }
@@ -93,7 +93,7 @@ for(const backend of ['json','sqlite']){
   await client.recoverSaves();assert.equal(calls,1);assert.deepEqual((await storage.sharedRead({kind:'get',id:row.id})).request,row.request);
  });
  test(backend+': wishlist result rejection retains exact evidence until deliberate retry',async (t: import('node:test').TestContext)=>{
-  const {client,base,records,db,worker,store}=await fixture(t,backend),outbox=worker||new(require('../json-delivery-store'))(db),pump=new(require('../shared-library-delivery'))(client,outbox);
+  const {client,base,records,db,worker,store}=await fixture(t,backend),outbox=worker||new(require('../main/json-delivery-store'))(db),pump=new(require('../main/shared-library-delivery'))(client,outbox);
   t.after(()=>pump.close());const e=require('../tools/qa/rich-mapper-fixtures.cts').evidence(),capture=await client.prepare(['original']);
   e.session.paddockJournal.captures.local=capture.captures.original;e.session.paddockJournal.sharedLibrary=capture.sharedLibrary;
   const id=await records.saveSession(e.session,e.laps),row=(await outbox.outbox(capture.sharedLibrary.databaseId,{status:'pending'}))[0],before=await outbox.deliverySnapshot(row.key,{engineOriginals:true});

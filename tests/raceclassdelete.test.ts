@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),DB=require('../db'),M=require('../renderer/multiclass');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),DB=require('../main/db'),M=require('../renderer/multiclass');
 fs.mkdirSync(path.resolve(__dirname,'../.tmp-test'),{recursive:true});
 const dir=fs.mkdtempSync(path.resolve(__dirname,'../.tmp-test/class-delete-')),file=path.join(dir,'db.json');
 const db=new DB(file);
@@ -29,7 +29,7 @@ assert.equal(reopened.list('slotcars').find((x: SF.RecordBase)=>x.id===car.id).r
 db.remove('raceclasses','missing');assert.equal(JSON.stringify(db.list('sessions')),before);
 db.remove('raceclasses',b.id);assert.equal(db.list('raceclasses').length,0);
 assert.equal(db.list('multiclasssystems').find((x: SF.RecordBase)=>x.id===profile.id).driverClasses.length,0);
-const Transfer=require('../transfer'),bundle=Transfer.collect(db.data,{sessions:[session]});
+const Transfer=require('../main/transfer'),bundle=Transfer.collect(db.data,{sessions:[session]});
 assert.equal(bundle.items.raceclasses.length,2);
 const target=new DB(path.join(dir,'imported.json'));Transfer.apply(target,bundle);
 const imported=target.list('sessions')[0];

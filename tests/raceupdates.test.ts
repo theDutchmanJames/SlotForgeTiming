@@ -1,4 +1,4 @@
-const assert=require('assert/strict'),E=require('../renderer/engine'),C=require('../renderer/championship'),W=require('../renderer/weather'),T=require('../renderer/tyrewear'),WW=require('../renderer/weatherwidgets'),Server=require('../server');
+const assert=require('assert/strict'),E=require('../renderer/engine'),C=require('../renderer/championship'),W=require('../renderer/weather'),T=require('../renderer/tyrewear'),WW=require('../renderer/weatherwidgets'),Server=require('../main/server');
 let groups=0;const test=(n: string,f: () => void)=>{f();groups++;console.log('ok   '+n)};
 const race=(extra?: Partial<SF.Race['cfg']>)=>{const r=E.createRace({type:'race',laps:20,entries:[{lane:0,driverName:'A'},{lane:1,driverName:'B'}],...extra});r.start(0);return r};
 test('red-flag coasting laps count for distance but cannot become live bests or records',()=>{

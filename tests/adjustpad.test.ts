@@ -491,7 +491,7 @@ ok(
 );
 ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'Adjust'") && live.includes('AdjustPad.history()'));
 {
-  const sch = require('../schema.js'),
+  const sch = require('../main/schema.js'),
     db = R('renderer/database.js'),
     padui = R('renderer/padui.js');
   const f = sch.racesetups.fields.filter((x: { group?: string }) => x.group === 'pads');

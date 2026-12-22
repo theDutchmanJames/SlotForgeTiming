@@ -1,5 +1,5 @@
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),os=require('os');
-const Res=require('../renderer/resources'),E=require('../renderer/engine'),T=require('../renderer/tyrewear'),W=require('../renderer/weather'),D=require('../renderer/damage'),Store=require('../resource-store'),Database=require('../db');
+const Res=require('../renderer/resources'),E=require('../renderer/engine'),T=require('../renderer/tyrewear'),W=require('../renderer/weather'),D=require('../renderer/damage'),Store=require('../main/resource-store'),Database=require('../main/db');
 /** A Resources event of the race that names what a blocked job is missing (engine.ts logs it as resourceblocked). */
 interface ResourcesBlockedEvent extends SF.RaceEvent { missing?: string[] }
 /** A call the announcer gives back from observe() (renderer/announcer.ts): its id and the values of its words. */

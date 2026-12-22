@@ -7,7 +7,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const fixture = require('./support/shared-library-merge-fixture');
-const { RECORDS } = require('../sqlite-history');
+const { RECORDS } = require('../main/sqlite-history');
 
 // (audit 2026-11: a Guest has no personal best in either list)
 const OLD = (group: string, field: string, _token: number) =>
@@ -114,7 +114,7 @@ const without = (b: SpeedStore, gone: string) =>
 for (const backend of ['json', 'sqlite'])
   test(backend + ': the race list shows the same races, and a race of this computer that only the library holds still shows', async (t: import('node:test').TestContext) => {
     const { client, worker, db } = await fixture(t, backend, seed);
-    const base = worker ? new (require('../sqlite-app-repository'))(worker) : new (require('../data-repository'))(db);
+    const base = worker ? new (require('../main/sqlite-app-repository'))(worker) : new (require('../main/data-repository'))(db);
     const own = client.installationId;
     const ids = (await client.handle.timingRead({ kind: 'sessionIds', sourceId: own })).ids;
     assert.ok(ids.length >= 27, 'the races were copied into the library');
@@ -129,7 +129,7 @@ for (const backend of ['json', 'sqlite'])
     );
     await assert.rejects(client.handle.timingRead({ kind: 'resultSessions', keepSessionIds: [] }), /keepSessionIds/);
     const strip = (v: unknown) => JSON.parse(JSON.stringify(v, (k, x) => (k === 'revision' ? undefined : x)));
-    const Reads = require('../shared-library-reads');
+    const Reads = require('../main/shared-library-reads');
     const walk = async (b: SpeedStore, pool: string) => {
       const out = [];
       let p = await Reads.historyPage(b, client, pool, {});

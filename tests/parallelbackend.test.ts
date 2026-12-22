@@ -1,6 +1,6 @@
 // The real compiled helper runs with in-memory ports. These checks never open a hardware driver.
 const assert = require('assert/strict'), path = require('path'), fs = require('fs'), { spawn } = require('child_process');
-const { createController } = require('../parallelport'), P = require('../renderer/parallel');
+const { createController } = require('../main/parallelport'), P = require('../renderer/parallel');
 /** A message of the native helper as parallelport.js hands it on (onEvent): its kind and, for a sample, its time and status register. */
 interface ParallelBackendEvent { type: string; at: number; status: number }
 /** A line the compiled helper writes to its output (a JSON object): its kind, a snapshot's data, an error's message. */
@@ -14,7 +14,7 @@ const binary = path.join(__dirname, '../native/parallel/SlotForgeParallel.exe');
 assert(fs.existsSync(binary), 'The native helper must be included in the release.');
 // Run the actual IPC registration block with stand-ins: native access stays in the main top-level window.
 {
-  const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'), start = main.indexOf('  parallelOwner ='), end = main.indexOf('\n}\n', start), handlers: Record<string, ParallelBackendHandler> = {}, called: unknown[][] = [];
+  const main = fs.readFileSync(path.join(__dirname, '../main/main.js'), 'utf8'), start = main.indexOf('  parallelOwner ='), end = main.indexOf('\n}\n', start), handlers: Record<string, ParallelBackendHandler> = {}, called: unknown[][] = [];
   const frame = {}, contents = { mainFrame: frame }, mainWin = { webContents: contents, isDestroyed: () => false }, owner = { sender: contents, senderFrame: frame };
   const methods = ['state', 'check', 'open', 'close', 'armTests', 'test', 'setRace', 'outputs'], port = Object.fromEntries(methods.map(name => [name, (...args: unknown[]) => { called.push([name, ...args]); return {}; }]));
   let choice = 'parallel'; new Function('ipcMain', 'mainWin', 'parallel', 'lifecycle', 'let parallelOwner;\n' + main.slice(start, end))({ handle: (name: string, fn: ParallelBackendHandler) => { handlers[name] = fn; } }, mainWin, port, { settings: () => ({ timingHw: choice }) });

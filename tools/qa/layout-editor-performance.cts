@@ -40,4 +40,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   }
   console.log(JSON.stringify(results,null,2));app.exit(0);
  }catch(e: unknown){console.error((e as Error).stack);app.exit(1);}
-});});require('../../main.js');
+});});require('../../main/main.js');

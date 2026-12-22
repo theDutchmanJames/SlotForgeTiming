@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{EventEmitter}=require('node:events'),{createRequire}=require('node:module');
-const source=path.resolve(__dirname,'../paddock.js'),realRequire=createRequire(source);
+const source=path.resolve(__dirname,'../main/paddock.js'),realRequire=createRequire(source);
 const nic=(address: string,netmask='255.255.255.0',internal=false)=>({family:'IPv4',address,netmask,internal});
 /** A request the fake UDP socket below sent: the adapter it went out on, the port and address it went to, and the parsed discovery request. */
 interface DiscoverySent { ip: string | null; port: number; destination: string; packet: { nonce: string; [field: string]: unknown } }

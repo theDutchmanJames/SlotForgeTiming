@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const H=require('../paddock-history'),{Paddock}=require('../paddock'),Database=require('../db');
-const Client=require('../sqlite-client'),Repo=require('../sqlite-repository'),{SqlitePaddockStorage}=require('../paddock-storage');
+const H=require('../main/paddock-history'),{Paddock}=require('../main/paddock'),Database=require('../main/db');
+const Client=require('../main/sqlite-client'),Repo=require('../main/sqlite-repository'),{SqlitePaddockStorage}=require('../main/paddock-storage');
 const sample=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/normal.json')));
 /** A participant of the Paddock result of the fixture normal.json: its id, its car and its laps (the parts read here). */
 interface HistoryParticipant { id: string; carId?: string; laps: Record<string, unknown>[]; [field: string]: unknown }
@@ -25,7 +25,7 @@ function remote(){
 }
 async function fixture(t: import('node:test').TestContext,kind: string,delivered=false){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-history-')),file=path.join(dir,'original.json'),db=new Database(file);db.data.slotcars=[{id:'untouched',model:'Original',lapsDriven:123}];if(delivered){const payload=sample();db.data.sessions=[{id:payload.sessionId,date:payload.startedAt,setupName:'Local race',standings:[],paddockDelivery:{payload,status:'sent'}}];}db.saveNow();const original=fs.readFileSync(file);let worker: any,repo: any; // any: sqlite-client.js, required untyped; any: sqlite-repository.js, required untyped
- if(kind==='sqlite'){require('../sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
+ if(kind==='sqlite'){require('../main/sqlite-migration').migrateCopy({source:file,destination:path.join(dir,'copy')});require('../main/sqlite-working').forkCopy(path.join(dir,'copy'),path.join(dir,'work'));worker=new Client();await worker.openWorking(path.join(dir,'work'));repo=new Repo(worker);}
  const p=repo?new Paddock(null,{storage:new SqlitePaddockStorage(repo),deliveryStore:worker}):new Paddock(db),r=remote();
  const before=await p.connection();await p.storage.setConnection({mode:'local',localKey:'b'.repeat(64)+'.json',address:'http://127.0.0.1:5001',databaseId:r.p.databaseId,name:'Synthetic',results:true,timing:true},before.revision);
  p.code='test';p.call=r.call;
@@ -61,7 +61,7 @@ for(const kind of ['json','sqlite'])test(kind+': bounded staged sync survives re
  const f=await fixture(t,kind),{p,r,db}=f,s=server(f);await p.historyRead(opts(f,s));const oldRoute=H.route(opts(f,s));
  await sync(p);let saved=await p.historySyncState();assert.equal(saved.cursor,null);assert(saved.work.active);assert.equal(s.calls.filter(x=>!x.includes('/v1/status')).length,5);assert(await p.storage.historyCacheGet(H.key(r.p.databaseId,oldRoute)));
  const firstPage=H.route({...opts(f,s,'laps'),participantId:r.p.participants[0].id,offset:0});assert.equal(await p.storage.historyCacheGet(H.key(r.p.databaseId,firstPage)),null);
- if(kind==='sqlite')await f.reopen();else{await db.writesIdle();p.storage=new(require('../paddock-storage').JsonPaddockStorage)(new Database(db.file));}
+ if(kind==='sqlite')await f.reopen();else{await db.writesIdle();p.storage=new(require('../main/paddock-storage').JsonPaddockStorage)(new Database(db.file));}
  await settled(p);saved=await p.historySyncState();assert.equal(saved.cursor,s.cursor);assert.equal(s.calls.filter(x=>x.includes('/laps/')&&x.includes('offset=0')).length,1);
  assert.equal((await p.storage.historyCacheGet(H.key(r.p.databaseId,firstPage))).value.laps.length,250);
  const lastRoute=H.route({...opts(f,s,'laps'),participantId:r.p.participants[0].id,offset:500});assert.equal((await p.storage.historyCacheGet(H.key(r.p.databaseId,lastRoute))).value.laps.length,101);
@@ -82,7 +82,7 @@ for(const kind of ['json','sqlite'])test(kind+': reset, changed token mid-downlo
  const cursor=(await p.historySyncState()).cursor;p.call=async()=>({version:1,databaseId:r.p.databaseId,kind:'results',cursor,more:true,resetRequired:false,entries:[]});await sync(p);assert.match(p.historySyncError,/Invalid history/);assert.equal((await p.historySyncState()).cursor,cursor);
 });
 test('feed validation rejects coercible identifiers and non-progress; coalesces repeated identities',()=>{
- const {changes}=require('../paddock-history-sync'),base={version:1,databaseId:'db',kind:'results',cursor:'c2',more:false,resetRequired:false,entries:[]};
+ const {changes}=require('../main/paddock-history-sync'),base={version:1,databaseId:'db',kind:'results',cursor:'c2',more:false,resetRequired:false,entries:[]};
  for(const bad of [{cursor:12},{entries:[{sourceId:12,sessionId:'s',operation:'remove'}]},{cursor:'c1',more:true},{resetRequired:true,entries:[{sourceId:'a',sessionId:'s',operation:'remove'}]}])assert.throws(()=>changes({...base,...bad},'db','c1'));
  assert.deepEqual(changes({...base,entries:[{sourceId:'a',sessionId:'s',operation:'invalidate'},{sourceId:'a',sessionId:'s',operation:'remove'}]},'db','c1').entries,[{sourceId:'a',sessionId:'s',operation:'remove'}]);
 });
@@ -96,9 +96,9 @@ test('JSON failed cache transaction rolls back only history roots, retaining unr
 test('SQLite actual disk-full and post-write failure roll back staged data and cursor; exact retries remain safe',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite'),{p,r}=f,s=server(f,1);await p.historyRead(opts(f,s));const inputs: any[]=[],original=p.storage.historySyncChange.bind(p.storage); // any: the inputs paddock.js gives historySyncChange, read below by their kind without checks
  p.storage.historySyncChange=async (input: unknown)=>{inputs.push(structuredClone(input));return original(input);};await settled(p);
- await f.worker.close();const {WorkingStore}=require('../sqlite-working');let fail=false;const store=new WorkingStore(path.join(f.dir,'work'),{checkpoint:(phase: string)=>{if(fail&&phase==='domain-written')throw Error('Injected commit failure');}});
+ await f.worker.close();const {WorkingStore}=require('../main/sqlite-working');let fail=false;const store=new WorkingStore(path.join(f.dir,'work'),{checkpoint:(phase: string)=>{if(fail&&phase==='domain-written')throw Error('Injected commit failure');}});
  try{
-  const S=require('../paddock-history-sync-store'),read=()=>S.read(S.sqlAdapter(store),{kind:'state',databaseId:r.p.databaseId});
+  const S=require('../main/paddock-history-sync-store'),read=()=>S.read(S.sqlAdapter(store),{kind:'state',databaseId:r.p.databaseId});
   // Start another job, then refuse its first staged page with real SQLITE_FULL.
   let state=read();const begin={...inputs.find(x=>x.action==='begin'),expected:state.version,next:{...state,work:inputs.find(x=>x.action==='begin').next.work}};
   state=store.command({id:'retry-begin',type:'syncPaddockHistory',...begin});
@@ -124,7 +124,7 @@ test('real protected Paddock change feed: automatic refresh, correction, withdra
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timing-sync-host-')),profile=path.join(dir,'host');fs.mkdirSync(profile);
  const {Store}=require(path.join(source,'src/store.cjs')),{LocalLibrary}=require(path.join(source,'src/local-library.cjs')),T=require(path.join(source,'src/timing-integration.cjs'));
  const f=require(path.join(source,'tests/support/timing-fixtures.cjs')).fixtures(),store=new Store(path.join(profile,'database.json'));store.replace(f.store.snapshot());T.receive(store,f.normal);
- const host=new LocalLibrary({store,profile,folder:path.join(dir,'discovery')}),db=new Database(path.join(dir,'timing.json')),p=new Paddock(db);p.localScan=()=>require('../paddock-local-discovery').scan({folder:host.folder});p.launcherScan=async()=>[];
+ const host=new LocalLibrary({store,profile,folder:path.join(dir,'discovery')}),db=new Database(path.join(dir,'timing.json')),p=new Paddock(db);p.localScan=()=>require('../main/paddock-local-discovery').scan({folder:host.folder});p.launcherScan=async()=>[];
  t.after(async()=>{p.stop();await p.idle();host.quiesce();await host.idle();host.close();await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
  await host.start();const [found]=await p.discoverLocal();await p.connect({mode:'local',...found});clearTimeout(p.timer);clearTimeout(p.localTimer);
  let list=await p.historyRead({kind:'list'});const options=(row: { sourceId: string; sessionId: string; resultToken: string })=>({kind:'head',protocol:'shared',sourceId:row.sourceId,sessionId:row.sessionId,token:row.resultToken});await p.historyRead(options(list.value.results[0]));await settled(p);
@@ -146,7 +146,7 @@ for(const kind of ['json','sqlite'])test(kind+': multi-batch feed survives final
 test('SQLite legacy export and conversion preserve an unfinished sync job without modifying race history',async (t: import('node:test').TestContext)=>{
  const f=await fixture(t,'sqlite'),{p,r}=f,s=server(f);await p.historyRead(opts(f,s));await sync(p);const state=await p.historySyncState();assert(state.work.active);const exported=path.join(f.dir,'cache-export.json');await f.worker.exportLegacy(exported);
  const payload=JSON.parse(fs.readFileSync(exported)).data;assert.equal(payload.paddockHistoryStage.length,3);assert.equal(payload.paddockHistorySync[0].version,state.version);assert.equal(payload.sessions.length,0);assert.equal(payload.laps.length,0);
- const restored=require('../sqlite-bulk').restoreLegacy(exported,path.join(f.dir,'restored-package'));const worker=new Client();await worker.openWorking(restored.destination);
+ const restored=require('../main/sqlite-bulk').restoreLegacy(exported,path.join(f.dir,'restored-package'));const worker=new Client();await worker.openWorking(restored.destination);
  const storage=p.storage;try{p.storage=new SqlitePaddockStorage(new Repo(worker));assert.deepEqual(await p.historySyncState(),state);await settled(p);assert.equal((await p.historySyncState()).cursor,s.cursor);assert.equal((await p.historyRead({...opts(f,s,'laps'),participantId:r.p.participants[0].id,offset:500})).value.laps.length,101);}finally{p.storage=storage;await worker.close();}
 });
 test('incomplete participant count metadata cannot publish a complete cache',async (t: import('node:test').TestContext)=>{

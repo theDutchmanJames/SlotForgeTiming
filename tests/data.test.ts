@@ -7,11 +7,11 @@ const { test } = require('node:test'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const AB = require('../auto-backup.js'),
-  DP = require('../driver-progress.js'),
+const AB = require('../main/auto-backup.js'),
+  DP = require('../main/driver-progress.js'),
   DPV = require('../renderer/driverprogress.js'),
   R = require('../renderer/report.js'),
-  SR = require('../shared-library-reads.js');
+  SR = require('../main/shared-library-reads.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-autobackup-'));
 

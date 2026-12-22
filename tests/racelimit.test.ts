@@ -1,7 +1,7 @@
 // 1.62.0: a Race can be limited by a time (next to laps and a distance), the old session type Timed race becomes a Race limited by a time, and the Next Heat widget.
 const fs = require('fs'), os = require('os'), path = require('path');
 const RL = require('../renderer/racelimit.js'), En = require('../renderer/endurance.js'), Wd = require('../renderer/widgets.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
-const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
+const Database = require('../main/db.js'), T = require('../main/transfer.js'), schema = require('../main/schema.js');
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 // ---- what limits a race ----

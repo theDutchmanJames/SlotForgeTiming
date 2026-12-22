@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const P=require('../integration/timing-legacy/project.cjs'),E=require('../paddock-historical-evidence');
+const P=require('../integration/timing-legacy/project.cjs'),E=require('../main/paddock-historical-evidence');
 const saved='2026-10-25T12:34:56.789Z';
 /** a saved race as the tests give it to the projection: the session and its laps, with what a test changes on them (fixture below) */
 interface NativeEvidence { session: { id: string; [field: string]: unknown }; laps: { [field: string]: unknown }[] }
@@ -44,13 +44,13 @@ test('saved dates support actual ISO and epoch milliseconds without substituting
 test('corrections of adopted native history preserve exclusion semantics and shared identity',()=>{
  const e: NativeEvidence=fixture(),old={transport:'engine',status:'adopted',baseline:{version:1,provenance:'historical',expected:{revision:1,state:'active',contentHash:'a'.repeat(64)}}};
  e.session.paddockJournal={sharedLibrary:{version:1,databaseId:'library',recoveryId:'epoch',sourceId:'source'},adoptedCarIds:{car:'canonical-car'}};
- e.laps[0].noTrackRecord=true;require('../shared-library-history').prepare(e.session,e.laps,old);
+ e.laps[0].noTrackRecord=true;require('../main/shared-library-history').prepare(e.session,e.laps,old);
  const d=e.session.paddockDelivery as PreparedDelivery;assert.equal(d.status,'pending',d.error);assert.equal(d.payload.revision,2);assert.equal(d.payload.sessionId,e.session.id);
  const [first,second]=d.payload.bundle.race.participants[0].laps;assert.equal(first.personalRecordEligible,true);assert.equal(first.trackRecordEligible,false);assert.equal(second.trackRecordEligible,true);
  assert.equal(d.guard.operations[0].action,'replace');assert.deepEqual(d.guard.operations[0].expected,old.baseline.expected);
 });
 test('Timing record adapter retains the saved-date basis from central history',()=>{
- const R=require('../shared-library-reads'),client={installationId:'source',localId:(x: string)=>x},r: LibraryRecordRow={sourceId:'source',sessionId:'session',originLapId:'lap',carId:'car',lane:2,durationMs:6795,startedAt:null,savedAt:saved};
+ const R=require('../main/shared-library-reads'),client={installationId:'source',localId:(x: string)=>x},r: LibraryRecordRow={sourceId:'source',sessionId:'session',originLapId:'lap',carId:'car',lane:2,durationMs:6795,startedAt:null,savedAt:saved};
  assert.equal(R.mappedRecord(r,client).date,saved);assert.equal(R.mappedRecord(r,client).dateBasis,'saved');
  r.startedAt='2026-10-25T12:00:00.000Z';assert.equal(R.mappedRecord(r,client).date,r.startedAt);assert.equal(R.mappedRecord(r,client).dateBasis,'started');
 });

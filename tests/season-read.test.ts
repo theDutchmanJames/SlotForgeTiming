@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),Repo=require('../data-repository'),Client=require('../sqlite-client'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
-const Season=require('../renderer/season'),Champ=require('../renderer/championship'),Display=require('../display-read');
+const Database=require('../main/db'),Repo=require('../main/data-repository'),Client=require('../main/sqlite-client'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
+const Season=require('../renderer/season'),Champ=require('../renderer/championship'),Display=require('../main/display-read');
 const media='data:image/png;base64,'+Buffer.alloc(20000,7).toString('base64');
 const tag=(roundId: string,sessionId='race',extra={})=>({id:'cup',roundId,sessionId:roundId+'-'+sessionId,kind:sessionId==='q'?'qualifying':'race',share:100,awarded:'2026-11-01',...extra});
 const people=[{driverId:'d'},{asTeam:true,teamId:'tm'},{driverId:'guest'},{driverId:'vr',virtualRival:true}];
@@ -31,7 +31,7 @@ test('chart refresh retains only selected IDs, including references missing at i
 test('worker round-trips championship summaries and all display dependencies',async (t: import('node:test').TestContext)=>{const {repo,work}=fixture(t),client=new Client();try{await client.openWorking(work);assert.deepEqual(await client.raceSeason(request()),repo.raceSeason(request()));assert.deepEqual(await client.raceInputs(race()),repo.raceInputs(race()));assert.deepEqual(await client.raceCharts(['secondary-chart']),repo.raceCharts(['secondary-chart']));}finally{await client.close();}});
 
 test('JSON championship preparation scans a large history once and omits unrelated lap objects from the result',()=>{
- const Reader=require('../season-read');let passes=0,seen=0;
+ const Reader=require('../main/season-read');let passes=0,seen=0;
  const c=Champ.clean({id:'cup',rounds:['one','now'].map(id=>({id,sessions:[{id:id+'-race',share:100}]}))},true);
  const db={data:{championships:[c],tracks:[{id:'t',length:20,laneModifier:'none'}],sessions:[{id:'counted',champ:tag('one'),trackId:'t',standings:[{driverId:'d',laps:2,best:5000}]}],laps:{*[Symbol.iterator](){passes++;for(let i=0;i<100000;i++){seen++;yield {id:'lap-'+i,sessionId:i<2?'counted':'unrelated',driverId:'d',time:5000,lane:1};}}}}};
  const got=Reader.read(Reader.jsonSource(db),request());assert.equal(passes,1);assert.equal(seen,100000);assert.deepEqual(got.past[0].valid,[5000,5000]);assert.equal(got.past[0].dist,40);assert(!JSON.stringify(got).includes('lap-'));assert(Buffer.byteLength(JSON.stringify(got))<3000);

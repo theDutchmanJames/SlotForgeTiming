@@ -33,4 +33,4 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   console.log('FUEL COLOURS ELECTRON PASS: actual editor/live; six fuel levels; dark, light and Ocean with orange accent; horizontal/vertical.');app.exit(0);
  }catch(e: unknown){console.error((e as Error).stack);if(!win.isDestroyed())try{fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());}catch{}app.exit(1);}
 }));
-const fuelLevelsForTest=[100,75,50,25,17,5];require('../../main.js');
+const fuelLevelsForTest=[100,75,50,25,17,5];require('../../main/main.js');

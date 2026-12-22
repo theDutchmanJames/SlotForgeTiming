@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{performance}=require('node:perf_hooks');
-const Database=require('../../db'),Repository=require('../../data-repository'),{migrateCopy}=require('../../sqlite-migration'),{forkCopy,WorkingStore}=require('../../sqlite-working'),{SqliteCompatibilityReads}=require('../../compatibility-read'),UI=require('../../renderer/editordata');
+const Database=require('../../main/db'),Repository=require('../../main/data-repository'),{migrateCopy}=require('../../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../../main/sqlite-working'),{SqliteCompatibilityReads}=require('../../main/compatibility-read'),UI=require('../../renderer/editordata');
 const out=path.resolve(__dirname,'../../../outputs/setup-history-review');fs.mkdirSync(out,{recursive:true});const median=(a: number[])=>a.toSorted((a: number,b: number)=>a-b)[Math.floor(a.length/2)];
 async function measure(fn: () => unknown){await fn();const reads=[],serial=[];let bytes;for(let i=0;i<3;i++){const start=performance.now(),value=await fn(),mid=performance.now(),text=JSON.stringify(value),end=performance.now();reads.push(mid-start);serial.push(end-mid);bytes=Buffer.byteLength(text);}return {readMedianMs:median(reads),serializationMedianMs:median(serial),returnedBytes:bytes};}
 (async()=>{const results=[];for(const spec of [{name:'small',unrelated:10,lapsPerOther:10},{name:'large',unrelated:900,lapsPerOther:100}]){

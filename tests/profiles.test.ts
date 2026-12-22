@@ -7,7 +7,7 @@ const test = require('node:test'),
 const P = require('../renderer/profiles.js');
 const Bop = require('../renderer/bop.js');
 const { code, has } = require('./source.cjs');
-const schema = (m => m.schema || m)(require('../schema.js'));
+const schema = (m => m.schema || m)(require('../main/schema.js'));
 
 test('a profile holds the same keys as the settings, so the same readers read both', () => {
   const profile = { name: 'Endurance', bopMode: 'auto', bopPercent: 12, unrelated: 1 };
@@ -59,10 +59,10 @@ test('the race uses the profile of its setup; the profiles travel with Import an
   assert(has(race, 'bopSource: (setup.bopSystem && find(bopProfiles || [], setup.bopSystem)) || null,'));
   assert(has(race, 'bopSource || state.settings,'));
   assert(has(race, 'Tokens.settingsOf(tokenSource || state.settings)'));
-  assert(has(code('transfer.js'), "field('bopSystem', 'bopsystems');"));
-  assert(has(code('transfer.js'), "field('tokenSystem', 'tokensystems');"));
-  assert(has(code('race-read.js'), "bopsystems: 'bopSystem',"));
-  assert(code('contentpacks.js').includes("'bopsystems'") && code('server.js').includes("'tokensystems'"));
+  assert(has(code('main/transfer.js'), "field('bopSystem', 'bopsystems');"));
+  assert(has(code('main/transfer.js'), "field('tokenSystem', 'tokensystems');"));
+  assert(has(code('main/race-read.js'), "bopsystems: 'bopSystem',"));
+  assert(code('main/contentpacks.js').includes("'bopsystems'") && code('main/server.js').includes("'tokensystems'"));
   assert(has(code('renderer/bopui.js'), "await Profiles.save('bop', patch);"));
   assert(has(code('renderer/tokenui.js'), "await Profiles.save('tokens', patch);"));
 });

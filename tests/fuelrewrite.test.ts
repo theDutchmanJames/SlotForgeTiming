@@ -1,7 +1,7 @@
 // Fuel System rewrite (1.87.0): Track references, fixed base consumption and
 // Push & Save ownership. These are deliberately focused checks of the joins
 // between the Track form, Fuel System, engine and the words in the editor.
-const schema = require('../schema.js');
+const schema = require('../main/schema.js');
 const E = require('../renderer/engine.js');
 const P = require('../renderer/pushsave.js');
 const W = require('../renderer/systemwords.js');

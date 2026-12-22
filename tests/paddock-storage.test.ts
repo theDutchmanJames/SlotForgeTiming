@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Database=require('../db'),{Paddock}=require('../paddock'),{SqlitePaddockStorage}=require('../paddock-storage');
-const Client=require('../sqlite-client'),Repository=require('../sqlite-repository'),{migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working');
+const Database=require('../main/db'),{Paddock}=require('../main/paddock'),{SqlitePaddockStorage}=require('../main/paddock-storage');
+const Client=require('../main/sqlite-client'),Repository=require('../main/sqlite-repository'),{migrateCopy}=require('../main/sqlite-migration'),{forkCopy,WorkingStore}=require('../main/sqlite-working');
 const profile=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/paddock/fixtures/profile-car-a.json')));
 const image='data:image/png;base64,YWJjZA==';
 /** what the tests use of the SQLite worker's client (sqlite-client.ts, required untyped) */
@@ -22,7 +22,7 @@ async function fixture(t: import('node:test').TestContext,kind='sqlite'){
  else client=new Paddock(db);
  t.after(async()=>{client.stop();await client.idle();await worker?.close();await db.writesIdle();if(kind==='sqlite')assert.deepEqual(fs.readFileSync(file),original);fs.rmSync(dir,{recursive:true,force:true});});
  let p=profile();p.car.picture=image;p.configuration.extension={empty:{},list:[{},[],image],nested:{photo:image}};let cars=[p.car],revision=1;const sent: PaddockStorageTestDelivery[]=[];
- client.hostRequest=async(_base: string,route: string,_code: string,_id: string | undefined,body: PaddockStorageTestDelivery | undefined)=>{if(route==='/v1/status')return {id:p.databaseId,name:'Test host',revision,permissions:{timingResults:true},capabilities:{timing:{versions:[1]}}};if(route.startsWith('/v1/collection'))return {id:p.databaseId,revision,cars,nextOffset:null};if(route.startsWith('/v1/timing/cars/'))return structuredClone(p);if(body){sent.push(body);return {ok:true,databaseId:body.databaseId,sourceId:body.source.id,sessionId:body.sessionId,revision:body.revision,state:body.state,contentHash:require('../paddock').hash(body)};}return {};};
+ client.hostRequest=async(_base: string,route: string,_code: string,_id: string | undefined,body: PaddockStorageTestDelivery | undefined)=>{if(route==='/v1/status')return {id:p.databaseId,name:'Test host',revision,permissions:{timingResults:true},capabilities:{timing:{versions:[1]}}};if(route.startsWith('/v1/collection'))return {id:p.databaseId,revision,cars,nextOffset:null};if(route.startsWith('/v1/timing/cars/'))return structuredClone(p);if(body){sent.push(body);return {ok:true,databaseId:body.databaseId,sourceId:body.source.id,sessionId:body.sessionId,revision:body.revision,state:body.state,contentHash:require('../main/paddock').hash(body)};}return {};};
  await client.connect({address:'127.0.0.1:5000',code:'password'});
  return {client,db,repo,worker,work,dir,p,setCars(x: unknown[]){cars=x;revision++;},get:async (id: string)=>repo?(await repo.get('slotcars',id,true)).record?.value:db.data.slotcars.find((c: SF.Slotcar)=>c.id===id),sent};
 }
