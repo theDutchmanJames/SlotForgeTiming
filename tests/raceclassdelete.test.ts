@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),DB=require('../main/db'),M=require('../renderer/multiclass');
 fs.mkdirSync(path.resolve(__dirname,'../.tmp-test'),{recursive:true});
-const dir=fs.mkdtempSync(path.resolve(__dirname,'../.tmp-test/class-delete-')),file=path.join(dir,'db.json');
+const dir=require('./tidy.cts')(fs.mkdtempSync(path.resolve(__dirname,'../.tmp-test/class-delete-'))),file=path.join(dir,'db.json');
 const db=new DB(file);
 const a=db.add('raceclasses',{name:'GT3'}),b=db.add('raceclasses',{name:'Prototype'});
 const car=db.add('slotcars',{brand:'NSR',model:'GT',raceClass:a.id});
