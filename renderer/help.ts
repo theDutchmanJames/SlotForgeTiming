@@ -717,7 +717,7 @@ const Help = (() => {
           note: 'Tyres, forecast and conditions on the timing page',
           body: `
         <ul>
-          <li>Every weather has its <b>conditions</b>: track temperature, air temperature, wind speed and the direction the wind comes from (Weather Systems, folder Track conditions; Celsius and km/h, or Fahrenheit and mph). They change when the weather does. The audio says them at lights out and after every change, and custom text has them as {variables}.</li>
+          <li>Every weather has its <b>conditions</b>: track temperature, air temperature, wind speed and the direction the wind comes from (Weather Systems, folder Track conditions; Celsius and km/h, or Fahrenheit and mph). They change when the weather does. The audio says them before the start lights; when the weather changes, it says the new weather. Custom text has them as {variables}.</li>
           <li>In the Layout Editor, folder <b>Tyres</b>: <b>Current Tyres</b> (the tyre of a lane's car; amber with "Change tyres" when it has to change). Folder <b>Weather</b>: <b>Weather Forecast</b> (the weather now and what comes next, "Rain in 3 laps") and <b>Track Conditions</b> (temperatures, wind speed and an arrow for the wind).</li>
           <li>They are drawn, or you make <b>picture sets</b> for them in Picture sets (Tyres, Weather, Track conditions). Track Conditions can show your own numbers instead of those of a weather system.</li>
         </ul>`
@@ -1218,8 +1218,8 @@ const Help = (() => {
           body: `
         <ul>
           <li><b>Conditions</b> can select a driver, top places, lap time or gap. All conditions must match. Matching conditional variations take precedence over unconditional fallbacks. Preview call plays example text; Check conditions checks a labelled example event, not the live race.</li>
-          <li><b>Minimum time between calls</b> applies per driver or to the whole call. Voice &amp; Playback sets the voice, volume, rate, two/three lap-time decimals and commentary expiry. Flags, start and session-end calls interrupt. Important service, penalty and result calls do not expire behind ordinary commentary. Playback diagnostics explains skipped messages.</li>
-          <li>Essential, Club and Broadcast profiles preview which switches change before applying. Messages and recordings are kept. Optional new calls are off in existing sets until enabled; profiles are never applied automatically.</li>
+          <li><b>Minimum time between calls</b> applies per driver or to the whole call. Voice &amp; Playback sets the voice, volume, rate, two/three lap-time decimals and commentary expiry. Start, flag, connection and finish calls come first. Warnings to a driver, penalties and results always wait their turn and are never cut off by a flag. News, such as an overtake, and extras are dropped when it gets busy or too old. Playback diagnostics explains skipped messages.</li>
+          <li>Essential, Club and Broadcast profiles preview which switches change before applying. Messages and recordings are kept. A set from before 2.13.0 gets the new ready-made sentences; your own sentences and recordings stay, and a call that was off stays off. Profiles are never applied automatically.</li>
           <li>Drivers can be called by name, nickname or callsign. Voice &amp; Playback includes <b>Voice report</b>, which lists voices available to the app. It can be copied for troubleshooting.</li>
         </ul>`
         },
@@ -1229,7 +1229,7 @@ const Help = (() => {
           note: 'Find announcements by their race purpose',
           body: `
         <ul>
-          <li>Start &amp; session; Positions &amp; battles; Laps &amp; records; Progress &amp; milestones cover the racing commentary. Pits &amp; Service Stop separates entry, completed work and actual departure.</li>
+          <li>Start &amp; session; Positions &amp; battles; Laps &amp; records; Progress &amp; milestones cover the racing commentary. <b>Qualifying &amp; practice</b> has calls of its own, so those sessions are not announced as a race. <b>Sector times</b> needs sector sensors on a SlotForge Mega, Nano or Uno. Pits &amp; Service Stop separates entry, completed work and actual departure.</li>
           <li>Fuel Systems, Penalty Systems, Flags &amp; Safety Car, Tyre Wear Systems, Weather Systems and Push &amp; Save Systems use their system colours. Weather covers conditions, tyres, temperature and wind.</li>
           <li>Damage &amp; failures, Endurance &amp; driver swaps, Time Tokens and Balance of Power have dedicated categories. Race control, Results &amp; championship and Timing hardware cover decisions, awards and connection changes.</li>
           <li>Identity values include {driver}, {name}, {nickname}, {callsign}, {team} and {car}. Statistics include {averagelap}, {medianlap}, {benchmark} and {gapleader}. Use the selected call's picker for availability; records, estimates and competition points need real data.</li>

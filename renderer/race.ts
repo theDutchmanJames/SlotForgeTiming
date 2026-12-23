@@ -1958,7 +1958,15 @@ async function renderRace() {
                 : null
               : id === 'trackmate'
                 ? Trackmate.link
-                : null;
+                : id === 'mega'
+                  ? typeof SlotMega !== 'undefined'
+                    ? SlotMega.link
+                    : null
+                  : id === 'serlines'
+                    ? typeof SerialLines !== 'undefined'
+                      ? SerialLines.link
+                      : null
+                    : null;
     return link
       ? {
           id,
@@ -1967,33 +1975,58 @@ async function renderRace() {
               ds: 'DS Electronics',
               plugin: 'Plugin interface',
               parallel: 'Parallel Port',
-              trackmate: 'Trackmate'
+              trackmate: 'Trackmate',
+              mega: Hardware.megaName(state.settings),
+              serlines: 'Serial Port Sensors'
             } as Record<string, string>
           )[id],
           connected: !!link.connected
         }
       : null;
   };
+  // a driver in words, for a call the announcer cannot name by itself (the standings over all heats, a lane choice)
+  const spokenOf = (p: { driverId?: string; driverName?: string; nickname?: string; callsign?: string; teamName?: string }) => {
+    const own = p.driverId ? audioSet?.names?.[p.driverId] : null,
+      name = own?.file ? '⟦' + p.driverId + '⟧' : String(own?.say || '').trim() || p.driverName || p.teamName || '',
+      by = audioSet?.driverBy;
+    return { driver: by === 'nickname' ? p.nickname || name : by === 'callsign' ? p.callsign || name : name, name };
+  };
+  // what the announcer needs between two heats: who leads over all of them, and who has to choose a lane for the final
+  const heatWords = () => {
+    if (!heats || live.phase !== 'between') return {};
+    const top = heat.results.length && !heat.isFinal() && live.rerunAt !== heat.idx ? heat.overall()[0] : null,
+      f = heat.isFinal() ? heat.finalNow() : null,
+      p = f && f.next !== null ? people[f.next] : null;
+    return {
+      ...(top ? { leader: { ...spokenOf(top), heat: heat.results.length } } : {}),
+      ...(p ? { picker: { id: `${f!.name}:${f!.next}`, words: spokenOf(p) } } : {})
+    };
+  };
+  const heatNow = () => {
+    const h = audioSet ? heatInfo() : null;
+    return h ? { ...h, ...heatWords() } : null;
+  };
+  // the calls the announcer heard: said, or only their background sounds when another call is said instead
+  const sayAll = (list: { call: string; vars: Record<string, unknown>; facts?: Record<string, unknown>; quiet?: boolean }[]) =>
+    list.forEach(e =>
+      e.quiet
+        ? Sound.ambientFor(audioSet, e.call, e.vars, e.facts, null)
+        : Sound.say(audioSet, e.call, e.vars, undefined, undefined, e.facts)
+    );
   const announce = () => {
     if (!audioSet || !live.ann) return;
     try {
-      live.ann
-        .observe(eng, {
+      sayAll(
+        live.ann.observe(eng, {
           phase: live.phase,
           lights: live.lights,
           now: now(),
-          heat: heatInfo(),
+          heat: heatNow(),
           hardware: audioHardware(),
           lineup: heats && live.phase === 'between' ? lineupNow() : undefined,
-          trackmate:
-            typeof Trackmate !== 'undefined' && Trackmate.link && Hardware.timingChosen(state.settings) === 'trackmate'
-              ? !!Trackmate.link.connected
-              : undefined /* (only when the Trackmate is the timing hardware: the box has no such call) */,
           idle: (c: SF.Car) => !!tokens && ['idle', 'out'].includes(tokens.stateOf(c.lane, raceT()))
         })
-        .forEach((e: { call: string; vars: Record<string, unknown>; facts?: Record<string, unknown> }) =>
-          Sound.say(audioSet, e.call, e.vars, undefined, undefined, e.facts)
-        );
+      );
     } catch (x) {
       /* a sound problem never stops the race */
     }
@@ -2970,7 +3003,8 @@ async function renderRace() {
     live.fpKey = null;
     live.tpKey = null;
     try {
-      live.ann.observe(eng, { phase: live.phase === 'between' ? 'between' : live.phase, now: now(), heat: heatInfo() });
+      const heard = live.ann.observe(eng, { phase: live.phase === 'between' ? 'between' : live.phase, now: now(), heat: heatNow() });
+      if (live.phase === 'between') sayAll(heard.filter((e: { call: string }) => e.call === 'lanechoice')); // (2.13.0: the next driver is asked)
     } catch (x) {
       /* (the new announcer is told the race is waiting, and what it would say is thrown away: "next final A" was said already, once) */
     }
@@ -4654,6 +4688,17 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
   // The pre-race call: said first when Start is pressed. The start lights wait until it has been said, then a short pause (set in the audio set), then go() (the lights).
   // With no audio set, or the call turned off or empty, there is nothing to wait for and go() runs at once. If the sound never says it has finished, the start goes on after a minute.
   const MAX_CALL = 60000;
+  // the call before the start of this session: a qualifying and a practice have one of their own
+  const startCall = () => {
+    return engineType === 'qualifying' ? 'qualystart' : engineType === 'practice' && !tokens ? 'practicestart' : 'prerace';
+  };
+  // the weather at the start, said after the pre-race call (once in a race)
+  const conditions = () => {
+    if (!eng.weather) return null;
+    const first = eng.wxPlan && !eng.wxPlan.director ? (eng.wxPlan.stages || []).filter((x: { at: number }) => x.at <= 0).at(-1) : null,
+      weather = first?.state || eng.wxState || 'dry';
+    return { weather, ...Announcer.condVars(eng, weather) };
+  };
   function preRace(go: () => void) {
     const L = live,
       token = (L.callRun = (L.callRun || 0) + 1);
@@ -4675,10 +4720,13 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     L.calling = true;
     let said = null;
     try {
+      const id = startCall(),
+        wx = audioSet ? conditions() : null;
+      if (audioSet && id !== 'prerace') Sound.ambientFor(audioSet, 'prerace', audioCommon(), null, null); // (the paddock sounds of the pre-race call)
       said = audioSet
         ? Sound.say(
             audioSet,
-            'prerace',
+            id,
             {
               ...audioCommon(),
               track: (r!.track && r!.track.name) || '',
@@ -4687,9 +4735,13 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
               final: heats && heat.isFinal() ? heat.raceName(heat.idx).slice(6) : ''
             },
             undefined,
-            done
+            wx ? undefined : done
           )
         : null;
+      if (wx)
+        said =
+          Sound.say(audioSet, 'weatherconditions', { ...audioCommon(), ...wx }, undefined, done) ||
+          (said ? (Sound.whenQuiet(done), said) : null);
     } catch (x) {
       said = null;
     } // a sound problem never stops the race
@@ -4747,17 +4799,35 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
   }
   // after a red flag the race restarts like a start: the lights count down, and at lights out the flag is cleared and the race goes on
   function restartCountdown() {
+    const L = live,
+      id = (L.runId = (L.runId || 0) + 1);
     live.restarting = true;
     live.phase = 'countdown';
     live.lights = 0;
     update();
-    runLights(() => {
-      live.restarting = false;
-      live.lights = 0;
-      live.phase = 'paused';
-      eng.setFlag('red', now());
-      syncPhase();
-    });
+    let went = false;
+    // (2.13.0: the lights wait until the restart call is said, as at the first start; red again or Stop during it ends the restart)
+    const lights = () => {
+      if (went || live !== L || L.runId !== id || !L.restarting) return;
+      went = true;
+      runLights(() => {
+        live.restarting = false;
+        live.lights = 0;
+        live.phase = 'paused';
+        eng.setFlag('red', now());
+        syncPhase();
+      });
+    };
+    let said = null;
+    try {
+      said = audioSet
+        ? Sound.say(audioSet, 'restart', audioCommon(), undefined, () => setTimeout(lights, (Sound.pauseOf(audioSet) * 1000) / speed))
+        : null;
+    } catch (x) {
+      said = null;
+    }
+    if (said) setTimeout(lights, MAX_CALL / speed);
+    else lights();
   }
   // (audit 2026-11) R or S during the start lights (not a restart after a red flag): the start is aborted, a car off the grid or a jump start. The track power
   // goes off and the race waits for Start again, as before the lights.

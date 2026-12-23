@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The audio calls have been gone through from start to finish.** Nearly every call has new, shorter sentences, and at least two of them (the numbers of the countdown have one). A new audio set has 135 of the 174 calls on.
+- **42 new calls.** Sector times (the fastest sector, all three sectors, and for practising: every sector, the own best, the time lost and the best possible lap); qualifying and practice have a start, an order and an end of their own, and are no longer told as a race; the first leader, the lead every so many laps, the first three, back on the lead lap and the gap at the finish; the leader over all heats, the end of a break and whose turn it is to choose a lane; rain that is coming, tyres that are too hot or too cold, a driver swap that is allowed; virtual rivals passed or passing; race paused, resumed, start aborted and time up; and a welcome.
+- **Four priorities.** The start, flags and the timing connection are said right away; warnings to a driver, penalties and results always wait their turn and are no longer cut off by a flag; news and extras make way when it gets busy.
+- **A penalty says why,** and what it costs only when it costs something. The Safety Car is one call instead of a yellow flag, a target and a Safety Car. The restart call is said before the lights, the weather too.
+- **Connection lost and restored** are now also said for the SlotForge Mega, Nano and Uno and for Serial Port Sensors. The two calls for the Trackmate alone are gone; these take their place.
+- **Your audio sets keep what is yours.** Ready-made sentences are renewed; a sentence or recording of your own stays, and a call that was off stays off.
+
 ## 2.12.2 — 2026-12-21
 
 - **The race screen asks less of the computer.** A new number restyles only the widget it is in, not every widget; a widget without a fault is no longer marked as such at every update; the pulsing dot of Race Control no longer redraws the page all the time; and Race Control is not drawn behind the full-screen race screen. Nothing looks different.

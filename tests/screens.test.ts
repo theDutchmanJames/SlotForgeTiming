@@ -4226,35 +4226,39 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const html = () => E('setupbox').innerHTML,
       openCount = () => (html().match(/<details class="audgroup"[^>]* open/g) || []).length,
       all = () => (html().match(/<details class="audgroup"/g) || []).length;
+    const folder = (group: string) => {
+      const of = run<{ group: string; defaultOn?: boolean }[]>('Announcer.CALLS').filter(c => c.group === group);
+      return `<strong>${group}</strong> <span class="muted">${of.filter(c => c.defaultOn !== false).length} of ${of.length} calls on</span>`;
+    };
     say(
       'the calls are in folders, one per group, all closed to start, each saying how many of its calls are on (the calls that talk a lot are off in the default set)',
       all() === run('new Set(Announcer.CALLS.map(c=>c.group)).size') &&
         openCount() === 0 &&
-        html().includes('<strong>Car Failures</strong> <span class="muted">7 of 7 calls on</span>') &&
-        html().includes('<strong>Tyre wear</strong> <span class="muted">6 of 6 calls on</span>') &&
-        html().includes('<strong>Endurance</strong> <span class="muted">4 of 5 calls on</span>') &&
-        html().includes('<strong>Damage</strong> <span class="muted">7 of 8 calls on</span>') &&
-        html().includes('<strong>Weather</strong> <span class="muted">8 of 8 calls on</span>') &&
-        html().includes('<strong>Balance of Power</strong> <span class="muted">2 of 2 calls on</span>') &&
-        html().includes('<strong>Start</strong> <span class="muted">7 of 7 calls on</span>') &&
+        html().includes(folder('Car Failures')) &&
+        html().includes(folder('Tyre wear')) &&
+        html().includes(folder('Endurance')) &&
+        html().includes(folder('Damage')) &&
+        html().includes(folder('Weather')) &&
+        html().includes(folder('Balance of Power')) &&
+        html().includes(folder('Start')) &&
         html().includes('<strong>Laps and records</strong>') &&
-        html().includes('<strong>Flags</strong> <span class="muted">6 of 6 calls on</span>') &&
-        html().includes('<strong>Time tokens</strong> <span class="muted">2 of 4 calls on</span>') &&
-        html().includes('<strong>Safety</strong> <span class="muted">0 of 4 calls on</span>') &&
-        html().includes('<strong>Laps and records</strong> <span class="muted">3 of 5 calls on</span>') &&
-        html().includes('<strong>Pit and fuel</strong> <span class="muted">4 of 6 calls on</span>') &&
-        html().includes('<strong>Penalties</strong> <span class="muted">3 of 6 calls on</span>')
+        html().includes(folder('Flags')) &&
+        html().includes(folder('Time tokens')) &&
+        html().includes(folder('Safety')) &&
+        html().includes(folder('Laps and records')) &&
+        html().includes(folder('Pit and fuel')) &&
+        html().includes(folder('Penalties'))
     );
     say(
-      '...and the folders of the talkative calls say how many are off in a new set (Race progress 8 of 10, Gaps and battles 0 of 3)',
-      html().includes('<strong>Race progress</strong> <span class="muted">8 of 10 calls on</span>') &&
-        html().includes('<strong>Gaps and battles</strong> <span class="muted">0 of 3 calls on</span>') &&
-        html().includes('<strong>Positions</strong> <span class="muted">2 of 2 calls on</span>')
+      '...and the folders of the talkative calls say how many are off in a new set (Race progress, Gaps and battles)',
+      html().includes(folder('Race progress')) &&
+        html().includes(folder('Gaps and battles')) &&
+        html().includes(folder('Positions'))
     );
     say(
       'every call sits inside its folder (the folder holds the fieldsets)',
       (html().match(/class="audcall"/g) || []).length === run('Announcer.CALLS.length') &&
-        run('Announcer.CALLS.length') === 134 &&
+        run('Announcer.CALLS.length') === 174 &&
         html().indexOf('<details class="audgroup"') < html().indexOf('class="audcall"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
@@ -4354,7 +4358,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       from > 0 &&
         h.indexOf('Before the start', from) > from &&
         h.indexOf('Before the start', from) < h.indexOf('Light 1 comes on', from) &&
-        pre.includes('Drivers, get ready. The race is about to start!') &&
+        pre.includes('Drivers, get ready. The race is about to start.') &&
         pre.includes('The start lights wait until it has been said') &&
         pre.includes('id="au-pause" min="0" max="10" step="0.5" value="1"') &&
         !h.includes('Start lights begin')
@@ -4397,9 +4401,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         )
     );
     say(
-      'a new set has the talkative calls off (another driver on the last lap, closing in, battle, lapped) and the other new calls on',
-      ['lastlapother', 'closing', 'battle', 'lapped'].every(id => at(`data-on="${id}"`) > 0 && !checked(id)) &&
-        ['lapstogo', 'timetogo', 'nextheat', 'heatend', 'lastlap', 'distance'].every(checked)
+      'a new set has the talkative calls off (another driver on the last lap, closing in, lapped) and the others on',
+      ['lastlapother', 'closing', 'lapped'].every(id => at(`data-on="${id}"`) > 0 && !checked(id)) &&
+        ['battle', 'lapstogo', 'timetogo', 'nextheat', 'heatend', 'lastlap', 'distance'].every(checked)
     );
     say(
       'laps to go has a field for the laps (3 by default) in its own call, and minutes to go one for the minutes (1)',
@@ -4483,16 +4487,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'penaltytime',
       'lanecall',
       'nolap',
-      'trackmatelost',
-      'trackmateback',
       'tokenadded',
       'tokenfree'
     ];
     say(
-      'a new Safety folder comes after Flags and before Finish, with the call from a lane, no lap for a while, and the Trackmate lost and back',
+      'a new Safety folder comes after Flags and before Finish, with the call from a lane and no lap for a while',
       grp('Flags') < grp('Safety') &&
         grp('Safety') < grp('Finish') &&
-        ['lanecall', 'nolap', 'trackmatelost', 'trackmateback'].every(
+        ['lanecall', 'nolap'].every(
           id => at(`data-on="${id}"`) > grp('Safety') && at(`data-on="${id}"`) < grp('Finish')
         )
     );
@@ -4511,8 +4513,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       ] as [string, string, string | null][]).every(([id, from, to]) => at(`data-on="${id}"`) > grp(from) && (!to || at(`data-on="${id}"`) < grp(to)))
     );
     say(
-      'all 13 new calls are off in a new set',
-      fresh.every(id => at(`data-on="${id}"`) > 0 && !checked(id))
+      'the 11 calls are there, and on or off in a new set as their definition says',
+      fresh.every(id => at(`data-on="${id}"`) > 0 && checked(id) === run(`Announcer.CALLS.find(c => c.id === '${id}').defaultOn !== false`))
     );
     say(
       'close to the record has a field (0.1 seconds, 0.01 to 5) in its own call, and no lap a field (30 seconds, 5 to 600) in its own call',
@@ -4520,8 +4522,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         h.includes('id="au-nolap" min="5" max="600" step="1" value="30"') &&
         at('id="au-nearrecord"') > at('data-on="nearrecord"') &&
         at('id="au-nearrecord"') < at('data-on="fuelhalf"') &&
-        at('id="au-nolap"') > at('data-on="nolap"') &&
-        at('id="au-nolap"') < at('data-on="trackmatelost"')
+        at('id="au-nolap"') > at('data-on="nolap"')
     );
     say(
       '...the variables of the new calls are listed under them',
@@ -4718,7 +4719,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     };
     say(
       'every call except the start countdown and the finish has a "not again within" box (empty to begin with), and the calls about a driver choose whom it counts for',
-      ['newleader', 'yellowflag', 'tokenwarning', 'lapstogo', 'trackmatelost'].every(id =>
+      ['newleader', 'yellowflag', 'tokenwarning', 'lapstogo', 'hardwarelost'].every(id =>
         within(id, `data-cool="${id}" min="1" max="3600" step="1" value=""`)
       ) &&
         ['newleader', 'tokenwarning'].every(id =>
@@ -4775,7 +4776,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'deleting a sentence closes the Only if boxes of its call, and of no other call',
       run('audCond.has("pitin:1")') === false &&
         run('audCond.has("newleader:1")') === true &&
-        run('audEd.draft.calls.pitin.lines.length') === 2
+        run('audEd.draft.calls.pitin.lines.length') === run("Announcer.CALLS.find(c => c.id === 'pitin').lines.length")
     );
   }
   // ---------- 1.48.0: the folder of the Ambient Race Sounds ----------
@@ -4815,7 +4816,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)].map(m => m[1]).join('|') ===
           'On the track|Pit lane|The start|Flags|Race moments|The crowd|Trouble|Driver swaps and time tokens|Background sounds|Weather' &&
         run('Announcer.AMBIENT.every(d => document.getElementById("setupbox").innerHTML.includes(\'data-on="\' + d.id + \'" checked\'))') &&
-        (h().match(/class="audcall"/g) || []).length === 134
+        (h().match(/class="audcall"/g) || []).length === 174
     );
     say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 39 sounds have a file'));
     say(
@@ -5108,7 +5109,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       addA[2].battleLaps === 4 &&
       addA[2].preDelay === 2.5 &&
       addA[2].calls.prerace.on === true &&
-      addA[2].calls.prerace.lines[0].text === 'Drivers, get ready. The race is about to start!'
+      addA[2].calls.prerace.lines[0].text === 'Drivers, get ready. The race is about to start.'
   );
   say('...and the distance to the record and the time without a lap', addA && addA[2].nearRecord === 0.25 && addA[2].noLapSeconds === 45);
   say(
@@ -5145,11 +5146,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await new Promise(r => setTimeout(r, 50));
   say('the saved set is in the list', E('setupbox').innerHTML.includes('Commentator'));
   say(
-    '1.48.0: the list counts the calls that are on out of the 92 calls only (the ambient sounds in the set are not calls; 2.4.0: on the card of the set)',
+    '1.48.0: the list counts the calls that are on out of the 174 calls only (the ambient sounds in the set are not calls; 2.4.0: on the card of the set)',
     (() => {
       const m = /Commentator<\/div>[\s\S]*?Calls on<\/span> (\d+) of (\d+)</.exec(E('setupbox').innerHTML),
         on = run<{ id: string }[]>('Announcer.CALLS').filter(c => addA![2].calls[c.id] && addA![2].calls[c.id].on !== false).length;
-      return !!m && Number(m[2]) === 134 && Number(m[1]) === on && on <= 92 && Object.keys(addA![2].calls).length > 92;
+      return !!m && Number(m[2]) === 174 && Number(m[1]) === on && on < 174 && Object.keys(addA![2].calls).length > 174;
     })()
   );
   store.drivers = [
