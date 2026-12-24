@@ -312,6 +312,44 @@ test('what follows a call that is dropped goes on once, when it is quiet', () =>
   assert.equal(follow('prerace', ['fuellow', 'tyreworn', 'penalty', 'lastlap']).length, 5, 'made way when it got busy');
 });
 
+test('the start waits for a call that came in during the call before it', () => {
+  for (const id of ['prerace', 'restart']) {
+    S.stop();
+    S.resetCool();
+    const d = setOf(),
+      v = voice();
+    let went = 0;
+    S.say(
+      d,
+      id,
+      { ...A.SAMPLE },
+      () => 0,
+      () => S.whenQuiet(() => went++)
+    );
+    say(d, 'hardwareback');
+    v.next();
+    assert.deepEqual([v.said.length, went], [2, 0], 'the connection call is being said');
+    v.next();
+    assert.equal(went, 1);
+  }
+  // (the weather call is off: the lights hang on the call before it; and a second call comes in while the first is said)
+  S.stop();
+  S.resetCool();
+  const d = setOf(),
+    v = voice();
+  let went = 0;
+  say(d, 'prerace');
+  S.whenQuiet(() => went++);
+  say(d, 'hardwareback');
+  v.next();
+  assert.deepEqual([v.said.length, went], [2, 0]);
+  say(d, 'penalty');
+  v.next();
+  assert.deepEqual([v.said.length, went], [3, 0]);
+  v.next();
+  assert.equal(went, 1);
+});
+
 test('what follows a call that is cut off goes on once, after the call that cut it off; at once when all is stopped', () => {
   // (a sound file ends at once when it is cut off, the voice of the computer says so a moment later)
   for (const late of [false, true]) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The start lights wait for a message that came in during the call before the start or a restart,** such as "The timing is connected again". The countdown skipped it or cut it off.
+
 ## 2.13.0 — 2026-12-24
 
 - **Four recorded voices: Heart, Emma, Michael and George.** They sound far more natural than the voices of the computer, and need no internet. They call a driver by the lane ("Lane 3 takes the lead!") and say lap times with two decimals. Choose one in the audio set or in the setup guide; the voices of your computer are in the same list. New audio sets start with Heart, your saved ones keep the voice they have. Your own sentences, and calls that need a name, are said by the computer's voice or stay silent: **Without a recording** in the audio set.

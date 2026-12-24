@@ -1841,7 +1841,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   run('state.settings.tmRelayNC = undefined'); key('s'); await wait(60);
   // power off at the start, on at lights out
   await openRace({ name: 'TM4', sessionType: 'practice', layout: 'C1', lightsMin: 0, lightsMax: 0, trackcall: 'none', startPower: 'off' }, store.tracks[0], rows(1, 2));
-  await wait(450); say('startPower off: the power is switched off when the race screen opens (normally open relay: R = off)', run('__tm.slice(-1)[0]') === 'R');
+  await until(() => run('__tm.slice(-1)[0]') === 'R'); say('startPower off: the power is switched off when the race screen opens (normally open relay: R = off)', run('__tm.slice(-1)[0]') === 'R');
   key(' '); await until(() => phase() === 'running'); await wait(100);
   say('...and comes on when the lights go out (E = on)', run('__tm.slice(-1)[0]') === 'E' && run('Trackmate.link.power') === true); key('s'); await wait(60);
   // Trackcall choices that cut the power
