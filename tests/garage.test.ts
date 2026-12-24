@@ -245,6 +245,32 @@ test('a club list from a CSV file: columns by name, the same name skipped, calls
   );
 });
 
+// A const of a page script is not on the window: a script that asks the window for it finds nothing, without an error (the colours of a shared car were dropped that way).
+test('the editor of a shared car finds the looks of a car on the window, and keeps a colour and a service note there', async () => {
+  const vm = require('node:vm');
+  const page: Record<string, unknown> = { state: { settings: {} }, Garage: G };
+  page.window = page;
+  page.api = { setSettings: async (patch: Record<string, unknown>) => ({ ...patch }) };
+  vm.createContext(page);
+  vm.runInContext(code('renderer/database/garageactions.js'), page);
+  const looks = page.GarageLooks as { of(id: string): { colors?: string[]; log?: { note: string }[] }; set(id: string, v: object): Promise<void>; log(id: string, v: object): Promise<void> };
+  assert(looks, 'on the window');
+  await looks.set('c1', { colors: ['#f5c211'] });
+  await looks.log('c1', { note: 'New tyres', laps: 12 });
+  assert.equal(looks.of('c1').colors!.join(), '#f5c211');
+  assert.equal(looks.of('c1').log![0].note, 'New tyres');
+  // the looks are kept under the id Timing's lists use, not the library's own
+  const { looksId } = require('../renderer/paddockshared');
+  const car = { id: 'library-id' };
+  assert.equal(looksId({ car, timing: { originalId: 'old-car' } }, car), 'old-car');
+  assert.equal(looksId({ car, timing: { originalId: 'other', binding: { localCarId: 'bound' } } }, car), 'bound');
+  assert.equal(looksId({ car }, car), 'library-id', 'over the network there is no other id');
+  assert.equal(looksId({ car: null, timing: { originalId: 'unused' } }, car, {}), 'library-id', 'a new car without settings of its own');
+  assert.equal(looksId({ car: null, timing: { originalId: 'made' } }, car, { timingExtras: { originalId: 'made' } }), 'made');
+  // a copy keeps the colours the form showed
+  assert(has(code('renderer/paddockshared.js'), '(looks.changed || (!car && looks.colors.length)) && carId && root.GarageLooks'));
+});
+
 test('the page: Garage lists in the manager, the menus, retire and merge; the Build Sheet of a car; retired drivers not offered on Home', () => {
   const m = code('renderer/database/manager.js'),
     a = code('renderer/database/garageactions.js'),

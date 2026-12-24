@@ -171,6 +171,13 @@
     availability: 6
   };
   const G = () => root.Garage;
+  // The id Timing knows a shared car by: its cards, lists and records keep the looks of a car under it. A car that came from Timing's own database kept its old id there,
+  // and the library gave it another one. created: a new car that is saved with settings of Timing's own gets the id that came with them.
+  const looksId = (loaded: any, car: { id: string }, created?: SF.SharedCarDelta | Record<string, any>): string =>
+    // any: the answer of the library's editor (shared-library-client.ts editor)
+    loaded.car
+      ? loaded.timing?.binding?.localCarId || loaded.timing?.originalId || car.id
+      : (created as Record<string, any> | undefined)?.timingExtras?.originalId || car.id; // any: the changes that were sent
   async function open(api: SF.Api, id: string | null, updated: () => unknown = () => {}, opts: { copyOf?: string } = {}) {
     const d = document.createElement('dialog');
     d.className = 'paddock-dialog shared-car-dialog bs-dialog';
@@ -278,7 +285,11 @@
       }
       looks = {
         colors: [],
-        ...(car && root.GarageLooks ? root.GarageLooks.of(car.id) : opts.copyOf && root.GarageLooks ? root.GarageLooks.of(opts.copyOf) : {})
+        ...(car && root.GarageLooks
+          ? root.GarageLooks.of(looksId(loaded, car))
+          : opts.copyOf && root.GarageLooks
+            ? root.GarageLooks.of(opts.copyOf)
+            : {})
       };
       const classes = typeof api.list === 'function' ? await api.list('raceclasses').catch(() => []) : [];
       q('h2').textContent = car ? 'Edit car' : opts.copyOf ? 'Duplicate car' : 'Add car';
@@ -329,7 +340,7 @@
             .join('')}</div></section>`
         : '';
       const v = loaded.service && api.libraryService ? loaded.service.service : null;
-      const log = car && root.GarageLooks ? root.GarageLooks.of(car.id).log || [] : [];
+      const log = car && root.GarageLooks ? root.GarageLooks.of(looksId(loaded, car)).log || [] : [];
       const service = v
         ? `<section class="bs-sec" data-sec="service"><h3>Service</h3><p class="bs-q">How often the car needs a look, and when it had one.</p><div class="bs-g"><div class="bs-meter s6" data-bs-meter></div>${(f =>
             f
@@ -448,6 +459,8 @@
         const v = loaded.service.service;
         const service = async (action: string) => {
           if (
+            looks.changed ||
+            makeLogo?.changed() ||
             [...d.querySelectorAll('[data-field]')].some((x: HTMLInputElement) => String(car.fields[x.dataset.field!] ?? '') !== x.value) ||
             timingChanges(
               loaded.timing,
@@ -481,11 +494,13 @@
             ...(action === 'set' ? { values } : {})
           });
           if (r.state !== 'committed') throw Error(r.error || 'Service save retained. Check Save history before repeating it.');
+          const note = q('[data-log-note]')?.value || '';
           if (action === 'reset' && root.GarageLooks)
-            await root.GarageLooks.log(car.id, { note: q('[data-log-note]')?.value || '', laps: Number(v.lapsSinceService) || 0 }).catch(
-              () => {}
+            await root.GarageLooks.log(looksId(loaded, car), { note, laps: Number(v.lapsSinceService) || 0 }).catch(
+              (x: Error) => void Dialog.alert('The service is recorded, but its line in the service log could not be saved: ' + x.message)
             );
           await load();
+          if (action !== 'reset' && note && q('[data-log-note]')) q('[data-log-note]').value = note; // (only a service uses the note: saving the counters keeps what was typed)
           await updated();
         };
         q('[data-service-save]').onclick = () => run(() => service('set'));
@@ -541,7 +556,7 @@
           if (Object.keys(customValues.set).length || customValues.clear.length) delta.customValues = customValues;
           if (car && !Object.keys(delta.set).length && !delta.clear.length && !extras && !delta.customValues) {
             if ((looks.changed && root.GarageLooks) || makeLogo?.changed()) {
-              if (looks.changed && root.GarageLooks) await root.GarageLooks.set(car.id, { colors: looks.colors });
+              if (looks.changed && root.GarageLooks) await root.GarageLooks.set(looksId(loaded, car), { colors: looks.colors });
               if (makeLogo) await makeLogo.save(now('marque'));
               dirty = false;
               d.close();
@@ -579,7 +594,14 @@
         });
       if (r.state === 'committed') {
         const carId = (car && car.id) || r.receipt?.car?.id;
-        if (looks.changed && carId && root.GarageLooks) await root.GarageLooks.set(carId, { colors: looks.colors }).catch(() => {});
+        // (a copy keeps the colours the form showed, also when they were not touched)
+        if ((looks.changed || (!car && looks.colors.length)) && carId && root.GarageLooks)
+          await root.GarageLooks.set(looksId(loaded, { id: carId }, delta), { colors: looks.colors }).catch(
+            (x: Error) =>
+              void Dialog.alert(
+                'The car is saved, but its livery colours could not be saved: ' + x.message + ' Open the car and pick them again.'
+              )
+          );
         if (makeLogo)
           await makeLogo
             .save(now('marque'))
@@ -596,7 +618,8 @@
       }
       q('[data-status]').textContent =
         (r.state === 'pending'
-          ? 'Save is safely queued. Use Save history to check its outcome; do not create it again. '
+          ? 'Save is safely queued. Use Save history to check its outcome; do not create it again. ' +
+            (looks.changed ? 'The livery colours are not saved yet: pick them again when the car is saved. ' : '')
           : 'Changes were not applied. ') +
         (r.error || '') +
         (r.details?.fields ? ' Fields: ' + r.details.fields.join(', ') + '.' : '') +
@@ -679,6 +702,6 @@
     await draw();
     return d;
   }
-  root.PaddockShared = { open, saves, changes };
-  if (typeof module !== 'undefined') module.exports = { changes, timingChanges };
+  root.PaddockShared = { open, saves, changes, looksId };
+  if (typeof module !== 'undefined') module.exports = { changes, timingChanges, looksId };
 })(globalThis);

@@ -9,6 +9,7 @@
 - **A penalty says why,** and what it costs only when it costs something. The Safety Car is one call instead of a yellow flag, a target and a Safety Car. The restart call is said before the lights, the weather too.
 - **A new way to end a race:** when the leader has finished, every other car completes the lap it is on. Choose it at *The race ends* in the race setup, for a race or heats by laps or distance.
 - **A busy computer no longer gets "SQLite request queue is full".** The requests of a page to the database now wait their turn instead of being refused.
+- **The livery colours and the service log of a car of the shared library are saved.** Colours picked in the car's form and the note of a service were dropped without a message. A duplicated car keeps the colours too.
 - **Connection lost and restored** are now also said for the SlotForge Mega, Nano and Uno and for Serial Port Sensors. The two calls for the Trackmate alone are gone; these take their place.
 - **Your audio sets keep what is yours.** Ready-made sentences are renewed; a sentence or recording of your own stays, and a call that was off stays off.
 

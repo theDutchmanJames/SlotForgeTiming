@@ -23,6 +23,8 @@ const GarageLooks = {
     await GarageLooks.set(id, { log: Garage.logAdd(GarageLooks.of(id).log, { date: new Date().toISOString(), ...entry }) });
   }
 };
+// (2.13.0) the editor of a shared car (paddockshared.js) asks the window for it, and a const of a page script is not on the window: colours and service notes were dropped
+if (typeof window !== 'undefined') Object.assign(window, { GarageLooks });
 // the lane colours as swatches (the field type 'color' of a form, and the livery of a car): a click sets the hidden box, and tells the form it changed
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', (ev: MouseEvent) => {
