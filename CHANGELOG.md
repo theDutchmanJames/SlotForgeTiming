@@ -10,6 +10,7 @@
 - **A new way to end a race:** when the leader has finished, every other car completes the lap it is on. Choose it at *The race ends* in the race setup, for a race or heats by laps or distance.
 - **A busy computer no longer gets "SQLite request queue is full".** The requests of a page to the database now wait their turn instead of being refused.
 - **The livery colours and the service log of a car of the shared library are saved.** Colours picked in the car's form and the note of a service were dropped without a message. A duplicated car keeps the colours too.
+- **SlotForge Mega, Nano and Uno: sketch 1.3.0** (upload it again to get this). A sensor that keeps switching, from a loose wire or flickering light, can no longer make the board miss a car, and Timing names its lane on the race page and the board's page. A lap was missed, or a car seemed to stand on the line, after a burst of signals; and the track power shown could stay wrong after a busy moment.
 - **Connection lost and restored** are now also said for the SlotForge Mega, Nano and Uno and for Serial Port Sensors. The two calls for the Trackmate alone are gone; these take their place.
 - **Your audio sets keep what is yours.** Ready-made sentences are renewed; a sentence or recording of your own stays, and a call that was off stays off.
 

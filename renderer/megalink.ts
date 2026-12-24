@@ -5,6 +5,7 @@
 //
 // Link events (link.on(f)):
 //   { type: 'hit', lane, sector, at }      a car broke a beam: lane 0-based, sector 0 = finish line, 1/2 = the end of sector 1/2; at = PC clock (ms)
+//   { type: 'noisy', pin, lane, sector, on } (1.3.0) a sensor keeps switching (a loose wire, light that flickers), or is quiet again; link.noisy has them all
 //   { type: 'held', lane, on, at }         (1.2.0) a car stands on the lane's finish-line beam (on: since at, when it broke), or has gone (off: at, when it was clear;
 //                                          said once it stayed clear HOLD_QUIET_MS, so a beam that flickers as a car is put back is one stay)
 //   { type: 'call', lane, at }              a call: lane null = the central call, else the lane (0-based) whose call button was pressed
@@ -19,7 +20,7 @@
 //   { type: 'ack' }                         the answer to a keep-alive
 const SlotMegaLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.2.0',
+  const VERSION = '1.3.0',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -366,6 +367,14 @@ const SlotMegaLib = (function (root: any) {
           m = ms(f[3]);
         return lane >= 1 && lane <= MAX_LANES && (f[2] === '1' || f[2] === '0') && Number.isFinite(m) ? { type: 'held', lane: lane - 1, on: f[2] === '1', ms: m } : null;
       }
+      case 'N': {
+        // (1.3.0) N <lane> <sector> <1|0> <pin>: the sensor on that pin keeps switching (a loose wire, light that flickers), or is quiet again
+        const lane = int(f[1]),
+          s = int(f[2]);
+        if (!isPin(f[4]) || (f[3] !== '1' && f[3] !== '0')) return null;
+        if (f[3] === '1' && !(lane >= 1 && lane <= MAX_LANES && s >= 0 && s <= 2)) return null;
+        return { type: 'noisy', pin: f[4], lane: lane - 1, sector: s, on: f[3] === '1' };
+      }
       case 'C': {
         const n = int(f[1]),
           m = ms(f[2]);
@@ -417,6 +426,7 @@ const SlotMegaLib = (function (root: any) {
       lastAck: 0,
       ticks: 0,
       hits: 0,
+      noisy: {} as Record<string, { lane: number; sector: number }>, // (1.3.0) the sensors that keep switching now, by pin
       lastDataAt: 0, // (when the board last sent anything; it ticks every 250 ms: a race notices a board that went silent)
       lastLines: [] as string[]
     };
@@ -554,6 +564,7 @@ const SlotMegaLib = (function (root: any) {
       L.safe = false;
       L.lastAck = 0;
       L.ticks = 0;
+      L.noisy = {};
       forgetStanding();
     };
     L.setSender = (f: (b: Uint8Array) => void) => {
@@ -624,6 +635,7 @@ const SlotMegaLib = (function (root: any) {
         }
         if (m.type === 'hello') {
           L.version = { version: m.version, proto: m.proto, board: m.board };
+          L.noisy = {}; // (the board says after its HELLO which sensors still keep switching)
           // (the board started again, or came back after the cable: a car still on a beam is reported again 250 ms later, which keeps its stay; one that went
           // meanwhile is gone)
           unsure.forEach((on, lane) => on && (standing[lane] = true));
@@ -653,6 +665,10 @@ const SlotMegaLib = (function (root: any) {
             if (!standing[lane] || asking[lane]) standingChange(lane, true, at); // (on again before it was said to be gone: the same stay; asked after a HELLO: said again)
             asking[lane] = false;
           } else if (standing[lane]) clearLater(lane, at);
+        } else if (m.type === 'noisy') {
+          if (m.on) L.noisy[m.pin] = { lane: m.lane, sector: m.sector };
+          else delete L.noisy[m.pin];
+          emit({ type: 'noisy', pin: m.pin, lane: m.lane, sector: m.sector, on: m.on });
         } else if (m.type === 'hit') {
           L.hits++;
           emit({ type: 'hit', lane: m.lane, sector: m.sector, at: toPc(m.ms) });

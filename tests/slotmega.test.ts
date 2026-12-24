@@ -308,6 +308,70 @@ test('the race glue: laps, a call and the yellow button raise the flags; the fla
   assert.deepEqual([r.L.q.power, r.L.q.full, r.L.q.lights], [false, false, '0']);
 });
 
+test('(1.3.0) a sensor that keeps switching: the link knows which, the race says its lane until it is quiet, and a HELLO starts afresh', () => {
+  const L = M.createLink({ now: () => 0 }),
+    say = (t: string) => L.feed(Buffer.from(t + '\n')),
+    notes: string[] = [];
+  let phase = 'running';
+  L.setSender(() => {});
+  L.setConnected(true);
+  say('HELLO SFMEGA 1.3.0 1 uno');
+  say('N 1 0 1 D2');
+  const race = Race.bind({
+    link: L,
+    cars: () => [],
+    phase: () => phase,
+    lights: () => 0,
+    flag: () => '',
+    setup: {},
+    actions: {},
+    keepalive: false,
+    onNotice: (t: string) => notes.push(t)
+  });
+  assert.match(notes[0]!, /^Check the sensor: lane 1, finish line\./, 'noisy before the race: said when it starts');
+  say('N 3 2 1 A1');
+  assert.match(notes[1]!, /lane 1, finish line; lane 3, end of sector 2/);
+  assert.deepEqual(L.noisy, { D2: { lane: 0, sector: 0 }, A1: { lane: 2, sector: 2 } });
+  say('N 0 0 0 A1'); // (the pin lost its role: lane 0)
+  say('N 1 0 0 D2');
+  assert.deepEqual([notes.at(-1), L.noisy], ['', {}]);
+  say('N 1 0 1 D2');
+  say('HELLO SFMEGA 1.3.0 1 uno');
+  assert.deepEqual([notes.at(-1), L.noisy], ['', {}]);
+  // both words at once, and each goes by itself
+  say('Q 0 0 0 c');
+  say('N 1 0 1 D2');
+  phase = 'countdown';
+  race.sync();
+  assert.match(notes.at(-1)!, /^The central call button .* Check the sensor: lane 1/);
+  say('c 0 1.000');
+  assert.match(notes.at(-1)!, /^Check the sensor: lane 1/);
+  say('N 1 0 0 D2');
+  assert.equal(notes.at(-1), '');
+  const n = notes.length;
+  say('N 1 0 1');
+  say('N 99 0 1 D2');
+  say('N 1 0 0 D2');
+  assert.equal(notes.length, n, 'a broken line, a lane that is none, and quiet when it was quiet say nothing');
+  race.off();
+});
+
+test('(1.3.0) the virtual board: a noisy sensor is said, said again after ?, and not by an older sketch', () => {
+  const lines = (version?: string) => {
+    const got: string[] = [],
+      sim = Sim.createSim({ now: () => 0, version });
+    sim.onData((b: Uint8Array) => got.push(Buffer.from(b).toString().trim()));
+    sim.start();
+    const pin = Object.keys(sim.layout).find(p => sim.layout[p].role === 'finish')!;
+    sim.noise(pin, true);
+    sim.write(Buffer.from('?\n'));
+    sim.noise(pin, false);
+    return got.filter(l => l.startsWith('N ')).map(l => l.replace(pin, 'pin'));
+  };
+  assert.deepEqual(lines(), ['N 1 0 1 pin', 'N 1 0 1 pin', 'N 1 0 0 pin']);
+  assert.deepEqual(lines('1.2.0'), []);
+});
+
 test('the sketch Timing hands out is the firmware as it is (node tools/pack-mega-sketch.ts after every change), and its version is the one Timing expects', () => {
   const fs = require('node:fs'),
     path = require('node:path');

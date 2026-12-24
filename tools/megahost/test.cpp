@@ -130,6 +130,150 @@ static std::string reds() {
   return s;
 }
 
+// (1.3.0) on both boards: lost edges, a full serial line, a sensor that keeps switching. D2 and D3 are fast pins on each of them.
+static void robustSuite() {
+  resetInputs();
+  // ---- an edge the buffer had no room for ----
+  boot();
+  send("P D2 1 1 0");
+  runTo(2000000);
+  take();
+  setIn(2, 0);
+  runMs(30);
+  g_in[2] = 1;  // (clear again, but the edge is lost)
+  g_core->captureLost();
+  runMs(1000);
+  std::vector<std::string> l = take();
+  check("(1.3.0) a lost 'clear' edge: no car is said to stand there", withPrefix(l, "B ").empty() && countPrefix(l, "E capture") == 1, join(l));
+  setIn(2, 0);
+  runMs(30);
+  setIn(2, 1);
+  runMs(400);
+  l = take();
+  check("(1.3.0) ...and the next car counts", countPrefix(l, "X 1 0 ") == 1, join(l));
+  g_in[2] = 0;  // (a lost 'broken' edge: the car is still in the beam)
+  g_core->captureLost();
+  runMs(20);
+  setIn(2, 1);
+  runMs(400);
+  l = take();
+  check("(1.3.0) a lost 'broken' edge: the car counts as soon as the pin is read", countPrefix(l, "X 1 0 ") == 1, join(l));
+  // (an edge still in the buffer when the pins are read again never makes a time run backwards)
+  uint64_t before = g_now;
+  g_core->captureLost();
+  poll();
+  g_core->onEdge(2, 0, before - 50);
+  g_core->onEdge(2, 1, before - 20);
+  runMs(400);
+  l = take();
+  check("(1.3.0) an older spike from the buffer is no lap", countPrefix(l, "X ") == 0, join(l));
+
+  // ---- the serial line full: what Timing must know comes when there is room ----
+  g_txFree = 0;
+  for (int i = 0; i < 60; i++) send("X9");  // (each gives an error line: the queue is full)
+  send("!");
+  send("M 1");
+  setIn(2, 0);
+  runMs(300);
+  setIn(2, 1);
+  runMs(5);
+  setIn(2, 0);
+  runMs(300);
+  g_txFree = 63;
+  runMs(100);
+  l = take();
+  check("(1.3.0) the state comes after a full line", g_core->powerOn() && lastQ(l).compare(0, 4, "Q 1 ") == 0, join(withPrefix(l, "Q ")));
+  check("(1.3.0) a car standing there is told after a full line", withPrefix(l, "B ").size() == 1 && withPrefix(l, "B ")[0].compare(0, 6, "B 1 1 ") == 0, join(withPrefix(l, "B ")));
+  g_txFree = 0;
+  for (int i = 0; i < 60; i++) send("X9");
+  setIn(2, 1);
+  uint64_t clearAt = g_now;
+  runMs(50);
+  send("?");
+  runMs(50);
+  g_txFree = 63;
+  runMs(100);
+  l = take();
+  check("(1.3.0) HELLO comes after a full line, once", countPrefix(l, "HELLO ") == 1, join(noTicks(withPrefix(l, "HELLO "))));
+  setIn(2, 0);
+  runMs(300);
+  take();
+  g_txFree = 0;
+  for (int i = 0; i < 60; i++) send("X9");
+  setIn(2, 1);
+  clearAt = g_now;
+  runMs(50);
+  g_txFree = 63;
+  runMs(100);
+  l = withPrefix(take(), "B ");
+  char want[40];
+  snprintf(want, sizeof want, "B 1 0 %lu.%03lu", (unsigned long)(clearAt / 1000), (unsigned long)(clearAt % 1000));
+  check("(1.3.0) a car that went is told after a full line, with the time it went", l.size() == 1 && l[0] == want, join(l) + " want " + want);
+
+  // ---- a sensor that keeps switching ----
+  resetInputs();
+  boot();
+  send("P D2 1 1 0");
+  send("P D3 1 2 0");
+  send("P D13 1 3 0");
+  runTo(2000000);
+  take();
+  int laps = 0, noisy = 0;  // (one ragged pass: 60 edges in 18 ms, at 125 places in the noise window: also across its end)
+  for (int k = 0; k < 125; k++) {
+    for (int i = 0; i < 30; i++) { setIn(2, 0); runMs(0.3); setIn(2, 1); runMs(0.3); }
+    runMs(984);  // (the next pass begins 2 ms further on in the window)
+    l = take();
+    laps += countPrefix(l, "X 1 0 ");
+    noisy += countPrefix(l, "N ");
+  }
+  check("(1.3.0) a ragged pass is one lap and no noisy sensor, wherever it falls", laps == 125 && noisy == 0, std::to_string(laps) + " laps, " + std::to_string(noisy) + " N");
+  for (int i = 0; i < 100; i++) { setIn(2, 0); runMs(5); setIn(2, 1); runMs(5); }  // (light at 100 Hz, one second)
+  l = take();
+  check("(1.3.0) light that flickers: N once, with lane, sector and pin", withPrefix(l, "N ").size() == 1 && withPrefix(l, "N ")[0] == "N 1 0 1 D2", join(withPrefix(l, "N ")));
+  send("?");
+  runMs(20);
+  l = take();
+  size_t h = 0, n = 0;
+  for (size_t i = 0; i < l.size(); i++) { if (l[i].compare(0, 6, "HELLO ") == 0) h = i + 1; if (l[i] == "N 1 0 1 D2") n = i + 1; }
+  check("(1.3.0) said again after a HELLO", h && n > h, join(l));
+  runMs(1000);
+  l = take();
+  check("(1.3.0) quiet again: N 0", withPrefix(l, "N ").size() == 1 && withPrefix(l, "N ")[0] == "N 1 0 0 D2", join(withPrefix(l, "N ")));
+  // (a flood without a poll in between, as when the edge buffer never runs empty: the interrupt is off all the same)
+  for (int i = 0; i < 150; i++) { g_core->onEdge(2, 0, g_now); g_core->onEdge(2, 1, g_now); }
+  check("(1.3.0) a flood before the loop comes round: the interrupt is off", g_cap[2] == 0);
+  runMs(1500);
+  check("(1.3.0) ...and on again when it is quiet", g_cap[2] == 1);
+  take();
+  // (a flood: the pin's interrupt goes, the other lane's stays and its car is timed)
+  for (int i = 0; i < 2500; i++) { setIn(2, 0); g_now += 100; setIn(2, 1); g_now += 100; }
+  check("(1.3.0) a flood: that pin's interrupt is off, the other lane's on", g_cap[2] == 0 && g_cap[3] == 1);
+  take();
+  setIn(3, 0);
+  runMs(30);
+  setIn(3, 1);
+  runMs(5);
+  l = take();
+  check("(1.3.0) ...and the other lane counts", countPrefix(l, "X 2 0 ") == 1, join(l));
+  runMs(1500);
+  take();
+  check("(1.3.0) quiet: the interrupt is back on", g_cap[2] == 1);
+  setIn(2, 0);
+  runMs(30);
+  setIn(2, 1);
+  runMs(5);
+  l = take();
+  check("(1.3.0) ...and its cars count again", countPrefix(l, "X 1 0 ") == 1, join(l));
+  // (the pin gets another role while it is noisy: Timing hears it is over)
+  for (int i = 0; i < 100; i++) { setIn(2, 0); runMs(5); setIn(2, 1); runMs(5); }
+  take();
+  send("P D2 0 0 0");
+  runMs(20);
+  l = withPrefix(take(), "N ");
+  check("(1.3.0) a noisy pin that lost its role is said to be quiet", l.size() == 1 && l[0].compare(l[0].size() - 5, 5, " 0 D2") == 0, join(l));
+  resetInputs();
+}
+
 #if defined(SFM_BOARD_UNO)
 // (1.1.0) an Uno or Nano: the pins of the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega"; the logic is the Mega's (checked below as a Mega)
 static int unoSuite() {
@@ -137,7 +281,7 @@ static int unoSuite() {
   {
     boot();
     std::vector<std::string> l = take();
-    check("uno: HELLO says the board", !l.empty() && l[0] == "HELLO SFMEGA 1.2.0 1 uno", join(l));
+    check("uno: HELLO says the board", !l.empty() && l[0] == "HELLO SFMEGA 1.3.0 1 uno", join(l));
     check("uno: 20 pins (D0-D13, A0-A5), the layout is 72 bytes in the EEPROM", sfm::SFM_NPINS == 20 && sizeof(sfm::Layout) == 72);
     send("P A5 1 1 0");
     send("P A6 1 1 0");
@@ -181,6 +325,8 @@ static int unoSuite() {
     check("uno: Find a wire: a free pin gets its pull-up, the relay pins A4, A5, D6, D7 never", g_mode[4] == sfm::MODE_IN_PULLUP && g_mode[18] == sfm::MODE_IN && g_mode[19] == sfm::MODE_IN && g_mode[6] == sfm::MODE_IN && g_mode[7] == sfm::MODE_IN);
     send("F 0");
   }
+  robustSuite();
+
   delete g_core;
   printf("\n%s: %d passed, %d failed\n", fails ? "FAILED" : "all passed", passes, fails);
   return fails ? 1 : 0;
@@ -197,14 +343,14 @@ int main() {
   {
     boot();
     std::vector<std::string> l = take();
-    check("reset: HELLO SFMEGA 1.2.0 1 mega first", !l.empty() && l[0] == "HELLO SFMEGA 1.2.0 1 mega", join(l));
+    check("reset: HELLO SFMEGA 1.3.0 1 mega first", !l.empty() && l[0] == "HELLO SFMEGA 1.3.0 1 mega", join(l));
     check("reset: a blank EEPROM says so", has(l, "E EEPROM empty"), join(l));
     poll();
     l = take();
     check("reset: then the state, all off, nothing in force", has(l, "Q 0 0 0 -"), join(l));
     send("?");
     l = take();
-    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.2.0 1 mega" && l[1] == "Q 0 0 0 -", join(l));
+    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.3.0 1 mega" && l[1] == "Q 0 0 0 -", join(l));
     send("M 0");
     send("M 0");
     l = take();
@@ -229,7 +375,7 @@ int main() {
     check("W: E saved", has(l, "E saved"), join(l));
     boot(true);
     l = take();
-    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.2.0 1 mega", join(l));
+    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.3.0 1 mega", join(l));
     send("D");
     runMs(5);
     l = noTicks(take());
@@ -611,7 +757,7 @@ int main() {
     send(longLine.c_str());
     send("?");
     l = take();
-    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.2.0 1 mega"), join(l));
+    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.3.0 1 mega"), join(l));
   }
 
   // ---- keep-alive and the safe state ----
@@ -799,6 +945,8 @@ int main() {
     check("a pass after 71.6 minutes keeps counting up", l.size() == 1 && l[0] == "X 1 0 4295000.000", join(l));
     resetInputs();
   }
+
+  robustSuite();
 
   delete g_core;
   printf("\n%s: %d passed, %d failed\n", fails ? "FAILED" : "all passed", passes, fails);

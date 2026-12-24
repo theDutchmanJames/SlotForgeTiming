@@ -19,7 +19,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFMEGA_FW_VERSION "1.2.0"
+#define SFMEGA_FW_VERSION "1.3.0"
 #define SFMEGA_PROTO_VERSION 1
 
 namespace sfm {
@@ -61,6 +61,11 @@ inline bool pinNoOutput(uint8_t p) { return p == 13; }
 static const uint32_t SFM_GLITCH_US = 100;
 // (1.2.0) a finish-line beam that stays broken this long is a car standing on it: B <lane> 1, and B <lane> 0 when it is clear again (Timing's pit stops)
 static const uint32_t SFM_HELD_US = 250000UL;
+// (1.3.0) a sensor that keeps switching (a loose wire, light that flickers): its edges are counted per window. SFM_NOISE_EDGES or more in three windows running
+// is a noisy sensor (N 1; one ragged pass can fall in two windows), until a window with SFM_NOISE_QUIET at most (N 0). SFM_NOISE_FLOOD in one window switches the pin's interrupt off at once, so it cannot
+// fill the edge buffer of the other lanes; the loop reads the pin until it is quiet. A car gives a handful of edges, however ragged its pass.
+static const uint32_t SFM_NOISE_US = 250000UL;
+static const uint8_t SFM_NOISE_EDGES = 20, SFM_NOISE_QUIET = 5, SFM_NOISE_FLOOD = 200;
 // the fast pins: a pin-change or external interrupt timestamps their edges (Mega - PCINT0: D10-D13, D50-D53; PCINT1: D14, D15; PCINT2: A8-A15; INT: D2, D3,
 // D18-D21. Uno or Nano: every pin, D2-D13 and A0-A5, has a pin-change interrupt)
 inline bool pinIsFast(uint8_t p) {
@@ -265,7 +270,7 @@ class Core {
   void onByte(char c);                                // a byte from the serial port
   void onEdge(uint8_t pin, uint8_t level, uint64_t us);  // an edge an interrupt timestamped (ignored unless the pin is captured)
   void poll();                                        // every loop
-  void captureLost() { capLost = true; }              // the interrupt buffer ran over
+  void captureLost() { capLost = resync = true; }     // the interrupt buffer ran over (1.3.0: poll reads the captured pins again)
 
   // ---- read-only views (the host test) ----
   const Layout& layout() const { return L; }
@@ -295,6 +300,11 @@ class Core {
   uint64_t tp[SFM_NPINS];  // a sensor's pass waiting for SFM_GLITCH_US (ST_PEND): when it began
   uint32_t tb[SFM_NPINS];  // (1.2.0) when a sensor's beam last broke (the low 32 bits of the clock: only the time since is needed, and that is far below 71 minutes)
   uint8_t heldBits[(SFM_NPINS + 7) / 8];  // (1.2.0) a finish-line beam reported as held (B 1), until it is clear again (B 0)
+  uint8_t heldSaid[(SFM_NPINS + 7) / 8];  // (1.3.0) ...as Timing was told (B): a line there was no room for is sent as soon as there is
+  uint8_t edgeN[SFM_NPINS];                // (1.3.0) a sensor's edges in this window (255 at most)
+  uint8_t hotBits[(SFM_NPINS + 7) / 8], hotTwice[(SFM_NPINS + 7) / 8], noisyBits[(SFM_NPINS + 7) / 8], noisySaid[(SFM_NPINS + 7) / 8];  // (1.3.0) many edges last window; in the two last; noisy; as told (N)
+  uint32_t noiseT;   // when the window began
+  uint64_t syncAt;   // (1.3.0) when captured pins were last read by the loop: an edge still in the buffer is not taken for older than that
   uint8_t act[SFM_NPINS];  // the pins with a role
   uint8_t nAct;
   uint32_t blackoutUs, debounceUs;
@@ -302,7 +312,7 @@ class Core {
   uint8_t wantPower, wantFull;
   char wantLights;
   // the Mega's own state
-  bool centralHeld, centralLatch, yellowHeld, safe, kaSeen, finder, capLost, outLost, eeEmpty, wantHello, dirty, flashOn, effRedFlag;
+  bool centralHeld, centralLatch, yellowHeld, safe, kaSeen, finder, capLost, resync, outLost, eeEmpty, wantHello, dirty, flashOn, effRedFlag;
   uint16_t laneLatch;  // bit n-1: lane n's call is latched
   uint64_t lastKa, nextTick, nextFinder, nextFlash;
   // the outputs as they are, and as last reported
@@ -344,9 +354,14 @@ class Core {
   void rebuildActive();
   void sensorLevel(uint8_t p, uint8_t lv, uint64_t t);
   void sensorPass(uint8_t p, uint64_t t);
-  bool isHeld(uint8_t p) const { return (heldBits[p >> 3] >> (p & 7)) & 1; }
-  void setHeld(uint8_t p, bool on) { if (on) heldBits[p >> 3] |= (uint8_t)(1u << (p & 7)); else heldBits[p >> 3] &= (uint8_t)~(1u << (p & 7)); }
-  void emitHeld(uint8_t p, uint8_t on, uint64_t t);
+  static bool bitOf(const uint8_t* m, uint8_t p) { return (m[p >> 3] >> (p & 7)) & 1; }
+  static void setBit(uint8_t* m, uint8_t p, bool on) { if (on) m[p >> 3] |= (uint8_t)(1u << (p & 7)); else m[p >> 3] &= (uint8_t)~(1u << (p & 7)); }
+  bool isHeld(uint8_t p) const { return bitOf(heldBits, p); }
+  void setHeld(uint8_t p, bool on) { setBit(heldBits, p, on); }
+  void tellHeld(uint8_t p, uint64_t now);
+  void countEdge(uint8_t p) { if (edgeN[p] < 255) edgeN[p]++; }
+  void noiseCheck(uint64_t now);
+  void tellNoise();
   void buttonPoll(uint8_t p, uint64_t now);
   void updateHeld(uint64_t t);
   void stopTrack();
@@ -422,6 +437,10 @@ inline void Core::configure(uint8_t p, uint64_t now) {
   if (pinIsSerial(p)) return;
   if (st[p] & ST_CAPT) hw->capture(p, 0);
   st[p] = 0;
+  edgeN[p] = 0;
+  setBit(hotBits, p, false);
+  setBit(hotTwice, p, false);
+  setBit(noisyBits, p, false);  // (noisySaid stays: poll tells Timing it is over)
   uint8_t r = L.role[p];
   if (roleIsOutput(r)) {
     hw->writePin(p, inverted(p) ? 1 : 0);  // inactive first, so Relay A never blips
@@ -438,6 +457,7 @@ inline void Core::configure(uint8_t p, uint64_t now) {
     if (!activeLevel(p, lv)) st[p] |= ST_CLEAR;  // (a beam broken at start-up counts only after it was clear)
     tb[p] = (uint32_t)now;  // (a car already on the beam: held from now)
     setHeld(p, false);
+    setBit(heldSaid, p, false);
   } else if (roleIsButton(r)) {
     // the debounced level starts at "released": a button already pushed in is reported once the debounce time has passed
     if (!inverted(p)) st[p] |= ST_CAND | ST_STABLE;
@@ -454,7 +474,10 @@ inline void Core::rebuildActive() {
 // ---- inputs ----
 inline void Core::onEdge(uint8_t pin, uint8_t level, uint64_t us) {
   if (pin >= SFM_NPINS || !(st[pin] & ST_CAPT)) return;
-  sensorLevel(pin, level ? 1 : 0, us);
+  countEdge(pin);
+  // (a flood: its interrupt off here, not in poll, which may wait for the edge buffer to run empty; the loop reads the pin until noiseCheck finds it quiet)
+  if (edgeN[pin] >= SFM_NOISE_FLOOD) { hw->capture(pin, 0); st[pin] = (uint8_t)(st[pin] & ~ST_CAPT); }
+  sensorLevel(pin, level ? 1 : 0, us < syncAt ? syncAt : us);
 }
 
 // a sensor pin has this level at time t: a pass begins when it becomes active, the beam was clear since the last pass and the blackout is over; it counts
@@ -464,7 +487,7 @@ inline void Core::sensorLevel(uint8_t p, uint8_t lv, uint64_t t) {
   if (((s & ST_LVL) ? 1 : 0) == lv) return;
   s ^= ST_LVL;
   if (!activeLevel(p, lv)) {
-    if (isHeld(p)) { setHeld(p, false); emitHeld(p, 0, t); }  // (1.2.0) the car that stood on the beam has gone
+    if (isHeld(p)) { setHeld(p, false); tb[p] = (uint32_t)t; tellHeld(p, t); }  // (1.2.0) the car that stood on the beam has gone (tb: when)
     if (s & ST_PEND) {
       s = (uint8_t)(s & ~ST_PEND);
       if (t - tp[p] >= SFM_GLITCH_US) { st[p] = s; sensorPass(p, tp[p]); s = st[p]; }  // (long enough: a pass, ended before the loop looked)
@@ -480,15 +503,65 @@ inline void Core::sensorLevel(uint8_t p, uint8_t lv, uint64_t t) {
   st[p] = s;
 }
 
-// (1.2.0) a finish-line beam held (1) or clear again (0): B <lane> <1|0> <ms>
-inline void Core::emitHeld(uint8_t p, uint8_t on, uint64_t t) {
-  if (L.role[p] != ROLE_FINISH) return;
+// (1.2.0) a finish-line beam held (1) or clear again (0): B <lane> <1|0> <ms>, the time it broke or was clear (tb). (1.3.0) Without room for the line Timing is
+// told later: poll asks again until what it was told is what is
+inline void Core::tellHeld(uint8_t p, uint64_t now) {
+  bool on = isHeld(p);
+  if (on == bitOf(heldSaid, p) || queueFree() < 32) return;
+  setBit(heldSaid, p, on);
   LineBuf b;
   b.str(SFM_F("B "));
   b.num(L.arg[p]);
   b.str(on ? SFM_F(" 1 ") : SFM_F(" 0 "));
-  b.time(t);
+  b.time(now - (uint32_t)((uint32_t)now - tb[p]));
   emit(b.b);
+}
+
+// (1.3.0) the sensors that keep switching, per window of SFM_NOISE_US
+inline void Core::noiseCheck(uint64_t now) {
+  bool end = (uint32_t)((uint32_t)now - noiseT) >= SFM_NOISE_US;
+  if (!end) return;
+  noiseT = (uint32_t)now;
+  for (uint8_t i = 0; i < nAct; i++) {
+    uint8_t p = act[i], n = edgeN[p];
+    if (!roleIsSensor(L.role[p])) continue;
+    edgeN[p] = 0;
+    if (n >= SFM_NOISE_EDGES) {
+      if (bitOf(hotTwice, p)) setBit(noisyBits, p, true);
+      setBit(hotTwice, p, bitOf(hotBits, p));
+      setBit(hotBits, p, true);
+      continue;
+    }
+    setBit(hotBits, p, false);
+    setBit(hotTwice, p, false);
+    if (n > SFM_NOISE_QUIET) continue;
+    setBit(noisyBits, p, false);
+    if (!(st[p] & ST_CAPT) && pinIsFast(p)) {  // (quiet again: its interrupt back on, then the level as it is now)
+      hw->capture(p, 1);
+      st[p] |= ST_CAPT;
+      syncAt = now;
+      sensorLevel(p, hw->readPin(p) ? 1 : 0, now);
+    }
+  }
+}
+
+// (1.3.0) N <lane> <sector> <1|0> <pin>: the sensor keeps switching, or is quiet again (told when there is room; a pin that got another role is quiet)
+inline void Core::tellNoise() {
+  if (!memcmp(noisyBits, noisySaid, sizeof(noisyBits))) return;
+  for (uint8_t p = 2; p < SFM_NPINS; p++) {
+    bool on = bitOf(noisyBits, p);
+    if (on == bitOf(noisySaid, p)) continue;
+    if (queueFree() < 32) return;
+    setBit(noisySaid, p, on);
+    LineBuf b;
+    b.str(SFM_F("N "));
+    b.num(L.arg[p]);
+    b.sp();
+    b.num(roleIsSensor(L.role[p]) ? (uint32_t)(L.role[p] - ROLE_FINISH) : 0);
+    b.str(on ? SFM_F(" 1 ") : SFM_F(" 0 "));
+    b.pin(p);
+    emit(b.b);
+  }
 }
 
 // the pass of a sensor that began at time t: X
@@ -676,6 +749,7 @@ inline void Core::flush() {
   }
 }
 inline void Core::emitQ() {
+  if (queueFree() < 16) return;  // (1.3.0) no room: poll sends it as soon as there is, never dropped and forgotten
   LineBuf b;
   b.str(SFM_F("Q "));
   b.num(effPower);
@@ -737,11 +811,22 @@ inline void Core::tick(uint64_t now) {
 
 inline void Core::poll() {
   uint64_t now = hw->nowUs();
+  // (1.3.0) edges were lost: a captured sensor whose level the core has wrong would miss its next pass (or look held), so the pins are read again
+  if (resync) {
+    resync = false;
+    syncAt = now;
+    for (uint8_t i = 0; i < nAct; i++) if (st[act[i]] & ST_CAPT) sensorLevel(act[i], hw->readPin(act[i]) ? 1 : 0, now);
+  }
+  noiseCheck(now);
   // the inputs (captured sensors come in through onEdge)
   for (uint8_t i = 0; i < nAct; i++) {
     uint8_t p = act[i], r = L.role[p];
     if (roleIsSensor(r)) {
-      if (!(st[p] & ST_CAPT)) sensorLevel(p, hw->readPin(p) ? 1 : 0, now);
+      if (!(st[p] & ST_CAPT)) {
+        uint8_t lv = hw->readPin(p) ? 1 : 0;
+        if (((st[p] & ST_LVL) ? 1 : 0) != lv) countEdge(p);
+        sensorLevel(p, lv, now);
+      }
       // a pass still active SFM_GLITCH_US after it began counts now (a captured pin is read again: its end may still be in the capture buffer)
       if ((st[p] & ST_PEND) && now - tp[p] >= SFM_GLITCH_US && ((st[p] & ST_CAPT) == 0 || activeLevel(p, hw->readPin(p) ? 1 : 0))) {
         st[p] = (uint8_t)(st[p] & ~ST_PEND);
@@ -750,8 +835,9 @@ inline void Core::poll() {
       // (1.2.0) a finish-line beam broken SFM_HELD_US without a break: a car stands on it (B 1, with the time it broke)
       if (r == ROLE_FINISH && !isHeld(p) && activeLevel(p, (st[p] & ST_LVL) ? 1 : 0)) {
         uint32_t since = (uint32_t)now - tb[p];
-        if (since >= SFM_HELD_US) { setHeld(p, true); emitHeld(p, 1, now - since); }
+        if (since >= SFM_HELD_US) setHeld(p, true);
       }
+      tellHeld(p, now);
     }
     else if (roleIsButton(r)) buttonPoll(p, now);
   }
@@ -767,14 +853,18 @@ inline void Core::poll() {
   compute(now);
   if (dirty) refresh();
   if (wantHello) {
-    wantHello = false;
-    LineBuf b;
-    b.str(SFM_F("HELLO SFMEGA " SFMEGA_FW_VERSION " "));
-    b.num(SFMEGA_PROTO_VERSION);
-    b.str(SFM_F(" " SFM_BOARD_NAME));
-    emit(b.b);
-    emitQ();
+    if (queueFree() >= 48) {  // (1.3.0) HELLO and Q together, once there is room for both
+      wantHello = false;
+      LineBuf b;
+      b.str(SFM_F("HELLO SFMEGA " SFMEGA_FW_VERSION " "));
+      b.num(SFMEGA_PROTO_VERSION);
+      b.str(SFM_F(" " SFM_BOARD_NAME));
+      emit(b.b);
+      emitQ();
+      memset(noisySaid, 0, sizeof(noisySaid));  // (after a HELLO the noisy sensors are said again)
+    }
   } else if (!qValid || qPower != effPower || qFull != effFull || qLights != effLights || qCause != effCause) emitQ();
+  if (!wantHello) tellNoise();
   if (capLost && queueFree() > 40) { capLost = false; emit(SFM_F("E capture buffer full: edges lost")); }
   if (outLost && queueFree() > 40) { outLost = false; emit(SFM_F("E serial queue full: lines lost")); }
   dumpStep();
@@ -822,7 +912,7 @@ inline void Core::command(uint64_t now) {
   switch (cmd) {
     case '?':
       wantHello = true;
-      memset(heldBits, 0, sizeof(heldBits));  // (1.2.0) a beam still held is said again (B 1, with the time it broke), as after a reset
+      memset(heldSaid, 0, sizeof(heldSaid));  // (1.2.0) a beam still held is said again (B 1, with the time it broke), as after a reset
       break;
     case '!':
       kaSeen = true;

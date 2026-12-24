@@ -238,7 +238,7 @@ function mgListen() {
     } else if (e.type === 'state') mgDrawState();
     else if (e.type === 'hello' || e.type === 'safe') mgRedraw();
     else if (e.type === 'message') mgMsg(`The ${mgW()}: ` + e.text);
-    else if (e.type === 'hit' || e.type === 'call' || e.type === 'yellow') mgDrawState();
+    else if (e.type === 'hit' || e.type === 'call' || e.type === 'yellow' || e.type === 'noisy') mgDrawState();
   });
 }
 function mgRedraw() {
@@ -326,6 +326,13 @@ function mgDrawState() {
   el.innerHTML = q
     ? `<span class="mg-chip-s ${q.power ? 'on' : 'off'}">Track power ${q.power ? 'on' : 'off'}</span><span class="mg-chip-s ${q.full ? 'on' : 'warn'}">${q.full ? 'Full voltage' : 'Reduced voltage'}</span><span class="mg-chip-s">Lights: ${esc(({ '0': 'off', G: 'green', Y: 'yellow', S: 'red', A: 'all' } as Record<string, string>)[q.lights] || q.lights + ' reds')}</span>${cause[q.cause] ? `<span class="mg-chip-s warn">${esc(cause[q.cause])}</span>` : ''}`
     : `<span class="muted">No state from the ${mgW()} yet.</span>`;
+  // (1.3.0) the sensors that keep switching
+  el.innerHTML += Object.entries(SlotMega.link.noisy as Record<string, { lane: number; sector: number }>)
+    .map(
+      ([pin, x]) =>
+        `<span class="mg-chip-s warn">${esc(`${pin}, lane ${x.lane + 1} ${x.sector ? 'end of sector ' + x.sector : 'finish line'}: keeps switching. Check its wire and its light.`)}</span>`
+    )
+    .join('');
 }
 function mgRolesHtml() {
   const lay = mg.draft || {},

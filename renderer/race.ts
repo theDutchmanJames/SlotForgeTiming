@@ -5444,6 +5444,7 @@ Undo puts it back while the race runs.`,
     });
   // ---- (2026-12) the SlotForge Mega: laps (and sector beams) in, its calls and yellow button raise the race's flags; the flags, the countdown and the
   // phase drive its track power, its voltage and its lights (megarace.ts). The Mega has already cut the track or slowed it when a button is pressed. ----
+  let megaNote = '';
   const bindMega = () =>
     (live.mega = SlotMegaRace.bind({
       link: SlotMega.link,
@@ -5463,8 +5464,12 @@ Undo puts it back while the race runs.`,
       onSector: (i: number, sector: number, at: number) => {
         if (typeof SectorTimes !== 'undefined' && SectorTimes.hit(eng.cars[i], sector, at)) update();
       },
+      // (1.3.0) its own word only: another message is not wiped, and "restarted (a power dip?)" stays in front of it
       onNotice: (text: string) => {
-        ui('msg').textContent = text;
+        const now = String(ui('msg').textContent || ''),
+          rest = megaNote && now.endsWith(megaNote) ? now.slice(0, -megaNote.length).trim() : now;
+        megaNote = text;
+        ui('msg').textContent = !text ? rest : rest.includes(' restarted (a power dip?)') ? rest + ' ' + text : text;
       },
       onHello: () => megaPitWord(),
       // (2.10.3) the central call follows Race Settings › Track Call and the track power its Yellow / Red settings, as on a Trackmate; a lane call is a yellow flag

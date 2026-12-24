@@ -15,7 +15,7 @@
 //   o.setup        the race setup: startPower ('on' | 'off')
 //   o.onSector(i, sector, at)   optional: a car passed the end of sector 1 or 2
 //   o.onJump(lane, at)          optional: a finish-line crossing during the countdown
-//   o.onNotice(text)            optional: a word for the race screen (the central call is still pushed in)
+//   o.onNotice(text)            optional: a word for the race screen (the central call is still pushed in, a sensor keeps switching); '' takes it away
 //   o.onSafe(), o.onReboot()    optional: the Mega lost the keep-alive / started again
 //   o.onHello()                 optional: the board said HELLO (its sketch version is known now)
 //   (2.10.3) o.trackcall()      optional: the central call as Race Settings › Track Call says (yellow then red, yellow, red, track power, disabled, Solo's
@@ -70,8 +70,15 @@ const SlotMegaRaceLib = (function (root: any) {
       yellowByButton = false, // (the race's yellow flag was raised by the button: releasing it clears it; a flag the Race Director raised stays)
       was = '', // (the phase at the last look)
       told = false, // (the race screen says that the central call is still pushed in)
+      noisyText = '', // (1.3.0) ...and which sensors keep switching
       yellowIn = !!(L.q && L.q.cause === 'y'), // (the yellow button is pushed in now)
       keep: any = null; // any: the keep-alive timer
+    // what the race screen must say now: both words when both are true, nothing when neither is
+    const sayNotice = () => {
+      if (!o.onNotice) return;
+      const call = told ? 'The central call button is still pushed in: pull it out, the track stays off until then.' : '';
+      o.onNotice([call, noisyText].filter(Boolean).join(' '));
+    };
     const sync = () => {
       const phase = o.phase(),
         flag = o.flag(),
@@ -91,7 +98,7 @@ const SlotMegaRaceLib = (function (root: any) {
         L.send(C.resume()); // (a lane call latched on the Mega is over: the race goes on)
         if (L.q && L.q.cause === 'c' && o.onNotice) {
           told = true;
-          o.onNotice('The central call button is still pushed in: pull it out, the track stays off until then.');
+          sayNotice();
         }
       }
       if (power !== last.power) {
@@ -162,10 +169,20 @@ const SlotMegaRaceLib = (function (root: any) {
         if (i >= 0 && o.unblockCar) o.unblockCar(i, e.at);
       }
     };
+    // (1.3.0) a sensor that keeps switching: said on the race page while it does, so a strange lap is not a riddle
+    const sayNoisy = () => {
+      const all = Object.values((L.noisy || {}) as Record<string, { lane: number; sector: number }>);
+      if (!all.length && !noisyText) return;
+      noisyText = all.length
+        ? `Check the sensor: ${all.map(x => `lane ${x.lane + 1}, ${x.sector ? 'end of sector ' + x.sector : 'finish line'}`).join('; ')}. It keeps switching, so its laps may be wrong.`
+        : '';
+      sayNotice();
+    };
     const off = L.on((e: any) => {
       // any: an event of the link (its fields depend on its type)
       const phase = o.phase();
       if (e.type === 'held') held(e);
+      else if (e.type === 'noisy') sayNoisy();
       else if (e.type === 'hit') {
         if (!Number.isFinite(e.at)) return;
         const i = carOf(e.lane);
@@ -195,8 +212,9 @@ const SlotMegaRaceLib = (function (root: any) {
         // the Mega has stopped the track: the race stops with it. (2.10.3: also during the restart lights after a red flag, which are then called off)
         if (phase === 'countdown' || o.flag() !== 'red') o.actions.red();
       } else if (e.type === 'callReleased') {
-        if (told && o.onNotice) o.onNotice(''); // (pulled out: the word about it goes)
+        const said = told;
         told = false;
+        if (said) sayNotice(); // (pulled out: the word about it goes)
         // (2.10.3) the central call pulled out: the latch released, the track and the lights as the race wants them
         if (o.trackcall) {
           L.send(C.resume());
@@ -221,6 +239,7 @@ const SlotMegaRaceLib = (function (root: any) {
         if (o.onSafe) o.onSafe();
       } else if (e.type === 'safe' && !e.on) resend();
       else if (e.type === 'hello') {
+        sayNoisy();
         // the Mega started again (a power dip, a reset): it woke with the track off; tell it everything again. (Its hellos right after it was bound are
         // the reset that opening the port causes, and the answer to the page's '?': not a reboot in the race.)
         resend();
@@ -235,6 +254,7 @@ const SlotMegaRaceLib = (function (root: any) {
     L.send(C.finder(false)); // (the page's finder never runs during a race)
     L.send(C.keepalive());
     sync();
+    sayNoisy();
     return {
       sync,
       // race.js switches the track power at lights out when the setting is "off before the start", and from its Track power button

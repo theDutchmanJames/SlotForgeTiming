@@ -177,6 +177,18 @@ const SlotMegaSimLib = (function (root: any) {
       if (c) c.pitMs = Math.max(1, ms);
       return !!c;
     };
+    // (1.3.0) the sensor on this pin keeps switching, or is quiet again
+    S.noisy = {};
+    const sayNoise = (pin: string) => {
+      const p = S.layout[pin];
+      if (p && M.newerOrSame(version, '1.3.0')) send(`N ${p.arg} ${p.role === 'sector1' ? 1 : p.role === 'sector2' ? 2 : 0} ${S.noisy[pin] ? 1 : 0} ${pin}`);
+    };
+    S.noise = (pin: string, on: boolean) => {
+      if (!!S.noisy[pin] === on) return;
+      if (on) S.noisy[pin] = true;
+      else delete S.noisy[pin];
+      sayNoise(pin);
+    };
     // a short press of a momentary button or a car through a beam
     S.pulse = (pin: string, holdMs = 40) => {
       S.press(pin, 0);
@@ -213,6 +225,7 @@ const SlotMegaSimLib = (function (root: any) {
           send(`HELLO SFMEGA ${version} ${M.PROTO} ${board}`);
           S.lastQ = '';
           apply();
+          Object.keys(S.noisy).forEach(sayNoise);
           break;
         case '!':
           S.keepArmed = true;

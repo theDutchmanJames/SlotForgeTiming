@@ -1,4 +1,4 @@
-# SlotForge sketch 1.2.0 (protocol 1): SlotForge Mega, Nano and Uno
+# SlotForge sketch 1.3.0 (protocol 1): SlotForge Mega, Nano and Uno
 
 The sketch for an Arduino wired as in the *Slotcar Timing Setup Guide* (v1.42): an **Arduino Mega 2560**, or an **Arduino Nano V3** or **Uno R3** as in the guide's
 chapter "The Arduino Uno R3 or Nano V3 instead of the Mega". IR break-beam sensors at the finish line (and optionally two sector sensors per lane), a latching
