@@ -1590,7 +1590,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
         // another driver starts the last lap (the car the last lap call was about is not called again)
         done.forEach(([i, n]) => {
           const lim = limitFor(eng, cars[i]);
-          if (lim >= 2 && n + 1 === lim - 1 && !S.lastOther[i] && i !== S.lastCar) {
+          if (lim >= 2 && n + 1 === lim - 1 && !cars[i].done && !S.lastOther[i] && i !== S.lastCar) {
             S.lastOther[i] = true;
             ev('lastlapother', { ...who(cars[i]), laps: lim });
           }

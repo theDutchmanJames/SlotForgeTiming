@@ -74,6 +74,7 @@ const LiveShare = (() => {
     'pausedAt',
     'endAt',
     'timeUp',
+    'leadInMs',
     'finished',
     'endedBy',
     'flag',

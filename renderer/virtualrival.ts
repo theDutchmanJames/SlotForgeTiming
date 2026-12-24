@@ -246,6 +246,7 @@ const VirtualRivalLib = (function (root: any) {
         : cfg.distance
           ? Number(cfg.distance.max) * 60000
           : 0;
+    const lapRule = cfg.type === 'race' && cfg.endRule === 'lap';
     // Only elapsed race time is authoritative. The profile is frozen in cfg;
     // restore and remote viewers can reconstruct exactly without wall-clock drift.
     R.syncRivals = (elapsed: number, allowFinish = false) => {
@@ -263,12 +264,27 @@ const VirtualRivalLib = (function (root: any) {
           if (n.pit) c.pitLaps.push(c.laps.length - 1);
           else c.best = c.best === null ? n.time : Math.min(c.best, n.time);
           c.last = R.t0 + c.total;
-          const reached = (limit(c) > 0 && c.laps.length >= limit(c)) || (timed > 0 && c.total >= timed);
+          const reached =
+            (limit(c) > 0 && c.laps.length >= limit(c)) ||
+            (timed > 0 && c.total >= timed) ||
+            (lapRule && Number.isFinite(R.leadInMs ?? NaN) && c.total >= R.leadInMs);
           if (reached) c.done = true;
-          if (reached && !c.comparisonOnly && c.profile.canFinish && cfg.endRule === 'leader') finishAt = Math.min(finishAt, c.total);
         }
         if (!next(c, k) || c.laps.length >= MAX_LAPS) c.done = true;
+        // (asked of every rival, not only of one that finishes now: after a restore a rival may have finished before the race could be told)
+        const home = (limit(c) > 0 && c.laps.length >= limit(c)) || (timed > 0 && c.total >= timed);
+        if (home && !c.comparisonOnly && c.profile.canFinish && (cfg.endRule === 'leader' || (lapRule && R.leadInMs === null)))
+          finishAt = Math.min(finishAt, c.total);
       });
+      if (lapRule) {
+        // (the rival has finished: the others complete the lap they are on, the other rivals too)
+        if (allowFinish && Number.isFinite(finishAt) && R.status === 'running') {
+          R.leadInMs = finishAt;
+          R.rivals = specs.map(makeCar);
+          R.syncRivals(el, false);
+        }
+        return;
+      }
       if (allowFinish && Number.isFinite(finishAt) && R.status === 'running' && R.finishByRival) {
         if (finishAt < el) R.syncRivals(finishAt, false);
         R.finishByRival(R.t0 + finishAt);

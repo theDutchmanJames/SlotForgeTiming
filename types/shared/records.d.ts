@@ -201,7 +201,7 @@ declare namespace SF {
     /** Cars are compared by */
     compareBy?: "laps" | "distance";
     /** The race ends */
-    endRule?: "all" | "leader";
+    endRule?: "all" | "leader" | "lap";
     /** The overall winner is */
     resultBy?: "laps" | "points" | "time";
     /** The overall winner is */

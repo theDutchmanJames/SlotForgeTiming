@@ -415,6 +415,7 @@ const RaceEngineLib = (function (root: any) {
       endAt: 0,
       timeUp: false,
       finished: 0,
+      leadInMs: null, // (the end rule 'lap') the race clock when the leader had finished: from then on every car finishes on its next crossing
       endedBy: '',
       yellow: Y,
       yellowAt: null, // yellowAt: when the yellow flag that is up now went up (a lap that started before that is not a lap under yellow)
@@ -484,9 +485,10 @@ const RaceEngineLib = (function (root: any) {
       });
       enEnd(t, why);
     };
+    const lapRule = type === 'race' && cfg.endRule === 'lap'; // (the leader ends the race, the others complete the lap they are on)
     const checkEnd = (t: number) => {
       if (R.status !== 'running') return;
-      if (type === 'race' && cfg.endRule === 'leader' && R.finished > 0) {
+      if (type === 'race' && (cfg.endRule === 'leader' || lapRule) && R.finished > 0 && R.leadInMs === null) {
         const lead = R.standings()[0]?.car;
         // (audit 2.2.5: the car that leads on scoring laps; a car that took the flag first but lost laps to penalties is not it. 2.4.0 review: and only
         // when no car still racing could pass it with its next crossing, as a car level on scoring laps with a penalised leader could; a race by distance
@@ -495,8 +497,10 @@ const RaceEngineLib = (function (root: any) {
           lead &&
           lead.done &&
           !(!TDS && !DS && R.cars.some((c: SF.Car) => c !== lead && !c.done && !c.retired && !c.dq && lapsOf(c) >= lapsOf(lead)))
-        )
-          return end(t, 'The lead car finished');
+        ) {
+          if (!lapRule) return end(t, 'The lead car finished');
+          R.leadInMs = t - R.t0;
+        }
       }
       const limited = lapLimit || timeLimit;
       if (limited && R.cars.every((c: SF.Car) => c.done) && (type === 'race' || R.timeUp)) end(t, 'Every car finished');
@@ -1039,7 +1043,12 @@ const RaceEngineLib = (function (root: any) {
         c.yellowFast.push(c.laps.length - 1);
         if (Y.points > 0 && R.addPoints(i, Y.points, t)) e.points = Y.points;
       }
-      if (!c.dq && ((limitOf(c) && finLaps(c) >= limitOf(c)) || (timeLimit && t - R.t0 >= timeLimit))) {
+      if (
+        !c.dq &&
+        ((limitOf(c) && finLaps(c) >= limitOf(c)) ||
+          (timeLimit && t - R.t0 >= timeLimit) ||
+          (R.leadInMs !== null && t - R.t0 >= R.leadInMs))
+      ) {
         c.done = true;
         /* (audit 2.2.5: the time of the crossing decides, not whether the timer has already noticed time-up) */ c.place = ++R.finished;
         c.pending.forEach((p: SF.PendingPenalty) => {
@@ -2854,6 +2863,7 @@ const RaceEngineLib = (function (root: any) {
       'endAt',
       'timeUp',
       'finished',
+      'leadInMs',
       'endedBy',
       'yellowAt',
       'flag',
@@ -3104,7 +3114,7 @@ const RaceEngineLib = (function (root: any) {
             return prog(b) - prog(a) || eff(a) - eff(b) || x - y;
           }
           if (type === 'race' && (a.adjLaps || b.adjLaps) && lapsOf(a) !== lapsOf(b)) return lapsOf(b) - lapsOf(a); // (laps added or taken off in the review count before who finished first)
-          if (type === 'race' && a.done !== b.done) return lapsOf(b) - lapsOf(a) || (a.done ? -1 : 1); // (audit 2.2.5: a car that took the flag first but lost laps to penalties ranks behind a car with more scoring laps, whatever the end rule)
+          if (type === 'race' && a.done !== b.done) return lapsOf(b) - lapsOf(a) || (lapRule ? eff(a) - eff(b) : 0) || (a.done ? -1 : 1); // (with the end rule 'lap' a lapped car that is done is not ahead of one that did the same laps sooner) (audit 2.2.5: a car that took the flag first but lost laps to penalties ranks behind a car with more scoring laps, whatever the end rule)
           if (type === 'race' && a.done && b.done) return lapsOf(b) - lapsOf(a) || eff(a) - eff(b) || a.place - b.place; // (a car that lost a lap in the review, or that retired early, ranks behind the cars that drove more laps: the time only decides between equal laps)
           return (type === 'practice' || type === 'qualifying' ? byBest(a, b) : byLaps(a, b)) || x - y;
         });

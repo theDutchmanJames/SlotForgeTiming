@@ -1437,7 +1437,7 @@ const AudioCallsLib = (function (root: any) {
       classgap: cr ? M.gapText(cr.classGap) : '',
       position: pos >= 0 ? A.ordinal(pos + 1) : '',
       lapscompleted: done,
-      lapsremaining: limit > 0 ? Math.max(0, limit - done) : '',
+      lapsremaining: limit > 0 ? (c.done && e.leadInMs != null ? 0 : Math.max(0, limit - done)) : '',
       validlaps: laps.length,
       lastlap: time(c.laps.at(-1)),
       averagelap: time(laps.length ? laps.reduce((a: number, b: number) => a + b, 0) / laps.length : null),

@@ -1113,8 +1113,10 @@ module.exports = {
         default: 'all',
         options: [
           ['all', 'When every car has finished'],
-          ['leader', 'When the leader has finished']
+          ['leader', 'When the leader has finished'],
+          ['lap', 'Leader finishes, others finish their lap']
         ],
+        hint: 'Every car: all cars drive the full laps or distance. The leader: the race stops at once when the winner crosses the line. Others finish their lap: when the winner has finished, every other car finishes on its next crossing of the line, and that lap counts.',
         showIf: [
           { sessionType: ['race'], raceBy: ['laps', 'distance', ''] },
           { sessionType: ['endurance'], enduranceBy: ['laps', 'distance'] },
@@ -1168,7 +1170,7 @@ module.exports = {
           ['estimate', 'The finish time is estimated from the average lap of the driver']
         ],
         showIf: HEATED({ heatBy: ['laps'], resultBy: ['time'] }),
-        hint: 'A heat can end before every car has finished its laps (the race ends when the lead car finishes, you stop it, or a car runs out of fuel). Ranks below: a driver who did not finish every heat that counts is ranked after those who did, by laps. Estimated: the time the driver still needed is the laps that were left at their own average lap, and that estimated time counts like any other (it is marked as an estimate). A car without a lap, that ran out of fuel or that is disqualified has no estimate and ranks below.'
+        hint: 'A heat can end before every car has finished its laps (the setup lets the lead car end the race, you stop it, or a car runs out of fuel). Ranks below: a driver who did not finish every heat that counts is ranked after those who did, by laps. Estimated: the time the driver still needed is the laps that were left at their own average lap, and that estimated time counts like any other (it is marked as an estimate). A car without a lap, that ran out of fuel or that is disqualified has no estimate and ranks below.'
       },
       {
         key: 'points',

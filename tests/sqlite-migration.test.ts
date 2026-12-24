@@ -201,8 +201,8 @@ test('persistent worker migrates, serializes operations, returns bounded reads a
   await assert.rejects(client.open(f.destination), /already open/);
   await assert.rejects(client.request('exec', 'DROP TABLE records'), /Unsupported/);
   assert.equal((await client.page('drivers')).length, 1);
-  const jobs = Array.from({ length: 32 }, () => client.get('drivers', 'd'));
-  const closed = client.close(); await Promise.all(jobs); await closed; await client.close();
+  const jobs = Array.from({ length: 300 }, () => client.get('drivers', 'd')); // (more than the 32 that used to be the limit: they wait their turn)
+  const closed = client.close(); assert((await Promise.all(jobs)).every((r: { value: { id: string } }) => r.value.id === 'd')); await closed; await client.close();
   await assert.rejects(client.page('drivers'), /closing|exited/);
 });
 
@@ -212,6 +212,10 @@ test('worker errors, cancellation, timeout and uncloneable messages settle pendi
   await assert.rejects(client.get('drivers', 'd'), /No SQLite/);
   const pending = client.get('drivers', 'd'); const rejected = assert.rejects(pending); await client.cancel(); await rejected;
   assert.equal(client.pending.size, 0);
+  // a fault that keeps asking is still stopped, and what was accepted before it is answered
+  const flood = new Client(); t.after(() => flood.close().catch(() => {}));
+  const asked = Array.from({ length: 1000 }, () => assert.rejects(flood.get('drivers', 'd'), /No SQLite/));
+  await assert.rejects(flood.get('drivers', 'd'), /queue is full/); await Promise.all(asked); assert.equal(flood.pending.size, 0);
   const timed = new Client({ timeoutMs: 1 }); t.after(() => timed.close().catch(() => {}));
   await assert.rejects(timed.page('drivers'), /timed out/); assert.equal(timed.pending.size, 0);
 });

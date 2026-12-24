@@ -146,6 +146,7 @@ const TimingLib = (function (root: any) {
     return { total, most, cur: S.eng.cars.some((x: SF.Car) => x.done && x.laps.length === most) ? most : most + 1 };
   }
   // The look at the distance of a car (distance.js look): its lane in metres from the race (a Distance Race) or from the track, the laps that count, the laps it has to drive, and for a smooth distance the part of the lap it is in
+  const homeEarly = (S: SF.TimingFrame, c: SF.Car) => !!c.done && S.eng.leadInMs != null; // (the end rule 'lap': a car that is done has nothing left to drive, also when it was lapped)
   function distLook(S: SF.TimingFrame, c: SF.Car, smooth: boolean) {
     const d = S.eng.distance,
       ln = d && d.lanes[Math.min(d.lanes.length - 1, c.lane | 0)],
@@ -153,7 +154,8 @@ const TimingLib = (function (root: any) {
     const i = S.eng.cars.indexOf(c),
       laps = S.eng.lapsOf ? S.eng.lapsOf(c) : c.laps.length,
       lap = smooth && !c.done ? Ds.expectedLap(c.laps, c.bad) : null;
-    return Ds.look(len, laps, limitFor(S, c), lap ? { lapMs: lap, sinceMs: i >= 0 ? S.eng.lapElapsed(i, S.now) : 0 } : null);
+    const l = Ds.look(len, laps, limitFor(S, c), lap ? { lapMs: lap, sinceMs: i >= 0 ? S.eng.lapElapsed(i, S.now) : 0 } : null);
+    return homeEarly(S, c) ? { ...l, left: l.left === null ? null : 0, lapsLeft: l.lapsLeft === null ? null : 0 } : l;
   }
   const distUnit = (S: SF.TimingFrame, opt: SF.WidgetOptions) => Ds.unitOf(opt, S.distUnit);
   const distLaneVars = (S: SF.TimingFrame, c: SF.Car) => {
@@ -1408,6 +1410,7 @@ const TimingLib = (function (root: any) {
         // the laps the car still has to drive; "Last lap" when it is on its last one
         const n = limitFor(S, c!) > 0 ? Math.max(0, limitFor(S, c!) - (S.eng.lapsOf ? S.eng.lapsOf(c!) : c!.laps.length)) : null;
         if (n === null) return { html: '\u2013' };
+        if (homeEarly(S, c!)) return { html: opt.show === 'number' ? '0' : 'Finished' };
         if (opt.show === 'number') return { html: String(n) };
         return { html: n === 0 ? 'Finished' : n === 1 && opt.lastLap !== false ? 'Last lap' : `${n} ${n === 1 ? 'lap' : 'laps'} to go` };
       }

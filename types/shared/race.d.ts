@@ -364,6 +364,8 @@ declare namespace SF {
     endAt: number;
     timeUp: boolean;
     finished: number;
+    /** End rule 'lap': the race clock (ms) when the leader had finished; null before that */
+    leadInMs: number | null;
     endedBy: string;
     flag: '' | 'yellow' | 'red';
     yellowAt: number | null;

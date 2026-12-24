@@ -284,6 +284,7 @@ declare namespace SF {
   }
   /** what timing.ts reads of the race engine (engine.ts createRace's R, or the copy a viewer follows; a preview's sample race) */
   interface TimingEngine {
+    leadInMs?: number | null;
     cars: Car[];
     rivals?: Car[];
     status: Race['status'];
