@@ -203,6 +203,7 @@
     "renderer/garage.ts",
     "renderer/database/garageactions.ts",
     "renderer/recordbook.ts",
+    "renderer/recorded.ts",
     "renderer/database/recordbookview.ts",
     "renderer/database/statisticsview.ts",
     "renderer/clubstats.ts",

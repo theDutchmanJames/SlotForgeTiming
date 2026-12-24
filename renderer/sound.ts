@@ -3,6 +3,7 @@
 const SoundLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   const A = typeof module !== 'undefined' ? require!('./announcer.js') : root.Announcer;
+  const R = typeof module !== 'undefined' ? require!('./recorded.js') : root.RecordedVoices; // the recorded voices that come with the app
   const MAX_FILE = 10000000; // bytes of a sound file (10 MB: about ten minutes of MP3). Sound files are saved inside the database, so there has to be some limit (it was 1.5 MB before 1.1.0)
   // (2.13.0) How soon a call is said (AudioCalls.rank): 1 right away, 2 must be heard, 3 news, 4 extra. A call of 1 cuts off news and extras, and
   // an older call of 1 about the same thing; it waits for a call of 2 that is being said, and then goes first.
@@ -40,7 +41,8 @@ const SoundLib = (function (root: any) {
     });
     return {
       name: name || 'New audio set',
-      voice: '',
+      voice: '', // (the editor and the setup guide start a new set with a recorded voice)
+      unrecorded: 'computer',
       rate: 1,
       pitch: 1,
       volume: 1,
@@ -175,6 +177,58 @@ const SoundLib = (function (root: any) {
     if (only.gap > 0 && !(f.gap !== null && f.gap !== undefined && f.gap >= 0 && f.gap < only.gap * 1000)) return false;
     return true;
   }
+  // choose (below) for a set with a recorded voice: the ready-made sentences that can be said with the recordings. null: nothing is said; undefined: the voice of the computer says it,
+  // as it says the sentences of the user (a set with unrecorded 'silent' leaves those out).
+  function chooseRecorded(
+    set: SF.AudioSet,
+    callId: string,
+    def: (typeof Announcer.CALLS)[number] | undefined,
+    lines: SF.AudioLine[],
+    vars: SF.SoundVars | null | undefined,
+    rnd: (() => number) | null | undefined,
+    facts: SF.SoundFacts | null | undefined
+  ): SF.SoundWhat | null | undefined {
+    const silent = set.unrecorded === 'silent',
+      named = R.NAME_ONLY.includes(callId),
+      stock = (l: SF.AudioLine) => !!def && def.lines.includes(l.text),
+      isFile = (l: SF.AudioLine) => String(l.file || '').startsWith('data:') && l.mode !== 'text';
+    const what = (l: SF.AudioLine): SF.SoundWhat | null => {
+      if (!passes(l.only, facts)) return null;
+      const file = isFile(l) ? { file: l.file } : {};
+      if (isFile(l) && l.mode !== 'both') return file;
+      if (stock(l)) {
+        const keys = named ? null : R.plan(l.text, vars || {});
+        if (keys) return { ...file, text: R.words(keys), keys, spoken: A.fill(l.text, vars) };
+        if (!isFile(l)) return null; // (with a sound of the user it goes on below: the sound, and the sentence as one of the user's own)
+      }
+      const check = def ? A.catalogue.inspect(l.text, def, vars) : { unknown: [], missing: [] };
+      if (check.unknown.length || check.missing.length) return null;
+      return silent ? (isFile(l) ? file : null) : { ...file, text: A.fill(l.text, vars) };
+    };
+    const all = lines.map(l => ({ l, w: what(l) })).filter((x): x is { l: SF.AudioLine; w: SF.SoundWhat } => !!x.w),
+      special = all.filter(x => hasOnly(x.l.only)),
+      calm = vars && vars.norace ? all.filter(x => !/\b(race|racing)\b/i.test(x.l.text || '')) : [],
+      pool = special.length ? special : calm.length ? calm : all,
+      pick = <T>(list: T[]) => list[Math.min(list.length - 1, Math.floor((rnd || Math.random)() * list.length))];
+    if (pool.length) return pick(pool).w;
+    // no ready-made sentence of the set can be said: one without the word that is not recorded ("Penalty for Lane 3.")
+    const also = lines.some(l => stock(l) && !isFile(l) && passes(l.only, facts))
+      ? (R.ALSO[callId] || [])
+          .map((text: string) => ({ text, keys: R.plan(text, vars || {}) as string[] | null }))
+          .filter((x: { keys: string[] | null }) => x.keys)
+      : [];
+    if (also.length) {
+      const x = pick<{ text: string; keys: string[] }>(also);
+      return { text: R.words(x.keys), keys: x.keys, spoken: A.fill(x.text, vars) };
+    }
+    return silent ? null : undefined;
+  }
+  // a set that is going to be used: its recorded voice is read now, so that the first call does not wait for it
+  function prepare<T extends SF.AudioSet>(set: T): T {
+    const id = R.idOf(set.voice);
+    if (id && root.api) R.load(id).catch(() => {}); // (a voice that cannot be read: the voice of the computer speaks)
+    return set;
+  }
   // what to play for a call: the chosen line (random among those that have something), with its words filled in. null = say nothing
   // A sentence with conditions that hold is chosen before the sentences without conditions; when no sentence has conditions that hold, one without conditions is chosen.
   function choose(
@@ -199,6 +253,8 @@ const SoundLib = (function (root: any) {
       return l.mode === 'file' ? file : l.mode === 'both' ? file && text : l.mode === 'text' ? text : file || text;
     });
     if (!lines.length) return null;
+    const recorded = R.idOf(set!.voice) ? chooseRecorded(set!, callId, def, lines, vars, rnd, facts) : undefined;
+    if (recorded !== undefined) return recorded;
     const fit = lines.filter(
         (l: SF.AudioLine) =>
           passes(l.only, facts) &&
@@ -313,10 +369,35 @@ const SoundLib = (function (root: any) {
         u.onend = u.onerror = () => end(c);
         root.speechSynthesis.speak(u);
       },
-      file(url: string, o: SF.SoundVoice, done: () => void) {
+      // a sentence of a recorded voice; failed: it could not be read or a piece is missing
+      recorded(keys: string[], o: SF.SoundVoice, done: () => void, failed: () => void) {
+        const c: { done: () => void; loading: boolean; t: ReturnType<typeof setTimeout> | null } = { done, loading: true, t: null };
+        const give = (then: () => void) => {
+          if (cur !== c) return;
+          clearTimeout(c.t!);
+          cur = null;
+          then();
+        };
+        c.t = setTimeout(() => give(failed), 6000);
+        cur = c;
+        R.sound(o.voice, keys).then(
+          (url: string) => {
+            if (cur !== c) return URL.revokeObjectURL(url); // (cut off while it was read)
+            give(() =>
+              this.file(url, { ...o, speed: o.rate }, () => {
+                URL.revokeObjectURL(url);
+                done();
+              })
+            );
+          },
+          () => give(failed)
+        );
+      },
+      file(url: string, o: SF.SoundVoice & { speed?: number }, done: () => void) {
         try {
           const a = new root.Audio(url);
           a.volume = o.volume;
+          if (o.speed && o.speed !== 1) a.playbackRate = o.speed; // (a recorded voice at the speed of the set; the pitch stays)
           toSink(a);
           const c: { a: HTMLAudioElement; done: () => void; t: ReturnType<typeof setTimeout> | null } = { a, done, t: null };
           cur = c;
@@ -353,6 +434,7 @@ const SoundLib = (function (root: any) {
           }
           end(c);
         } // (a recorded file stops too, not only the voice)
+        else if (c && c.loading) end(c);
       }
     };
   }
@@ -398,6 +480,15 @@ const SoundLib = (function (root: any) {
     if (it.set.sink !== undefined) sink(it.set.sink);
     // the words, with a recorded name played where the announcer marked it
     const speakText = (text: string | undefined, then: () => void) => {
+      if (it.what.keys && be().recorded) {
+        const spoken = it.what.spoken;
+        return be().recorded!(it.what.keys, o, then, () => {
+          note(it.callId, 'The recorded voice could not be read');
+          it.what = { ...it.what, keys: undefined };
+          if (gen === S.gen) speakText(spoken, then);
+          else then();
+        });
+      }
       if (!MARK.test(String(text || ''))) return be().speak(text, o, then);
       MARK.lastIndex = 0;
       const parts = piecesOf(text, it.set.names);
@@ -751,6 +842,21 @@ const SoundLib = (function (root: any) {
     next();
     return what;
   }
+  // hear a voice: the sentence, or an example of a recorded voice (which cannot say every sentence)
+  let example = 0;
+  function hear(set: SF.AudioSet, text: string) {
+    if (!R.idOf(set.voice))
+      return say({ ...set, calls: { prerace: { on: true, lines: [{ text, file: '', mode: 'text' }] } } }, 'prerace', {});
+    const [id, vars] = [
+        ['newleader', {}],
+        ['fastestlap', { time: '4.82' }],
+        ['lightsout', {}],
+        ['finalwinner', {}]
+      ][example++ % 4] as [string, SF.SoundVars],
+      def = A.CALLS.find((c: (typeof Announcer.CALLS)[number]) => c.id === id);
+    const lines = def.lines.map((t: string) => ({ text: t, file: '' }));
+    return say({ ...set, calls: { [id]: { on: true, lines } } }, id, { ...vars, ...R.SAMPLE });
+  }
   // called once when nothing is being said or waiting any more
   function whenQuiet(then: () => void) {
     const last = S.queue[S.queue.length - 1] || (S.busy ? S.cur : null);
@@ -823,9 +929,11 @@ const SoundLib = (function (root: any) {
     profile,
     diagnostics,
     choose,
+    prepare,
     passes,
     hasOnly,
     say,
+    hear,
     resetCool,
     whenQuiet,
     stop,

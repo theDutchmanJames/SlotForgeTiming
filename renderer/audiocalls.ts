@@ -1946,6 +1946,11 @@ const AudioCallsLib = (function (root: any) {
     const rivals = typeof module !== 'undefined' ? require!('./virtualrival.js') : root.VirtualRival;
     const rows = rivals ? rivals.savedStandings(session) : session.standings || [],
       winner = rows.find((r: SF.Standing) => r.pos === 1 && !r.dq && !r.retired),
+      // (one race: a car has one lane, which a recorded voice says; the rows of heats have none)
+      laneOf = (row: object) => {
+        const { lane } = row as { lane?: number };
+        return typeof lane === 'number' && Number.isInteger(lane) ? { lane: lane + 1 } : {};
+      },
       out: SF.AudioCallOut[] = [{ call: 'resultsfinal', vars: {} }];
     if (session.multiclass?.announcements)
       (session.classStandings || [])
@@ -1953,7 +1958,13 @@ const AudioCallsLib = (function (root: any) {
         .forEach((r: SF.ClassStanding) =>
           out.push({
             call: 'classwinner',
-            vars: { driver: r.driverName || r.teamName, classname: r.className, classposition: 1, classpoints: r.classPoints ?? '' },
+            vars: {
+              driver: r.driverName || r.teamName,
+              classname: r.className,
+              classposition: 1,
+              classpoints: r.classPoints ?? '',
+              ...laneOf(r)
+            },
             facts: { driverId: r.driverId || '', place: 1 }
           })
         );
@@ -1962,6 +1973,7 @@ const AudioCallsLib = (function (root: any) {
       out.push({
         call: 'finalwinner',
         vars: {
+          ...laneOf(winner),
           driver: winner.driverName || winner.teamName || '',
           name: winner.driverName || '',
           team: winner.teamName || '',

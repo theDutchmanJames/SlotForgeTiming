@@ -1551,7 +1551,12 @@ const AnnouncerLib = (function (root: typeof globalThis) {
           if (S.leader === null && racing && st[0].car.laps.length === 1 && cars.length > 1 && wants('firstleader'))
             ev('firstleader', who(cars[lead]));
           if (S.leader !== null && lead !== S.leader)
-            ev('newleader', { ...who(cars[lead]), other: who(cars[S.leader]).driver, laps: limitFor(eng, cars[lead]) });
+            ev('newleader', {
+              ...who(cars[lead]),
+              other: who(cars[S.leader]).driver,
+              otherlane: who(cars[S.leader]).lane,
+              laps: limitFor(eng, cars[lead])
+            });
           S.leader = lead;
         }
         let moves = 0;
@@ -1567,6 +1572,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
               ev('overtake', {
                 ...who(cars[ci]),
                 other: who(oc).driver,
+                otherlane: who(oc).lane,
                 position: ordinal(p + 1),
                 ...(kind ? { time: speakTime(cars[ci].best, spoken) } : {})
               });
@@ -1593,6 +1599,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
         if (live) {
           const info = typeof eng.gapInfo === 'function' ? eng.gapInfo() : [],
             leadName = who(st[0].car).driver,
+            leadLane = who(st[0].car).lane,
             seen = new Set(),
             thr = closeGap * 1000;
           let said = 0;
@@ -1607,10 +1614,10 @@ const AnnouncerLib = (function (root: typeof globalThis) {
             }
             if (g.down > (S.down[i] || 0)) {
               S.down[i] = g.down;
-              ev('lapped', { ...who(c), other: leadName, lapsdown: lapsText(g.down) });
+              ev('lapped', { ...who(c), other: leadName, otherlane: leadLane, lapsdown: lapsText(g.down) });
             } else if (racing && S.down[i] > 0 && g.down === 0 && g.ahead !== null && wants('unlapped')) {
               S.down[i] = 0;
-              ev('unlapped', { ...who(c), other: leadName });
+              ev('unlapped', { ...who(c), other: leadName, otherlane: leadLane });
             }
             const front = g.pos > 1 ? st[g.pos - 2].car : null,
               fi = front ? cars.indexOf(front) : -1;
@@ -1637,7 +1644,13 @@ const AnnouncerLib = (function (root: typeof globalThis) {
             else n.laps = 0;
             S.near[i] = n;
             if (thr > 0 && g.ahead < thr && said < 2) {
-              const v = { ...who(c), other: who(front).driver, gap: speakGap(g.ahead), position: ordinal(g.pos - 1) };
+              const v = {
+                ...who(c),
+                other: who(front).driver,
+                otherlane: who(front).lane,
+                gap: speakGap(g.ahead),
+                position: ordinal(g.pos - 1)
+              };
               if (n.laps >= battleLaps && !n.battle) {
                 n.battle = true;
                 n.said = true;
@@ -1659,10 +1672,14 @@ const AnnouncerLib = (function (root: typeof globalThis) {
           if (due && second && second.laps.length === n && done.some(([i]) => cars[i] === second) && wants('leadgap')) {
             const g = info[cars.indexOf(second)];
             if (g && !g.down && g.ahead !== null && g.ahead >= 100)
-              ev('leadgap', { ...who(L), other: who(second).driver, gap: speakGap(g.ahead) });
+              ev('leadgap', { ...who(L), other: who(second).driver, otherlane: who(second).lane, gap: speakGap(g.ahead) });
           }
           if (due && st.length > 1 && done.some(([i]) => cars[i] === L) && wants('order'))
-            ev('order', { ...who(L), order: listed(st.slice(0, 3).map((x: SF.RaceStanding) => who(x.car).driver)) });
+            ev('order', {
+              ...who(L),
+              order: listed(st.slice(0, 3).map((x: SF.RaceStanding) => who(x.car).driver)),
+              orderlanes: st.slice(0, 3).map((x: SF.RaceStanding) => who(x.car).lane)
+            });
         }
       }
       // race distance: at each distance chosen in the set (percent of the laps, or of the time of a timed race). If several are passed at once only the last is called.
@@ -1742,7 +1759,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
                   ? speakDiff(g.ahead, 3)
                   : speakGap(g.ahead)
                 : ''; // (a photo finish in thousandths)
-          if (gap) ev('margin', { ...who(w.car), other: who(next.car).driver, gap });
+          if (gap) ev('margin', { ...who(w.car), other: who(next.car).driver, otherlane: who(next.car).lane, gap });
         }
       }
       extraObserve(eng, ctx, ev, who);

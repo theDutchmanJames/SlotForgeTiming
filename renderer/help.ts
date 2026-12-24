@@ -1186,11 +1186,22 @@ const Help = (() => {
         </ul>`
         },
         {
+          id: 'recordedvoices',
+          title: 'Recorded voices',
+          note: 'Heart, Emma, Michael and George',
+          body: `<ul>
+          <li>Four recorded voices come with the app and need no internet. Choose one in the audio set, at <b>Voice</b>; the voices of your computer are in the same list.</li>
+          <li>They call a driver by the lane ("Lane 3 takes the lead!"), for lanes 1 to 8, and say lap times with two decimals.</li>
+          <li>Your own sentences, and calls that need a name such as the champion, are not recorded. <b>Without a recording</b> says whether the computer's voice says them or they stay silent.</li>
+          <li>With a voice of the computer every call uses the driver's name.</li>
+        </ul>`
+        },
+        {
           id: 'audiobooth',
           title: 'Commentary Booth',
           note: 'The voice, presets, driver names and a sample race',
           body: `<ul>
-          <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the sound files, recorded names and ambient sounds; the voice itself plays on the speaker Windows uses). Type a sentence and press <b>Hear it</b>.</li>
+          <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the recorded voices, sound files and ambient sounds; a voice of the computer plays on the speaker Windows uses). Press <b>Hear it</b> to listen.</li>
           <li><b>How much it says</b>: Essential, Club and Broadcast as cards, with how many calls each has on and which one your set is closest to. Choosing one shows the calls that change before you apply it; your own sentences and recordings stay.</li>
           <li><b>Play a sample race</b> plays your set from the start to the winner in about a minute, and shows what was said.</li>
           <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a race.</li>
