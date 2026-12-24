@@ -49,6 +49,14 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--verbose') opt.verbose = true;
   else opt.words.push(a.toLowerCase());
 }
+// a test file that is not in the suite would never run, and nobody would notice
+const base = (f: string) => f.replace(/\.c?[jt]s$/, ''),
+  listed = new Set(suite.map(([file]) => base(file))),
+  unlisted = fs.readdirSync(path.join(root, 'tests')).filter((f: string) => /\.test\.c?[jt]s$/.test(f) && !listed.has(base(f)));
+if (unlisted.length) {
+  console.error('Not in tests/suite.cts, so never run: ' + unlisted.join(', '));
+  process.exit(1);
+}
 const chosen = suite.filter(([file]) => !opt.words.length || opt.words.some(w => file.toLowerCase().includes(w)));
 if (opt.list) {
   chosen.forEach(([f, m]) => console.log(m.padEnd(10), f));

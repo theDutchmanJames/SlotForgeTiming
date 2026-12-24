@@ -362,4 +362,8 @@ module.exports = [
   ['auditfixes.test.js', 'node-test'],
   ['qol.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
+  ['sectortimes.test.js', 'node-test'],
+  ['commentary.test.js', 'plain'],
+  ['recorded.test.js', 'node-test'],
+  ['endrule.test.js', 'node-test'],
 ];
