@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.13.0 — 2026-12-24
 
 - **Four recorded voices: Heart, Emma, Michael and George.** They sound far more natural than the voices of the computer, and need no internet. They call a driver by the lane ("Lane 3 takes the lead!") and say lap times with two decimals. Choose one in the audio set or in the setup guide; the voices of your computer are in the same list. New audio sets start with Heart, your saved ones keep the voice they have. Your own sentences, and calls that need a name, are said by the computer's voice or stay silent: **Without a recording** in the audio set.
 - **The audio calls have been gone through from start to finish.** Nearly every call has new, shorter sentences, and at least two of them (the numbers of the countdown have one). A new audio set has 135 of the 174 calls on.
