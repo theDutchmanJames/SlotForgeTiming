@@ -978,7 +978,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     dry: 'weatherdry'
   }; // the call for each state the weather becomes
   const ORD = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
-  const ordinal = (n: number) => ORD[n] || `${n}th`;
+  const ordinal = (n: number) => ORD[n] || n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   // a lap time as it is spoken: 5.12 (two decimals), or 1 minute 5.12
   function speakTime(ms: number, decimals = 2) {
     if (!Number.isFinite(ms)) return '';

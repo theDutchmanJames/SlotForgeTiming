@@ -204,3 +204,17 @@ test('every voice that comes with the app has every recording', () => {
     }
   }
 });
+
+test('without a chosen voice an English voice of the computer reads the calls', () => {
+  const nl = { name: 'Frank', lang: 'nl-NL', default: true, localService: true },
+    us = { name: 'David', lang: 'en-US', default: false, localService: true },
+    online = { name: 'Aria', lang: 'en-GB', default: false, localService: false };
+  assert.equal(S.voiceFor('', [nl, online, us]), us);
+  assert.equal(S.voiceFor('', [nl, online]), online);
+  assert.equal(S.voiceFor('Frank', [us, nl]), nl, 'a chosen voice stays, in every language');
+  assert.equal(S.voiceFor('Not here', [nl, us]), us);
+  assert.equal(S.voiceFor('', [nl]), undefined);
+  assert.match(S.defaultVoice([nl, us]), /\(David\)/);
+  assert.match(S.defaultVoice([nl]), /no English voice/);
+  assert.equal(S.defaultVoice([]), 'Default voice');
+});

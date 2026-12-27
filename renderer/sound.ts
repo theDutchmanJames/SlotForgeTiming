@@ -342,6 +342,22 @@ const SoundLib = (function (root: any) {
     if (last < s.length) out.push({ text: s.slice(last) });
     return out.filter((p: SF.SoundWhat) => p.file || String(p.text).trim());
   }
+  // the computer voice that speaks: the chosen one, else an English one, as the calls are in English (without a voice the browser takes that of
+  // Windows, which reads English as if it were Dutch or German on such a computer). undefined: there is no English voice, the browser chooses
+  function voiceFor(name: string | undefined, list: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+    const chosen = name ? list.find(v => v.name === name) : undefined;
+    if (chosen) return chosen;
+    const english = list.filter(v => /^en([-_]|$)/i.test(v.lang || ''));
+    return english.find(v => v.default) || english.find(v => v.localService !== false) || english[0];
+  }
+  // which voice speaks when none is chosen, in words
+  const defaultVoice = (list: SpeechSynthesisVoice[]) => {
+    const v = voiceFor('', list);
+    return v ? `Default voice (${v.name})` : list.length ? 'Default voice (no English voice on this computer)' : 'Default voice';
+  };
+  // (Windows gives the voices a moment after they are first asked for: asked now, so that they are there at the first call)
+  const voicesNow = (): SpeechSynthesisVoice[] => root.speechSynthesis?.getVoices?.() || [];
+  voicesNow();
   // the browser's own voices and sound player (replaced in tests)
   function browser() {
     let cur: any = null; // any: what is playing now (an utterance or an Audio of the page, with its done and its timer): held here, so that the browser does not collect it before it has ended, and so that it can be ended
@@ -352,14 +368,14 @@ const SoundLib = (function (root: any) {
       c.done();
     };
     return {
-      voices: () => (root.speechSynthesis ? root.speechSynthesis.getVoices() : []),
+      voices: voicesNow,
       speak(text: string | undefined, o: SF.SoundVoice, done: () => void) {
         if (!root.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return done();
         const u = new SpeechSynthesisUtterance(text);
         u.rate = o.rate;
         u.pitch = o.pitch;
         u.volume = o.volume;
-        const v = o.voice && root.speechSynthesis.getVoices().find((x: SpeechSynthesisVoice) => x.name === o.voice);
+        const v = voiceFor(o.voice, voicesNow());
         if (v) {
           u.voice = v;
           u.lang = v.lang;
@@ -939,6 +955,8 @@ const SoundLib = (function (root: any) {
   }
 
   const api = {
+    voiceFor,
+    defaultVoice,
     rank,
     sink,
     MAX_FILE,

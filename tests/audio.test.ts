@@ -10,7 +10,7 @@ const namesAll = (ev: SF.ObservedCall[]) => ev.map((e: SF.ObservedCall) => e.cal
 // words and times
 ok('fill: placeholders and tidy spaces', A.fill('{driver} takes {x} the lead!', { driver: 'Alex' }) === 'Alex takes the lead!');
 ok('time spoken with two decimals', A.speakTime(5123) === '5.12' && A.speakTime(65120) === '1 minute 5.12');
-ok('ordinal', A.ordinal(2) === 'second' && A.ordinal(11) === '11th');
+ok('ordinal', A.ordinal(2) === 'second' && ['11th', '12th', '13th', '20th', '21st', '22nd', '23rd', '24th', '111th'].every(x => A.ordinal(parseInt(x)) === x));
 
 // a race from lights to the winner
 {

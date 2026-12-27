@@ -234,7 +234,7 @@ function drawAudioSetEditor(box: HTMLElement) {
   };
   box.innerHTML = `<div class="ed-bar"><label>Name <input type="text" id="au-name" value="${esc(d.name)}" maxlength="40"></label>
       ${undoButtons('au')}<button class="btn primary" id="au-save">Save audio set</button><button class="btn" id="au-back">Back</button><span id="au-msg" class="muted" role="status"></span></div>
-    <div class="ed-bar"><label title="${esc(VOICE_HELP)}">Voice <select id="au-voice" title="${esc(VOICE_HELP)}">${RecordedVoices.options(d.voice, voices, 'Default voice')}</select></label>
+    <div class="ed-bar"><label title="${esc(VOICE_HELP)}">Voice <select id="au-voice" title="${esc(VOICE_HELP)}">${RecordedVoices.options(d.voice, voices, Sound.defaultVoice(voices))}</select></label>
       <label id="au-unrec-l">Without a recording <select id="au-unrec"><option value="computer"${d.unrecorded === 'silent' ? '' : ' selected'}>Use the default computer voice</option><option value="silent"${d.unrecorded === 'silent' ? ' selected' : ''}>Stay silent</option></select></label>
       <button type="button" class="linkbtn" id="au-voicehelp" aria-expanded="${audVoiceNote}" aria-controls="au-voicenote" title="${esc(VOICE_HELP)}">ⓘ How do I get more voices?</button>
       <button class="btn" type="button" id="au-vreport" title="Show the voices this computer offers to the app, to copy and send when a voice is missing">Voice report</button>
@@ -349,7 +349,7 @@ function drawAudioSetEditor(box: HTMLElement) {
       'voiceschanged',
       () => {
         const el = $('au-voice');
-        if (el) el.innerHTML = RecordedVoices.options(audEd?.draft.voice, Sound.voices(), 'Default voice');
+        if (el) el.innerHTML = RecordedVoices.options(audEd?.draft.voice, Sound.voices(), Sound.defaultVoice(Sound.voices()));
       },
       { once: true }
     );

@@ -3,6 +3,10 @@
 ## Unreleased
 
 - **The start lights wait for a message that came in during the call before the start or a restart,** such as "The timing is connected again". The countdown skipped it or cut it off.
+- **Home keeps its teams and heat plan** when it is drawn twice within a few seconds, for example after quick changes to the lanes. The lists could shift, so teams were missing or wrong.
+- **Start on Home always answers.** When Home was drawn again at the moment you pressed Start, nothing happened. The race now starts, or Home says why it did not.
+- **The calls are read by an English voice when you chose none.** On a Dutch or German computer the voice of Windows read the English sentences. A voice you chose stays, in any language: choose one if your own sentences are in another language.
+- The announcer says 21st, 22nd and 23rd instead of "21th".
 
 ## 2.13.0 — 2026-12-24
 

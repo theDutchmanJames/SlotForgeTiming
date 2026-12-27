@@ -26,6 +26,9 @@ let homeLaps: Promise<SF.Lap[]> | null = null,
   homeOffPp: (() => void) | null = null,
   homeOffPt: (() => void) | null = null,
   homeOffDs: (() => void) | null = null,
+  homeStartKey = '', // (the race the newest Home offers: the race setup, the track and the session of a championship)
+  homeStartAsked = '', // (that race, when the questions about the timing hardware were just answered on the Home before: they are not asked twice)
+  homeStartAgain = 0, // (when Start was pressed again by itself, so that it is not done over and over)
   homeDraw = 0; // (homeDraw numbers the drawings of Home: the one that is slow does not paint over another tab, or over a newer Home)
 // 1.26.0: a line of text or a number in Customize is saved when you leave the field. Home is drawn again a moment later (HOME_SOFT_MS), so that a click or a Tab that comes next
 // is not lost to a page that changes under it, and the control that has the cursor then keeps it. While you are typing in a field (an input without its change yet) nothing is drawn.
@@ -129,6 +132,27 @@ async function timingReady(lanes: number) {
     { title: 'Timing hardware not connected', ok: 'Start anyway', cancel: 'Do not start' }
   );
 }
+// Start was pressed on a drawing of Home that is being replaced: it is pressed on the new one when that offers the same race (at most 4 seconds
+// later, and not again within 5 seconds). When that cannot be done it is said, so that Start is never ignored without a word.
+function startAgain(old: Element, key: string) {
+  const free = () => state.tab === 'home' && !(typeof raceActive === 'function' && raceActive()),
+    give = () => {
+      if (free()) Dialog.alert('Home changed while you pressed Start, so the race did not start. Check the race and press Start again.');
+    };
+  if (!free()) return;
+  if (Date.now() - homeStartAgain < 5000) return give();
+  homeStartAgain = Date.now();
+  let tries = 0;
+  const look = () => {
+    if (!free()) return;
+    const b = document.getElementById('start') as HTMLButtonElement | null;
+    if (!b || b === old) return void (++tries < 27 ? setTimeout(look, 150) : give());
+    if (homeStartKey !== key || b.disabled) return give();
+    homeStartAsked = key;
+    b.click();
+  };
+  setTimeout(look, 150);
+}
 let homeLists: SF.HomeListsCache | null = null; // (audit 2026-11: the lists of the last drawing of Home, see renderHome)
 // 2.5.0: opts.into: Home drawn read-only into that element for the audience (the second screen, liveview.js): no controls, no handlers, nothing saved
 async function renderHome(opts: { into?: HTMLElement | null } = {}) {
@@ -196,6 +220,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     : typeof readReferenceGroups === 'function'
       ? await readReferenceGroups(readEntities)
       : await Promise.all(readEntities.map(async e => ({ items: await api.list(e), revision: null })));
+  const readGroups = referenceGroups.slice(); // (as they were read: the sessions are put between them below, and the lists that are kept must not have those)
   if (!reuse && !display && epoch !== null && api.writeEpoch!() === epoch)
     Promise.all([extraLists, sysRead])
       .then(([extra, sys]) => {
@@ -205,7 +230,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
             epoch,
             at: Date.now(),
             key: readEntities.join(),
-            groups: referenceGroups.map((g: SF.HomeReferenceGroup) => ({
+            groups: readGroups.map((g: SF.HomeReferenceGroup) => ({
               ...g,
               items: Array.isArray(g.items) ? g.items.slice() : g.items
             })),
@@ -278,6 +303,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const track = setup && tracks.find((t: SF.Track) => t.id === (ch && ch.track ? ch.track : setup.track));
   if (api.homeSessions) sessions.push(...(await api.homeSessions({ trackId: track?.id || '', champId: ch?.c?.id || saved.champId || '' })));
   if (draw !== homeDraw || state.tab !== 'home') return;
+  const startKey = JSON.stringify([setupId, track?.id || '', track?.lanes, ch ? ch.tag : null]);
+  if (!display) homeStartKey = startKey;
   const layout = (setup && (layouts || []).find((x: SF.Layout) => x.id === setup.layout)) || null,
     laneHue = (i: number) => HomeStats.laneColor(layout, i); // (the colour of a lane on the race screen, else one of eight)
   const heats = setup?.sessionType === 'heats',
@@ -1951,13 +1978,15 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       return;
     }
     if (b.id === 'start') {
+      const asked = homeStartAsked === startKey;
+      homeStartAsked = '';
       if (resume?.race?.resources) {
         await Dialog.alert('Resume or discard the unfinished resource event before starting another race.');
         return;
       }
       if (issues.length) return;
       if (typeof raceActive === 'function' && raceActive()) return; // (one race at a time: the one that is running is on the Race tab)
-      if (!tokens && !(await timingReady(lanes))) return; // (the timing hardware that was chosen is not connected: asked, and the person may go and connect it)
+      if (!tokens && !asked && !(await timingReady(lanes))) return; // (the timing hardware that was chosen is not connected: asked, and the person may go and connect it)
       if (typeof raceActive === 'function' && raceActive()) return; // (the answer may come after another race was started)
       let go = rot ? here : rows;
       if (enduSingle) {
@@ -1973,7 +2002,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         });
       }
       const launch = (fullTrack: SF.Track) => {
-        if (draw !== homeDraw || state.tab !== 'home' || (typeof raceActive === 'function' && raceActive())) return;
+        if (state.tab !== 'home' || (typeof raceActive === 'function' && raceActive())) return;
+        if (draw !== homeDraw) return startAgain(b, startKey);
         state.race = {
           carRevision: referenceRevision('slotcars'),
           ...(referenceRevision('tracks') ? { catalogueRevision: referenceRevision('tracks') } : {}),
@@ -2006,7 +2036,8 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
             launch(full);
           })
           .catch(error => {
-            if (draw === homeDraw && state.tab === 'home' && typeof alert === 'function')
+            if (draw !== homeDraw) return startAgain(b, startKey); // (the track may have changed: the new Home has the new one)
+            if (state.tab === 'home' && typeof alert === 'function')
               Dialog.alert('Could not prepare the track: ' + error.message + ' Reopen Home and try again.');
           })
           .finally(() => {
