@@ -366,4 +366,5 @@ module.exports = [
   ['commentary.test.js', 'plain'],
   ['recorded.test.js', 'node-test'],
   ['endrule.test.js', 'node-test'],
+  ['driverresults.test.js', 'node-test'],
 ];

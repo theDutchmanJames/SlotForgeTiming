@@ -103,7 +103,7 @@ const RaceEngineLib = (function (root: any) {
     R.penMs = penOf;
     R.penaltyEffects = (c: SF.Car) => penaltyEffects(P, c && c.points);
     // Adds (or with a negative n takes back) penalty points. Reaching the disqualify limit puts the car out of the race.
-    R.addPoints = (i: number, n: number, t: number, why?: string) => {
+    R.addPoints = (i: number, n: number, t: number, why?: string, quiet?: boolean) => {
       const c = R.cars[i];
       if (!P.on || (!systemOn('penalty') && why !== 'existing-penalty') || !c || R.status === 'ready' || !Number.isFinite(n) || n === 0)
         return false;
@@ -117,7 +117,8 @@ const RaceEngineLib = (function (root: any) {
         points: c.points,
         ms: penaltyMs(P, c.points),
         laps: effect.laps,
-        ...(why ? { why } : {})
+        ...(why ? { why } : {}),
+        ...(quiet ? { quiet } : {}) // (a correction in the review: not called)
       });
       // A ladder's pit row is mandatory once when its threshold is crossed. Higher rows
       // replace the former duration; they do not queue both durations.
@@ -152,8 +153,10 @@ const RaceEngineLib = (function (root: any) {
         if (heldPits) holdPenalty(c);
         log('assigned', i, t, { name: `Penalty points · ${effect.from} points`, automatic: true });
       }
-      if (P.dq && c.points >= P.dq && !c.dq) {
+      // (points taken back never put a car out, nor does a correction in the review when the Race Director had reinstated the car above the limit)
+      if (P.dq && c.points >= P.dq && !c.dq && n > 0 && (!quiet || before < P.dq)) {
         c.dq = true;
+        c.dqPoints = true;
         c.dqWasDone = c.done;
         c.dqWasRetired = c.retired;
         c.done = true;
@@ -163,6 +166,7 @@ const RaceEngineLib = (function (root: any) {
       } else if (c.dq && !c.msDq && !c.dmgOut && !c.failOut && (!P.dq || c.points < P.dq) && R.status !== 'finished') {
         // a mistaken point can still be taken back (not for a car that damage put out: that is for the damage points; nor for one the mandatory stops disqualified, c.msDq)
         c.dq = false;
+        c.dqPoints = false;
         c.done = !!c.dqWasDone;
         c.retired = !!c.dqWasRetired;
         log('reinstated', i, t);
@@ -352,6 +356,7 @@ const RaceEngineLib = (function (root: any) {
       invalid: [],
       removed: [],
       yellowFast: [],
+      yellowLaps: [],
       ps: [],
       psNow: null,
       fuelSamples: [],
@@ -726,6 +731,7 @@ const RaceEngineLib = (function (root: any) {
       const d = t - R.pausedAt; // the paused time does not count
       R.t0 += d;
       if (R.yellowAt !== null) R.yellowAt += d;
+      if (yellowOff !== null) yellowOff += d;
       R.cars.forEach((c: any) => {
         // any: a running car whose optional fields (resourceBlocks ...) are read as set
         // (what is tied to the moment the car stopped moves with it: the swap and the repair of this stop)
@@ -789,7 +795,12 @@ const RaceEngineLib = (function (root: any) {
     };
     R.scOut = () => !!SCC && systemOn('safetycar') && R.flag === 'yellow';
     let scWas = false;
+    // the yellow flag went down at this moment (null: not yet): a lap that began before it was driven under the flag for a part (c.yellowLaps)
+    let yellowUp = false,
+      yellowOff: number | null = null;
     const scEdge = (t: number) => {
+      if (yellowUp && R.flag !== 'yellow') yellowOff = R.status === 'paused' ? R.pausedAt : t;
+      yellowUp = R.flag === 'yellow';
       const now = R.scOut();
       if (now === scWas) return;
       scWas = now;
@@ -994,6 +1005,7 @@ const RaceEngineLib = (function (root: any) {
       c.resumed = false; // too slow to be a real lap time: it counts as a lap, but is left out of best laps and averages
       if (fuelShort && F.empty === 'warn' && P.fuelPoints > 0) R.addPoints(R.cars.indexOf(c), P.fuelPoints, t); // a car that carries on with an empty tank gets the points of the penalty system for every such lap
       if (pitLap) c.pitLaps.push(c.laps.length);
+      if (R.flag === 'yellow' || (yellowOff !== null && yellowOff > lapStart)) (c.yellowLaps || (c.yellowLaps = [])).push(c.laps.length);
       const deslot = DM && DM.deslotMs > 0 && dt > DM.deslotMs && !pitLap && !wasResumed && !c.dmgOut; // (a lap with a stop in the pits, or the first lap after a resume, is slow for other reasons)
       const wasRedInterrupted = !!c.redInterrupted;
       if (c.redInterrupted) {
@@ -1085,6 +1097,7 @@ const RaceEngineLib = (function (root: any) {
       if (!c) return false;
       if (c.redInterrupted !== undefined) c.redInterrupted = false;
       if (c.redLaps) c.redLaps = [];
+      if (c.yellowLaps) c.yellowLaps = [];
       if (c.resumedLaps) c.resumedLaps = [];
       c.pausedLap = false;
       if (c.resumed !== undefined) c.resumed = false;
@@ -1965,6 +1978,7 @@ const RaceEngineLib = (function (root: any) {
       });
       if (res.early && EN.early === 'penalty') R.addPoints(i, EN.penalty, t, 'swap');
       En.plan(EN, c.en, c.roster, enBusy(i), el, laps, enRnd, m);
+      enFig(i); // (also in a pause)
       return res;
     }
     // the sensor: the car stands still for the swap time, and a swap is wanted (it is due; in a free swap also when the shortest stint is over)
@@ -1976,9 +1990,21 @@ const RaceEngineLib = (function (root: any) {
       if (l.due || (EN.mode === 'free' && l.allowed)) enSwap(i, t, 'sensor');
     }
     // every look at a car: the swap that is due (once), the penalty for a swap that is refused, the laps that stop counting, who is next, and the sensor
+    // the average lap of the driver at the wheel, for Race Control (also on the other screens: they go with car.en); worked out
+    // again only when a lap, a swap or a correction came in
+    const enFigKey: string[] = [];
+    const enFig = (i: number) => {
+      const c = R.cars[i],
+        en = c.en!,
+        key = [c.laps.length, en.stints.length, c.invalid.length, c.removed.length].join();
+      if (enFigKey[i] === key && en.fig) return;
+      enFigKey[i] = key;
+      en.fig = En.figures(c);
+    };
     function enEval(i: number, t: number) {
       const c = R.cars[i];
       if (!c.en || c.done || R.status !== 'running') return;
+      enFig(i);
       const el = enClock(t),
         laps = c.laps.length,
         m = enOdo(c, t),
@@ -2019,12 +2045,131 @@ const RaceEngineLib = (function (root: any) {
         En.close(EN, c.en, el, c.laps.length, m);
         if (why === 'Stopped') return; // a race that was stopped early: nobody can be short
         En.short(EN, c.en, c.roster, el, c.laps.length, m).forEach((x: { id: string; ms: number; laps: number; m: number }) => {
-          const pts = EN.minPenalty,
-            added = R.addPoints(i, pts, t, 'swap');
-          log('swapshort', i, t, { driver: x.id, driverName: enName(c, x.id), ms: x.ms, laps: x.laps, m: x.m, points: added ? pts : 0 });
+          enShort(i, x, t);
         });
       });
     }
+    // a driver drove less than the shortest total: told, with the penalty points of the race setup (quiet: found in the review, nothing is called)
+    function enShort(i: number, x: { id: string; ms: number; laps: number; m: number }, t: number, quiet = false) {
+      const pts = EN.minPenalty,
+        added = quiet ? swapPoints(i, pts, 'swap') : R.addPoints(i, pts, t, 'swap');
+      log('swapshort', i, t, {
+        driver: x.id,
+        driverName: enName(R.cars[i], x.id),
+        ms: x.ms,
+        laps: x.laps,
+        m: x.m,
+        points: added ? pts : 0,
+        ...(quiet ? { quiet } : {})
+      });
+    }
+    // Points a correction of a swap gives or takes back in the review. Points the Race Director cleared stay cleared: only what Restore gives back
+    // changes. A car that only its points put out, and a stop those points asked for after the finish, go when the points no longer reach them.
+    function swapPoints(i: number, n: number, why: string) {
+      const c = R.cars[i];
+      if (c.undoPoints) {
+        c.undoPoints = Math.max(0, c.undoPoints + n);
+        return true;
+      }
+      if (!R.addPoints(i, n, R.endAt, why, true)) return false;
+      if (n > 0) return true;
+      const beyond = (p: SF.PendingPenalty) => !!p.afterFinish && Number(p.ladderTier) > c.points;
+      const gone = c.pending.filter(beyond).map((p: SF.PendingPenalty) => p.ladderTier);
+      c.pending = c.pending.filter((p: SF.PendingPenalty) => !beyond(p));
+      if (c.penaltyPitTiers) c.penaltyPitTiers = c.penaltyPitTiers.filter((tier: number) => !gone.includes(tier));
+      const unserved = P.dqUnserved && c.pending.some((p: SF.PendingPenalty) => !p.afterFinish);
+      if (c.dq && c.dqPoints && c.points < P.dq && !c.msDq && !c.dmgOut && !c.failOut && !unserved) {
+        c.dq = c.dqPoints = false;
+        c.done = !!c.dqWasDone;
+        c.retired = !!c.dqWasRetired;
+        log('reinstated', i, R.endAt);
+      }
+      return true;
+    }
+    const SWAP_KEEP = [
+      'points',
+      'undoPoints',
+      'lateMoved',
+      'swapLost',
+      'swapLaps',
+      'pending',
+      'penaltyPitTiers',
+      'dq',
+      'dqPoints',
+      'dqWasDone',
+      'dqWasRetired',
+      'done',
+      'retired'
+    ];
+    R.swapKeep = (i: number) => {
+      const c = R.cars[i] as any; // any: the car's own fields, by name
+      return JSON.parse(
+        JSON.stringify({
+          ...Object.fromEntries(SWAP_KEEP.map(key => [key, c[key]])),
+          told: R.events.flatMap((e: SF.RaceEvent, n: number) => (e.type === 'swapshort' && e.car === i && !e.undone ? [n] : []))
+        })
+      );
+    };
+    // The review: swap k of car i (from 1) was made at another lap. Who drove less than the shortest total is looked at again: a driver who now
+    // drove enough gets the penalty points back, one who is now short gets them.
+    // The penalties for a late swap, and the laps that did not count for it, are looked at again too. A race of a set number of laps keeps those laps:
+    // the car drove more of them to reach the finish.
+    // back: undo, everything as it was (swapKeep).
+    R.moveSwap = (i: number, k: number, lap: number, back?: { ms: number; m: number; keep?: Record<string, unknown> }) => {
+      const c = R.cars[i];
+      if (!c || !c.en || R.status !== 'finished') return false;
+      const was = c.en.stints[k]?.l0,
+        wasMs = c.en.stints[k]?.ms0,
+        start = Math.max(0, c.total - c.laps.reduce((n, ms) => n + ms, 0)),
+        lateNow = () => En.lateOf(EN, c.en!.stints, c.laps, start, EN.unit === 'distance' ? enLen(c) : 0, c.en!.cut),
+        before = lateNow();
+      if (!En.moveSwap(c.en, k, lap, c.laps, EN.unit === 'distance' ? enLen(c) : 0, back, start)) return false;
+      const ev = R.events.filter((e: SF.RaceEvent) => e.type === 'swapdone' && e.car === i)[k - 1];
+      if (ev) {
+        if (Number.isFinite(ev.paddockAt)) ev.paddockAt = (ev.paddockAt as number) + c.en.stints[k].ms0 - wasMs;
+        ev.lap = lap;
+      }
+      log('swapmove', i, R.endAt, { from: was, lap, toName: enName(c, c.en.stints[k].d) });
+      if (back?.keep) {
+        const { told, ...keep } = JSON.parse(JSON.stringify(back.keep)) as { told: number[] };
+        SWAP_KEEP.forEach(key => delete (c as any)[key]); // any: the car's own fields, by name
+        Object.assign(c, keep);
+        R.events.forEach((e: SF.RaceEvent, n: number) => {
+          if (e.type === 'swapshort' && e.car === i) e.undone = !told.includes(n);
+        });
+        return true;
+      }
+      const after = lateNow();
+      if (EN.late === 'stop' && !(limitOf(c) > 0)) {
+        c.swapLaps = c.swapLaps
+          .filter((n: number) => !before.lost.includes(n) || after.lost.includes(n))
+          .concat(after.lost.filter((n: number) => !before.lost.includes(n) && !c.swapLaps.includes(n)))
+          .sort((a: number, b: number) => a - b);
+        c.swapLost = c.swapLaps.length;
+      }
+      if (after.n !== before.n && EN.penalty) {
+        const given = R.events.reduce(
+            (n: number, e: SF.RaceEvent) => (e.type === 'swaplate' && e.car === i ? n + (Number(e.points) || 0) : n),
+            0
+          ),
+          was = c.lateMoved || 0, // (what earlier corrections gave or took back)
+          diff = Math.max(-(given + was), EN.penalty * (after.n - before.n));
+        if (diff && swapPoints(i, diff, 'swaplate')) c.lateMoved = was + diff;
+      }
+      if (R.endedBy === 'Stopped') return true;
+      const el = c.done && c.laps.length ? c.total : R.endAt - R.t0,
+        now = En.short(EN, c.en, c.roster, el, c.laps.length, EN.unit === 'distance' ? enLen(c) * c.laps.length : 0),
+        told = R.events.filter((e: SF.RaceEvent) => e.type === 'swapshort' && e.car === i && !e.undone);
+      told.forEach((e: SF.RaceEvent) => {
+        if (now.some((x: { id: string }) => x.id === e.driver)) return;
+        e.undone = true;
+        if (e.points) swapPoints(i, -(e.points as number), 'swap');
+      });
+      now.forEach((x: { id: string; ms: number; laps: number; m: number }) => {
+        if (!told.some((e: SF.RaceEvent) => e.driver === x.id)) enShort(i, x, R.endAt, true);
+      });
+      return true;
+    };
     // What a screen needs to show of the swaps of car i: the look at the stint ({ state, left, why, allowed, ... }), who is at the wheel and next, and the totals and stints. Null for a car that does not swap.
     R.enLook = (i: number, t: number) => {
       const c = R.cars[i];
@@ -2551,6 +2696,7 @@ const RaceEngineLib = (function (root: any) {
       c.failWas = null;
       if (!stillDq) {
         c.dq = false;
+        c.dqPoints = false;
         c.done = !!was.done;
         c.retired = !!was.retired;
         c.repairedAt = null;
@@ -2720,6 +2866,7 @@ const RaceEngineLib = (function (root: any) {
         log('disqualified', i, R.endAt);
       } else {
         c.dq = false;
+        c.dqPoints = false;
         c.msDq = false;
         c.done = !!c.dqWasDone;
         c.retired = !!c.dqWasRetired;
@@ -2784,6 +2931,7 @@ const RaceEngineLib = (function (root: any) {
       c.invalid = on ? [...c.invalid, n].sort((a, b) => a - b) : c.invalid.filter((x: number) => x !== n);
       rebest(c);
       rebuildPace(c);
+      if (c.en) enFig(i);
       return true;
     };
     // recalc: the lap also leaves the race (one lap fewer, less time); otherwise it only leaves the records
@@ -2794,10 +2942,11 @@ const RaceEngineLib = (function (root: any) {
       if (!recalc) {
         if (!c.removed.includes(n)) c.removed = [...c.removed, n].sort((a, b) => a - b);
         rebuildPace(c);
+        if (c.en) enFig(i);
         return true;
       }
-      if (c.en) En.removeLap(c.en, n, EN?.unit === 'distance' ? enLen(c) : 0);
       const gone = c.laps[n];
+      if (c.en) En.removeLap(c.en, n, EN?.unit === 'distance' ? enLen(c) : 0, gone);
       c.laps.splice(n, 1);
       if (c.sectors && n < c.sectors.length) c.sectors.splice(n, 1); // (2026-12: its sector times go with it, sectors.ts)
       c.bad.splice(n, 1);
@@ -2809,12 +2958,16 @@ const RaceEngineLib = (function (root: any) {
       c.removed = shift(c.removed);
       c.yellowFast = shift(c.yellowFast || []);
       c.pitLaps = shift(c.pitLaps || []);
+      if (c.yellowLaps) c.yellowLaps = shift(c.yellowLaps);
+      if ((c.swapLaps || []).includes(n)) c.swapLost = Math.max(0, c.swapLost - 1); // (it did not count, so it is not taken off twice)
+      c.swapLaps = shift(c.swapLaps || []);
       if (c.redLaps) c.redLaps = shift(c.redLaps);
       if (c.resumedLaps) c.resumedLaps = shift(c.resumedLaps);
       if (c.fuelSamples) c.fuelSamples = c.fuelSamples.filter(x => x.lap !== n).map(x => ({ ...x, lap: x.lap > n ? x.lap - 1 : x.lap }));
       c.total = Math.max(0, c.total - gone);
       rebest(c);
       rebuildPace(c);
+      if (c.en) enFig(i);
       return true; // (every crossing after it comes that much sooner; the time before the first crossing, when the first lap is skipped, stays in the total)
     };
 
@@ -2944,6 +3097,8 @@ const RaceEngineLib = (function (root: any) {
       STATE.forEach(k => {
         if (x[k] !== undefined) R[k] = x[k];
       });
+      yellowUp = R.flag === 'yellow';
+      yellowOff = null;
       scWas = R.scOut(); // (the Safety Car that was out stays out, without a new line in the log)
       if (RN && x.rn && Array.isArray(x.rn.plan)) {
         // (the random flags go on by the same plan: the places that were passed stay passed)

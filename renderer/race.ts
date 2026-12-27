@@ -244,6 +244,7 @@ function raceSavedRows({ drivers, enduCfg, nameOf, r }: any) {
         time: x.time,
         date,
         ...((c.pitLaps || []).includes(x.n) ? { pit: true } : {}),
+        ...((c.yellowLaps || []).includes(x.n) ? { yellow: true } : {}),
         ...((c.redLaps || []).includes(x.n)
           ? { redFlag: true }
           : c.bad[x.n]
@@ -4260,6 +4261,8 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
                   driverName: q.driverName,
                   laps: q.laps,
                   ms: q.ms,
+                  from: q.from,
+                  to: q.to,
                   heat: q.heat,
                   ...(enDist ? { meters: q.meters } : {}),
                   ...(q.final ? { final: q.final } : {})

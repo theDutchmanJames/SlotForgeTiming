@@ -373,24 +373,138 @@ const EnduranceLib = (function (root: any) {
     for (let i = st.stints.length - 1; i > 0; i--) if (n >= st.stints[i].l0) return st.stints[i].d;
     return st.stints[0].d;
   }
-  // Remove a reviewed lap from the count/distance coordinates, preserving actual swap times.
-  function removeLap(st: SF.EnduranceState, n: number, length = 0) {
+  // Remove a reviewed lap from the count/distance coordinates, preserving actual swap times. ms: its time, kept (cut) with the lap it was driven
+  // before, so that a swap moved over it (moveSwap) still lands on the race clock.
+  function removeLap(st: SF.EnduranceState, n: number, length = 0, ms = 0) {
     const lap = (x: number) => (x > n ? x - 1 : x);
     const meters = (x: number) => (length > 0 ? x - Math.min(length, Math.max(0, x - n * length)) : x);
-    st.tot = {};
     st.stints.forEach((s: SF.EnduranceStint) => {
       s.l0 = lap(s.l0);
       s.m0 = meters(s.m0 || 0);
       if (s.l1 !== undefined) s.l1 = lap(s.l1);
       if (s.m1 !== undefined) s.m1 = meters(s.m1);
-      if (!isOpen(s)) {
-        const t = st.tot[s.d] || (st.tot[s.d] = { ms: 0, laps: 0, m: 0 });
-        t.ms += Math.max(0, s.ms1! - s.ms0);
-        t.laps += Math.max(0, s.l1! - s.l0);
-        t.m += Math.max(0, (s.m1 || 0) - s.m0);
-      }
     });
+    addUp(st);
+    st.cut = (st.cut || []).map(x => ({ l: lap(x.l), ms: x.ms }));
+    if (ms > 0) st.cut.push({ l: n, ms });
     if (st.due) st.due.laps = lap(st.due.laps);
+  }
+  // what every driver drove in the stints that are over, added up again
+  function addUp(st: SF.EnduranceState) {
+    st.tot = {};
+    st.stints.forEach((s: SF.EnduranceStint) => {
+      if (isOpen(s)) return;
+      const t = st.tot[s.d] || (st.tot[s.d] = { ms: 0, laps: 0, m: 0 });
+      t.ms += Math.max(0, s.ms1! - s.ms0);
+      t.laps += Math.max(0, s.l1! - s.l0);
+      t.m += Math.max(0, (s.m1 || 0) - (s.m0 || 0));
+    });
+  }
+  // the laps swap k (from 1: between stint k and the one after it) can be put on in the review: each of the two drivers keeps at least one lap;
+  // null when there is no other lap. laps: the laps of the car
+  function swapRange(st: { stints: SF.EnduranceStint[] }, k: number, laps: number) {
+    const a = st.stints[k - 1],
+      b = st.stints[k];
+    if (!a || !b) return null;
+    const from = a.l0 + 1,
+      to = (b.l1 ?? laps) - 1;
+    return from > to || (from === to && b.l0 === from) ? null : { from, to };
+  }
+  // The review: swap k was really made at another lap (0-based: the first lap of the driver who stepped in), because Swap done was pressed late.
+  // The time of the swap and its distance move with the laps in between. back: the time and the distance it had, to put it back as it was.
+  // start: the race clock at the start of the first lap
+  function moveSwap(
+    st: SF.EnduranceState,
+    k: number,
+    lap: number,
+    laps: number[],
+    length = 0,
+    back?: { ms: number; m: number },
+    start = 0
+  ) {
+    const a = st.stints[k - 1],
+      b = st.stints[k],
+      r = swapRange(st, k, laps.length);
+    if (!a || !b || !Number.isInteger(lap) || lap === b.l0) return false;
+    if (back ? lap < a.l0 || lap > (b.l1 ?? laps.length) : !r || lap < r.from || lap > r.to) return false;
+    // the race clock when lap x began, with the laps that were taken out before it
+    const at = (x: number) =>
+      laps.slice(0, x).reduce((n, t) => n + t, start) + (st.cut || []).reduce((n, q) => n + (q.l < x ? q.ms : 0), 0);
+    // (a lap taken out right at the swap was driven before it when the clock of the swap says so)
+    const edge = (st.cut || []).reduce((n, q) => n + (q.l === b.l0 ? q.ms : 0), 0),
+      from = at(b.l0) + (edge > 0 && b.ms0 >= at(b.l0) + edge ? edge : 0),
+      ms = back ? back.ms : Math.max(a.ms0, Math.min(b.ms1 ?? Infinity, b.ms0 + at(lap) - from)),
+      m = back ? back.m : length > 0 ? Math.max(a.m0 || 0, Math.min(b.m1 ?? Infinity, (b.m0 || 0) + (lap - b.l0) * length)) : b.m0 || 0;
+    b.l0 = a.l1 = lap;
+    b.ms0 = a.ms1 = ms;
+    b.m0 = a.m1 = m;
+    addUp(st);
+    st.moved = true;
+    return true;
+  }
+  // The swaps as they stand now, driven again: how many late-swap penalties they owe (n) and which laps were driven with a swap overdue (lost,
+  // 0-based). The review compares it before and after a swap is moved, so what this does not know (the exact moment within a lap) falls away.
+  // start: the race clock at the start of the first lap; length: metres a lap (swaps counted in distance)
+  // cut: the laps that were taken out (removeLap)
+  function lateOf(
+    cfg: SF.EnduranceSettings,
+    stints: SF.EnduranceStint[],
+    laps: number[],
+    start = 0,
+    length = 0,
+    cut: { l: number; ms: number }[] = []
+  ) {
+    const st = newCar(cfg, [{ id: stints[0]!.d }] as SF.RosterDriver[]) as SF.EnduranceState,
+      lost: number[] = [];
+    let n = 0,
+      at = start;
+    stints.forEach((s, k) => {
+      const end = s.l1 ?? laps.length,
+        until = s.ms1 ?? Infinity;
+      for (let l = s.l0; l < end; l++) {
+        at += (laps[l] || 0) + cut.reduce((x, q) => x + (q.l === l ? q.ms : 0), 0);
+        const el = Math.min(at, until);
+        step(cfg, st, el, l, l * length);
+        if (st.lost) lost.push(l);
+        step(cfg, st, el, l + 1, (l + 1) * length);
+      }
+      if (Number.isFinite(until)) step(cfg, st, until, end, s.m1 || 0);
+      n += st.pen;
+      const next = stints[k + 1];
+      if (!next) return;
+      const c = cur(st);
+      Object.assign(c, { ms1: next.ms0, l1: next.l0, m1: next.m0 || 0 });
+      const t = st.tot[c.d] || { ms: 0, laps: 0, m: 0 };
+      st.tot[c.d] = { ms: t.ms + next.ms0 - c.ms0, laps: t.laps + next.l0 - c.l0, m: (t.m || 0) + (next.m0 || 0) - (c.m0 || 0) };
+      st.stints.push({ d: next.d, ms0: next.ms0, l0: next.l0, m0: next.m0 || 0 });
+      st.d = next.d;
+      const pos = unitMs(cfg, next.ms0, next.l0, next.m0);
+      while (cfg.moments[st.mi] !== undefined && cfg.moments[st.mi]! <= pos + EPS) st.mi++;
+      Object.assign(st, { due: null, pen: 0, lost: false, warned: false });
+    });
+    return { n, lost };
+  }
+  // The driver at the wheel in this race so far: the average lap, without the laps that say nothing about the pace (as driverresults.ts counts it)
+  function figures(c: SF.Car) {
+    const st = c.en!;
+    let sum = 0,
+      n = 0;
+    const at = (k: number) => driverAtLap(st, k) === st.d;
+    c.laps.forEach((ms, k) => {
+      if (k === 0 || !(ms > 0) || !at(k)) return;
+      if (
+        (c.pitLaps || []).includes(k) ||
+        (c.redLaps || []).includes(k) ||
+        c.invalid.includes(k) ||
+        c.removed.includes(k) ||
+        c.bad[k] ||
+        (c.yellowLaps || []).includes(k)
+      )
+        return;
+      sum += ms;
+      n++;
+    });
+    return { avg: n ? sum / n : null };
   }
   // Drivers of the roster who have driven less than the shortest total at the end of the race: [{ id, ms, laps }]. A driver who did not drive at all counts too.
   function short(
@@ -523,6 +637,17 @@ const EnduranceLib = (function (root: any) {
           text: spentText(cfg, x.ms, x.laps, x.m),
           now: !!x.now
         })),
+        avg: c.en.fig?.avg ?? null,
+        // (the shortest total of the race setup: who has not driven it yet, and how much is left)
+        todo: !(cfg.totalMin > 0)
+          ? []
+          : (l.totals || []).flatMap((x: { id: string; ms: number; laps: number; m: number }) => {
+              const left = cfg.totalMin - unitMs(cfg, x.ms, x.laps, x.m);
+              return left > EPS && (c.roster || []).some((y: SF.RosterDriver) => y.id === x.id)
+                ? [{ name: nameOf(x.id) || '?', text: leftText(cfg, left) }]
+                : [];
+            }),
+        least: cfg.totalMin > 0,
         button: { show: cfg.confirm !== 'sensor', disabled: !racing || !l.next, text: l.allowed ? 'Swap done' : 'Swap done (too early)' }
       });
     });
@@ -554,6 +679,10 @@ const EnduranceLib = (function (root: any) {
     totals,
     driverAtLap,
     removeLap,
+    swapRange,
+    moveSwap,
+    lateOf,
+    figures,
     short,
     clock,
     leftText,

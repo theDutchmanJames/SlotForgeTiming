@@ -211,6 +211,7 @@ const REVIEW_OPS = {
   adjust: { car: IDX, ms: OPT((v: unknown) => Number.isInteger(v) && NUM(DAY_MS)(v)), laps: OPT(NUM(100000)), points: OPT(NUM(100000)) },
   invalid: { car: IDX, lap: IDX, on: BOOL },
   removelap: { car: IDX, lap: IDX, recalc: BOOL },
+  swapmove: { car: IDX, k: IDX, lap: IDX },
   // any: wire data (checked here)
   sector: { car: IDX, sector: (v: any) => v === undefined || v === null || (Number.isInteger(v) && v >= 0 && v <= 1000) },
   sectormove: { car: IDX, dir: (v: number) => v === -1 || v === 1 },

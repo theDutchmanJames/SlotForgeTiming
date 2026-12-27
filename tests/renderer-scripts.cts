@@ -10,7 +10,12 @@ const order = [...fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.
 // dialogs.js (the app's own confirm and alert) is loaded early by every page, so it comes first unless the list names it
 const ALWAYS = ['dialogs.js'];
 // a script that cannot do without another one: the sound player asks the recorded voices for every call
-const NEEDS: Record<string, string[]> = { 'sound.js': ['recorded.js'] };
+// (the results and the race report draw the results per driver)
+const NEEDS: Record<string, string[]> = {
+  'sound.js': ['recorded.js'],
+  'report.js': ['driverresults.js'],
+  'database/results.js': ['racereport.js', 'driverresults.js']
+};
 const expand = (list: string[]) => [
   ...ALWAYS.filter(f => order.includes(f) && !list.includes(f)),
   ...list.flatMap((f: string) => {

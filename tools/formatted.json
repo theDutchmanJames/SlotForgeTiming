@@ -401,6 +401,8 @@
     "renderer/layoutcheck.ts",
     "renderer/mainclock.ts",
     "renderer/tmmonitor.ts",
-    "tools/untyped.cts"
+    "tools/untyped.cts",
+    "renderer/driverresults.ts",
+    "tests/driverresults.test.ts"
   ]
 }

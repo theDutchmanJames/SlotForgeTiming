@@ -175,6 +175,8 @@ declare namespace SF {
     date?: string;
     pit?: boolean;
     redFlag?: boolean;
+    /** the yellow flag was up at some time in it */
+    yellow?: boolean;
     invalid?: boolean;
     tooSlow?: boolean;
     /** not counted for the track records, or for the personal bests */

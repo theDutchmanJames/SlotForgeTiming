@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Results per driver in a team.** For an Endurance Race with driver swaps and heats raced by teams: the time, stints, laps, average and best lap of every driver, and who drove when. Click a driver in Database › Results for every lap in a chart; the PDF has a page for each. Race Control shows the average of the driver at the wheel and, with a shortest total, who still has to drive how long.
+- **Swap done pressed too late? Put it right in the final check.** Open the laps of the team, type the first lap of the driver who stepped in and press Move swap. The laps go to the right driver, and the shortest total and the penalties for a late swap are checked again. Undo puts it back.
 - **The start lights wait for a message that came in during the call before the start or a restart,** such as "The timing is connected again". The countdown skipped it or cut it off.
 - **Home keeps its teams and heat plan** when it is drawn twice within a few seconds, for example after quick changes to the lanes. The lists could shift, so teams were missing or wrong.
 - **Start on Home always answers.** When Home was drawn again at the moment you pressed Start, nothing happened. The race now starts, or Home says why it did not.

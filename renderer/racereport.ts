@@ -571,7 +571,7 @@ const RaceReportLib = (function (root: any) {
     const place = x.pos ?? i + 1;
     return `<section class="rp-dpage">
       <header class="dp-head${place <= 3 ? ' dp-p' + place : ''}"><span class="dp-pos"><small>${place <= 3 ? ['Winner', 'Second', 'Third'][place - 1] : 'Place'}</small><b>${esc(place)}</b></span>
-        <div class="dp-who"><span class="rp-k">Driver report · ${i + 1} of ${count}</span><h1>${esc(x.driverName)}</h1><p class="rp-meta">${esc(x.carName || '')}${x.teamName ? ' · ' + esc(x.teamName) : ''}${mainLane ? ` · ${disc(mainLane)} lane ${mainLane}` : lanes.length > 1 ? ` · lanes ${lanes.map(l => disc(l.lane)).join(' ')}` : ''}</p></div>
+        <div class="dp-who"><span class="rp-k">Driver report · ${i + 1} of ${count}</span><h1>${esc(x.driverName)}</h1><p class="rp-meta">${[x.carName, x.teamName === x.driverName ? '' : x.teamName].filter(Boolean).map(esc).join(' · ') || (x.asTeam ? 'Team' : '')}${mainLane ? ` · ${disc(mainLane)} lane ${mainLane}` : lanes.length > 1 ? ` · lanes ${lanes.map(l => disc(l.lane)).join(' ')}` : ''}</p></div>
         <div class="dp-race"><b>${esc(raceTitle)}</b><span>${esc(session.trackName || '')}</span></div></header>
       <div class="dp-tiles">${tiles}</div>
       <section class="dp-box"><div class="dp-bh"><h2 class="rp-h">Every lap</h2><span class="dp-legend"><i class="lg-best"></i>best lap<i class="lg-med"></i>median<i class="lg-off"></i>off<i class="lg-pit"></i>pit stop<i class="lg-lane"></i>lane</span></div>${chart(list, { h: list.length > 150 ? 190 : 210 })}</section>

@@ -1326,6 +1326,18 @@ const Help = (() => {
         </ul>`
         },
         {
+          id: 'driverresults',
+          title: 'Results per driver in a team',
+          note: 'What each driver did for the team, and a swap put right afterwards',
+          body: `<ul>
+          <li>For an Endurance Race with driver swaps, and heats raced by teams. In <b>Database › Results</b> each team shows who drove when, and each driver's time, stints, laps, average and best lap. <b>All drivers</b>: everyone in one list, quickest average first.</li>
+          <li>Click a driver for every lap, stint by stint. In the PDF, <b>A page for every driver</b> gives each driver a page too.</li>
+          <li>The <b>average</b> leaves out the first lap, laps with a pit stop, laps under a flag, laps that were too slow to count and laps marked invalid.</li>
+          <li><b>Race Control</b> shows the average of the driver at the wheel and, with a shortest total, who still has to drive how long.</li>
+          <li><b>Swap done pressed too late?</b> In the final check, open the laps of the team, type the first lap of the driver who stepped in and press <b>Move swap</b>. The laps go to the right driver, and the shortest total and the penalties for a late swap are checked again. <b>Undo</b> puts it back.</li>
+        </ul>`
+        },
+        {
           id: 'network',
           title: 'Phones and tablets',
           note: 'Watch and control from the wifi',

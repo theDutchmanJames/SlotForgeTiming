@@ -157,6 +157,8 @@ declare namespace SF {
     refs: any; // any: wire data (api.historyPage, api.historySession: the names of what was deleted, by kind)
     page: any; // any: wire data (api.historyPage)
     detail?: any; // any: wire data (api.historySession)
+    /** every lap of the open session when its teams need them (`laps` holds one page of 100) */
+    teamLaps?: Lap[] | null;
     reload: () => void;
     only?: boolean;
   }
@@ -330,6 +332,11 @@ declare namespace SF {
     choices: { id: string; name: string; ok: boolean; why: string }[];
     totals: { id: string; name: string; text: string; now: boolean }[];
     button: { show: boolean; disabled: boolean; text: string };
+    /** the average lap (ms) of the driver at the wheel */
+    avg: number | null;
+    /** who has not driven the shortest total yet, and how much is left; least: the race setup has one */
+    todo: { name: string; text: string }[];
+    least: boolean;
   }
 
   /** a row design of a leaderboard (rows.ts): a layout of the per-driver widgets, with its rows' gap, header and colours (a state's colours by name: outBg, pitText ...) */
