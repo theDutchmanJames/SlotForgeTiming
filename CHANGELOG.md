@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.14.0 — 2026-12-29
 
-- **A second Arduino for the race lights.** The new Light Board (App Settings › Timing Hardware › Light Board) is an Arduino Nano, Uno or Mega with the SlotForge sketch that only drives start lights and flag lights. It works next to any timing hardware, also a Trackmate or a DS box, and shows the countdown, the flags and the calls. A Mega drives up to four start lights and eight flag posts. When it is lost the race goes on, and it connects by itself when it is back. The sketch has not changed: 1.3.0 works.
+- **A second Arduino for the race lights.** The new Light Board (App Settings › Timing Hardware › Light Board) is an Arduino Nano, Uno or Mega with the SlotForge sketch that only drives start lights and flag lights. It works next to any timing hardware, also a Trackmate or a DS box, and shows the countdown, the flags and the calls. A Mega drives up to four start lights and eight flag posts. When it is lost the race goes on, and it connects by itself when it is back. The sketch has not changed: 1.3.0 works. Tested with simulated boards so far, not yet on a real one.
 - **Results per driver in a team.** For an Endurance Race with driver swaps and heats raced by teams: the time, stints, laps, average and best lap of every driver, and who drove when. Click a driver in Database › Results for every lap in a chart; the PDF has a page for each. Race Control shows the average of the driver at the wheel and, with a shortest total, who still has to drive how long.
 - **Swap done pressed too late? Put it right in the final check.** Open the laps of the team, type the first lap of the driver who stepped in and press Move swap. The laps go to the right driver, and the shortest total and the penalties for a late swap are checked again. Undo puts it back.
 - **The start lights wait for a message that came in during the call before the start or a restart,** such as "The timing is connected again". The countdown skipped it or cut it off.
