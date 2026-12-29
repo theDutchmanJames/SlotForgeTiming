@@ -57,3 +57,19 @@
 .mg-live{width:10px;height:10px;border-radius:50%;background:var(--line)}
 .mg-live.on{background:#3ecf8e}
 .mg-warns{margin:8px 0}
+/* the Light Board (lightboardui.ts, SlotForgeRestyle.md "Light Board"): the lamps as they are now, a start light and a flag post */
+.lbd-state{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 10px}
+.lbd-lamps{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;background:#14181d;border:1px solid var(--line)}
+.lbd-lamps.none{opacity:.5}
+.lbd-start{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lbd-start b{display:flex;gap:6px;margin-left:6px}
+.lbd-post{display:flex;flex-direction:column;gap:5px;padding-left:12px;border-left:1px solid #39424c}
+.lbd-lamps i{width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--c) 18%,#20262d)}
+.lbd-lamps i.r{--c:#ff3b3b}.lbd-lamps i.g{--c:#2fdc74}.lbd-lamps i.y{--c:#ffc21a}
+.lbd-lamps i.on{background:var(--c);box-shadow:0 0 10px var(--c)}
+.lbd-lamps i.blink{animation:lbd-blink .5s steps(1) infinite}
+@keyframes lbd-blink{50%{background:color-mix(in srgb,var(--c) 18%,#20262d);box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.lbd-lamps i.blink{animation:none}}
+.lbd-word{font-size:13px}
+.lbd .ghost{margin-left:auto}
+.hd-lightsh{margin-top:22px!important}

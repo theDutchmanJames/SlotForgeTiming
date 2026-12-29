@@ -501,10 +501,12 @@ async function reconnectTiming(id: string) {
     if (cur && ports.includes(cur) && (id === 'trackmate' ? await tmOpen(true) : id === 'serlines' ? await slcOpen() : await mgOpen()))
       return { ok: true };
     const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
-      port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
-        const i = x.getInfo ? x.getInfo() : {};
-        return x !== cur && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
-      });
+      port = want
+        ? await Hardware.timingPort(
+            ports.filter((x: unknown) => x !== cur),
+            want
+          )
+        : null; // (never the Light Board: lightboardui.ts)
     if (port && (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))) return { ok: true };
   } catch (x: unknown) {
     return { ok: false, why: `${(TIMING_NAMES as Record<string, string>)[id] || id} could not be opened: ${(x as Error).message || x}` };
@@ -523,6 +525,12 @@ function mountHwDetect() {
       return { chosen, chosenOn: !!(timingConnectedNow() as Record<string, boolean>)[chosen], names: TIMING_NAMES, lastUsed: hwLastUsed };
     },
     async use(id: string, offer: SF.HwOffer, o: { ds?: string } = {}) {
+      // (2026-12) the Light Board counts no laps: the timing hardware stays as it is, and it may be connected during a race
+      if (id === 'lights') {
+        const ok = await lbdUsePort(offer.port);
+        if (ok) await render();
+        return ok ? { ok: true } : { ok: false, error: lbd.msg };
+      }
       if (raceKept()) {
         await Dialog.alert('Finish or leave the race before changing its timing hardware.');
         return { ok: true };
@@ -612,10 +620,14 @@ function startHwDetect() {
         chosen,
         open: !!(timingConnectedNow() as Record<string, boolean>)[chosen],
         racing: raceKept(),
+        lights: typeof lbd !== 'undefined' && lbd.open ? lbd.dev : null, // (2026-12) the port of the Light Board, when it is connected
         faulted: typeof live !== 'undefined' && !!live && live.linkFault === chosen // (audit 2026-11)
       };
     },
     connect: async (id: string, port: unknown) => {
+      // (2026-12) a Light Board with the same USB numbers as the timing hardware is not connected as that hardware
+      const key = (HwDetect.KEYS as Record<string, string>)[id];
+      if (key && !(await Hardware.timingPort([port], state.settings[key]))) return;
       if (
         (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id] &&
         (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))
@@ -1569,6 +1581,7 @@ function bootFailed(e?: Error) {
   }
   if (api.onHwChoose && typeof tmAutoConnect === 'function') tmAutoConnect(); // the remembered Trackmate, if it is plugged in
   if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
+  if (typeof lbdAutoConnect === 'function') lbdAutoConnect(); // (2026-12) the Light Board
   if (typeof ppAutoConnect === 'function') ppAutoConnect();
   if (typeof dscAutoConnect === 'function') await dscAutoConnect(); // (2.3.0: the remembered DS interface)
   if (typeof slcAutoConnect === 'function') await slcAutoConnect(); // (2026-12: the remembered Serial Port Sensors adapter)

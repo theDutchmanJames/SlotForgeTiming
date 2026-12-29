@@ -175,6 +175,7 @@ async function mgUsePort(port: any) {
   // any: a Web Serial port
   if (!port || mg.open) return false;
   if (mg.dev !== port) mgForget();
+  if (typeof lbdFinder !== 'undefined') lbdFinder.claim(port, 'timing');
   mg.dev = port;
   mg.info = port.getInfo ? port.getInfo() : {};
   return mgOpen();
@@ -199,12 +200,8 @@ async function mgAutoConnect(force = false) {
     }
     if (!t.device || typeof navigator === 'undefined' || !navigator.serial) return false;
     const ports = await navigator.serial.getPorts();
-    const port = ports.find((p: any) => {
-      // any: a Web Serial port
-      const i = p.getInfo ? p.getInfo() : {};
-      return i.usbVendorId === t.device!.vid && (t.device!.pid === undefined || i.usbProductId === t.device!.pid);
-    });
-    if (!port) return false;
+    const port = await Hardware.timingPort(ports, t.device); // (a Light Board of the same type has the same USB numbers: lightboardui.ts tells them apart)
+    if (!port || mg.open) return false;
     mg.dev = port;
     mg.info = port.getInfo();
     return await mgOpen();
@@ -249,36 +246,41 @@ function mgRedraw() {
 // ---- drawing ----
 const mgGroupOf = (role: string) =>
   ['finish', 'sector1', 'sector2'].includes(role) ? 's' : ['central', 'yellow', 'lanecall'].includes(role) ? 'b' : ['power', 'full'].includes(role) ? 'r' : role === 'none' ? '' : 'l';
-function mgPinHtml(pin: string) {
-  const p = mg.draft && mg.draft[pin],
+// what a drawn board shows: which board, its pins, the chosen pin (the page of the timing board; the Light Board gives its own, lightboardui.ts)
+type MgBoardView = { id: string; board: 'mega' | 'nano' | 'uno'; draft: Record<string, { role: string; arg: number; flags: number }> | null; sel: string; lights?: boolean };
+const mgView = (): MgBoardView => ({ id: 'mg-board', board: mgBoard(), draft: mg.draft, sel: mg.sel });
+function mgPinHtml(pin: string, x: MgBoardView = mgView()) {
+  const p = x.draft && x.draft[pin],
     g = p ? mgGroupOf(p.role) : '',
     serial = SlotMega.SERIAL.has(pin),
-    fast = SlotMega.fastOf(mgBoard()).has(pin);
-  return `<button type="button" class="mg-pin${g ? ' g-' + g : ''}${mg.sel === pin ? ' sel' : ''}${serial ? ' ser' : ''}${fast ? ' fast' : ''}" data-mg-pin="${pin}" title="${esc(pin + (p ? ' · ' + SlotMega.roleLabel(p) : serial ? ' · USB serial, not used' : ' · not used') + (fast ? ' · fast pin (0.001 s)' : ''))}"${serial ? ' disabled' : ''}>${pin}</button>`;
+    fast = !x.lights && SlotMega.fastOf(x.board).has(pin); // (a lamp needs no fast pin)
+  return `<button type="button" class="mg-pin${g ? ' g-' + g : ''}${x.sel === pin ? ' sel' : ''}${serial ? ' ser' : ''}${fast ? ' fast' : ''}" data-mg-pin="${pin}" title="${esc(pin + (p ? ' · ' + SlotMega.roleLabel(p) : serial ? ' · USB serial, not used' : ' · not used') + (fast ? ' · fast pin (0.001 s)' : ''))}"${serial ? ' disabled' : ''}>${pin}</button>`;
 }
 // a header place that is not one of the board's pins (3V3, REF, the Nano's A6/A7): drawn greyed, not clickable
 const mgDeadPin = (label: string, why: string) => `<span class="mg-pin ser" title="${esc(label + ' · ' + why)}">${esc(label)}</span>`;
-function mgBoardHtml() {
-  const b = mgBoard(),
-    key = `<div class="mg-key"><i class="g-s"></i>sensors <i class="g-b"></i>buttons <i class="g-r"></i>relays <i class="g-l"></i>lights</div>`;
+function mgBoardHtml(x: MgBoardView = mgView()) {
+  const b = x.board,
+    pinHtml = (pin: string) => mgPinHtml(pin, x),
+    fastWord = x.lights ? '' : ' Every pin is a fast pin (0.001 s).',
+    key = x.lights ? '' : `<div class="mg-key"><i class="g-s"></i>sensors <i class="g-b"></i>buttons <i class="g-r"></i>relays <i class="g-l"></i>lights</div>`;
   if (b === 'uno')
     // (1.1.0) the Uno R3: the digital header along the top (D13 to D0, as on the board), the analog header along the bottom
-    return `<div class="mg-board mg-uno" id="mg-board" role="group" aria-label="The Arduino Uno's pins"><div class="mg-row"><span class="mg-usb">USB</span>${Array.from({ length: 14 }, (_, i) => mgPinHtml('D' + (13 - i))).join('')}</div>
-    <div class="mg-mid"><div class="mg-chip"><b>Arduino Uno R3</b><span>Click a pin to see or change what is on it. Every pin is a fast pin (0.001 s).</span>${key}</div></div>
-    <div class="mg-row">${Array.from({ length: 6 }, (_, i) => mgPinHtml('A' + i)).join('')}</div></div>`;
+    return `<div class="mg-board mg-uno" id="${x.id}" role="group" aria-label="The Arduino Uno's pins"><div class="mg-row"><span class="mg-usb">USB</span>${Array.from({ length: 14 }, (_, i) => pinHtml('D' + (13 - i))).join('')}</div>
+    <div class="mg-mid"><div class="mg-chip"><b>Arduino Uno R3</b><span>Click a pin to see or change what is on it.${fastWord}</span>${key}</div></div>
+    <div class="mg-row">${Array.from({ length: 6 }, (_, i) => pinHtml('A' + i)).join('')}</div></div>`;
   if (b === 'nano')
     // (1.1.0) the Nano V3: two rows of pins, as on the board (A6 and A7 read analog only: greyed)
-    return `<div class="mg-board mg-nano" id="mg-board" role="group" aria-label="The Arduino Nano's pins"><div class="mg-row"><span class="mg-usb">USB</span>${mgPinHtml('D13')}${mgDeadPin('3V3', 'power')}${mgDeadPin('REF', 'analog reference')}${Array.from({ length: 6 }, (_, i) => mgPinHtml('A' + i)).join('')}${mgDeadPin('A6', 'analog only: not used')}${mgDeadPin('A7', 'analog only: not used')}</div>
-    <div class="mg-mid"><div class="mg-chip"><b>Arduino Nano V3</b><span>Click a pin to see or change what is on it. Every pin is a fast pin (0.001 s).</span>${key}</div></div>
-    <div class="mg-row">${['D1', 'D0'].map(mgPinHtml).join('')}${Array.from({ length: 11 }, (_, i) => mgPinHtml('D' + (2 + i))).join('')}</div></div>`;
+    return `<div class="mg-board mg-nano" id="${x.id}" role="group" aria-label="The Arduino Nano's pins"><div class="mg-row"><span class="mg-usb">USB</span>${pinHtml('D13')}${mgDeadPin('3V3', 'power')}${mgDeadPin('REF', 'analog reference')}${Array.from({ length: 6 }, (_, i) => pinHtml('A' + i)).join('')}${mgDeadPin('A6', 'analog only: not used')}${mgDeadPin('A7', 'analog only: not used')}</div>
+    <div class="mg-mid"><div class="mg-chip"><b>Arduino Nano V3</b><span>Click a pin to see or change what is on it.${fastWord}</span>${key}</div></div>
+    <div class="mg-row">${['D1', 'D0'].map(pinHtml).join('')}${Array.from({ length: 11 }, (_, i) => pinHtml('D' + (2 + i))).join('')}</div></div>`;
   const top = [...Array.from({ length: 14 }, (_, i) => 'D' + (13 - i)), ...Array.from({ length: 8 }, (_, i) => 'D' + (14 + i))],
     right = Array.from({ length: 32 }, (_, i) => 'D' + (22 + i)),
     bottom = Array.from({ length: 16 }, (_, i) => 'A' + i);
-  return `<div class="mg-board" id="mg-board" role="group" aria-label="The Arduino Mega's pins"><div class="mg-row"><span class="mg-usb">USB</span>${top.map(mgPinHtml).join('')}</div>
-    <div class="mg-mid"><div class="mg-chip"><b>Arduino Mega 2560</b><span>Click a pin to see or change what is on it. <i class="mg-fastmark"></i> fast pin</span>
-    <div class="mg-key"><i class="g-s"></i>sensors <i class="g-b"></i>buttons <i class="g-r"></i>relays <i class="g-l"></i>lights</div></div>
-    <div class="mg-dbl">${right.map(mgPinHtml).join('')}</div></div>
-    <div class="mg-row">${bottom.map(mgPinHtml).join('')}</div></div>`;
+  return `<div class="mg-board" id="${x.id}" role="group" aria-label="The Arduino Mega's pins"><div class="mg-row"><span class="mg-usb">USB</span>${top.map(pinHtml).join('')}</div>
+    <div class="mg-mid"><div class="mg-chip"><b>Arduino Mega 2560</b><span>Click a pin to see or change what is on it.${x.lights ? '' : ' <i class="mg-fastmark"></i> fast pin'}</span>
+    ${key}</div>
+    <div class="mg-dbl">${right.map(pinHtml).join('')}</div></div>
+    <div class="mg-row">${bottom.map(pinHtml).join('')}</div></div>`;
 }
 function mgPaintPins() {
   document.querySelectorAll('#mg-board [data-mg-pin]').forEach((el: Element) => {
@@ -477,6 +479,8 @@ function renderMegaSettings(box: HTMLElement) {
     try {
       const dev = await navigator.serial.requestPort();
       if (!dev) return mgMsg('No board chosen.');
+      if (typeof lbd !== 'undefined' && lbd.open && lbd.dev === dev) return mgMsg('That port is the Light Board, which is connected. Choose the other one.');
+      if (typeof lbdFinder !== 'undefined') lbdFinder.claim(dev, 'timing');
       if (mg.open) await mgClose();
       mgForget();
       mg.dev = dev;
@@ -510,7 +514,7 @@ function renderMegaSettings(box: HTMLElement) {
     } else mg.dev = null;
     renderMegaSettings(box);
   };
-  (mgEl('mg-download') as HTMLButtonElement).onclick = mgDownloadSketch;
+  (mgEl('mg-download') as HTMLButtonElement).onclick = () => mgDownloadSketch();
   (mgEl('mg-lanes') as HTMLSelectElement).onchange = async (e: Event) => {
     await save({ mgLanes: Number((e.target as HTMLSelectElement).value) });
     renderMegaSettings(box);
@@ -596,18 +600,18 @@ function renderMegaSettings(box: HTMLElement) {
   };
 }
 // the zip of the sketch, handed out by the browser's download
-function mgDownloadSketch() {
-  if (typeof MegaSketch === 'undefined' || !MegaSketch.files) return mgMsg('The sketch is not in this build of Timing.');
+// (2026-12) also from the Light Board's page: the same sketch, for its own board (page: the name of the page in the README; say: where the words go)
+function mgDownloadSketch(board = mgBoard(), page = '', say: (text: string) => void = mgMsg) {
+  if (typeof MegaSketch === 'undefined' || !MegaSketch.files) return say('The sketch is not in this build of Timing.');
   // (1.1.0) one sketch for the three boards, handed out under the board's name: the Arduino IDE wants the folder and the .ino named alike
-  const board = mgBoard(),
-    W = mgW(),
+  const W = SlotMega.SHORT_NAMES[board],
     base = 'SlotForge' + W,
     rename = (name: string) => name.replace(/^SlotForge\//, base + '/').replace(/\/SlotForge\.ino$/, '/' + base + '.ino'),
     ideBoard = board === 'mega' ? '"Arduino Mega or Mega 2560"' : board === 'uno' ? '"Arduino Uno"' : '"Arduino Nano" (a clone may need Processor "ATmega328P (Old Bootloader)")';
   const files = Object.keys(MegaSketch.files).map(name => ({ name: rename(name), text: MegaSketch.files[name] }));
   files.push({
     name: base + '/README.txt',
-    text: `SlotForge ${W} sketch ${MegaSketch.version}\r\n\r\n1. Install the Arduino IDE 2 (arduino.cc) and, under Boards Manager, "Arduino AVR Boards".\r\n2. Unzip this file and open ${base}/${base}.ino in the IDE.\r\n3. Tools > Board: ${ideBoard}. Tools > Port: the board.\r\n4. Upload.\r\n5. In SlotForge Timing: App Settings > Timing Hardware > SlotForge ${W} > Find the ${W}. Start from the guide, test every pin, then Save to the ${W}.\r\n`
+    text: `SlotForge ${W} sketch ${MegaSketch.version}\r\n\r\n1. Install the Arduino IDE 2 (arduino.cc) and, under Boards Manager, "Arduino AVR Boards".\r\n2. Unzip this file and open ${base}/${base}.ino in the IDE.\r\n3. Tools > Board: ${ideBoard}. Tools > Port: the board.\r\n4. Upload.\r\n5. In SlotForge Timing: App Settings > Timing Hardware > ${page ? `${page} > Find the light board. Choose the lamps, test every pin, then Save to the board` : `SlotForge ${W} > Find the ${W}. Start from the guide, test every pin, then Save to the ${W}`}.\r\n`
   });
   const bytes = ZipFile.make(files),
     a = document.createElement('a'),
@@ -617,7 +621,7 @@ function mgDownloadSketch() {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  mgMsg(`Sketch ${MegaSketch.version} saved as ${zip} (in your Downloads folder).`);
+  say(`Sketch ${MegaSketch.version} saved as ${zip} (in your Downloads folder).`);
 }
 // choosing the COM port: the main process lists the ports it found and asks the page to show them
 function mgDrawPick() {

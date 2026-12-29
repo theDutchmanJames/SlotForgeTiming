@@ -260,6 +260,7 @@ const PRIVATE_KEYS = [
   'abDevice',
   'dsDevice',
   'mgDevice',
+  'lbDevice',
   'slDevice'
 ];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;

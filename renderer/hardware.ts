@@ -244,6 +244,18 @@ const HardwareLib = (function (root: any) {
   const megaBoard = (s: SF.Settings | null | undefined): 'mega' | 'nano' | 'uno' =>
     s && (s.mgBoard === 'nano' || s.mgBoard === 'uno') ? s.mgBoard : 'mega';
   const megaName = (s: SF.Settings | null | undefined) => 'SlotForge ' + { mega: 'Mega', nano: 'Nano', uno: 'Uno' }[megaBoard(s)];
+  // the port of the timing hardware among these, by its remembered device. A Light Board of the same type has the same USB numbers: lightboardui.ts then asks
+  // the boards which one it is; without that page (a test) and without a Light Board it is the first that matches
+  const timingPort = async (ports: any[], d: { vid?: number; pid?: number } | null | undefined): Promise<any> => {
+    // any: Web Serial ports (not in the DOM types)
+    if (typeof root.lbdTimingPort === 'function') return root.lbdTimingPort(ports, d);
+    return (
+      ports.find(p => {
+        const i = p.getInfo ? p.getInfo() : {};
+        return !!d && d.vid !== undefined && i.usbVendorId === d.vid && (d.pid === undefined || i.usbProductId === d.pid);
+      }) || null
+    );
+  };
   const timingChosen = (s: SF.Settings | null | undefined) => {
     s = s || {};
     // Removed hardware must not silently select another connected interface.
@@ -255,6 +267,7 @@ const HardwareLib = (function (root: any) {
   const api = {
     TIMING,
     timingChosen,
+    timingPort,
     megaBoard,
     megaName,
     trackmateParser,

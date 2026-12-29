@@ -154,7 +154,30 @@ function deskStanding() {
   return { chosen, connected, remembered };
 }
 // the big card of an interface page, or of the overview
+const deskLights = () =>
+  typeof LightBoard === 'undefined' || typeof lbdWanted !== 'function'
+    ? null
+    : HwDesk.lightStanding(!!LightBoard.link.connected, lbdWanted());
 function deskHero(id: string) {
+  if (id === 'lights') {
+    const st = deskLights()!,
+      on = st.tone === 'use',
+      n = Object.keys(LightBoard.onlyLights(LightBoard.link.layout)).length;
+    return HwDesk.heroHtml({
+      id: 'lights',
+      kicker: 'Race lights',
+      name: 'Light Board',
+      tone: st.tone,
+      state: st.text,
+      facts: on && n ? [[n, n === 1 ? ' lamp output' : ' lamp outputs']] : [],
+      note: 'It shows the countdown, the flags and the calls next to any timing hardware. When it is lost, the race goes on.',
+      actions: on
+        ? [{ id: 'lights-off', label: 'Disconnect' }]
+        : st.tone === 'warn'
+          ? [{ id: 'lights-on', label: 'Connect', primary: true, icon: 'bolt' }]
+          : []
+    });
+  }
   const ctx = deskStanding(),
     L = deskLanes(),
     d = HwDesk.deviceOf(id);
@@ -214,13 +237,19 @@ function renderTimingDesk(box: HTMLElement) {
   clearInterval(deskTimer);
   HwLive.start();
   HwLive.watch();
-  const ids = ['overview', ...HwDesk.DEVICES.map(d => d.id), 'forgotten'];
+  const lights = deskLights(),
+    ids = ['overview', ...HwDesk.DEVICES.map(d => d.id), ...(lights ? ['lights'] : []), 'forgotten'];
   if (!ids.includes(state.hwSub)) state.hwSub = 'overview';
   const ctx = deskStanding();
   box.innerHTML = `<div class="sub" id="hwtabs" role="tablist"></div><div id="hwhero"></div><div id="hwbox" class="hd-box"></div><div id="hwdiag"></div>`;
   renderTabs(
     document.getElementById('hwtabs'),
-    [['overview', 'Overview'], ...HwDesk.DEVICES.map(d => [d.id, d.name]), ['forgotten', 'Forgotten devices']],
+    [
+      ['overview', 'Overview'],
+      ...HwDesk.DEVICES.map(d => [d.id, d.name]),
+      ...(lights ? [['lights', 'Light Board']] : []),
+      ['forgotten', 'Forgotten devices']
+    ],
     state.hwSub,
     (id: string) => {
       deskNote = '';
@@ -241,7 +270,9 @@ function renderTimingDesk(box: HTMLElement) {
               ]
           : id === 'forgotten'
             ? ['off', `${(state.settings.hwIgnored || []).length} set aside`]
-            : (s => [s.tone, s.text])(HwDesk.standing(id, ctx));
+            : id === 'lights'
+              ? [lights!.tone, lights!.text]
+              : (s => [s.tone, s.text])(HwDesk.standing(id, ctx));
     b.classList.toggle('inuse', id === ctx.chosen);
     b.insertAdjacentHTML?.(
       'beforeend',
@@ -267,7 +298,7 @@ function renderTimingDesk(box: HTMLElement) {
   if (state.hwSub === ctx.chosen && (ctx.connected as Record<string, boolean>)[ctx.chosen])
     hero.insertAdjacentHTML('beforeend', '<div id="hd-lanes"></div>');
   // the page follows a connection that changes (a port chosen below, a cable pulled): the big card, the tabs and the lanes are drawn again
-  const sigOf = () => JSON.stringify([HwDesk.deskId(Hardware.timingChosen(state.settings), state.settings), deskConnected()]);
+  const sigOf = () => JSON.stringify([HwDesk.deskId(Hardware.timingChosen(state.settings), state.settings), deskConnected(), deskLights()]);
   const sig = sigOf();
   deskTimer = setInterval(() => {
     if (!hero.isConnected) return clearInterval(deskTimer);
@@ -289,7 +320,11 @@ function renderTimingDesk(box: HTMLElement) {
               ? false
               : d.id !== ctx.chosen && !!ctx.remembered[d.id] && !(ctx.connected as Record<string, boolean>)[ctx.chosen]
         })
-    ).join('')}${HwDesk.soonCard()}</div>`;
+    ).join('')}${HwDesk.soonCard()}</div>${
+      lights
+        ? `<div class="hd-h hd-lightsh"><h3>Race lights</h3><span>A second Arduino for the lamps only, next to the interface that counts the laps.</span></div><div class="hd-cards">${HwDesk.lightCard(lights)}</div>`
+        : ''
+    }`;
     drawLanes();
     body.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const open = ev.target.closest('[data-hd-open]'),
@@ -299,6 +334,10 @@ function renderTimingDesk(box: HTMLElement) {
         return renderHardwareArea(box);
       }
       if (use) return deskUse(use.dataset.hdUse, box);
+      if (ev.target.closest('[data-hd-lights]')) {
+        state.hwSub = 'lights';
+        return void lbdConnect().then(() => renderHardwareArea(box));
+      }
     };
     return;
   }
@@ -315,6 +354,7 @@ function renderTimingDesk(box: HTMLElement) {
     };
     return;
   }
+  if (state.hwSub === 'lights') return renderLightBoard(body);
   // an interface page: its own page under the big card, the Diagnostics switch under it
   const dev = HwDesk.deviceOf(state.hwSub);
   diag.innerHTML = dev!.diag.length
@@ -343,6 +383,12 @@ function renderTimingDesk(box: HTMLElement) {
 async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<any> {
   // any: what the action gives back (nothing, or the answer of a dialog it opened); some paths give nothing
   if (!b || b.disabled) return;
+  // (2026-12) the Light Board: it is no timing hardware, so it may also be connected again during a race
+  if (b.dataset.hdAct === 'lights-on' || b.dataset.hdAct === 'lights-off') {
+    b.disabled = true;
+    await (b.dataset.hdAct === 'lights-on' ? lbdConnect() : lbdDisconnect());
+    return renderHardwareArea(box);
+  }
   const ctx = deskStanding(),
     id = HwDesk.deviceOf(state.hwSub) ? state.hwSub : ctx.chosen,
     act = b.dataset.hdAct;

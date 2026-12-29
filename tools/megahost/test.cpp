@@ -898,6 +898,49 @@ int main() {
     check("a tick every 250 ms", l.size() == 4 && l[0] == "T 250.000" && l[1] == "T 500.000" && l[2] == "T 750.000" && l[3] == "T 1000.000", join(l));
   }
 
+  // ---- (2026-12) a Light Board: only lamps on the board (Timing's lightboard.ts layout of two start lights and two flag posts), no sensor, button or relay ----
+  {
+    boot();
+    send("Z");
+    static const int GREENS[2] = {4, 22}, YELLOWS[2] = {5, 23}, REDS[2] = {6, 24}, FLAGS[2] = {11, 29};
+    for (int s = 0; s < 2; s++) {
+      send(("P D" + std::to_string(GREENS[s]) + " 20 0 0").c_str());
+      send(("P D" + std::to_string(YELLOWS[s]) + " 21 0 0").c_str());
+      for (int r = 1; r <= 5; r++) send(("P D" + std::to_string(REDS[s] + r - 1) + " 22 " + std::to_string(r) + " 0").c_str());
+      send(("P D" + std::to_string(FLAGS[s]) + " 23 0 0").c_str());
+      send(("P D" + std::to_string(FLAGS[s] + 1) + " 24 0 0").c_str());
+    }
+    send("W");
+    boot(true);
+    send("!");
+    take();
+    bool same = true;
+    std::string bad;
+    auto look = [&](const char* cmd, int greens, int yellows, int nReds, int red, int yellow) {
+      send(cmd);
+      runMs(1);
+      for (int s = 0; s < 2; s++) {
+        int n = 0;
+        for (int r = 0; r < 5; r++) n += g_out[REDS[s] + r];
+        if (g_out[GREENS[s]] != greens || g_out[YELLOWS[s]] != yellows || n != nReds || g_out[FLAGS[s]] != red || g_out[FLAGS[s] + 1] != yellow) { same = false; bad += std::string(cmd) + " "; }
+      }
+    };
+    look("L 3", 0, 0, 3, 0, 0);
+    look("L 0", 0, 0, 0, 0, 0);
+    look("L G", 1, 0, 0, 0, 0);
+    look("L Y", 0, 1, 0, 0, 1);
+    look("L R", 0, 0, 5, 1, 0);
+    check("a board with lamps only: both start lights and both flag posts follow every light state, without a power command", same, bad);
+    send("L G");
+    runMs(3100);
+    std::vector<std::string> l = take();
+    check("...3 s without Timing: its reds", has(l, "S 1") && g_out[4] == 0 && g_out[6] == 1 && g_out[24] == 1 && g_out[11] == 1, join(l));
+    send("!");
+    send("L G");
+    runMs(1);
+    check("...and it goes on with what Timing says next", g_out[4] == 1 && g_out[22] == 1 && g_out[6] == 0 && g_out[11] == 0);
+  }
+
   // ---- a full serial port: lines wait, their times do not change ----
   {
     boot();

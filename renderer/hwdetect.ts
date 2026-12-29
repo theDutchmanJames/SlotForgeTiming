@@ -22,13 +22,15 @@ const HwDetectLib = (function (root: any) {
     trackmate: 'Trackmate Interface',
     mega: 'SlotForge Mega, Nano or Uno',
     ds: 'DS Electronics',
-    serlines: 'Serial Port Sensors'
+    serlines: 'Serial Port Sensors',
+    lights: 'Light Board' // (2026-12: a second Arduino for the race lights: it is no timing hardware, so it is not in KEYS)
   };
   const SHORT = {
     trackmate: 'Trackmate',
     mega: 'SlotForge board (Mega, Nano or Uno)',
     ds: 'DS Electronics lap counter',
-    serlines: 'Serial port lap detector (Scalextric RMS style)'
+    serlines: 'Serial port lap detector (Scalextric RMS style)',
+    lights: 'Light board: an Arduino for the race lights only'
   }; // (the answers to "what is it?")
   const KEYS = { trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice', serlines: 'slDevice' }; // (1.1.0: a device remembered for the retired SlotForge Nano / Uno sketch, abDevice, is not offered)
   const idOf = (info: SF.UsbInfo | null | undefined) =>
@@ -49,6 +51,9 @@ const HwDetectLib = (function (root: any) {
   function decide(settings: SF.Settings, info: SF.UsbInfo | null | undefined, ctx: SF.HwDetectContext = {}) {
     if (!info || info.usbVendorId === undefined || info.virtual) return { action: 'none' };
     const known = rememberedFor(settings, info, ctx.chosen);
+    // (2026-12) the Light Board connects by itself (lightboardui.ts): nothing is asked about it. While it is connected, another device with its USB numbers
+    // (ctx.lightsOther) is looked at as any other
+    if (same(settings.lbDevice, info) && known !== ctx.chosen && !ctx.lightsOther) return { action: 'none' };
     // (2.4.0 review) "connect automatically" switched off on its page: the device is left alone
     const auto =
       ({ trackmate: settings.tmAuto, mega: settings.mgAuto, serlines: settings.slAuto } as Record<string, unknown>)[known as string] !==
@@ -75,8 +80,10 @@ const HwDetectLib = (function (root: any) {
   };
   async function consider(port: SF.SerialPortLike | null | undefined) {
     const info = port && port.getInfo ? port.getInfo() : {},
-      c: SF.HwDetectContext = ctxOf(),
-      d = decide(c.settings || {}, info, c);
+      c: SF.HwDetectContext = ctxOf();
+    if (c.lights && c.lights === port) return { action: 'none' };
+    c.lightsOther = !!c.lights;
+    const d = decide(c.settings || {}, info, c);
     const key = idOf(info);
     if (d.action === 'none' || !key) return d;
     if (d.action === 'connect') {
@@ -123,9 +130,16 @@ const HwDetectLib = (function (root: any) {
     trackmate: 'The Trackmate interface (USB)',
     mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide',
     ds: 'A DS lap counter on a serial cable',
-    serlines: 'Lap sensors on the serial port pins, as PC Lap Counter’s Scalextric RMS'
+    serlines: 'Lap sensors on the serial port pins, as PC Lap Counter’s Scalextric RMS',
+    lights: 'A second Arduino for start lights and flag lights; it counts no laps'
   };
-  const CARD_NAME = { trackmate: 'Trackmate', mega: 'SlotForge board', ds: 'DS Electronics', serlines: 'Serial Port Sensors' };
+  const CARD_NAME = {
+    trackmate: 'Trackmate',
+    mega: 'SlotForge board',
+    ds: 'DS Electronics',
+    serlines: 'Serial Port Sensors',
+    lights: 'Light Board'
+  };
   const nameOfHw = (id: string | null | undefined) =>
     (CARD_NAME as Record<string, string>)[id as string] || (NAMES as Record<string, string>)[id as string] || id;
   // why the card asks, in words: { kicker, chips }

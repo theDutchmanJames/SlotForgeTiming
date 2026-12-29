@@ -97,6 +97,8 @@ declare namespace SF {
     plugin?: unknown;
     parallel?: unknown;
     trackmate?: unknown;
+    /** (2026-12) the Light Board: 'on', 'warn' (set up, not connected), or undefined (there is none) */
+    lightBoard?: string;
     /** the timing hardware that is connected but does not count laps */
     unused?: string[];
     backupFailed?: unknown;
@@ -362,6 +364,9 @@ declare namespace SF {
     open?: boolean;
     racing?: boolean;
     faulted?: boolean;
+    /** (2026-12) the port of the Light Board while it is connected, and (hwdetect.ts consider) that this is another device */
+    lights?: unknown;
+    lightsOther?: boolean;
   }
   /** a device Home offers a card for (hwdetect.ts consider and mountHome): what to do with it, the hardware it is (likely), a failed connect, the DS model */
   interface HwDetectOffer extends HwOffer {

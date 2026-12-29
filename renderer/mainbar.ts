@@ -131,6 +131,7 @@ const MainBar = (() => {
         mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn,
         libraryWaiting: typeof homeLibraryWaiting !== 'undefined' ? homeLibraryWaiting : 0,
+        lightBoard: typeof lbdStanding === 'function' ? lbdStanding() : undefined,
         backupFailed: typeof homeBackupFailed !== 'undefined' ? homeBackupFailed : false,
         unused:
           typeof unusedTimingConnected === 'function' && typeof TIMING_NAMES !== 'undefined'
@@ -188,9 +189,12 @@ const MainBar = (() => {
     } else {
       state.tab = 'settings';
       state.settingsSub =
-        ({ hardware: 'hardware', connections: 'paddock', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
+        ({ hardware: 'hardware', lights: 'hardware', connections: 'paddock', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[
+          go
+        ] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
       if (go === 'connections' && typeof connectionsTab !== 'undefined') connectionsTab = 'paddock';
+      if (go === 'lights') state.hwSub = 'lights';
       if (go === 'hardware' && typeof unusedTimingConnected === 'function') {
         const first = unusedTimingConnected(state.settings)[0];
         if (first) state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(first, state.settings) : first; // (SlotForge Uno is its own entry)

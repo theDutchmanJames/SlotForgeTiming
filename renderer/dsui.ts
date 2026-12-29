@@ -274,12 +274,7 @@ async function dscRetryNow() {
   let port: any = null; // any: a Web Serial port
   try {
     const ports = await navigator.serial.getPorts();
-    const same = (p: any) => {
-      // any: a Web Serial port
-      const i = p.getInfo ? p.getInfo() : {};
-      return r.info.usbVendorId !== undefined && i.usbVendorId === r.info.usbVendorId && i.usbProductId === r.info.usbProductId;
-    };
-    port = ports.find((p: any) => p === r.dev) || ports.find(same) || null; // any: a Web Serial port
+    port = ports.find((p: any) => p === r.dev) || (await Hardware.timingPort(ports, { vid: r.info.usbVendorId, pid: r.info.usbProductId })); // any: a Web Serial port
   } catch (_) {
     return false;
   }
@@ -346,11 +341,7 @@ async function dscAutoConnect() {
     const d = state.settings.dsDevice;
     if (!d || dsc.open || Hardware.timingChosen(state.settings) !== 'ds' || typeof navigator === 'undefined' || !navigator.serial)
       return false;
-    const port = (await navigator.serial.getPorts()).find((p: any) => {
-      // any: a Web Serial port
-      const i = p.getInfo ? p.getInfo() : {};
-      return i.usbVendorId === d.vid && i.usbProductId === d.pid;
-    });
+    const port = await Hardware.timingPort(await navigator.serial.getPorts(), d); // (never the Light Board, when it has the same USB numbers)
     return port ? await dscUsePort(port) : false;
   } catch (x) {
     return false;

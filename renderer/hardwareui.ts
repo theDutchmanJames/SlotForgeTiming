@@ -386,12 +386,8 @@ async function tmAutoConnect(force = false) {
     )
       return false; // (only the timing hardware in use connects by itself)
     const ports = await navigator.serial.getPorts();
-    const port = ports.find((p: any) => {
-      // any: a Web Serial port (not in the DOM types)
-      const i = p.getInfo ? p.getInfo() : {};
-      return i.usbVendorId === t.device.vid && i.usbProductId === t.device.pid;
-    });
-    if (!port) return false;
+    const port = await Hardware.timingPort(ports, t.device); // (never the Light Board, when it has the same USB numbers)
+    if (!port || hw.open) return false;
     hw.kind = 'serial';
     hw.dev = port;
     hw.info = port.getInfo();

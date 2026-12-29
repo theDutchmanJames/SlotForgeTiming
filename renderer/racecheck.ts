@@ -120,6 +120,19 @@ const RaceCheckLib = (function (root: any) {
             : { go: 'hardware', label: /none|no timing/i.test(tm.text) ? 'Choose hardware' : 'Connect it' }
       });
     }
+    // (2026-12) the Light Board: a help, so amber when it is away
+    const lamps = chip('lights');
+    if (lamps)
+      timing.push(
+        lamps.state === 'on'
+          ? { level: 'ok', title: lamps.text }
+          : {
+              level: 'warn',
+              title: lamps.text,
+              sub: 'The race runs without its start lights and flag lights',
+              fix: { go: 'lights', label: 'Connect it' }
+            }
+      );
     const unused = chip('unused');
     if (unused)
       timing.push({

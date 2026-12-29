@@ -1403,6 +1403,19 @@ const Help = (() => {
         </ul>`
         },
         {
+          id: 'lightboard',
+          title: 'The Light Board',
+          note: 'A second Arduino for the race lights only',
+          body: `
+        <ul>
+          <li>For a large track, or timing hardware without lamps: an Arduino Nano, Uno or Mega with the SlotForge sketch that only drives <b>start lights and flag lights</b>. It counts no laps and works next to any timing hardware.</li>
+          <li>Open <b>App Settings, Timing Hardware, Light Board</b>. Download the sketch and upload it, press <b>Find the light board</b>, choose how many start lights and flag posts you have, press <b>Use these lamps</b>, then <b>Test</b> them and <b>Save to the board</b>. No board? Tick <b>Use a virtual light board</b>.</li>
+          <li>The lamps show the countdown, green, the yellow and the red flag. A call or yellow button on a SlotForge timing board shows on them at once.</li>
+          <li><b>Two boards of the same type</b> look alike to the computer, so Timing reads the pins saved on each: the one with sensors counts the laps. Save the pins on both. Connecting can take a few seconds longer.</li>
+          <li>When the light board is lost, the race goes on and its status line says so. It connects by itself when it is back. Three seconds without Timing, also when you close the app, its red lamps come on.</li>
+        </ul>`
+        },
+        {
           id: 'interfacepages',
           title: 'Arduino and DS interface pages',
           note: 'Side rails, settings folders and capture logs',

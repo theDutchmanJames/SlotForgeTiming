@@ -37,6 +37,12 @@ const HwDeskLib = (function (root: any) {
         '<path d="M3 7h18l-2 10H5z"/><path d="M7 10.5h.01M9.5 10.5h.01M12 10.5h.01M14.5 10.5h.01M17 10.5h.01M8.25 13.5h.01M10.75 13.5h.01M13.25 13.5h.01M15.75 13.5h.01"/>',
         d
       ),
+    // (2026-12) the Light Board: a traffic light
+    lights: (d: number) =>
+      ic(
+        '<rect x="8" y="2.5" width="8" height="19" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01"/><path d="M4 6.5h1.5M4 12h1.5M4 17.5h1.5M18.5 6.5H20M18.5 12H20M18.5 17.5H20"/>',
+        d
+      ),
     plugin: (d: number) => ic('<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>', d),
     oxigen: (d: number) => ic('<path d="M2 12h3l2-6 4 12 3-9 2 3h6"/>', d),
     none: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
@@ -99,6 +105,18 @@ const HwDeskLib = (function (root: any) {
   }
   const soonCard = () =>
     `<article class="hd-card soon" aria-disabled="true"><span class="ico">${ICON.oxigen(24)}</span><div><b>oXigen Digital</b><small>Digital racing</small><div class="st"><i class="hd-dot off" aria-hidden="true"></i>Coming later</div></div><div class="ft"><span class="muted">Not yet supported</span></div></article>`;
+  // (2026-12) the Light Board: how it stands, and its card under the interfaces (it is no interface: it counts no laps)
+  // on: connected; set: a board is remembered, or the virtual one
+  const lightStanding = (on: boolean, set: boolean) =>
+    on
+      ? { tone: 'use', text: 'Connected · shows the race lights' }
+      : set
+        ? { tone: 'warn', text: 'Not connected' }
+        : { tone: 'off', text: 'Not set up' };
+  const lightCard = (st: { tone: string; text: string }) =>
+    `<article class="hd-card${st.tone === 'use' ? ' use' : ''}" data-hd-card="lights"><span class="ico">${ICON.lights(24)}</span><div><b>Light Board</b><small>A second Arduino for start lights and flag lights</small><div class="st"><i class="hd-dot ${st.tone}" aria-hidden="true"></i>${esc(st.text)}</div></div><div class="ft"><button type="button" class="btn sm" data-hd-open="lights">Set up</button>${
+      st.tone === 'warn' ? '<button type="button" class="btn sm" data-hd-lights>Connect</button>' : ''
+    }</div></article>`;
   // the big card on top: what counts the laps (or nothing), how it stands, a few facts, and its buttons
   // o: { id ('none' or an interface), name, kicker, tone, state, facts: [[value, word]], actions: [{ id, label, primary, icon }] }
   function heroHtml(o: SF.HwHero) {
@@ -206,6 +224,8 @@ const HwDeskLib = (function (root: any) {
     standing,
     cardHtml,
     soonCard,
+    lightStanding,
+    lightCard,
     heroHtml,
     laneCardsHtml,
     orderStart,

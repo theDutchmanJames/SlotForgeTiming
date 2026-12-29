@@ -149,6 +149,10 @@ function raceLetGoAndBase() {
       live.mega.off();
       live.mega = null;
     }
+    if (live.lamps) {
+      live.lamps.off();
+      live.lamps = null;
+    }
     if (live.ds) {
       live.ds.off();
       live.ds = null;
@@ -325,6 +329,8 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       virtual: state.settings.mgVirtual === true,
       mgBoard: Hardware.megaBoard(state.settings)
     });
+  // (2026-12) the Light Board: 'on', 'warn' (set up and not connected) or undefined (none)
+  const lampsNow = () => (typeof lbdStanding === 'function' ? lbdStanding() : undefined);
   const drawTm = () => {
     const e = ui('tmstatus');
     if (e) {
@@ -335,10 +341,12 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
           ? Trackmate.link.power
             ? ', track power on'
             : ', track power off'
-          : '');
+          : '') +
+        (lampsNow() === 'warn' ? ' · no light board' : '');
       if (e.setAttribute) e.setAttribute('title', e.textContent); // (2.4.0: the whole line, when the race bar has to cut it)
       if (e.classList) e.classList.toggle('hwwarn', st.state === 'warn');
-      if (e.dataset) e.dataset.state = st.state || ''; // (2.4.0: the status as a pill with a light: on, warn, off)
+      // (2.4.0: the status as a pill with a light: on, warn, off; 2026-12: amber when the laps are counted and only the Light Board is away)
+      if (e.dataset) e.dataset.state = st.state === 'on' && lampsNow() === 'warn' ? 'lamps' : st.state || '';
     }
   };
   drawTm();
@@ -428,6 +436,20 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
             })
           : null;
     const offPt = typeof pt !== 'undefined' ? pt.link.onStatus(drawTm) : null;
+    // (2026-12) the Light Board comes and goes without stopping the race: the status line says so, and a word when it goes during one
+    const lampWord = 'The light board is disconnected: the race goes on without its lights.';
+    const offLb =
+      typeof LightBoard !== 'undefined'
+        ? LightBoard.link.onStatus((on: boolean) => {
+            drawTm();
+            const m = ui('msg');
+            if (!m) return;
+            if (on) {
+              if (m.textContent === lampWord) m.textContent = '';
+            } else if (['countdown', 'running', 'paused'].includes(live.phase) && !m.textContent && lampsNow() === 'warn')
+              m.textContent = lampWord;
+          })
+        : null;
     const offSlS =
       typeof SerialLines !== 'undefined'
         ? SerialLines.link.onStatus(() => {
@@ -439,6 +461,7 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       if (offSlS) offSlS();
       if (offDs) offDs();
       if (offPt) offPt();
+      if (offLb) offLb();
       offT();
       if (offP) offP();
       if (offM) offM();
@@ -643,6 +666,10 @@ function raceShowAndLeave({ syncPerfLine, update }: any) {
     if (live.mega) {
       live.mega.off();
       live.mega = null;
+    }
+    if (live.lamps) {
+      live.lamps.off();
+      live.lamps = null;
     }
     if (live.ds) {
       live.ds.off();
@@ -2284,6 +2311,7 @@ async function renderRace() {
     checkpoint();
     ph('save point');
     if (live.mega) live.mega.sync();
+    if (live.lamps) live.lamps.sync();
     if (live.ds) live.ds.sync();
     // (2.2.5) After a Trackmate or box fault and a manual restart, the power follows the race again: it is switched on, and later flags switch it as usual
     if (live.hardwareRecoverPower && live.linkFault && live.phase === 'running') {
@@ -5518,6 +5546,15 @@ Undo puts it back while the race runs.`,
       });
     }
   }
+  // (2026-12) the Light Board, next to any timing hardware: it shows what the race shows (lightboard.ts), also when it is connected later in the race
+  if (typeof LightBoard !== 'undefined' && typeof lbdDriver !== 'undefined')
+    live.lamps = LightBoard.bindRace(lbdDriver, {
+      phase: () => live.phase,
+      lights: () => live.lights,
+      flag: () => eng.flag,
+      power: () =>
+        live.mega ? live.mega.powerWanted() : !(hwUse === 'trackmate' && trackCall.action === 'power' && Trackmate.link.power === false)
+    });
   if (hwUse === 'parallel' && typeof ParallelRace !== 'undefined' && api.parallelRace) {
     live.hardwareRecoverPower = !!r.resume || !!(tokens && state.settings.tokenSessions?.[setup.id]?.data);
     live.parallel = ParallelRace.bind({

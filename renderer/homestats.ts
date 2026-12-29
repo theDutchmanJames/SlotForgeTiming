@@ -504,6 +504,14 @@ const HomeStatsLib = (function (root: any) {
         go: 'hardware',
         title: 'Only the timing hardware in use counts race laps. Open Timing Hardware to choose it.'
       });
+    if (ctx.lightBoard)
+      out.push({
+        key: 'lights',
+        text: ctx.lightBoard === 'on' ? 'Light board connected' : 'Light board not connected',
+        state: ctx.lightBoard === 'on' ? 'on' : 'warn',
+        go: 'lights',
+        title: 'The second Arduino, for the start lights and flag lights. A race runs without it.'
+      });
     if (ctx.backupFailed)
       out.push({
         key: 'backup',
