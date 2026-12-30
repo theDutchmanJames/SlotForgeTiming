@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.15.0 — 2026-12-30
 
-- **A relay per lane on the SlotForge boards** (sketch 1.4.0, step 4B of the setup guide v1.43). Tick **Lane relays** on the board's page. A lane call then stops only that driver's lane while the others race on: press again, or let the Race Director give the power back. A car that has retired or is disqualified loses its power. On a Mega the relays go on D30-D37; a Nano or Uno uses the pins your other parts leave free. With other timing hardware, such as a Trackmate, the relays can go on the Light Board: for the stutter and for cars that are out.
+- **A relay per lane on the SlotForge boards** (sketch 1.4.0, step 4B of the setup guide v1.43). Tick **Lane relays** on the board's page. A lane call then stops only that driver's lane while the others race on: press again, or let the Race Director give the power back. A car that has retired or is disqualified loses its power. On a Mega the relays go on D30-D37; a Nano or Uno uses the pins your other parts leave free. With other timing hardware, such as a Trackmate, the relays can go on the Light Board: for the stutter and for cars that are out. The other cars keep racing after such a call: use the central call before anyone reaches onto the track. Tested with simulated boards so far, not yet with real relays.
 - **An empty tank can stutter.** New in a Fuel system, under Empty tank: with a relay per lane, the power of a car without fuel comes and goes in uneven moments until it has refuelled. Try it with the Stutter button next to each relay.
+
 ## 2.14.0 — 2026-12-29
 
 - **A second Arduino for the race lights.** The new Light Board (App Settings › Timing Hardware › Light Board) is an Arduino Nano, Uno or Mega with the SlotForge sketch that only drives start lights and flag lights. It works next to any timing hardware, also a Trackmate or a DS box, and shows the countdown, the flags and the calls. A Mega drives up to four start lights and eight flag posts. When it is lost the race goes on, and it connects by itself when it is back. The sketch has not changed: 1.3.0 works. Tested with simulated boards so far, not yet on a real one.
