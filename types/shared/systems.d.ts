@@ -13,6 +13,8 @@ declare namespace SF {
     saving: number;
     /** what happens to a car that runs out: 'retire' ... */
     empty: string;
+    /** (2.15.0) a car whose tank is empty stutters: the relay of its lane cuts the power for uneven moments */
+    stutter?: boolean;
     /** how long a car must stand still before it refuels (ms) */
     pitHold: number;
     /** where the reference pace comes from: 'constant', 'track' or 'manual' */

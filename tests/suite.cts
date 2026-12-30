@@ -271,6 +271,7 @@ module.exports = [
   ['clubstats.test.js', 'node-test'],
   ['slotmega.test.js', 'node-test'],
   ['lightboard.test.js', 'node-test'],
+  ['lanerelays.test.js', 'node-test'],
   ['hwdesk.test.js', 'node-test'],
   ['audiobooth.test.js', 'node-test'],
   ['widgetworkshop.test.js', 'node-test'],

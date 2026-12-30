@@ -72,7 +72,7 @@ declare namespace SF {
     mgVirtual?: boolean;
     mgDevice?: { vid: number; pid?: number };
     mgLanes?: number;
-    mgParts?: { sectors?: boolean; laneCalls?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
+    mgParts?: { sectors?: boolean; laneCalls?: boolean; laneRelays?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
     /** (2026-12) the Light Board (lightboardui.ts): a second SlotForge board for the race lights only: the remembered board, the virtual one, connect by itself
      *  (default on), its kind, and how many start lights and flag posts it has */
     lbDevice?: { vid: number; pid?: number };
@@ -81,6 +81,8 @@ declare namespace SF {
     lbBoard?: 'mega' | 'nano' | 'uno';
     lbStarts?: number;
     lbPosts?: number;
+    /** (2.15.0) relays per lane on the light board: for how many lanes */
+    lbLanes?: number;
     dsType?: string;
     /** the DS interface that was connected last (dsui.ts), so it connects by itself */
     dsDevice?: { vid: number; pid?: number };

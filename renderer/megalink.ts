@@ -9,6 +9,7 @@
 //   { type: 'held', lane, on, at }         (1.2.0) a car stands on the lane's finish-line beam (on: since at, when it broke), or has gone (off: at, when it was clear;
 //                                          said once it stayed clear HOLD_QUIET_MS, so a beam that flickers as a car is put back is one stay)
 //   { type: 'call', lane, at }              a call: lane null = the central call, else the lane (0-based) whose call button was pressed
+//   { type: 'lanecut', lane, on, at }       (1.4.0) a lane's own call: its button cut that lane only (on), or it has its power back; link.laneCut has them
 //   { type: 'callReleased', at }            the central call was pulled out
 //   { type: 'yellow', on, at }              the yellow button was pushed in / released
 //   { type: 'state', q }                    the outputs changed (q: { power, full, lights, cause })
@@ -20,7 +21,7 @@
 //   { type: 'ack' }                         the answer to a keep-alive
 const SlotMegaLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  const VERSION = '1.3.0',
+  const VERSION = '1.4.0',
     PROTO = 1,
     BAUD = 115200,
     KEEPALIVE_MS = 1000,
@@ -84,7 +85,7 @@ const SlotMegaLib = (function (root: any) {
   const isPinOf = (p: unknown, b?: unknown) => typeof p === 'string' && pinsOf(b).includes(p);
 
   // ---- roles (the codes are the protocol's) ----
-  type RoleKey = 'none' | 'finish' | 'sector1' | 'sector2' | 'central' | 'yellow' | 'lanecall' | 'power' | 'full' | 'greens' | 'yellows' | 'red' | 'flagred' | 'flagyellow';
+  type RoleKey = 'none' | 'finish' | 'sector1' | 'sector2' | 'central' | 'yellow' | 'lanecall' | 'power' | 'full' | 'lanerelay' | 'greens' | 'yellows' | 'red' | 'flagred' | 'flagyellow';
   const ROLES: { key: RoleKey; code: number; label: string; kind: 'input' | 'output' | 'none'; arg: 'lane' | 'red' | '' }[] = [
     { key: 'none', code: 0, label: 'Not used', kind: 'none', arg: '' },
     { key: 'finish', code: 1, label: 'Finish line', kind: 'input', arg: 'lane' },
@@ -95,6 +96,8 @@ const SlotMegaLib = (function (root: any) {
     { key: 'lanecall', code: 6, label: 'Lane call', kind: 'input', arg: 'lane' },
     { key: 'power', code: 10, label: 'Relay A · track power', kind: 'output', arg: '' },
     { key: 'full', code: 11, label: 'Relay B · full voltage', kind: 'output', arg: '' },
+    // (1.4.0) the relay in the plus wire of one lane, on its NC contact: at rest the lane has power, switched on it is cut
+    { key: 'lanerelay', code: 12, label: 'Lane relay', kind: 'output', arg: 'lane' },
     { key: 'greens', code: 20, label: 'Start light · greens', kind: 'output', arg: '' },
     { key: 'yellows', code: 21, label: 'Start light · yellows', kind: 'output', arg: '' },
     { key: 'red', code: 22, label: 'Start light · red', kind: 'output', arg: 'red' },
@@ -113,12 +116,17 @@ const SlotMegaLib = (function (root: any) {
   }
 
   // ---- the guide's layouts (v1.30, unchanged in v1.39): the number of lanes and the parts that are fitted decide every pin ----
-  // parts: { sectors, laneCalls, central, yellow, startLight, flags }
-  type Parts = { sectors?: boolean; laneCalls?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
+  // parts: { sectors, laneCalls, laneRelays (1.4.0), central, yellow, startLight, flags }
+  type Parts = { sectors?: boolean; laneCalls?: boolean; laneRelays?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
   type PinRole = { role: string; arg: number; flags: number }; // (role: a RoleKey; a string here, so a layout the page edits can be passed as it is)
   const SECTOR1_8 = ['D50', 'D51', 'D52', 'D53', 'D10', 'D11', 'D12', 'D13'],
     SECTOR2_8 = ['D2', 'D3', 'D18', 'D19', 'D20', 'D21', 'D14', 'D15'],
     FINISH_9_16 = ['D50', 'D51', 'D52', 'D53', 'D10', 'D11', 'D12', 'D13'];
+  // (1.4.0) a relay per lane: the guide's step 4B (v1.43) puts lanes 1-8 on D30-D37. Where the guide needs those pins for something else (sectors on more than two
+  // lanes, 9 to 16 lanes) or draws none (an Uno or Nano), they go on pins that nothing else of the choice uses: A0-A7 next to the sectors, the pins below with
+  // 9 to 16 lanes, and on an Uno or Nano whatever is left, in this order (D13 takes no relay).
+  const LANE_RELAY_16 = ['D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D14', 'D15', 'D16', 'D17', 'D18', 'D19', 'D20', 'D21', 'D22', 'D23'],
+    LANE_RELAY_UNO = ['D8', 'D9', 'D10', 'D4', 'D5', 'D6', 'D7', 'D11', 'D12', 'A5', 'A4', 'A3', 'A2', 'A1', 'D3', 'D2'];
   // which variant of the guide a choice is: 'standard' (parts 1 and 2), 'sectors' (the eight-lane sector page: everything off the fast pins), 'expert' (9-16 lanes)
   function variantOf(lanes: number, parts: Parts) {
     if (lanes > 8) return 'expert';
@@ -135,7 +143,14 @@ const SlotMegaLib = (function (root: any) {
         if (parts.sectors && parts.startLight) out.push(`On an ${n === 'Uno' ? 'Uno' : n} the sector sensors (D4-D7) and the start light bridge (D4-D10) share pins: choose one. The guide's steps 6B and 8B need a Mega.`);
       } else {
         const missing = [parts.sectors && 'sectors', parts.laneCalls && 'lane calls', parts.startLight && 'the start light bridge'].filter(Boolean);
-        if (missing.length) out.push(`With more than 2 lanes (the guide's layout B) an ${n === 'Uno' ? 'Uno' : n} has no pins for ${missing.join(', ')}: use a Mega.`);
+        if (missing.length)
+          out.push(`With more than 2 lanes (the guide's layout B) an ${n === 'Uno' ? 'Uno' : n} has no pins for ${missing.join(', ')}: use a Mega.`);
+      }
+      // (1.4.0) the relays per lane take what the other parts leave free
+      if (parts.laneRelays && lanes >= 1 && lanes <= 8) {
+        const left = freeUno(lanes, parts).length;
+        if (left < lanes)
+          out.push(`A relay for each of the ${lanes} lanes does not fit: ${left ? `only ${left} ${left === 1 ? 'pin is' : 'pins are'}` : 'no pin is'} free with these parts. Leave a part out, or use a Mega.`);
       }
       return out;
     }
@@ -143,6 +158,11 @@ const SlotMegaLib = (function (root: any) {
     if (parts.sectors && lanes > 8) out.push('Sector timing works up to 8 lanes: every fast pin of the Mega is in use then.');
     return out;
   }
+  // (1.4.0) the pins an Uno or Nano has left for the relays per lane, with these lanes and parts
+  const freeUno = (lanes: number, parts: Parts) => {
+    const used = unoLayout(lanes, { ...parts, laneRelays: false });
+    return LANE_RELAY_UNO.filter(pin => !used[pin]);
+  };
   // (1.1.0) an Uno or Nano, as the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega" wires it. Layout A (1-2 lanes): lanes A0, A1; sectors
   // D4, D5 (lane 1) and D6, D7 (lane 2); lane calls A2, A3; central call D2, yellow D3; Relay A A4, Relay B A5; start light bridge D4-D10; flags D11, D12.
   // Layout B (3-8 lanes): lanes A0-A5, D8, D9; central call D2, yellow D3; Relay A D6, Relay B D7; flags D11, D12 (no sectors, lane calls or start light).
@@ -175,6 +195,10 @@ const SlotMegaLib = (function (root: any) {
       set('D11', 'flagred');
       set('D12', 'flagyellow');
     }
+    if (parts.laneRelays)
+      LANE_RELAY_UNO.filter(pin => !out[pin])
+        .slice(0, lanes)
+        .forEach((pin, i) => set(pin, 'lanerelay', i + 1));
     return out;
   }
   function layout(lanesIn: number, parts: Parts = {}, board?: unknown): Record<string, PinRole> {
@@ -188,6 +212,7 @@ const SlotMegaLib = (function (root: any) {
     for (let n = 1; n <= lanes; n++) {
       set(n <= 8 ? 'A' + (7 + n) : FINISH_9_16[n - 9], 'finish', n);
       if (parts.laneCalls) set(n <= 8 ? 'D' + (39 + n) : 'A' + (n - 9), 'lanecall', n);
+      if (parts.laneRelays) set(v === 'standard' ? 'D' + (29 + n) : v === 'sectors' ? 'A' + (n - 1) : LANE_RELAY_16[n - 1], 'lanerelay', n);
       if (parts.sectors && lanes <= 8) {
         if (v === 'standard') {
           // (two lanes: A10, A11 for lane 1 and A12, A13 for lane 2; one lane: A10, A11)
@@ -221,6 +246,7 @@ const SlotMegaLib = (function (root: any) {
     const bits = [`${lanes}-Lane Laptiming`];
     if (parts.sectors) bits.push('Sectors');
     if (parts.laneCalls) bits.push('Lane Calls');
+    if (parts.laneRelays) bits.push('Lane Relays');
     if (parts.central) bits.push('Central Call');
     if (parts.yellow) bits.push('Yellow Call');
     if (parts.startLight) bits.push('Startlights');
@@ -228,7 +254,13 @@ const SlotMegaLib = (function (root: any) {
     return bits.join(', ');
   }
   // the guide's step for a choice, when it draws one (else '')
-  function guideStep(lanes: number, parts: Parts = {}, board?: unknown) {
+  function guideStep(lanes: number, parts: Parts = {}, board?: unknown): string {
+    if (parts.laneRelays) {
+      // (1.4.0) step 4B adds the relays per lane to step 4, and steps 5 to 9 can keep them; not an Uno or Nano, sectors on more than two lanes or 9 lanes and more
+      const base = guideStep(lanes, { ...parts, laneRelays: false }, board);
+      if (!base || !parts.laneCalls || boardOf(board) !== 'mega' || variantOf(lanes, parts) !== 'standard') return '';
+      return base === '4' ? '4B' : base + ' with 4B';
+    }
     const p = (k: keyof Parts) => !!parts[k],
       key = ['sectors', 'laneCalls', 'central', 'yellow', 'startLight', 'flags'].map(k => (p(k as keyof Parts) ? 1 : 0)).join('');
     if (boardOf(board) !== 'mega') {
@@ -285,7 +317,7 @@ const SlotMegaLib = (function (root: any) {
       seen = new Map<string, string>();
     Object.entries(lay).forEach(([pin, p]) => {
       const r = roleOf(p.role);
-      if (['finish', 'sector1', 'sector2', 'lanecall'].includes(p.role)) {
+      if (['finish', 'sector1', 'sector2', 'lanecall', 'lanerelay'].includes(p.role)) {
         const k = p.role + ':' + p.arg;
         if (seen.has(k)) warn.push(`${roleLabel(p)} is on ${seen.get(k)} and ${pin}.`);
         else seen.set(k, pin);
@@ -297,8 +329,16 @@ const SlotMegaLib = (function (root: any) {
     Object.values(lay)
       .filter(p => (p.role === 'sector1' || p.role === 'sector2') && !finish.has(p.arg))
       .forEach(p => warn.push(`Lane ${p.arg} has a sector sensor but no finish-line sensor.`));
+    const relays = lanesWith(lay, 'lanerelay');
+    if (relays.length)
+      lanesWith(lay, 'lanecall')
+        .filter(n => !relays.includes(n))
+        .forEach(n => warn.push(`Lane ${n} has a call button but no lane relay: its call stops the whole track.`));
     return [...new Set(warn)];
   }
+  // (1.4.0) the lanes (1-based) that have a relay, or a call button, in a layout
+  const lanesWith = (lay: Record<string, { role: string; arg: number }> | null | undefined, role: string) =>
+    [...new Set(Object.values(lay || {}).filter(p => p.role === role).map(p => p.arg))].sort((a, b) => a - b);
   const lanesOf = (lay: Record<string, PinRole>) => Object.values(lay).reduce((n, p) => (p.role === 'finish' ? Math.max(n, p.arg) : n), 0);
 
   // ---- commands ----
@@ -310,6 +350,9 @@ const SlotMegaLib = (function (root: any) {
     full: (on: boolean) => enc('V ' + (on ? 1 : 0)),
     lights: (s: string) => enc('L ' + (/^[0-5GYSRA]$/.test(s) ? s : '0')), // ('R', 1.2.0: the red flag, as S with the red flag lights flashing when so set)
     resume: () => enc('R'),
+    // (1.4.0) what Timing wants of a lane with a relay (lane 1-based, 0: of every lane), and the end of a lane's own call (0: of every lane's)
+    lane: (lane: number, want: 'cut' | 'on' | 'stutter') => enc(`J ${lane} ${want === 'cut' ? 0 : want === 'stutter' ? 2 : 1}`),
+    laneResume: (lane: number) => enc(`R ${lane}`),
     finder: (on: boolean) => enc('F ' + (on ? 1 : 0)),
     test: (pin: string, ms: number) => enc(`t ${pin} ${Math.max(20, Math.min(3000, Math.round(ms) || 500))}`),
     pin: (pin: string, p: PinRole | null) => {
@@ -380,6 +423,12 @@ const SlotMegaLib = (function (root: any) {
           m = ms(f[2]);
         return n >= 0 && n <= MAX_LANES && Number.isFinite(m) ? { type: 'call', lane: n === 0 ? null : n - 1, ms: m } : null;
       }
+      case 'J': {
+        // (1.4.0) J <lane> <1|0> <ms>: the lane's own call cut that lane, or gave it its power back
+        const lane = int(f[1]),
+          m = ms(f[3]);
+        return lane >= 1 && lane <= MAX_LANES && (f[2] === '1' || f[2] === '0') && Number.isFinite(m) ? { type: 'lanecut', lane: lane - 1, on: f[2] === '1', ms: m } : null;
+      }
       case 'c':
         return { type: 'callReleased', ms: ms(f[2]) };
       case 'Y':
@@ -421,12 +470,14 @@ const SlotMegaLib = (function (root: any) {
       q: null as null | { power: boolean; full: boolean; lights: string; cause: string },
       safe: false,
       layout: {} as Record<string, PinRole>,
+      pins: {} as Record<string, PinRole>, // (1.4.0) the pins as they are on the board now: the saved layout, or what a page has sent since (saved or not)
       options: {} as Record<string, number>,
       layoutRead: false, // (the board said its whole saved layout since it was connected)
       lastAck: 0,
       ticks: 0,
       hits: 0,
       noisy: {} as Record<string, { lane: number; sector: number }>, // (1.3.0) the sensors that keep switching now, by pin
+      laneCut: {} as Record<number, true>, // (1.4.0) the lanes (0-based) their own call has cut now
       lastDataAt: 0, // (when the board last sent anything; it ticks every 250 ms: a race notices a board that went silent)
       lastLines: [] as string[]
     };
@@ -437,6 +488,7 @@ const SlotMegaLib = (function (root: any) {
       offset: number | null = null,
       dump: Record<string, PinRole> = {},
       dumpOpts: Record<string, number> = {},
+      laneAsk: number[] = [], // (1.4.0) lanes that were cut before the board said HELLO: it says them again right after it, or they have their power back
       sender: ((b: Uint8Array) => void) | null = null,
       // the restart guard (a real Mega only): after a reset the Mega's bootloader listens for about a second, and a byte arriving then keeps it there for
       // seconds, with the sketch not running. So nothing is sent while the Mega is silent (it ticks every 250 ms): until it is first heard after the port
@@ -531,6 +583,12 @@ const SlotMegaLib = (function (root: any) {
     };
     // (1.2.0) the board's sketch reports a car standing on a finish-line beam (B): sketch 1.2.0 or later. null: not known yet (no HELLO)
     L.canHold = () => (L.version ? newerOrSame(L.version.version, '1.2.0') : null);
+    // (1.4.0) the board's sketch knows relays per lane (J, R <lane>, O lanecall); null: not known yet
+    L.canLane = () => (L.version ? newerOrSame(L.version.version, '1.4.0') : null);
+    const forgetLanes = () => {
+      laneAsk = [...new Set([...laneAsk, ...Object.keys(L.laneCut).map(Number)])];
+      L.laneCut = {};
+    };
     // a car on the finish-line beam of each lane, for the Service Stop (pitsensors.ts): null when the board cannot tell (an older sketch)
     L.onSensor = (f: (s: { lane: number; on: boolean; at: number }) => void) => {
       sensorSubs.add(f);
@@ -565,6 +623,8 @@ const SlotMegaLib = (function (root: any) {
       L.lastAck = 0;
       L.ticks = 0;
       L.noisy = {};
+      forgetLanes();
+      L.pins = {};
       forgetStanding();
     };
     L.setSender = (f: (b: Uint8Array) => void) => {
@@ -631,11 +691,18 @@ const SlotMegaLib = (function (root: any) {
             recent = [arrival - m.ms];
             offset = recent[0];
           }
+          // (1.4.0) the first tick after a HELLO: a lane the board did not say again has its power back
+          if (laneAsk.length && L.version) {
+            const gone = laneAsk.filter(lane => !L.laneCut[lane]);
+            laneAsk = [];
+            gone.forEach(lane => emit({ type: 'lanecut', lane, on: false, at: arrival }));
+          }
           return;
         }
         if (m.type === 'hello') {
           L.version = { version: m.version, proto: m.proto, board: m.board };
           L.noisy = {}; // (the board says after its HELLO which sensors still keep switching)
+          forgetLanes(); // (...and which lanes their own call has cut)
           // (the board started again, or came back after the cable: a car still on a beam is reported again 250 ms later, which keeps its stay; one that went
           // meanwhile is gone)
           unsure.forEach((on, lane) => on && (standing[lane] = true));
@@ -673,7 +740,11 @@ const SlotMegaLib = (function (root: any) {
           L.hits++;
           emit({ type: 'hit', lane: m.lane, sector: m.sector, at: toPc(m.ms) });
         } else if (m.type === 'call') emit({ type: 'call', lane: m.lane, at: toPc(m.ms) });
-        else if (m.type === 'callReleased') emit({ type: 'callReleased', at: toPc(m.ms) });
+        else if (m.type === 'lanecut') {
+          if (m.on) L.laneCut[m.lane] = true;
+          else delete L.laneCut[m.lane];
+          emit({ type: 'lanecut', lane: m.lane, on: m.on, at: toPc(m.ms) });
+        } else if (m.type === 'callReleased') emit({ type: 'callReleased', at: toPc(m.ms) });
         else if (m.type === 'yellow') emit({ type: 'yellow', on: m.on, at: toPc(m.ms) });
         else if (m.type === 'state') {
           L.q = m.q;
@@ -685,6 +756,7 @@ const SlotMegaLib = (function (root: any) {
         else if (m.type === 'dumpEnd') {
           L.layoutRead = true;
           L.layout = cleanLayout(dump);
+          L.pins = L.layout;
           L.options = dumpOpts;
           dump = {};
           dumpOpts = {};
@@ -734,6 +806,7 @@ const SlotMegaLib = (function (root: any) {
     cleanLayout,
     check,
     lanesOf,
+    lanesWith,
     C,
     layoutCommands,
     lineReader,

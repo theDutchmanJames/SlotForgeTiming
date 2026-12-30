@@ -2025,7 +2025,7 @@ module.exports = {
     groups: [
       { id: 'basics', title: 'Basics', note: 'Name, tank size, fuel used per lap and refuelling speed', open: true },
       { id: 'pace', title: 'Pace reference', note: 'An optional Track or Manual reference for Push & Save', open: true },
-      { id: 'empty', title: 'Empty tank', note: 'What happens when the fuel runs out', open: true }
+      { id: 'empty', title: 'Empty tank', note: 'What happens when the fuel runs out, and whether the engine stutters', open: true }
     ],
     // The form of a fuel system has a rail, as the forms of the other systems do. The three metric inputs sit together on one row.
     // 2.4.0 (System Sheet): Tank and pit first; the old pace reference is only for legacy Push & Save, so it is under Only if you need it.
@@ -2136,6 +2136,20 @@ module.exports = {
           ['retire', 'The car retires from the race'],
           ['stop', 'Laps stop counting until it has refuelled'],
           ['warn', 'The car carries on', 'A penalty system can add points for it.']
+        ]
+      },
+      {
+        key: 'stutter',
+        group: 'empty',
+        label: 'Engine stutter',
+        formLabel: 'Engine stutter · Until the car has refuelled',
+        ui: 'cards',
+        type: 'select',
+        default: 'off',
+        icons: { off: 'ban', on: 'bolt' },
+        options: [
+          ['off', 'No stutter', 'The car keeps its power.'],
+          ['on', 'The engine stutters', 'The power of its lane comes and goes. Needs a relay per lane on a SlotForge board.']
         ]
       }
     ]

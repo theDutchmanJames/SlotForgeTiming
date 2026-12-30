@@ -1052,10 +1052,10 @@ const LiveView = (() => {
             .map((c: SF.RaceCall) => {
               const car = eng.cars[c.car];
               if (!car) return '';
-              return `<li><span><strong>Lane ${car.lane + 1}</strong> · ${esc(car.driverName)} called</span><button class="btn" data-cmd="callresolve" data-id="${c.id}" data-how="dismiss">Dismiss</button>${pen && !car.dq ? `<button class="btn danger" data-cmd="callresolve" data-id="${c.id}" data-how="penalty">Penalty point +1</button>` : ''}</li>`;
+              return `<li><span><strong>Lane ${car.lane + 1}</strong> · ${esc(car.driverName)} ${c.own ? 'stopped this lane; the others race on' : 'called'}</span><button class="btn" data-cmd="callresolve" data-id="${c.id}" data-how="dismiss">${c.own ? 'Give power back' : 'Dismiss'}</button>${pen && !car.dq ? `<button class="btn danger" data-cmd="callresolve" data-id="${c.id}" data-how="penalty">Penalty point +1</button>` : ''}</li>`;
             })
             .join('')
-        : '<li class="muted">No calls waiting. A call raises the yellow flag; you decide what it means.</li>';
+        : '<li class="muted">No calls waiting. A call raises the yellow flag (or, with lane relays, stops only its own lane); you decide what it means.</li>';
     }
     set('[data-cmd="callresolve"]', b => {
       b.disabled = !on;

@@ -716,6 +716,8 @@ declare namespace SF {
     lap?: number;
     waited?: string;
     dq?: boolean;
+    /** (2.15.0) the lane's own call: its relay cut that lane only, no yellow flag */
+    own?: boolean;
   }
   /** a row of the timing tower (racecontrol.ts towerHtml, from race.ts) */
   interface RaceControlRow {

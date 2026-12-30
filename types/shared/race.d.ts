@@ -85,6 +85,8 @@ declare namespace SF {
     pit: PitStop | null;
     pits: LastPit[];
     lastPit: LastPit | null;
+    /** (2.15.0) how long the car stood in the pits in the lap it is in (lap: the laps it had then) */
+    stood?: { lap: number; ms: number };
     pitHold?: PitHold | null;
     pitSensor?: boolean | null;
     pitSensorAt?: number;
@@ -485,7 +487,9 @@ declare namespace SF {
     restartCar(i: number, t: number, who?: unknown): boolean;
     setFlag(kind: string, t: number): void;
     scOut(): boolean;
-    call(i: number, t: number): unknown;
+    call(i: number, t: number, o?: { own?: boolean }): RaceCall | null;
+    /** (2.15.0) the tank of car i is empty at t (worked out within a lap) */
+    runsDry(i: number, t: number): boolean;
     resolveCall(id: number, how: string, t: number, o?: unknown): boolean;
     logEvent(type: string, i: number, t: number, data?: Record<string, unknown>): RaceEvent;
     penaltyEffects(c: Car): unknown;
@@ -560,6 +564,8 @@ declare namespace SF {
     /** how it ended: 'penalty' or 'dismiss' ('' while open) */
     how: string;
     note?: string;
+    /** (2.15.0) the lane's own call: its relay cut that lane only, the race goes on without a yellow flag */
+    own?: boolean;
   }
   /** the weather of a race, stage by stage (weather.ts plan) */
   interface WeatherPlan {

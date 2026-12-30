@@ -274,6 +274,163 @@ static void robustSuite() {
   resetInputs();
 }
 
+// (1.4.0) on both boards: a relay per lane. D4, D5 the call buttons of lanes 1 and 2, D8, D9 their relays (active = the lane is cut), D6 Relay A.
+static void laneSuite() {
+  resetInputs();
+  boot();
+  send("P D4 6 1 0");
+  send("P D5 6 2 0");
+  send("P D8 12 1 0");
+  send("P D9 12 2 0");
+  send("P D6 10 0 0");
+  take();
+  check("(1.4.0) lane relays at rest: both lanes have power", g_mode[8] == sfm::MODE_OUT && g_out[8] == 0 && g_out[9] == 0);
+  send("M 1");
+  send("L G");
+  runMs(5);
+  take();
+  // without the option a lane call stops the whole track, as before
+  setIn(4, 0);
+  runMs(40);
+  std::vector<std::string> l = take();
+  check("(1.4.0) a lane call stops the track unless it is set to its own lane", countPrefix(l, "C 1 ") == 1 && g_out[6] == 0 && g_out[8] == 0 && withPrefix(l, "J ").empty(), join(l));
+  setIn(4, 1);
+  runMs(40);
+  send("R");
+  send("O lanecall 1");
+  send("M 1");
+  send("L G");
+  runMs(5);
+  take();
+  setIn(4, 0);
+  runMs(40);
+  l = take();
+  check("(1.4.0) its own lane: only that relay cuts, the track stays on and green", g_out[8] == 1 && g_out[9] == 0 && g_out[6] == 1 && g_core->lights() == 'G' && withPrefix(l, "C ").empty() && withPrefix(l, "Q ").empty(), join(l));
+  check("(1.4.0) ...and Timing is told J 1 1", withPrefix(l, "J ").size() == 1 && l[0].compare(0, 6, "J 1 1 ") == 0, join(l));
+  setIn(4, 1);
+  runMs(500);
+  check("(1.4.0) let go: the lane stays cut", g_out[8] == 1);
+  send("?");
+  runMs(5);
+  l = withPrefix(noTicks(take()), "J ");
+  check("(1.4.0) said again after a HELLO", l.size() == 1 && l[0].compare(0, 6, "J 1 1 ") == 0, join(l));
+  setIn(4, 0);
+  runMs(40);
+  l = withPrefix(take(), "J ");
+  check("(1.4.0) pressed again: the lane has its power back, J 1 0", g_out[8] == 0 && l.size() == 1 && l[0].compare(0, 6, "J 1 0 ") == 0, join(l));
+  setIn(4, 1);
+  runMs(40);
+  // Timing gives it back
+  setIn(5, 0);
+  runMs(40);
+  setIn(5, 1);
+  runMs(40);
+  take();
+  send("R 1");
+  check("(1.4.0) R 1 leaves the call of lane 2", g_out[9] == 1);
+  send("R 2");
+  runMs(5);
+  l = withPrefix(take(), "J ");
+  check("(1.4.0) R 2 ends it, the track is not touched", g_out[9] == 0 && g_out[6] == 1 && l.size() == 1 && l[0].compare(0, 6, "J 2 0 ") == 0, join(l));
+  // what Timing wants of a lane
+  send("J 2 0");
+  check("(1.4.0) J 2 0 cuts lane 2 only", g_out[9] == 1 && g_out[8] == 0);
+  send("J 2 1");
+  check("(1.4.0) J 2 1 gives it back", g_out[9] == 0);
+  // the stutter: uneven, never shorter than a relay can follow, and only on its own lane
+  send("J 1 2");
+  runMs(1);
+  check("(1.4.0) J 1 2: the engine coughs at once", g_out[8] == 1);
+  std::vector<double> on, off;
+  double t0 = g_now / 1000.0, t = t0, cut = 0;
+  uint8_t was = g_out[8];
+  bool other = false;
+  while (g_now / 1000.0 < t0 + 60000) {
+    runMs(2);
+    if (g_out[9]) other = true;
+    if (g_out[8] == was) continue;
+    double n = g_now / 1000.0;
+    (was ? off : on).push_back(n - t);
+    if (was) cut += n - t;
+    t = n;
+    was = g_out[8];
+  }
+  double lo = 1e9, hi = 0, onLo = 1e9, onHi = 0;
+  for (double x : off) { if (x < lo) lo = x; if (x > hi) hi = x; }
+  for (double x : on) { if (x < onLo) onLo = x; if (x > onHi) onHi = x; }
+  std::string span = std::to_string(off.size()) + " cuts of " + std::to_string(lo) + "-" + std::to_string(hi) + " ms, power " + std::to_string(onLo) + "-" + std::to_string(onHi) + " ms, cut " + std::to_string(cut / 600.0) + "%";
+  printf("     stutter in a minute: %s\n", span.c_str());
+  check("(1.4.0) the stutter is uneven and no switch is shorter than 65 ms", off.size() > 60 && lo >= 65 && onLo >= 65 && hi > lo * 3 && onHi > onLo * 3, span);
+  check("(1.4.0) a stuttering lane has power for about half of the time", cut / 600.0 > 30 && cut / 600.0 < 60, span);
+  check("(1.4.0) ...and the other lane is left alone", !other);
+  take();
+  send("J 1 1");
+  runMs(1);
+  check("(1.4.0) refuelled: steady power at once", g_out[8] == 0);
+  runMs(1500);
+  check("(1.4.0) ...and it stays", g_out[8] == 0);
+  // a call goes before the stutter
+  send("J 1 2");
+  setIn(4, 0);
+  runMs(40);
+  bool all = true;
+  for (int i = 0; i < 500; i++) { runMs(2); if (!g_out[8]) all = false; }
+  check("(1.4.0) a lane that called stays cut, also while it stutters", all);
+  setIn(4, 1);
+  runMs(40);
+  // no word from Timing: what it wanted of the lanes is over, the lane's own call stays
+  send("J 2 0");
+  send("!");
+  runMs(3100);
+  l = take();
+  check("(1.4.0) safe state: Relay A off, Timing's cut is over, the lane's own call stays", has(l, "S 1") && g_out[6] == 0 && g_out[9] == 0 && g_out[8] == 1, join(noTicks(l)));
+  send("!");
+  send("R 0");
+  runMs(5);
+  check("(1.4.0) R 0 ends every lane's call", g_out[8] == 0);
+  // a central call: the lane relays need not switch, Relay A stops the track
+  send("P D3 4 0 0");
+  send("M 1");
+  setIn(3, 0);
+  runMs(40);
+  check("(1.4.0) the central call stops the track with Relay A, the lane relays rest", g_out[6] == 0 && g_out[8] == 0 && g_out[9] == 0);
+  setIn(3, 1);
+  runMs(40);
+  send("R");
+  take();
+  // bad words, the option in the dump and over a restart, a relay taken away
+  send("J 1");
+  send("J 1 3");
+  send("J 99 1");
+  send("R 99");
+  send("O lanecall 2");
+  l = take();
+  check("(1.4.0) bad words are refused", countPrefix(l, "E bad value") == 5, join(l));
+  send("W");
+  take();
+  boot(true);
+  send("D");
+  runMs(20);
+  l = take();
+  check("(1.4.0) the relay and the option are kept on the board", has(l, "P D8 12 1 0") && has(l, "O lanecall 1") && has(l, "O flash 0") && has(l, "O flashred 0") && has(l, "D."), join(noTicks(l)));
+  check("(1.4.0) a restart: both lanes at rest", g_out[8] == 0 && g_out[9] == 0);
+  setIn(4, 0);
+  runMs(40);
+  setIn(4, 1);
+  runMs(40);
+  take();
+  send("P D8 0 0 0");
+  runMs(5);
+  l = withPrefix(take(), "J ");
+  check("(1.4.0) its relay taken away: the call is over", l.size() == 1 && l[0].compare(0, 6, "J 1 0 ") == 0, join(l));
+  send("M 1");
+  setIn(4, 0);
+  runMs(40);
+  l = take();
+  check("(1.4.0) a lane without a relay: its call stops the whole track", countPrefix(l, "C 1 ") == 1 && g_out[6] == 0, join(l));
+  resetInputs();
+}
+
 #if defined(SFM_BOARD_UNO)
 // (1.1.0) an Uno or Nano: the pins of the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega"; the logic is the Mega's (checked below as a Mega)
 static int unoSuite() {
@@ -281,7 +438,7 @@ static int unoSuite() {
   {
     boot();
     std::vector<std::string> l = take();
-    check("uno: HELLO says the board", !l.empty() && l[0] == "HELLO SFMEGA 1.3.0 1 uno", join(l));
+    check("uno: HELLO says the board", !l.empty() && l[0] == "HELLO SFMEGA 1.4.0 1 uno", join(l));
     check("uno: 20 pins (D0-D13, A0-A5), the layout is 72 bytes in the EEPROM", sfm::SFM_NPINS == 20 && sizeof(sfm::Layout) == 72);
     send("P A5 1 1 0");
     send("P A6 1 1 0");
@@ -326,6 +483,7 @@ static int unoSuite() {
     send("F 0");
   }
   robustSuite();
+  laneSuite();
 
   delete g_core;
   printf("\n%s: %d passed, %d failed\n", fails ? "FAILED" : "all passed", passes, fails);
@@ -343,14 +501,14 @@ int main() {
   {
     boot();
     std::vector<std::string> l = take();
-    check("reset: HELLO SFMEGA 1.3.0 1 mega first", !l.empty() && l[0] == "HELLO SFMEGA 1.3.0 1 mega", join(l));
+    check("reset: HELLO SFMEGA 1.4.0 1 mega first", !l.empty() && l[0] == "HELLO SFMEGA 1.4.0 1 mega", join(l));
     check("reset: a blank EEPROM says so", has(l, "E EEPROM empty"), join(l));
     poll();
     l = take();
     check("reset: then the state, all off, nothing in force", has(l, "Q 0 0 0 -"), join(l));
     send("?");
     l = take();
-    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.3.0 1 mega" && l[1] == "Q 0 0 0 -", join(l));
+    check("?: HELLO again, then the current Q", l.size() >= 2 && l[0] == "HELLO SFMEGA 1.4.0 1 mega" && l[1] == "Q 0 0 0 -", join(l));
     send("M 0");
     send("M 0");
     l = take();
@@ -375,7 +533,7 @@ int main() {
     check("W: E saved", has(l, "E saved"), join(l));
     boot(true);
     l = take();
-    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.3.0 1 mega", join(l));
+    check("a saved layout: no 'EEPROM empty' after reset", !has(l, "E EEPROM empty") && l.size() >= 1 && l[0] == "HELLO SFMEGA 1.4.0 1 mega", join(l));
     send("D");
     runMs(5);
     l = noTicks(take());
@@ -390,6 +548,7 @@ int main() {
     want.push_back("O debounce 20");
     want.push_back("O flash 1");
     want.push_back("O flashred 1");
+    want.push_back("O lanecall 0");
     want.push_back("D.");
     check("D: the saved layout and options, then D.", l == want, join(l));
     check("the saved layout is set up at reset: sensors on fast pins captured, outputs as outputs", g_cap[2] && g_cap[62] && !g_cap[5] && g_mode[22] == sfm::MODE_OUT && g_mode[23] == sfm::MODE_OUT);
@@ -406,7 +565,7 @@ int main() {
     send("D");
     runMs(5);
     l = noTicks(take());
-    check("Z: every pin back to no role (not saved)", l.size() == 6 && l[0] == "O blackout 250" && g_mode[22] == sfm::MODE_IN && !g_cap[2], join(l));
+    check("Z: every pin back to no role (not saved)", l.size() == 7 && l[0] == "O blackout 250" && g_mode[22] == sfm::MODE_IN && !g_cap[2], join(l));
     send("P D0 1 1 0");
     send("P D2 99 0 0");
     send("P D2 1 17 0");
@@ -757,7 +916,7 @@ int main() {
     send(longLine.c_str());
     send("?");
     l = take();
-    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.3.0 1 mega"), join(l));
+    check("an over-long line is thrown away whole, the next line works", has(l, "E line too long") && g_out[22] == 0 && has(l, "HELLO SFMEGA 1.4.0 1 mega"), join(l));
   }
 
   // ---- keep-alive and the safe state ----
@@ -851,7 +1010,7 @@ int main() {
     runMs(10);
     check("...and ends", g_mode[41] == sfm::MODE_IN);
     send("F 1");
-    check("Find a wire: the free pins get their pull-up, never D24/D25 (the guide's relay pins)", g_mode[41] == sfm::MODE_IN_PULLUP && g_mode[25] == sfm::MODE_IN && (g_mode[24] == sfm::MODE_IN || g_mode[24] == sfm::MODE_OUT));
+    check("Find a wire: the free pins get their pull-up, never D24/D25 and D30-D34, D37 (the guide's relay pins); D35 and D36 do (its buttons on the sector page)", g_mode[33] == sfm::MODE_IN && g_mode[37] == sfm::MODE_IN && g_mode[35] == sfm::MODE_IN_PULLUP && g_mode[41] == sfm::MODE_IN_PULLUP && g_mode[25] == sfm::MODE_IN && (g_mode[24] == sfm::MODE_IN || g_mode[24] == sfm::MODE_OUT));
     send("F 0");
     check("...and lose it when it stops", g_mode[41] == sfm::MODE_IN);
     take();
@@ -990,6 +1149,7 @@ int main() {
   }
 
   robustSuite();
+  laneSuite();
 
   delete g_core;
   printf("\n%s: %d passed, %d failed\n", fails ? "FAILED" : "all passed", passes, fails);

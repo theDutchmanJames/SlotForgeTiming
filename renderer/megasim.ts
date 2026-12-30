@@ -15,17 +15,18 @@ const SlotMegaSimLib = (function (root: any) {
 
   // (1.1.0) board: 'mega' (default), 'uno' or 'nano': the virtual board has that board's pins and says so in HELLO
   // (1.2.0) version: the sketch the virtual board says it runs (default: the app's); before 1.2.0 it never says that a car stands on a beam (B)
-  function createSim(o: { now?: () => number; random?: () => number; cars?: { lane: number; lapMs: number; noise: number }[]; layout?: Record<string, PinRole>; board?: string; version?: string } = {}) {
+  function createSim(o: { now?: () => number; random?: () => number; cars?: { lane: number; lapMs: number; noise: number }[]; layout?: Record<string, PinRole>; board?: string; version?: string; options?: Record<string, number> } = {}) {
     const board = M.boardOf(o.board),
       version = o.version || M.VERSION,
-      holds = M.newerOrSame(version, '1.2.0');
+      holds = M.newerOrSame(version, '1.2.0'),
+      perLane = M.newerOrSame(version, '1.4.0'); // (1.4.0) relays per lane
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())),
       rnd = o.random || Math.random;
     const S: any = {
       // any: the virtual Mega: its methods are added below, and the page drives it by name
       layout: M.cleanLayout(o.layout || M.layout(2, { laneCalls: true, central: true, yellow: true, startLight: true, flags: true }, board), board),
       saved: null as null | Record<string, PinRole>,
-      options: { blackout: 300, safe: 3000, debounce: 20, flash: 0, flashred: 0 } as Record<string, number>,
+      options: { blackout: 300, safe: 3000, debounce: 20, flash: 0, flashred: 0, lanecall: 0, ...(o.options || {}) } as Record<string, number>,
       cars: (o.cars || DEFAULT_CARS).map(c => ({ ...c, next: null as number | null, sector: 0, pitMs: 0, standUntil: 0 })),
       broke: {} as Record<string, number>, // (1.2.0) when a finish-line beam broke (ms on the board's clock), while it is broken
       heldSent: {} as Record<string, boolean>, // a finish-line beam reported held (B 1)
@@ -38,6 +39,9 @@ const SlotMegaSimLib = (function (root: any) {
       want: { power: false, full: false, lights: '0' },
       central: false,
       latched: false,
+      ownCut: {} as Record<number, boolean>, // (1.4.0, lanes 1-based) cut by the lane's own call
+      wantLane: {} as Record<number, number>, // ...what Timing wants of a lane (0 cut, 1 power, 2 stutter)
+      stutter: {} as Record<number, { cut: boolean; until: number }>,
       yellowIn: false,
       safe: false,
       keepArmed: false,
@@ -78,6 +82,10 @@ const SlotMegaSimLib = (function (root: any) {
       S.tests = [];
     };
     const stopped = () => S.central || S.latched || S.safe;
+    // (1.4.0, as the sketch) the relay of a lane is cutting it now
+    const laneCut = (lane: number) => pinsOf('lanerelay', lane).length > 0 && (!!S.ownCut[lane] || S.wantLane[lane] === 0 || !!(S.wantLane[lane] === 2 && S.stutter[lane]?.cut));
+    S.laneCut = laneCut;
+    const sayLane = (lane: number) => send(`J ${lane} ${S.ownCut[lane] ? 1 : 0} ${stamp()}`);
     const cause = () => (S.central ? 'c' : S.latched ? 'l' : S.safe ? 's' : S.yellowIn ? 'y' : '-');
     function apply() {
       const power = S.want.power && !S.central && !S.latched && !S.safe,
@@ -93,6 +101,7 @@ const SlotMegaSimLib = (function (root: any) {
       const on = (role: string, v: boolean, arg?: number) => pinsOf(role, arg).forEach(p => (out[p] = v ? 1 : 0));
       on('power', power);
       on('full', full);
+      Object.entries(S.layout as Record<string, PinRole>).forEach(([pin, p]) => p.role === 'lanerelay' && (out[pin] = laneCut(p.arg) ? 1 : 0));
       on('greens', lights === 'G' || lights === 'A');
       on('yellows', (lights === 'Y' && S.flashOn) || lights === 'A');
       for (let r = 1; r <= 5; r++) on('red', lights === 'S' || lights === 'A' || (/^[1-5]$/.test(lights) && r <= Number(lights)), r);
@@ -158,6 +167,11 @@ const SlotMegaSimLib = (function (root: any) {
           apply();
           send(`c 0 ${stamp()}`);
         }
+      } else if (p.role === 'lanecall' && on && perLane && S.options.lanecall && pinsOf('lanerelay', p.arg).length) {
+        // (1.4.0) its own lane only: pressed it is cut, pressed again it has its power back
+        S.ownCut[p.arg] = !S.ownCut[p.arg];
+        apply();
+        sayLane(p.arg);
       } else if (p.role === 'lanecall' && on) {
         S.latched = true;
         stop();
@@ -206,7 +220,7 @@ const SlotMegaSimLib = (function (root: any) {
     };
     function dump() {
       Object.entries(S.layout as Record<string, PinRole>).forEach(([pin, p]) => send(`P ${pin} ${M.roleOf(p.role).code} ${p.arg} ${p.flags}`));
-      Object.entries(S.options).forEach(([k, v]) => (k !== 'flashred' || holds) && send(`O ${k} ${v}`));
+      Object.entries(S.options).forEach(([k, v]) => (k !== 'flashred' || holds) && (k !== 'lanecall' || perLane) && send(`O ${k} ${v}`));
       send('D.');
     }
     function command(c: string) {
@@ -226,6 +240,7 @@ const SlotMegaSimLib = (function (root: any) {
           S.lastQ = '';
           apply();
           Object.keys(S.noisy).forEach(sayNoise);
+          Object.keys(S.ownCut).forEach(k => S.ownCut[k] && sayLane(Number(k)));
           break;
         case '!':
           S.keepArmed = true;
@@ -251,9 +266,35 @@ const SlotMegaSimLib = (function (root: any) {
           apply();
           break;
         case 'R':
+          if (perLane && f[1] !== undefined) {
+            // (1.4.0) R <lane>: only that lane's own call is over (0: every lane's)
+            const was = Object.keys(S.ownCut).filter(k => S.ownCut[k] && (f[1] === '0' || k === f[1]));
+            was.forEach(k => (S.ownCut[k] = false));
+            apply();
+            was.forEach(k => sayLane(Number(k)));
+            break;
+          }
           S.latched = false;
           apply();
           break;
+        case 'J': {
+          // (1.4.0) J <lane> <0|1|2>: cut, power, stutter (lane 0: every lane)
+          if (!perLane) {
+            send('E unknown command J');
+            break;
+          }
+          if (!/^\d+$/.test(f[1] || '') || !/^[0-2]$/.test(f[2] || '') || Number(f[1]) > M.maxLanesOf(board)) {
+            send('E bad value: J <lane> 0|1|2');
+            break;
+          }
+          for (let lane = 1; lane <= M.maxLanesOf(board); lane++)
+            if (f[1] === '0' || Number(f[1]) === lane) {
+              if (f[2] === '2' && S.wantLane[lane] !== 2) S.stutter[lane] = { cut: true, until: clock() + 120 };
+              S.wantLane[lane] = Number(f[2]);
+            }
+          apply();
+          break;
+        }
         case 'F':
           S.finder = f[1] === '1';
           break;
@@ -274,6 +315,10 @@ const SlotMegaSimLib = (function (root: any) {
             r = M.roleByCode(Number(f[2]));
           if (!M.isPinOf(pin, board) || M.SERIAL.has(pin)) {
             send(`E bad pin ${pin}`);
+            break;
+          }
+          if (r.key === 'lanerelay' && !perLane) {
+            send(`E bad role ${f[2]}`);
             break;
           }
           if (r.kind === 'output' && M.NO_OUTPUT.has(pin)) {
@@ -298,8 +343,9 @@ const SlotMegaSimLib = (function (root: any) {
           dump();
           break;
         case 'O':
-          if (f[1] in S.options && (f[1] !== 'flashred' || holds) && /^\d+$/.test(f[2])) {
+          if (f[1] in S.options && (f[1] !== 'flashred' || holds) && (f[1] !== 'lanecall' || perLane) && /^\d+$/.test(f[2])) {
             S.options[f[1]] = Number(f[2]);
+            if (f[1] === 'lanecall' && !S.options.lanecall) S.ownCut = {};
             apply();
           } else send(`E unknown option ${f[1]}`);
           break;
@@ -323,6 +369,7 @@ const SlotMegaSimLib = (function (root: any) {
       if (S.keepArmed && S.options.safe > 0 && !S.safe && now - S.lastKeep > S.options.safe) {
         S.safe = true;
         stop();
+        S.wantLane = {};
         send('S 1');
         apply();
       }
@@ -339,6 +386,19 @@ const SlotMegaSimLib = (function (root: any) {
             send(`B ${p.arg} 1 ${stamp(t)}`);
           }
         });
+      // (1.4.0) a lane that stutters: cut and power in turn, never the same twice
+      let stuttered = false;
+      Object.entries(S.stutter as Record<string, { cut: boolean; until: number }>).forEach(([k, x]) => {
+        if (S.wantLane[Number(k)] !== 2) {
+          delete S.stutter[k];
+          stuttered = true;
+        } else if (now >= x.until) {
+          x.cut = !x.cut;
+          x.until = now + 70 + rnd() * (x.cut ? 190 : 360) + (x.cut && rnd() < 0.125 ? 300 : 0);
+          stuttered = true;
+        }
+      });
+      if (stuttered) apply();
       // the cars drive while the track has power: each beam of its lane in turn (sector 1, sector 2, the finish line)
       const powered = S.state().power || !pinsOf('power').length;
       S.cars.forEach((c: { lane: number; lapMs: number; noise: number; next: number | null; sector: number; pitMs: number; standUntil: number }) => {
@@ -351,12 +411,13 @@ const SlotMegaSimLib = (function (root: any) {
           c.next = now + (c.lapMs + (rnd() - 0.5) * c.noise) / (pinsOf('sector1', c.lane).length && pinsOf('sector2', c.lane).length ? 3 : 1);
           return;
         }
-        if (!powered) {
+        // (1.4.0: a lane its own relay has cut; a lane that stutters has a car that crawls, see legMs)
+        if (!powered || (S.wantLane[c.lane] !== 2 && laneCut(c.lane)) || S.ownCut[c.lane]) {
           c.next = null;
           return;
         }
         const sectors = pinsOf('sector1', c.lane).length && pinsOf('sector2', c.lane).length ? 3 : 1;
-        const legMs = () => ((S.yellowIn || !S.state().outputs[pinsOf('full')[0]] ? 1.35 : 1) * (c.lapMs + (rnd() - 0.5) * c.noise)) / sectors;
+        const legMs = () => ((S.yellowIn || !S.state().outputs[pinsOf('full')[0]] ? 1.35 : 1) * (S.wantLane[c.lane] === 2 && pinsOf('lanerelay', c.lane).length ? 1.8 : 1) * (c.lapMs + (rnd() - 0.5) * c.noise)) / sectors;
         if (c.next === null) c.next = now + legMs();
         if (now < c.next) return;
         const role = sectors === 3 ? ['sector1', 'sector2', 'finish'][c.sector] : 'finish';
@@ -379,6 +440,9 @@ const SlotMegaSimLib = (function (root: any) {
       S.nextTick = 0;
       S.central = false;
       S.latched = false;
+      S.ownCut = {};
+      S.wantLane = {};
+      S.stutter = {};
       S.yellowIn = false;
       S.safe = false;
       S.keepArmed = false;

@@ -19,7 +19,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFMEGA_FW_VERSION "1.3.0"
+#define SFMEGA_FW_VERSION "1.4.0"
 #define SFMEGA_PROTO_VERSION 1
 
 namespace sfm {
@@ -76,12 +76,13 @@ inline bool pinIsFast(uint8_t p) {
 #endif
 }
 // the pins the guide puts its relay modules on: while Find a wire listens, a free pin gets its pull-up so buttons and beams to GND can be heard, never these
-// (a pull-up on a relay module's input could pull the relay in). Mega: D24, D25. Uno or Nano: A4, A5 (layout A) and D6, D7 (layout B).
+// (a pull-up on a relay module's input could pull the relay in). Mega: D24, D25 and (1.4.0, step 4B) the lane relays' D30-D37, but not D35 and D36, which
+// are the central call and the yellow button on the sector page. Uno or Nano: A4, A5 (layout A) and D6, D7 (layout B).
 inline bool pinIsGuideRelay(uint8_t p) {
 #if defined(SFM_BOARD_UNO)
   return p == 18 || p == 19 || p == 6 || p == 7;
 #else
-  return p == 24 || p == 25;
+  return p == 24 || p == 25 || (p >= 30 && p <= 34) || p == 37;
 #endif
 }
 
@@ -177,6 +178,7 @@ enum Role {
   ROLE_LANE_CALL = 6,
   ROLE_RELAY_A = 10,
   ROLE_RELAY_B = 11,
+  ROLE_LANE_RELAY = 12,  // (1.4.0) a relay in the plus wire of one lane, on its NC contact: at rest the lane has power, active = the lane is cut
   ROLE_GREENS = 20,
   ROLE_YELLOWS = 21,
   ROLE_RED = 22,
@@ -186,9 +188,9 @@ enum Role {
 inline bool roleIsSensor(uint8_t r) { return r >= ROLE_FINISH && r <= ROLE_SECTOR2; }
 inline bool roleIsButton(uint8_t r) { return r >= ROLE_CENTRAL && r <= ROLE_LANE_CALL; }
 inline bool roleIsInput(uint8_t r) { return r >= ROLE_FINISH && r <= ROLE_LANE_CALL; }
-inline bool roleIsOutput(uint8_t r) { return r == ROLE_RELAY_A || r == ROLE_RELAY_B || (r >= ROLE_GREENS && r <= ROLE_YELLOW_FLAGS); }
+inline bool roleIsOutput(uint8_t r) { return (r >= ROLE_RELAY_A && r <= ROLE_LANE_RELAY) || (r >= ROLE_GREENS && r <= ROLE_YELLOW_FLAGS); }
 inline bool roleIsValid(uint8_t r) { return r == ROLE_NONE || roleIsInput(r) || roleIsOutput(r); }
-inline bool roleHasLane(uint8_t r) { return roleIsSensor(r) || r == ROLE_LANE_CALL; }
+inline bool roleHasLane(uint8_t r) { return roleIsSensor(r) || r == ROLE_LANE_CALL || r == ROLE_LANE_RELAY; }
 // the arg a role keeps (lane 1-16, red 1-5, else 0); false = not valid for the role
 inline bool roleArg(uint8_t r, uint32_t argIn, uint8_t& argOut) {
   if (roleHasLane(r)) { if (argIn < 1 || argIn > SFM_MAX_LANE) return false; argOut = (uint8_t)argIn; return true; }
@@ -210,7 +212,8 @@ struct Layout {
   uint16_t blackoutMs;       // a sensor pin ignores a new pass for this long after a pass
   uint16_t safeMs;           // no keep-alive for this long = safe state (0 = never)
   uint16_t debounceMs;       // buttons
-  uint8_t flash;             // bit 0: the yellow lights flash at 2 Hz; bit 1 (1.2.0): the red flag lights do, for a red flag, a call and the safe state
+  uint8_t flash;             // bit 0: the yellow lights flash at 2 Hz; bit 1 (1.2.0): the red flag lights do, for a red flag, a call and the safe state;
+                             // bit 2 (1.4.0): a lane call cuts only its own lane (when that lane has a relay)
   uint8_t check;             // a checksum of every byte before it (must stay the last field)
 };
 static_assert(sizeof(Layout) == 12 + 3 * SFM_NPINS, "the EEPROM image must have the same size everywhere (222 bytes on a Mega, 72 on an Uno or Nano)");
@@ -233,7 +236,10 @@ inline void layoutDefaults(Layout& l) {
 static const uint16_t SFM_BLACKOUT_MAX = 60000, SFM_SAFE_MIN = 1000, SFM_SAFE_MAX = 60000, SFM_DEBOUNCE_MAX = 1000;
 static const uint16_t SFM_TEST_MIN_MS = 20, SFM_TEST_MAX_MS = 3000;
 static const uint32_t SFM_TICK_US = 250000, SFM_FLASH_US = 250000;
-static const uint8_t SFM_FLASH_YELLOW = 1, SFM_FLASH_RED = 2;
+static const uint8_t SFM_FLASH_YELLOW = 1, SFM_FLASH_RED = 2, SFM_LANE_OWN = 4;
+// (1.4.0) the stutter of a lane whose car has run out of fuel: its relay lets the power through and cuts it for uneven moments, now and then a longer cut.
+// Never shorter than SFM_STUT_MIN_MS: a relay needs some 10 ms to switch, and every switch wears it.
+static const uint16_t SFM_STUT_MIN_MS = 70, SFM_STUT_ON_MS = 360, SFM_STUT_OFF_MS = 190, SFM_STUT_LONG_MS = 300;
 
 // ---- the hardware, as the core sees it ----
 const uint8_t MODE_IN = 0, MODE_IN_PULLUP = 1, MODE_OUT = 2; // (plain numbers, not an enum: they mix with uint8_t in ?: without a warning)
@@ -278,6 +284,7 @@ class Core {
   bool fullOn() const { return effFull != 0; }
   char lights() const { return effLights; }
   char cause() const { return effCause; }
+  bool laneCut(uint8_t lane) const { return cutNow(lane); }  // (1.4.0) lane 1..: its relay is cutting it now
   bool isSafe() const { return safe; }
 
  private:
@@ -314,6 +321,11 @@ class Core {
   // the Mega's own state
   bool centralHeld, centralLatch, yellowHeld, safe, kaSeen, finder, capLost, resync, outLost, eeEmpty, wantHello, dirty, flashOn, effRedFlag;
   uint16_t laneLatch;  // bit n-1: lane n's call is latched
+  // (1.4.0) the lane relays, bit n-1 = lane n: which lanes have one; cut by the lane's own call; as Timing was told (J); what Timing wants (cut, stutter);
+  // cut now by the stutter, and until when that lasts (the low 32 bits of the clock)
+  uint16_t hasRelay, ownCut, ownSaid, wantCut, wantStut, stutCut;
+  uint32_t stutT[SFM_MAX_LANE];
+  uint16_t rnd;
   uint64_t lastKa, nextTick, nextFinder, nextFlash;
   // the outputs as they are, and as last reported
   uint8_t effPower, effFull;
@@ -334,6 +346,12 @@ class Core {
   bool activeLevel(uint8_t p, uint8_t lv) const { return inverted(p) ? lv != 0 : lv == 0; }
   bool stableActive(uint8_t p) const { return activeLevel(p, (st[p] & ST_STABLE) ? 1 : 0); }
   bool stopped() const { return centralHeld || centralLatch || laneLatch != 0 || safe; }
+  static uint16_t laneBit(uint8_t lane) { return (uint16_t)(1u << (lane - 1)); }
+  bool cutNow(uint8_t lane) const { return ((ownCut | wantCut | stutCut) & laneBit(lane)) != 0; }
+  uint16_t rand16() { rnd ^= (uint16_t)(rnd << 7); rnd ^= (uint16_t)(rnd >> 9); rnd ^= (uint16_t)(rnd << 8); return rnd; }
+  void stutter(uint64_t now);
+  void tellLanes(uint64_t now);
+  void cmdLane(char** a, uint8_t na, uint64_t now);
   void setFlash(uint8_t bit, bool on) { L.flash = (uint8_t)(on ? (L.flash | bit) : (L.flash & (uint8_t)~bit)); }
   void optionsChanged() { blackoutUs = (uint32_t)L.blackoutMs * 1000UL; debounceUs = (uint32_t)L.debounceMs * 1000UL; dirty = true; }
   int8_t testSlot(uint8_t p) const { for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].pin == p) return (int8_t)i; return -1; }
@@ -429,7 +447,7 @@ inline void Core::loadLayout() {
   if (L.blackoutMs > SFM_BLACKOUT_MAX) L.blackoutMs = 300;
   if (L.safeMs != 0 && (L.safeMs < SFM_SAFE_MIN || L.safeMs > SFM_SAFE_MAX)) L.safeMs = 3000;
   if (L.debounceMs > SFM_DEBOUNCE_MAX) L.debounceMs = 20;
-  if (L.flash > (SFM_FLASH_YELLOW | SFM_FLASH_RED)) L.flash = 0;
+  if (L.flash > (SFM_FLASH_YELLOW | SFM_FLASH_RED | SFM_LANE_OWN)) L.flash = 0;
 }
 
 // set a pin up for its role (never D0/D1)
@@ -468,7 +486,12 @@ inline void Core::configure(uint8_t p, uint64_t now) {
 
 inline void Core::rebuildActive() {
   nAct = 0;
-  for (uint8_t p = 2; p < SFM_NPINS; p++) if (L.role[p] != ROLE_NONE) act[nAct++] = p;
+  hasRelay = 0;
+  for (uint8_t p = 2; p < SFM_NPINS; p++) if (L.role[p] != ROLE_NONE) {
+    act[nAct++] = p;
+    if (L.role[p] == ROLE_LANE_RELAY) hasRelay |= laneBit(L.arg[p]);
+  }
+  ownCut &= hasRelay;  // (a relay taken away: its lane is no longer cut by it)
 }
 
 // ---- inputs ----
@@ -589,7 +612,9 @@ inline void Core::buttonPoll(uint8_t p, uint64_t now) {
     if (L.role[p] == ROLE_LANE_CALL) {
       if (activeLevel(p, lv)) {
         uint8_t lane = L.arg[p];
-        laneLatch |= (uint16_t)(1u << (lane - 1));
+        // (1.4.0) its own lane only: pressed, the lane is cut and the others race on; pressed again, it has its power back (told by tellLanes)
+        if ((L.flash & SFM_LANE_OWN) && (hasRelay & laneBit(lane))) { ownCut ^= laneBit(lane); dirty = true; return; }
+        laneLatch |= laneBit(lane);
         stopTrack();
         LineBuf b;
         b.str(SFM_F("C "));
@@ -673,6 +698,41 @@ inline void Core::finderScan(uint64_t now) {
   }
 }
 
+// ---- the lane relays (1.4.0) ----
+// the stutter: each lane that Timing wants to stutter goes between cut and power by itself, in moments that are never the same
+inline void Core::stutter(uint64_t now) {
+  for (uint8_t i = 0; i < SFM_MAX_LANE; i++) {
+    uint16_t bit = (uint16_t)(1u << i);
+    if (!(wantStut & bit)) { if (stutCut & bit) { stutCut &= (uint16_t)~bit; dirty = true; } continue; }
+    if ((int32_t)((uint32_t)now - stutT[i]) < 0) continue;
+    stutCut ^= bit;
+    uint16_t r = rand16(), ms = SFM_STUT_MIN_MS;
+    if (stutCut & bit) { ms = (uint16_t)(ms + r % SFM_STUT_OFF_MS); if ((r >> 13) == 0) ms = (uint16_t)(ms + SFM_STUT_LONG_MS); }  // (one cut in eight is a long one)
+    else ms = (uint16_t)(ms + r % SFM_STUT_ON_MS);
+    stutT[i] = (uint32_t)now + (uint32_t)ms * 1000UL;
+    dirty = true;
+  }
+}
+// J <lane> <1|0> <ms>: the lane's own call cut it, or gave it back. A line there is no room for goes out as soon as there is.
+inline void Core::tellLanes(uint64_t now) {
+  uint16_t diff = ownCut ^ ownSaid;
+  for (uint8_t i = 0; diff && i < SFM_MAX_LANE; i++) {
+    uint16_t bit = (uint16_t)(1u << i);
+    if (!(diff & bit)) continue;
+    if (queueFree() < 32) return;
+    ownSaid ^= bit;
+    diff ^= bit;
+    LineBuf b;
+    b.str(SFM_F("J "));
+    b.num(i + 1);
+    b.sp();
+    b.num((ownCut & bit) ? 1 : 0);
+    b.sp();
+    b.time(now);
+    emit(b.b);
+  }
+}
+
 // ---- outputs ----
 inline void Core::compute(uint64_t now) {
   bool stop = stopped();
@@ -709,6 +769,7 @@ inline bool Core::outputOn(uint8_t p, uint8_t r) const {
   switch (r) {
     case ROLE_RELAY_A: return effPower != 0;
     case ROLE_RELAY_B: return effFull != 0;
+    case ROLE_LANE_RELAY: return cutNow(L.arg[p]);
     case ROLE_GREENS: return l == 'G' || l == 'A';
     case ROLE_YELLOWS: return (l == 'Y' && flashOn) || l == 'A';
     case ROLE_RED: return l == 'S' || l == 'A' || (l >= '1' && l <= '5' && L.arg[p] <= (uint8_t)(l - '0'));
@@ -791,10 +852,11 @@ inline void Core::dumpStep() {
       case 2: b.str(SFM_F("O debounce ")); b.num(L.debounceMs); break;
       case 3: b.str(SFM_F("O flash ")); b.num(L.flash & SFM_FLASH_YELLOW); break;
       case 4: b.str(SFM_F("O flashred ")); b.num((L.flash & SFM_FLASH_RED) ? 1 : 0); break;
+      case 5: b.str(SFM_F("O lanecall ")); b.num((L.flash & SFM_LANE_OWN) ? 1 : 0); break;
       default: b.str(SFM_F("D.")); break;
     }
     emit(b.b);
-    dumpAt = (dumpAt - SFM_NPINS >= 5) ? -1 : (int16_t)(dumpAt + 1);
+    dumpAt = (dumpAt - SFM_NPINS >= 6) ? -1 : (int16_t)(dumpAt + 1);
   }
 }
 
@@ -845,11 +907,13 @@ inline void Core::poll() {
   if (kaSeen && !safe && L.safeMs && now - lastKa >= (uint64_t)L.safeMs * 1000) {
     safe = true;
     stopTrack();
+    wantCut = wantStut = 0;  // (1.4.0: what Timing wanted of the lanes is over; a lane's own call stays until its button is pressed again)
     emit(SFM_F("S 1"));
   }
   for (uint8_t i = 0; i < NTESTS; i++) if (tests[i].pin != 0xFF && now >= tests[i].end) endTest(i);
   if (finder && now >= nextFinder) finderScan(now);
   // the outputs, then what Timing hears
+  stutter(now);
   compute(now);
   if (dirty) refresh();
   if (wantHello) {
@@ -862,9 +926,10 @@ inline void Core::poll() {
       emit(b.b);
       emitQ();
       memset(noisySaid, 0, sizeof(noisySaid));  // (after a HELLO the noisy sensors are said again)
+      ownSaid = 0;  // (1.4.0) ...and the lanes their own call has cut
     }
   } else if (!qValid || qPower != effPower || qFull != effFull || qLights != effLights || qCause != effCause) emitQ();
-  if (!wantHello) tellNoise();
+  if (!wantHello) { tellNoise(); tellLanes(now); }
   if (capLost && queueFree() > 40) { capLost = false; emit(SFM_F("E capture buffer full: edges lost")); }
   if (outLost && queueFree() > 40) { outLost = false; emit(SFM_F("E serial queue full: lines lost")); }
   dumpStep();
@@ -937,6 +1002,13 @@ inline void Core::command(uint64_t now) {
       break;
     }
     case 'R':
+      // (1.4.0) R <lane>: only that lane's own call is over (0: every lane's); the track is not touched
+      if (na == 1) {
+        if (!parseU32(a[0], v) || v > SFM_MAX_LANE) { emitError(SFM_F("bad value: R <lane>")); break; }
+        ownCut = v ? (uint16_t)(ownCut & ~laneBit((uint8_t)v)) : 0;
+        dirty = true;
+        break;
+      }
       laneLatch = 0;
       if (!centralHeld) centralLatch = false;  // (a central call still pushed in stays in force)
       dirty = true;
@@ -949,6 +1021,7 @@ inline void Core::command(uint64_t now) {
       break;
     case 't': cmdTest(a, na, now); break;
     case 'P': cmdPin(a, na, now); break;
+    case 'J': cmdLane(a, na, now); break;
     case 'W':
       L.magic = SFM_EE_MAGIC;
       L.version = SFM_EE_VERSION;
@@ -1002,6 +1075,21 @@ inline void Core::cmdPin(char** a, uint8_t na, uint64_t now) {
   dirty = true;
 }
 
+// (1.4.0) J <lane> <0|1|2>: what Timing wants of a lane with a relay (lane 0: of every lane): 0 cut, 1 power, 2 stutter
+inline void Core::cmdLane(char** a, uint8_t na, uint64_t now) {
+  uint32_t lane, w;
+  if (na != 2 || !parseU32(a[0], lane) || lane > SFM_MAX_LANE || !parseU32(a[1], w) || w > 2) { emitError(SFM_F("bad value: J <lane> 0|1|2")); return; }
+  uint16_t m = lane ? laneBit((uint8_t)lane) : (uint16_t)0xFFFF;
+  if (w == 2) {
+    if (!rnd) rnd = (uint16_t)((uint16_t)now | 1);
+    // (a lane that begins to stutter is cut at the next look: the engine coughs at once)
+    for (uint8_t i = 0; i < SFM_MAX_LANE; i++) if (((m & ~wantStut) >> i) & 1) stutT[i] = (uint32_t)now;
+    wantStut |= m;
+  } else wantStut &= (uint16_t)~m;
+  if (w == 0) wantCut |= m; else wantCut &= (uint16_t)~m;
+  dirty = true;
+}
+
 // t <pin> <ms>
 inline void Core::cmdTest(char** a, uint8_t na, uint64_t now) {
   uint8_t p;
@@ -1041,6 +1129,7 @@ inline void Core::cmdOption(char** a, uint8_t na) {
   else if (!strcmp(a[0], "debounce")) { if (!ok || v > SFM_DEBOUNCE_MAX) { emitError(SFM_F("bad value "), a[1]); return; } L.debounceMs = (uint16_t)v; }
   else if (!strcmp(a[0], "flash")) { if (!ok || v > 1) { emitError(SFM_F("bad value "), a[1]); return; } setFlash(SFM_FLASH_YELLOW, v != 0); }
   else if (!strcmp(a[0], "flashred")) { if (!ok || v > 1) { emitError(SFM_F("bad value "), a[1]); return; } setFlash(SFM_FLASH_RED, v != 0); }
+  else if (!strcmp(a[0], "lanecall")) { if (!ok || v > 1) { emitError(SFM_F("bad value "), a[1]); return; } setFlash(SFM_LANE_OWN, v != 0); if (!v) ownCut = 0; }
   else { emitError(SFM_F("unknown option "), a[0]); return; }
   optionsChanged();
 }

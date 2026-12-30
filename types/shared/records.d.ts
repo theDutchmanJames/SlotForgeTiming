@@ -376,6 +376,8 @@ declare namespace SF {
     paceManual?: Num;
     /** When the fuel runs out */
     empty?: "retire" | "stop" | "warn";
+    /** Engine stutter */
+    stutter?: "off" | "on";
   }
 
   /** Penalty system (penaltysystems) */

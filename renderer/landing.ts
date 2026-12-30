@@ -1108,6 +1108,15 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         if (setup[k] && Array.isArray(list) && !list.some(x => x.id === setup[k]))
           missing.push(`Its ${n} system was deleted: the race runs without it.`);
       }
+    // (2.15.0) an empty tank stutters, but no connected board has a relay per lane: the race runs without the stutter
+    if (setup && !tokens && !solo && setup.fuelRules && typeof LaneRelays !== 'undefined') {
+      const rule = (sysLists.fuelRules || []).find((x: SF.FuelRule) => x.id === setup.fuelRules),
+        boards = [typeof SlotMega !== 'undefined' ? SlotMega.link : null, typeof LightBoard !== 'undefined' ? LightBoard.link : null];
+      if (rule && rule.stutter === 'on' && !boards.some(L => LaneRelays.lanesOf(L).length))
+        missing.push(
+          'Its Fuel system lets the engine stutter on an empty tank, but no connected SlotForge board has lane relays: the cars keep their power.'
+        );
+    }
     state.raceCheckInput = {
       missing,
       hasSetup: !!setup,

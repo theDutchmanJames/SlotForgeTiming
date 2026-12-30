@@ -1,6 +1,6 @@
-// The Light Board (2026-12): a second Arduino (Nano, Uno or Mega) with the SlotForge sketch, for the race lights only: start lights and flag lights. It counts
-// no laps and switches no track power, so there is still one timing system. It works next to any timing hardware (or none). The sketch is the one of
-// SlotForge Mega, Nano and Uno (megalink.ts): only the light roles are on its pins.
+// The Light Board (2026-12): a second Arduino (Nano, Uno or Mega) with the SlotForge sketch, for the race lights: start lights and flag lights, and (2.15.0) a
+// relay per lane when the timing hardware has none (lanerelays.ts). It counts no laps, so there is still one timing system. It works next to any timing hardware (or none). The sketch is the one of
+// SlotForge Mega, Nano and Uno (megalink.ts): only the light roles and the lane relays are on its pins.
 // Pure: the pins of a choice, what kind of board a layout is, telling two boards of the same type apart (createFinder), and what the lamps must show
 // (createDriver: the race's lights, or the timing board's own red or yellow when one of its buttons is pushed in). lightboardui.ts has the port and the page.
 const LightBoardLib = (function (root: any) {
@@ -10,7 +10,8 @@ const LightBoardLib = (function (root: any) {
   type PinRole = { role: string; arg: number; flags: number };
   type Layout = Record<string, PinRole>;
   type Kind = 'lights' | 'timing' | 'blank' | 'other';
-  const ROLES = ['greens', 'yellows', 'red', 'flagred', 'flagyellow'];
+  const ROLES = ['greens', 'yellows', 'red', 'flagred', 'flagyellow', 'lanerelay'];
+  // (what a light board may have on a pin: a lamp, or the relay of a lane)
   const isLight = (role: string) => ROLES.includes(role);
 
   // ---- the pins ----
@@ -20,13 +21,17 @@ const LightBoardLib = (function (root: any) {
   const FREE_MEGA = [...Array.from({ length: 32 }, (_, i) => 'D' + (22 + i)), ...Array.from({ length: 16 }, (_, i) => 'A' + i)],
     FREE_UNO = [...Array.from({ length: 6 }, (_, i) => 'A' + i), 'D2', 'D3'];
   const MAX = { mega: { starts: 4, posts: 8 }, small: { starts: 2, posts: 8 } };
-  // starts: start lights of seven outputs (greens, yellows, red 1-5); posts: flag posts of two (red, yellow). null: they do not fit on the board
-  function layout(starts: number, posts: number, board?: unknown): Layout | null {
+  // the lane relays on a Mega: where the guide has them (step 4B: D30-D37) when those are free
+  const RELAY_MEGA = Array.from({ length: 8 }, (_, i) => 'D' + (30 + i));
+  // starts: start lights of seven outputs (greens, yellows, red 1-5); posts: flag posts of two (red, yellow); lanes: a relay for each of so many lanes.
+  // null: they do not fit on the board
+  function layout(starts: number, posts: number, board?: unknown, lanes = 0): Layout | null {
     const mega = M.boardOf(board) === 'mega',
       max = mega ? MAX.mega : MAX.small,
       s = Math.floor(Number(starts)) || 0,
-      p = Math.floor(Number(posts)) || 0;
-    if (s < 0 || p < 0 || s > max.starts || p > max.posts) return null;
+      p = Math.floor(Number(posts)) || 0,
+      n = Math.floor(Number(lanes)) || 0;
+    if (s < 0 || p < 0 || n < 0 || s > max.starts || p > max.posts || n > M.maxLanesOf(board)) return null;
     const free = [...(mega ? FREE_MEGA : FREE_UNO), ...(s ? [] : GANTRY), ...(p ? [] : POST)],
       out: Layout = {};
     const put = (pins: string[], roles: [string, number][]) => {
@@ -38,6 +43,16 @@ const LightBoardLib = (function (root: any) {
       FLAGS: [string, number][] = [['flagred', 0], ['flagyellow', 0]];
     for (let i = 0; i < s; i++) if (!put(i ? free.splice(0, 7) : GANTRY, START)) return null;
     for (let i = 0; i < p; i++) if (!put(i ? free.splice(0, 2) : POST, FLAGS)) return null;
+    if (n) {
+      const pins = mega && n <= 8 && RELAY_MEGA.every(pin => free.includes(pin)) ? RELAY_MEGA.slice(0, n) : free.slice(0, n);
+      if (
+        !put(
+          pins,
+          Array.from({ length: n }, (_, i) => ['lanerelay', i + 1] as [string, number])
+        )
+      )
+        return null;
+    }
     return out;
   }
   // how many flag posts still fit next to so many start lights
@@ -46,8 +61,14 @@ const LightBoardLib = (function (root: any) {
     while (layout(starts, n + 1, board)) n++;
     return n;
   }
+  // how many lane relays still fit next to these lamps
+  function maxLanes(starts: number, posts: number, board?: unknown) {
+    let n = 0;
+    while (layout(starts, posts, board, n + 1)) n++;
+    return n;
+  }
   const maxStarts = (board?: unknown) => (M.boardOf(board) === 'mega' ? MAX.mega : MAX.small).starts;
-  // only the lights of a layout, and what is on it that is no light (sensors, buttons, relays)
+  // only the lights of a layout, and what is on it that is no light (sensors, buttons, the relays of the whole track)
   const onlyLights = (lay: Layout | null | undefined): Layout => Object.fromEntries(Object.entries(lay || {}).filter(([, p]) => isLight(p.role)));
   const otherPins = (lay: Layout | null | undefined) => Object.keys(lay || {}).filter(pin => !isLight(lay![pin].role));
   // what a board is for, by what is saved on it: a sensor makes it the timing board; lights and no sensor, a light board; nothing saved, blank
@@ -180,7 +201,7 @@ const LightBoardLib = (function (root: any) {
   }
 
   const link = M.createLink();
-  const api = { ROLES, isLight, layout, maxPosts, maxStarts, onlyLights, otherPins, kindOf, sameIds, matches, createFinder, raceLook, buttonLook, createDriver, bindRace, link };
+  const api = { ROLES, isLight, layout, maxPosts, maxStarts, maxLanes, onlyLights, otherPins, kindOf, sameIds, matches, createFinder, raceLook, buttonLook, createDriver, bindRace, link };
   root.LightBoard = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

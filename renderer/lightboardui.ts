@@ -1,7 +1,7 @@
 // App Settings › Timing Hardware › Light Board (2026-12, SlotForgeRestyle.md "Light Board"): a second Arduino for the race lights only (lightboard.ts). The
 // connection, kept while the app runs and used by every race; the page: how many start lights and flag posts, what is on which pin, a Test for every lamp, the
 // light states, Save to the board and the sketch. It looks and works as the page of SlotForge Mega, Nano and Uno (megaui.ts), whose board drawing it uses.
-// Settings kept in the app: lbDevice ({ vid, pid }), lbVirtual, lbAuto, lbBoard, lbStarts, lbPosts. Kept on the board (P ... then W): the pins and options.
+// Settings kept in the app: lbDevice ({ vid, pid }), lbVirtual, lbAuto, lbBoard, lbStarts, lbPosts, lbLanes. Kept on the board (P ... then W): the pins and options.
 // The light board is a help, not timing: when it is lost the race goes on, and it connects by itself when it is back.
 const lbd: {
   dev: any; // any: a Web Serial port, or the virtual board's asPort()
@@ -28,14 +28,16 @@ function lbdSettings() {
   const s: SF.Settings = (typeof state !== 'undefined' && state.settings) || {},
     board = SlotMega.boardOf(s.lbBoard || 'nano'),
     starts = Number.isInteger(s.lbStarts) && s.lbStarts! >= 0 && s.lbStarts! <= LightBoard.maxStarts(board) ? s.lbStarts! : 1,
-    max = LightBoard.maxPosts(starts, board);
+    max = LightBoard.maxPosts(starts, board),
+    posts = Number.isInteger(s.lbPosts) && s.lbPosts! >= 0 ? Math.min(max, s.lbPosts!) : 1;
   return {
     auto: s.lbAuto !== false,
     virtual: s.lbVirtual === true,
     device: s.lbDevice || null,
     board,
     starts,
-    posts: Number.isInteger(s.lbPosts) && s.lbPosts! >= 0 ? Math.min(max, s.lbPosts!) : 1
+    posts,
+    lanes: Number.isInteger(s.lbLanes) && s.lbLanes! > 0 ? Math.min(LightBoard.maxLanes(starts, posts, board), s.lbLanes!) : 0
   };
 }
 // a light board was set up: the pages say so when it is not connected
@@ -291,7 +293,7 @@ async function lbdUseVirtual() {
   if (lbd.open) await lbdClose();
   lbdForget(true);
   lbd.keepIt = false;
-  lbd.dev = SlotMegaSim.createSim({ layout: LightBoard.layout(t.starts, t.posts, t.board) || {}, board: t.board, cars: [] }).asPort();
+  lbd.dev = SlotMegaSim.createSim({ layout: LightBoard.layout(t.starts, t.posts, t.board, t.lanes) || {}, board: t.board, cars: [] }).asPort();
   lbd.info = lbd.dev.getInfo();
   return lbdOpen();
 }
@@ -349,25 +351,31 @@ LightBoard.link.on((e: any) => {
     if (kind === 'timing') lbdFinder.claim(lbd.dev, 'timing');
     else if (lbd.keepIt) void lbdKeep();
     // (lamps chosen before it was connected, or changed and not saved when it was lost: on the board, so they can be tested)
-    if (lbd.dirty && Object.keys(lbd.draft || {}).length && !lbdLocked()) for (const c of SlotMega.layoutCommands(lbd.draft!, e.board || t.board)) LightBoard.link.send(c);
+    if (lbd.dirty && Object.keys(lbd.draft || {}).length && !lbdLocked()) {
+      for (const c of SlotMega.layoutCommands(lbd.draft!, e.board || t.board)) LightBoard.link.send(c);
+      LightBoard.link.pins = SlotMega.cleanLayout(lbd.draft, t.board);
+    }
     if (!lbd.dirty) lbd.draft = LightBoard.onlyLights(e.pins);
     // a new board: the lamps chosen on the page are its pins to begin with
-    if (kind === 'blank' && !Object.keys(lbd.draft || {}).length && document.getElementById('lbd-page') && !lbdLocked()) void lbdLay(t.starts, t.posts);
+    if (kind === 'blank' && !Object.keys(lbd.draft || {}).length && document.getElementById('lbd-page') && !lbdLocked()) void lbdLay(t.starts, t.posts, t.lanes);
     lbdRedraw();
   } else if (e.type === 'state') lbdDrawState();
   else if (e.type === 'hello' || e.type === 'safe') lbdRedraw();
   else if (e.type === 'message' && e.text !== 'saved') lbdMsg('The board: ' + e.text);
 });
 // the layout of a choice on the page, and on the board when it is connected (not saved yet)
-function lbdLay(starts: number, posts: number) {
+function lbdLay(starts: number, posts: number, lanes: number) {
   const b = lbdSettings().board,
-    lay = LightBoard.layout(starts, posts, b);
+    lay = LightBoard.layout(starts, posts, b, lanes);
   if (!lay) return;
   lbd.draft = lay;
   lbd.dirty = true;
   lbd.sel = '';
-  if (LightBoard.link.connected) for (const c of SlotMega.layoutCommands(lay, b)) LightBoard.link.send(c);
-  lbdMsg(lbd.open ? 'The lamps are on these pins: test them, then Save to the board.' : 'The pins are ready: connect the board, then Save to the board.');
+  if (LightBoard.link.connected) {
+    for (const c of SlotMega.layoutCommands(lay, b)) LightBoard.link.send(c);
+    LightBoard.link.pins = lay; // (a race goes by what is on the board, saved or not)
+  }
+  lbdMsg(lbd.open ? 'Everything is on these pins: test it, then Save to the board.' : 'The pins are ready: connect the board, then Save to the board.');
 }
 
 // ---- the page ----
@@ -392,12 +400,16 @@ function lbdDrawState() {
   if (el) el.innerHTML = lbdLampsHtml();
 }
 function lbdEditorHtml(board: string) {
-  if (!lbd.sel) return '<p class="muted">Choose a pin on the board to see or change its lamp.</p>';
-  if (SlotMega.NO_OUTPUT.has(lbd.sel)) return `<p class="muted">${lbd.sel} takes no lamp: the board blinks it by itself when it starts.</p>`;
+  if (!lbd.sel) return '<p class="muted">Choose a pin on the board to see or change what is on it.</p>';
+  if (SlotMega.NO_OUTPUT.has(lbd.sel)) return `<p class="muted">${lbd.sel} takes no lamp or relay: the board blinks it by itself when it starts.</p>`;
   const p = (lbd.draft && lbd.draft[lbd.sel]) || { role: 'none', arg: 0, flags: 0 };
   return `<div class="mg-edit" data-lbd-edit="${lbd.sel}" data-board="${esc(board)}"><b>${lbd.sel}</b>
-    <select data-lbd-role aria-label="What is on ${lbd.sel}" data-lbd-config>${['none', ...LightBoard.ROLES].map(k => `<option value="${k}"${k === p.role ? ' selected' : ''}>${esc(SlotMega.roleOf(k).label)}</option>`).join('')}</select>${
+    <select data-lbd-role aria-label="What is on ${lbd.sel}" data-lbd-config>${['none', ...LightBoard.ROLES].filter(k => k !== 'lanerelay' || k === p.role || LightBoard.link.canLane() !== false).map(k => `<option value="${k}"${k === p.role ? ' selected' : ''}>${esc(SlotMega.roleOf(k).label)}</option>`).join('')}</select>${
       p.role === 'red' ? `<select data-lbd-arg aria-label="Which red" data-lbd-config>${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${n === p.arg ? ' selected' : ''}>Red ${n}</option>`).join('')}</select>` : ''
+    }${
+      p.role === 'lanerelay'
+        ? `<select data-lbd-arg aria-label="Lane" data-lbd-config>${Array.from({ length: SlotMega.maxLanesOf(board) }, (_, i) => `<option value="${i + 1}"${i + 1 === p.arg ? ' selected' : ''}>Lane ${i + 1}</option>`).join('')}</select>`
+        : ''
     }
     ${p.role !== 'none' ? `<label class="mg-inv" title="For a module that switches on a LOW input"><input type="checkbox" data-lbd-inv data-lbd-config${p.flags & 1 ? ' checked' : ''}> Inverted</label>` : ''}
     <button type="button" class="btn sm" data-lbd-test="${lbd.sel}" data-lbd-config>Test</button></div>`;
@@ -408,10 +420,10 @@ function lbdRolesHtml() {
     ? rows
         .map(
           ([pin, p]) =>
-            `<div class="mg-rrow"><button type="button" class="mg-ptag g-l" data-lbd-pick="${pin}">${pin}</button><span>${esc(SlotMega.roleLabel(p))}</span><button type="button" class="btn sm" data-lbd-test="${pin}" data-lbd-config>Test</button></div>`
+            `<div class="mg-rrow"><button type="button" class="mg-ptag g-${p.role === 'lanerelay' ? 'r' : 'l'}" data-lbd-pick="${pin}">${pin}</button><span>${esc(SlotMega.roleLabel(p))}</span><button type="button" class="btn sm" data-lbd-test="${pin}" data-lbd-config>Test</button>${p.role === 'lanerelay' ? `<button type="button" class="btn sm" data-lbd-stutter="${p.arg}" data-lbd-config>Stutter</button>` : ''}</div>`
         )
         .join('')
-    : '<p class="muted">No lamps yet: choose them above, or click a pin.</p>';
+    : '<p class="muted">Nothing yet: choose the lamps above, or click a pin.</p>';
 }
 const lbdFlashOf = (key: string) => (lbd.flash[key] ?? (LightBoard.link.options[key] || 0)) === 1;
 const lbdFlashRow = (key: string, label: string, off: boolean) =>
@@ -430,7 +442,8 @@ function renderLightBoard(box: HTMLElement) {
     W = SlotMega.SHORT_NAMES[t.board as 'mega' | 'nano' | 'uno'],
     known = !!(lbd.open && v && !lbd.dev?.virtual), // (the board said itself what it is)
     timing = L.layoutRead && LightBoard.kindOf(L.layout) === 'timing',
-    old = L.connected && L.canHold() === false;
+    old = L.connected && L.canHold() === false,
+    oldLane = L.connected && L.canLane() === false; // (a relay per lane: sketch 1.4.0)
   if (!lbd.draft) lbd.draft = L.connected && L.layoutRead ? LightBoard.onlyLights(L.layout) : {};
   const count = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : `No ${many}`),
     choice = (id: string, label: string, cur: number, max: number, one: string, many: string) =>
@@ -445,14 +458,16 @@ function renderLightBoard(box: HTMLElement) {
     <div class="row muted"><label><input type="checkbox" id="lbd-auto"${t.auto ? ' checked' : ''}> Connect when the app starts</label><label><input type="checkbox" id="lbd-virtual" data-lbd-config${t.virtual ? ' checked' : ''}> Use a virtual light board (no board needed)</label>${lbdWanted() ? '<button type="button" class="btn sm ghost" id="lbd-remove" data-lbd-config>Stop using a light board</button>' : ''}</div>
     <div id="lbd-pick"></div>
     ${locked ? '<p class="mg-lock">A race is open: finish or leave it before changing pins or testing lamps. Connecting works.</p>' : ''}
-    ${timing ? '<p class="mg-warn">This board has sensors, buttons or relays on it, so it looks like a timing board. Choose the other board. To make this one a light board, choose the lamps below and save: what is on its other pins is then removed.</p>' : ''}
+    ${timing ? '<p class="mg-warn">This board has sensors, buttons or track relays on it, so it looks like a timing board. Choose the other board. To make this one a light board, choose the lamps below and save: what is on its other pins is then removed.</p>' : ''}
     <p id="lbd-msg" class="muted" role="status">${esc(lbd.msg)}</p></div>
 
   <div class="card"><h3>The lamps</h3>
-    <p class="muted">A second Arduino for the start lights and flag lights only. It counts no laps: your timing hardware does that. Wire each lamp as in the Slotcar Timing Setup Guide, through its driver board or MOSFET module, never straight on a pin.</p>
+    <p class="muted">A second Arduino for the start lights and flag lights. It counts no laps: your timing hardware does that. Wire each lamp as in the Slotcar Timing Setup Guide, through its driver board or MOSFET module, never straight on a pin.</p>
+    <p class="muted">Lane relays are optional: one relay in the power wire of each lane (step 4B of the guide). A car that is out of the race then loses its power, and a car with an empty tank can stutter.</p>
     <div class="mg-guide"><label>Board <select id="lbd-board" data-lbd-config${known ? ' disabled title="The board says so itself"' : ''}>${(['nano', 'uno', 'mega'] as const).map(b => `<option value="${b}"${b === t.board ? ' selected' : ''}>${SlotMega.BOARD_NAMES[b]}</option>`).join('')}</select></label>
-    ${choice('lbd-starts', 'Start lights', t.starts, LightBoard.maxStarts(t.board), 'start light', 'start lights')}${choice('lbd-posts', 'Flag posts', t.posts, LightBoard.maxPosts(t.starts, t.board), 'flag post', 'flag posts')}</div>
-    <div class="row"><button class="btn" id="lbd-apply" data-lbd-config${t.starts + t.posts ? '' : ' disabled'}>Use these lamps</button><span class="muted">Replaces the pins below. All start lights show the same, and so do all flag posts.</span></div></div>
+    ${choice('lbd-starts', 'Start lights', t.starts, LightBoard.maxStarts(t.board), 'start light', 'start lights')}${choice('lbd-posts', 'Flag posts', t.posts, LightBoard.maxPosts(t.starts, t.board), 'flag post', 'flag posts')}${choice('lbd-lanes', 'Lane relays', t.lanes, LightBoard.maxLanes(t.starts, t.posts, t.board), 'lane relay', 'lane relays')}</div>
+    ${oldLane && t.lanes ? `<p class="mg-warn">Lane relays need sketch 1.4.0 on the board (it has ${esc(v.version)}): download it above and upload it.</p>` : ''}
+    <div class="row"><button class="btn" id="lbd-apply" data-lbd-config${t.starts + t.posts + t.lanes && !(oldLane && t.lanes) ? '' : ' disabled'}>Use these lamps</button><span class="muted">Replaces the pins below. All start lights show the same, and so do all flag posts.</span></div></div>
 
   <div class="card"><h3>The board</h3>${mgBoardHtml({ id: 'lbd-board-pins', board: t.board as 'mega' | 'nano' | 'uno', draft: lbd.draft, sel: lbd.sel, lights: true })}
     <div class="mg-grid">
@@ -542,20 +557,25 @@ function renderLightBoard(box: HTMLElement) {
     await lbdSave({ lbPosts: Number((e.target as HTMLSelectElement).value) });
     draw();
   };
+  $('lbd-lanes').onchange = async (e: Event) => {
+    await lbdSave({ lbLanes: Number((e.target as HTMLSelectElement).value) });
+    draw();
+  };
   $('lbd-apply').onclick = async () => {
     if (!may()) return;
     if (Object.keys(lbd.draft || {}).length && !(await Dialog.confirm('Replace every pin below with these lamps?', { ok: 'Replace', title: 'Light Board' }))) return;
-    lbdLay(t.starts, t.posts);
+    lbdLay(t.starts, t.posts, t.lanes);
     draw();
   };
   $('lbd-save').onclick = async () => {
     if (!may() || !lbd.open) return;
     if (!L.layoutRead && !lbd.dirty) return lbdMsg('Still reading the pins of the board: try again in a moment.');
-    if (!Object.keys(lbd.draft || {}).length) return lbdMsg('There are no lamps to save: choose them above first.');
+    if (!Object.keys(lbd.draft || {}).length) return lbdMsg('There is nothing to save: choose the lamps above first.');
+    if (mgTooOld(L, lbd.draft)) return lbdMsg(mgTooOld(L, lbd.draft));
     const other = LightBoard.otherPins(L.layout);
     if (
       other.length &&
-      !(await Dialog.confirm(`This board also has something else on ${other.slice(0, 6).join(', ')}${other.length > 6 ? ' and more pins' : ''}: sensors, buttons or relays. Saving removes them, and it can no longer be your timing board.`, {
+      !(await Dialog.confirm(`This board also has something else on ${other.slice(0, 6).join(', ')}${other.length > 6 ? ' and more pins' : ''}: sensors, buttons or track relays. Saving removes them, and it can no longer be your timing board.`, {
         ok: 'Make it a light board',
         title: 'Light Board'
       }))
@@ -570,7 +590,7 @@ function renderLightBoard(box: HTMLElement) {
     lbd.flash = {};
     L.send(SlotMega.C.dump());
     void lbdKeep();
-    lbdMsg('Saved on the board: it keeps these lamps, also without the PC.');
+    lbdMsg('Saved on the board: it keeps these pins, also without the PC.');
     draw();
   };
   const setPin = (pin: string, p: { role: string; arg: number; flags: number }) => {
@@ -581,6 +601,7 @@ function renderLightBoard(box: HTMLElement) {
     else lbd.draft[pin] = p;
     lbd.dirty = true;
     L.send(SlotMega.C.pin(pin, p.role === 'none' ? null : p));
+    if (L.connected) L.pins = SlotMega.cleanLayout(lbd.draft, lbdSettings().board);
   };
   box.onchange = (ev: Event) => {
     const el = ev.target as HTMLInputElement,
@@ -588,7 +609,7 @@ function renderLightBoard(box: HTMLElement) {
     if (!edit || !may()) return;
     const pin = edit.dataset.lbdEdit!,
       cur = (lbd.draft && lbd.draft[pin]) || { role: 'none', arg: 0, flags: 0 };
-    if (el.matches('[data-lbd-role]')) setPin(pin, { role: el.value, arg: el.value === 'red' ? 1 : 0, flags: 0 });
+    if (el.matches('[data-lbd-role]')) setPin(pin, { role: el.value, arg: SlotMega.roleOf(el.value).arg ? 1 : 0, flags: 0 });
     else if (el.matches('[data-lbd-arg]')) setPin(pin, { ...cur, arg: Number(el.value) });
     else if (el.matches('[data-lbd-inv]')) setPin(pin, { ...cur, flags: el.checked ? 1 : 0 });
     draw();
@@ -606,7 +627,16 @@ function renderLightBoard(box: HTMLElement) {
       if (!lbd.open) return lbdMsg('Connect the board first.');
       const p = lbd.draft && lbd.draft[d.lbdTest];
       L.send(SlotMega.C.test(d.lbdTest, 700));
-      return lbdMsg(`${d.lbdTest} is on for 0.7 s: look which lamp lights${p ? ' (' + SlotMega.roleLabel(p) + ')' : ''}.`);
+      return lbdMsg(
+        p && p.role === 'lanerelay'
+          ? `${d.lbdTest} cuts lane ${p.arg} for 0.7 s: its relay clicks, and only that lane has no power.`
+          : `${d.lbdTest} is on for 0.7 s: look which lamp lights${p ? ' (' + SlotMega.roleLabel(p) + ')' : ''}.`
+      );
+    }
+    if (d.lbdStutter) {
+      if (!may()) return;
+      if (!lbd.open) return lbdMsg('Connect the board first.');
+      return lbdMsg(mgStutterTest(L, Number(d.lbdStutter), lbdLocked));
     }
     if (d.lbdFlash) {
       if (!may()) return;

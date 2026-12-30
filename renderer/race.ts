@@ -145,6 +145,10 @@ function raceLetGoAndBase() {
       live.megaWait();
       live.megaWait = null;
     }
+    if (live.laneRelays) {
+      live.laneRelays.off();
+      live.laneRelays = null;
+    }
     if (live.mega) {
       live.mega.off();
       live.mega = null;
@@ -662,6 +666,10 @@ function raceShowAndLeave({ syncPerfLine, update }: any) {
     if (live.megaWait) {
       live.megaWait();
       live.megaWait = null;
+    }
+    if (live.laneRelays) {
+      live.laneRelays.off();
+      live.laneRelays = null;
     }
     if (live.mega) {
       live.mega.off();
@@ -2312,6 +2320,7 @@ async function renderRace() {
     ph('save point');
     if (live.mega) live.mega.sync();
     if (live.lamps) live.lamps.sync();
+    if (live.laneRelays) live.laneRelays.sync();
     if (live.ds) live.ds.sync();
     // (2.2.5) After a Trackmate or box fault and a manual restart, the power follows the race again: it is switched on, and later flags switch it as usual
     if (live.hardwareRecoverPower && live.linkFault && live.phase === 'running') {
@@ -2581,7 +2590,8 @@ async function renderRace() {
             color: roColor(car.lane),
             at: rcClock(eng.elapsed(c.t)).replace(/\.\d$/, ''),
             lap: eng.lapsOf(car) + 1,
-            dq: !!car.dq
+            dq: !!car.dq,
+            own: !!c.own
           };
         }),
         { penalty: penCfg.on }
@@ -2593,7 +2603,7 @@ async function renderRace() {
         open
           .map((c: SF.RaceCall) => {
             const car = eng.cars[c.car];
-            return `<span class="callitem">⚠ Lane ${car.lane + 1} · ${esc(car.driverName)} called <button class="btn" data-call="dismiss" data-id="${c.id}">Dismiss</button>${penCfg.on && !car.dq ? ` <button class="btn danger" data-call="penalty" data-id="${c.id}">Penalty point</button>` : ''}</span>`;
+            return `<span class="callitem">⚠ Lane ${car.lane + 1} · ${esc(car.driverName)} ${c.own ? 'stopped this lane' : 'called'} <button class="btn" data-call="dismiss" data-id="${c.id}">${c.own ? 'Give power back' : 'Dismiss'}</button>${penCfg.on && !car.dq ? ` <button class="btn danger" data-call="penalty" data-id="${c.id}">Penalty point</button>` : ''}</span>`;
           })
           .join('')
       : '';
@@ -5555,6 +5565,43 @@ Undo puts it back while the race runs.`,
       power: () =>
         live.mega ? live.mega.powerWanted() : !(hwUse === 'trackmate' && trackCall.action === 'power' && Trackmate.link.power === false)
     });
+  // (2.15.0) a relay per lane, on the SlotForge timing board or on the Light Board next to other hardware (lanerelays.ts): a lane's own call cuts that lane
+  // only, a car that is out of the race has no power, and a car with an empty tank stutters when its fuel system says so
+  if (typeof LaneRelays !== 'undefined') {
+    const carAt = (lane: number) =>
+        eng.cars.findIndex((c: SF.Car | null | undefined) => !!c && c.lane === lane && !c.virtual && !c.virtualRival),
+      ownCall = (lane: number) => eng.calls.find((c: SF.RaceCall) => c.open && c.own && eng.cars[c.car]?.lane === lane);
+    live.laneRelays = LaneRelays.bind({
+      links: () => [
+        hwUse === 'mega' && typeof SlotMega !== 'undefined' ? SlotMega.link : null,
+        typeof LightBoard !== 'undefined' ? LightBoard.link : null
+      ],
+      phase: () => live.phase,
+      want: (lane: number) => {
+        const i = carAt(lane),
+          c = eng.cars[i];
+        if (!c || !['countdown', 'running', 'paused'].includes(live.phase)) return 'on';
+        if (c.dq || c.retired) return 'cut';
+        return fuelCfg.on && fuelCfg.stutter && live.phase === 'running' && eng.flag !== 'red' && eng.runsDry(i, now()) ? 'stutter' : 'on';
+      },
+      onCall: (lane: number) => {
+        const i = carAt(lane);
+        if (i < 0 || !['running', 'paused'].includes(live.phase) || !eng.call(i, now(), { own: true })) return false;
+        update();
+        return true;
+      },
+      calling: (lane: number) => eng.calls.some((c: SF.RaceCall) => c.open && eng.cars[c.car]?.lane === lane), // (also one the lane had open already, without its relay)
+      onBack: (lane: number) => {
+        const c = ownCall(lane);
+        if (
+          c &&
+          ['running', 'paused'].includes(live.phase) &&
+          eng.resolveCall(c.id, 'resume', now(), { note: 'The driver switched the lane on again' })
+        )
+          update();
+      }
+    });
+  }
   if (hwUse === 'parallel' && typeof ParallelRace !== 'undefined' && api.parallelRace) {
     live.hardwareRecoverPower = !!r.resume || !!(tokens && state.settings.tokenSessions?.[setup.id]?.data);
     live.parallel = ParallelRace.bind({

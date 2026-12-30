@@ -162,14 +162,20 @@ function deskHero(id: string) {
   if (id === 'lights') {
     const st = deskLights()!,
       on = st.tone === 'use',
-      n = Object.keys(LightBoard.onlyLights(LightBoard.link.layout)).length;
+      relays = SlotMega.lanesWith(LightBoard.link.layout, 'lanerelay').length,
+      n = Object.values(LightBoard.onlyLights(LightBoard.link.layout)).filter(p => p.role !== 'lanerelay').length;
     return HwDesk.heroHtml({
       id: 'lights',
       kicker: 'Race lights',
       name: 'Light Board',
       tone: st.tone,
       state: st.text,
-      facts: on && n ? [[n, n === 1 ? ' lamp output' : ' lamp outputs']] : [],
+      facts: on
+        ? [
+            ...(n ? [[n, n === 1 ? ' lamp output' : ' lamp outputs']] : []),
+            ...(relays ? [[relays, relays === 1 ? ' lane relay' : ' lane relays']] : [])
+          ]
+        : [],
       note: 'It shows the countdown, the flags and the calls next to any timing hardware. When it is lost, the race goes on.',
       actions: on
         ? [{ id: 'lights-off', label: 'Disconnect' }]

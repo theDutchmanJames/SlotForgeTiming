@@ -128,6 +128,7 @@ async function mgOpen() {
       if (!mg.open || mg.gen !== gen) return;
       await mgSend(SlotMega.C.hello());
       await mgSend(SlotMega.C.dump());
+      if (SlotMega.link.canLane() === false) delete mg.flash.lanecall; // (an older sketch has no such option)
       for (const [k, v] of Object.entries(mg.flash)) await mgSend(SlotMega.C.option(k, v)); // (flag lights chosen before it was connected, not saved yet)
       mgWatchPage();
     }, 1800);
@@ -180,12 +181,14 @@ async function mgUsePort(port: any) {
   mg.info = port.getInfo ? port.getInfo() : {};
   return mgOpen();
 }
+// (2.15.0) a virtual board with a relay and a call button per lane: a lane call stops its own lane, as Use this layout sets it on a real one
+const mgSimOptions = (parts: { laneCalls?: boolean; laneRelays?: boolean }) => ({ lanecall: parts.laneCalls && parts.laneRelays ? 1 : 0 });
 // a virtual board of the board in use, for this app session (the setup guide's "Try a virtual one")
 async function mgUseVirtual() {
   if (mg.open) return false;
   const t = mgSettings(),
     board = SlotMega.boardOf(typeof state !== 'undefined' && state.settings ? state.settings.mgBoard : '');
-  mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, board), board }).asPort();
+  mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, board), board, options: mgSimOptions(t.parts) }).asPort();
   mg.info = mg.dev.getInfo();
   return mgOpen();
 }
@@ -194,7 +197,7 @@ async function mgAutoConnect(force = false) {
     const t = mgSettings();
     if ((!t.auto && !force) || mg.open || Hardware.timingChosen(state.settings) !== 'mega') return false;
     if (t.virtual) {
-      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, mgBoard()), board: mgBoard() }).asPort();
+      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, mgBoard()), board: mgBoard(), options: mgSimOptions(t.parts) }).asPort();
       mg.info = mg.dev.getInfo();
       return await mgOpen();
     }
@@ -235,7 +238,7 @@ function mgListen() {
     } else if (e.type === 'state') mgDrawState();
     else if (e.type === 'hello' || e.type === 'safe') mgRedraw();
     else if (e.type === 'message') mgMsg(`The ${mgW()}: ` + e.text);
-    else if (e.type === 'hit' || e.type === 'call' || e.type === 'yellow' || e.type === 'noisy') mgDrawState();
+    else if (e.type === 'hit' || e.type === 'call' || e.type === 'yellow' || e.type === 'noisy' || e.type === 'lanecut') mgDrawState();
   });
 }
 function mgRedraw() {
@@ -245,7 +248,7 @@ function mgRedraw() {
 
 // ---- drawing ----
 const mgGroupOf = (role: string) =>
-  ['finish', 'sector1', 'sector2'].includes(role) ? 's' : ['central', 'yellow', 'lanecall'].includes(role) ? 'b' : ['power', 'full'].includes(role) ? 'r' : role === 'none' ? '' : 'l';
+  ['finish', 'sector1', 'sector2'].includes(role) ? 's' : ['central', 'yellow', 'lanecall'].includes(role) ? 'b' : ['power', 'full', 'lanerelay'].includes(role) ? 'r' : role === 'none' ? '' : 'l';
 // what a drawn board shows: which board, its pins, the chosen pin (the page of the timing board; the Light Board gives its own, lightboardui.ts)
 type MgBoardView = { id: string; board: 'mega' | 'nano' | 'uno'; draft: Record<string, { role: string; arg: number; flags: number }> | null; sel: string; lights?: boolean };
 const mgView = (): MgBoardView => ({ id: 'mg-board', board: mgBoard(), draft: mg.draft, sel: mg.sel });
@@ -290,7 +293,7 @@ function mgPaintPins() {
   });
 }
 const mgRoleOptions = (cur: string, pin: string) =>
-  SlotMega.ROLES.filter((r: { key: string; kind: string }) => r.kind !== 'output' || !SlotMega.NO_OUTPUT.has(pin) || r.key === cur)
+  SlotMega.ROLES.filter((r: { key: string; kind: string }) => (r.kind !== 'output' || !SlotMega.NO_OUTPUT.has(pin)) && (r.key !== 'lanerelay' || SlotMega.link.canLane() !== false) || r.key === cur)
     .map((r: { key: string; label: string }) => `<option value="${r.key}"${r.key === cur ? ' selected' : ''}>${esc(r.label)}</option>`)
     .join('');
 const mgArgOptions = (role: string, cur: number) => {
@@ -335,6 +338,26 @@ function mgDrawState() {
         `<span class="mg-chip-s warn">${esc(`${pin}, lane ${x.lane + 1} ${x.sector ? 'end of sector ' + x.sector : 'finish line'}: keeps switching. Check its wire and its light.`)}</span>`
     )
     .join('');
+  // (1.4.0) the lanes their own call has cut
+  el.innerHTML += Object.keys(SlotMega.link.laneCut)
+    .map(lane => `<span class="mg-chip-s warn">Lane ${Number(lane) + 1} is off: its call button was pressed. Press it again.</span>`)
+    .join('');
+}
+// (2.15.0) a lane relay tried out: the lane stutters for three seconds, as a car with an empty tank (also from the Light Board's page); the words for the page
+function mgStutterTest(link: any, lane: number, locked: () => boolean) {
+  // any: a link of megalink.ts
+  link.send(SlotMega.C.lane(lane, 'stutter'));
+  setTimeout(() => {
+    if (!locked()) link.send(SlotMega.C.lane(lane, 'on')); // (a race that began meanwhile says itself what its lanes get)
+  }, 3000);
+  return `Lane ${lane} stutters for 3 seconds, as a car with an empty tank: its relay clicks, and only that lane loses its power now and then.`;
+}
+// (2.15.0) lane relays chosen for a board whose sketch does not know them: it would refuse them, so nothing is saved (also for the Light Board's page)
+function mgTooOld(link: any, draft: Record<string, { role: string; arg: number }> | null) {
+  // any: a link of megalink.ts
+  return link.canLane() === false && SlotMega.lanesWith(draft, 'lanerelay').length
+    ? `Not saved: lane relays need sketch 1.4.0 on the board (it has ${link.version.version}). Download the sketch and upload it, or take the lane relays off the pins.`
+    : '';
 }
 function mgRolesHtml() {
   const lay = mg.draft || {},
@@ -351,7 +374,7 @@ function mgRolesHtml() {
       .map(
         ([pin, p]) =>
           `<div class="mg-rrow"><button type="button" class="mg-ptag g-${g}" data-mg-pick="${pin}">${pin}</button><span>${esc(SlotMega.roleLabel(p))}</span>${
-            g === 'r' || g === 'l' ? `<button type="button" class="btn sm" data-mg-test="${pin}">Test</button>` : `<i class="mg-live${mg.levels[pin] === 0 ? ' on' : ''}" aria-hidden="true"></i>`
+            g === 'r' || g === 'l' ? `<button type="button" class="btn sm" data-mg-test="${pin}">Test</button>${p.role === 'lanerelay' ? `<button type="button" class="btn sm" data-mg-stutter="${p.arg}">Stutter</button>` : ''}` : `<i class="mg-live${mg.levels[pin] === 0 ? ' on' : ''}" aria-hidden="true"></i>`
           }</div>`
       )
       .join('');
@@ -383,6 +406,18 @@ function mgFlashHtml() {
     (old ? `<p class="muted">Flashing red needs sketch 1.2.0 on the ${mgW()}: download it above and upload it.</p>` : '')
   );
 }
+// (1.4.0) what a lane call stops when the lanes have a relay: the whole track or only its own lane (an option of the board: O lanecall)
+const mgOwnCall = () => (mg.flash.lanecall ?? (SlotMega.link.options.lanecall || 0)) === 1;
+function mgLaneCallHtml() {
+  const relays = SlotMega.lanesWith(mg.draft, 'lanerelay');
+  if (!SlotMega.lanesWith(mg.draft, 'lanecall').some((n: number) => relays.includes(n))) return '';
+  return `<h4>Lane calls</h4><p class="muted">What a driver's call button stops. Its own lane: pressed again, the lane has its power back; the others race on. The central call always stops everything.</p><div class="mg-flash" role="group" aria-label="A lane call stops"><span>A lane call stops</span><span class="seg">${[1, 0]
+    .map(v => {
+      const on = mgOwnCall() === !!v;
+      return `<button type="button" class="btn sm${on ? ' on' : ''}" aria-pressed="${on}" data-mg-flash="lanecall" data-v="${v}" data-mg-config>${v ? 'Only its lane' : 'The whole track'}</button>`;
+    })
+    .join('')}</span></div>`;
+}
 function renderMegaSettings(box: HTMLElement) {
   mgListen();
   const t = mgSettings(),
@@ -397,7 +432,11 @@ function renderMegaSettings(box: HTMLElement) {
     uno = board !== 'mega',
     // (an Uno or Nano with more than 2 lanes, the guide's layout B, has no pins for sectors, lane calls or the start light bridge: those count as off)
     parts = uno && t.lanes > 2 ? { ...t.parts, sectors: false, laneCalls: false, startLight: false } : t.parts,
-    problems = SlotMega.problemsOf(t.lanes, parts, board),
+    oldLane = L.connected && L.canLane() === false, // (a relay per lane: sketch 1.4.0)
+    problems = [
+      ...SlotMega.problemsOf(t.lanes, parts, board),
+      ...(parts.laneRelays && oldLane ? [`Lane relays need sketch 1.4.0 on the ${W} (it has ${v.version}): download it above and upload it.`] : [])
+    ],
     step = SlotMega.guideStep(t.lanes, parts, board),
     warn = SlotMega.check(mg.draft, board);
   // (an Uno or Nano with more than 2 lanes, the guide's layout B, has no pins for sectors, lane calls or the start light bridge)
@@ -419,7 +458,7 @@ function renderMegaSettings(box: HTMLElement) {
   <div class="card"><h3>Start from the guide</h3>
     <p class="muted">Choose how many lanes and which parts your track has: Timing fills in every pin as the Slotcar Timing Setup Guide wires it${uno ? ` for the ${W} (its chapter "The Arduino Uno R3 or Nano V3 instead of the Mega": layout A on 1 or 2 lanes, layout B on 3 to 8 lanes)` : ''}. Fix any wire that went elsewhere with Find a wire.</p>
     <div class="mg-guide"><label>Lanes <select id="mg-lanes" data-mg-config>${Array.from({ length: SlotMega.maxLanesOf(board) }, (_, i) => `<option value="${i + 1}"${t.lanes === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label>
-    ${part('sectors', 'Sectors', 'Two more beams per lane: three sector times a lap (up to 8 lanes)')}${part('laneCalls', 'Lane calls', 'A call button at every driver station')}${part('central', 'Central call', 'The race director’s latching stop button')}${part('yellow', 'Yellow call', 'The yellow flag button: slower track')}${part('startLight', 'Startlights', 'The start light bridge: greens, yellows, five reds')}${part('flags', 'Flags', 'Red and yellow flag lights beside the track')}</div>
+    ${part('sectors', 'Sectors', 'Two more beams per lane: three sector times a lap (up to 8 lanes)')}${part('laneCalls', 'Lane calls', 'A call button at every driver station')}${part('laneRelays', 'Lane relays', 'A relay in the power wire of every lane (step 4B of the guide): a lane call stops only its own lane, a car that is out has no power, and a car with an empty tank can stutter')}${part('central', 'Central call', 'The race director’s latching stop button')}${part('yellow', 'Yellow call', 'The yellow flag button: slower track')}${part('startLight', 'Startlights', 'The start light bridge: greens, yellows, five reds')}${part('flags', 'Flags', 'Red and yellow flag lights beside the track')}</div>
     <p class="mg-name"><b>${esc(SlotMega.layoutName(t.lanes, parts))}</b>${step ? ` <span class="muted">· guide ${uno ? 'layout' : 'step'} ${esc(step)}</span>` : ' <span class="muted">· not drawn in the guide: its pins follow the guide’s rules</span>'}</p>
     ${problems.map((p: string) => `<p class="mg-warn">${esc(p)}</p>`).join('')}
     <div class="row"><button class="btn" id="mg-apply" data-mg-config${problems.length ? ' disabled' : ''}>Use this layout</button><span class="muted">Replaces the pins below. Nothing is saved on the ${W} until you press Save to the ${W}.</span></div></div>
@@ -439,7 +478,7 @@ function renderMegaSettings(box: HTMLElement) {
         ]
           .map(([k, l]) => `<button type="button" class="btn sm" data-mg-show="${k}" data-mg-config>${l}</button>`)
           .join('')}</div><div id="mg-state" class="mg-statebar"></div>
-        <h4>Flag lights</h4><p class="muted">How the lamps show a flag; try it with the buttons above. Kept on the board with Save to the ${W}.</p>${mgFlashHtml()}</div>
+        <h4>Flag lights</h4><p class="muted">How the lamps show a flag; try it with the buttons above. Kept on the board with Save to the ${W}.</p>${mgFlashHtml()}${mgLaneCallHtml()}</div>
       <div><h4>What is on which pin</h4><div id="mg-roles">${mgRolesHtml()}</div>
         ${warn.length ? `<div class="mg-warns">${warn.map((w: string) => `<p class="mg-warn">${esc(w)}</p>`).join('')}</div>` : ''}
         <div class="row"><button class="btn primary" id="mg-save" data-mg-config${mg.open ? '' : ' disabled'}>Save to the ${W}</button>${mg.dirty || Object.keys(mg.flash).length ? `<span class="mg-tag warn">Not saved on the ${W} yet</span>` : ''}</div></div>
@@ -473,6 +512,7 @@ function renderMegaSettings(box: HTMLElement) {
     else mg.draft[pin] = p;
     mg.dirty = true;
     void mgSend(SlotMega.C.pin(pin, p && p.role !== 'none' ? p : null));
+    if (mg.open) SlotMega.link.pins = SlotMega.cleanLayout(mg.draft, board); // (a race goes by what is on the board, saved or not)
   };
   (mgEl('mg-find') as HTMLButtonElement).onclick = async () => {
     if (!may()) return;
@@ -508,7 +548,7 @@ function renderMegaSettings(box: HTMLElement) {
     if (mg.open) await mgClose();
     mgForget();
     if (on) {
-      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, board), board }).asPort();
+      mg.dev = SlotMegaSim.createSim({ layout: SlotMega.layout(t.lanes, t.parts, board), board, options: mgSimOptions(t.parts) }).asPort();
       mg.info = mg.dev.getInfo();
       await mgOpen();
     } else mg.dev = null;
@@ -525,6 +565,12 @@ function renderMegaSettings(box: HTMLElement) {
     mg.draft = SlotMega.layout(t.lanes, parts, board);
     mg.dirty = true;
     for (const b of SlotMega.layoutCommands(mg.draft, board)) await mgSend(b);
+    if (mg.open) SlotMega.link.pins = SlotMega.cleanLayout(mg.draft, board);
+    // (1.4.0) a call button and a relay at every lane: a call stops its own lane, which is what the relays are for (the page can set it back)
+    if (parts.laneRelays && parts.laneCalls && !mgOwnCall()) {
+      mg.flash.lanecall = 1;
+      await mgSend(SlotMega.C.option('lanecall', 1));
+    }
     mgMsg(mg.open ? `The layout is on the ${W}: test it, then Save to the ${W}.` : `The layout is ready: connect the ${W}, then Save to the ${W}.`);
     renderMegaSettings(box);
   };
@@ -532,6 +578,7 @@ function renderMegaSettings(box: HTMLElement) {
     if (!may()) return;
     // (nothing changed and the board's own pins not read yet: what the page shows may not be what is on the board)
     if (!mg.dirty && mg.open && !SlotMega.link.layoutRead) return mgMsg(`Still reading the pins of the ${W}: try again in a moment.`);
+    if (mgTooOld(SlotMega.link, mg.draft)) return mgMsg(mgTooOld(SlotMega.link, mg.draft));
     for (const b of SlotMega.layoutCommands(mg.draft || {}, board)) await mgSend(b);
     for (const [k, v] of Object.entries(mg.flash)) await mgSend(SlotMega.C.option(k, v));
     if (await mgSend(SlotMega.C.save())) {
@@ -577,14 +624,23 @@ function renderMegaSettings(box: HTMLElement) {
       if (p && p.role === 'power' && !confirm('Testing Relay A switches the TRACK POWER on for a moment. Is the track clear?')) return;
       if (!mg.open) return mgMsg(`Connect the ${W} first.`);
       await mgSend(SlotMega.C.test(d.mgTest, 700));
-      mgMsg(`${d.mgTest} is on for 0.7 s: look which lamp lights${p ? ' (' + SlotMega.roleLabel(p) + ')' : ''}.`);
+      mgMsg(
+        p && p.role === 'lanerelay'
+          ? `${d.mgTest} cuts lane ${p.arg} for 0.7 s: its relay clicks, and only that lane has no power.`
+          : `${d.mgTest} is on for 0.7 s: look which lamp lights${p ? ' (' + SlotMega.roleLabel(p) + ')' : ''}.`
+      );
       return;
+    }
+    if (d.mgStutter) {
+      if (!may()) return;
+      if (!mg.open) return mgMsg(`Connect the ${W} first.`);
+      return mgMsg(mgStutterTest(SlotMega.link, Number(d.mgStutter), mgLocked));
     }
     if (d.mgFlash) {
       if (!may()) return;
       const key = d.mgFlash,
         v = Number(d.v) === 1 ? 1 : 0;
-      if (mgFlashOf(key) === !!v) return;
+      if ((key === 'lanecall' ? mgOwnCall() : mgFlashOf(key)) === !!v) return;
       mg.flash[key] = v;
       await mgSend(SlotMega.C.option(key, v));
       renderMegaSettings(box);

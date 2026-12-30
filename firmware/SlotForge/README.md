@@ -1,9 +1,9 @@
-# SlotForge sketch 1.3.0 (protocol 1): SlotForge Mega, Nano and Uno
+# SlotForge sketch 1.4.0 (protocol 1): SlotForge Mega, Nano and Uno
 
-The sketch for an Arduino wired as in the *Slotcar Timing Setup Guide* (v1.42): an **Arduino Mega 2560**, or an **Arduino Nano V3** or **Uno R3** as in the guide's
+The sketch for an Arduino wired as in the *Slotcar Timing Setup Guide* (v1.43): an **Arduino Mega 2560**, or an **Arduino Nano V3** or **Uno R3** as in the guide's
 chapter "The Arduino Uno R3 or Nano V3 instead of the Mega". IR break-beam sensors at the finish line (and optionally two sector sensors per lane), a latching
-central call button, a latching yellow flag button, momentary lane call buttons, Relay A (track power), Relay B (full or reduced voltage), the start light
-bridge and the red and yellow flag lights.
+central call button, a latching yellow flag button, momentary lane call buttons, Relay A (track power), Relay B (full or reduced voltage), an optional
+relay per lane (step 4B), the start light bridge and the red and yellow flag lights.
 
 The board times every crossing itself (pin interrupts, 0.001 s) and reacts to the buttons itself: a call cuts the track and shows red at once, the yellow
 button lowers the voltage and shows yellow at once. Then it tells SlotForge Timing over USB (115200 baud). Timing's own flags drive the same relays and
@@ -27,8 +27,8 @@ Nano's A6/A7 read analog only), up to 8 lanes, every pin timed by an interrupt.
 2. Open the .ino of the download (the files must stay together in their folder).
 3. Tools > Board: **Arduino Mega or Mega 2560**, **Arduino Uno** or **Arduino Nano** (a Nano clone may need Processor "ATmega328P (Old Bootloader)").
    Tools > Port: the board.
-4. Upload. No extra libraries are needed. With Arduino AVR Boards 1.8.8 it builds without warnings: on a Mega about 20 KB of flash (7%) and 2.9 KB of RAM
-   (36%); on a Nano or Uno about 17.8 KB of flash (55-58%) and 1.4 KB of RAM (67%). The text the sketch sends stays in flash, so it fits a Nano's 2 KB.
+4. Upload. No extra libraries are needed. With Arduino AVR Boards 1.8.8 it builds without warnings: on a Mega about 23 KB of flash (9%) and 3.1 KB of RAM
+   (39%); on a Nano or Uno about 20.8 KB of flash (64-68%) and 1.5 KB of RAM (73%). The text the sketch sends stays in flash, so it fits a Nano's 2 KB.
 
 ## The layout is set from Timing
 
@@ -44,6 +44,8 @@ A new board says "EEPROM empty" and has every pin as a plain input (no pull-up) 
   (reduced voltage), all lights off. After a call the track stays off until Timing resumes the race and asks for power again.
 - **Safe state.** Once Timing has sent its first keep-alive, 3 s without one (option `safe`) switches Relay A off and lights the reds and the red flags,
   as a held call does.
+- **A lane relay is at rest when its lane has power** (its NC contact): a relay that fails or a loose wire leaves the lane on. It is no safety cut: the central call and
+  Relay A stop every lane. After a lane call only that lane is off, so use the central call before anyone reaches onto the track.
 - A pin with no role is a plain input without a pull-up, so a relay module on it is never pulled in. Only while Find a wire listens do free pins get a pull-up,
-  never the guide's relay pins (a Mega: D24, D25; a Nano or Uno: A4, A5, D6, D7). Still: change the layout with the track power off.
+  never the guide's relay pins (a Mega: D24, D25, D30-D34, D37; a Nano or Uno: A4, A5, D6, D7). Still: change the layout with the track power off.
 - D13 takes no relay or light on any board: the bootloader blinks it for about a second after every reset.

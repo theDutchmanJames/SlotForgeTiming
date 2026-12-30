@@ -52,6 +52,7 @@ const RaceEngineBasicsLib = (function (root: any) {
         extra: legacyPace ? num(rule.maxExtra, 25) / 100 : 0,
         saving: legacyPace ? Math.min(1, num(rule.maxSaving, 30) / 100) : 0,
         empty: ['retire', 'stop', 'warn'].includes(rule.empty) ? rule.empty : 'retire',
+        stutter: rule.stutter === 'on', // (2.15.0) a car with an empty tank stutters (needs a relay per lane)
         pitHold
       };
     }

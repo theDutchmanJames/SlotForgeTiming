@@ -666,6 +666,7 @@ const Help = (() => {
         <ul>
           <li>Choose a <b>Fuel System</b> in the race setup. Set the tank, fuel per lap and refuel speed; the form estimates the empty-to-full refuel time. New systems use fixed fuel per lap before race effects. App Settings chooses the current Push & Save benchmark; a Fuel System’s Track/Manual reference is for legacy Push & Save only.</li>
           <li>Choose what an empty tank does: warn, stop counting until refuelled or retire. It can also award penalty points.</li>
+          <li><b>Engine stutter</b>: with a relay per lane on a SlotForge board, the power of an empty car comes and goes until it has refuelled (see <b>A relay per lane</b> under Timing hardware).</li>
           <li>A <b>pit stop</b> starts after the Pit Stop sensor block time in Pits and service. The tank fills while the car is there. Fuel is optional: pit stops work without it.</li>
           <li>Fuel use itself is steady. Push &amp; Save is the optional system that makes faster laps use more and slower laps use less.</li>
           <li>The <b>Fuel</b> and <b>Pitstop time</b> widgets show the state; the Leaderboard has a Fuel left column. Fuel bars start green when full and gradually turn yellow, then red as fuel runs low, independently of the app theme. The widget's warning and critical thresholds and colours set the transition points (25% yellow and 10% red by default). Number and picture modes keep their own presentation.</li>
@@ -1403,12 +1404,26 @@ const Help = (() => {
         </ul>`
         },
         {
+          id: 'lanerelays',
+          title: 'A relay per lane',
+          note: 'A lane call for one lane, and the stutter of an empty tank',
+          body: `
+        <ul>
+          <li>Optional: a <b>relay module in the power wire of every lane</b> (step 4B of the setup guide), and sketch 1.4.0. At rest the lane has power. The central call still stops every lane.</li>
+          <li>Tick <b>Lane relays</b> on the board's page, press <b>Use this layout</b>, <b>Test</b> each relay and <b>Save</b>. On a Mega they start at D30; a Nano or Uno uses the pins your other parts leave free. Next to other timing hardware they can go on the <b>Light Board</b>, for the stutter and for cars that are out.</li>
+          <li><b>A lane call stops only its lane</b>, with the button and the relay on one board; the others race on. The power is back when the driver presses again, or with <b>Give power back</b> in Race Control. Use the central call before anyone reaches onto the track. <b>Lane calls</b> on the board's page can let it stop the whole track instead.</li>
+          <li><b>Engine stutter</b> (Fuel system, Empty tank): the power of an empty car comes and goes until it has refuelled. Timing works out the moment from the fuel left and the usual lap time. <b>Stutter</b> next to a relay tries it.</li>
+          <li>A car that has <b>retired or is disqualified</b> loses its power.</li>
+          <li>Relays wear, and can cause false crossings: keep their wires away from the sensor wires. More than two need their own 5 V supply.</li>
+        </ul>`
+        },
+        {
           id: 'lightboard',
           title: 'The Light Board',
           note: 'A second Arduino for the race lights only',
           body: `
         <ul>
-          <li>For a large track, or timing hardware without lamps: an Arduino Nano, Uno or Mega with the SlotForge sketch that only drives <b>start lights and flag lights</b>. It counts no laps and works next to any timing hardware.</li>
+          <li>For a large track, or timing hardware without lamps: an Arduino Nano, Uno or Mega with the SlotForge sketch that drives <b>start lights and flag lights</b>, and a relay per lane if you like. It counts no laps and works next to any timing hardware.</li>
           <li>Open <b>App Settings, Timing Hardware, Light Board</b>. Download the sketch and upload it, press <b>Find the light board</b>, choose how many start lights and flag posts you have, press <b>Use these lamps</b>, then <b>Test</b> them and <b>Save to the board</b>. No board? Tick <b>Use a virtual light board</b>.</li>
           <li>The lamps show the countdown, green, the yellow and the red flag. A call or yellow button on a SlotForge timing board shows on them at once.</li>
           <li><b>Two boards of the same type</b> look alike to the computer, so Timing reads the pins saved on each: the one with sensors counts the laps. Save the pins on both. Connecting can take a few seconds longer.</li>

@@ -7343,7 +7343,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       fuelrules: [
         ['basics', 'Basics', 'Name, tank size, fuel used per lap and refuelling speed', 1, ['name', 'tank', 'perLap', 'rate', 'fuelMath']],
         ['pace', 'Pace reference', 'An optional Track or Manual reference for Push & Save', 1, ['paceSource', 'paceTrack', 'paceManual']],
-        ['empty', 'Empty tank', 'What happens when the fuel runs out', 1, ['empty']]
+        ['empty', 'Empty tank', 'What happens when the fuel runs out, and whether the engine stutters', 1, ['empty', 'stutter']]
       ],
       weathersystems: [
         ['basics', 'Counting', 'In laps of the leader or in minutes of racing', 1, ['name', 'unit']],

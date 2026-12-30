@@ -4,7 +4,7 @@
 or Uno R3, as in the guide's chapter "The Arduino Uno R3 or Nano V3 instead of the Mega": pins D2–D13 and A0–A5, lanes 1–8, the guide's layouts A and B).
 Pin names below are the Mega's; a Nano or Uno has the same names for the pins it has. Everything else is the same.
 
-The SlotForge Mega is an Arduino Mega 2560 wired as in the *Slotcar Timing Setup Guide* (v1.42; the Mega's pins are the same as in v1.30): IR break-beam sensors at the finish line (and optionally
+The SlotForge Mega is an Arduino Mega 2560 wired as in the *Slotcar Timing Setup Guide* (v1.43; the Mega's pins are the same as in v1.30, plus D30-D37 for step 4B, a relay per lane): IR break-beam sensors at the finish line (and optionally
 two sector sensors per lane), a latching central call button (1 NO + 1 NC, the NC is a hard cut of Relay A's coil), a latching yellow flag button,
 momentary lane call buttons, Relay A (track power), Relay B (full or reduced voltage through a buck), a start light bridge (greens, yellows, reds 1–5)
 on a driver board, and red and yellow flag lights on two MOSFET modules. Its sketch is `firmware/SlotForge`
@@ -29,6 +29,7 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 | `B <lane> <1\|0> <ms>` | (1.2.0) A car stands on the lane's finish-line beam: `1` once the beam has stayed broken 250 ms (`<ms>` = when it broke, a pass or not: also a car put back during the blackout), `0` when that beam is clear again (`<ms>` = then). Timing's pit stops: a car on the beam for the race's pit hold time is in the pits, as on a Trackmate; a beam clear for 600 ms is a car that has gone (a car put back breaks it again within that). Older sketches send none. |
 | `N <lane> <sector> <1\|0> <pin>` | (1.3.0) The sensor on that pin keeps switching (`1`: 20 edges or more in each of three windows of 250 ms running) or is quiet again (`0`: 5 at most in a window). Said again after a HELLO. A sensor with 200 edges in one window loses its interrupt until it is quiet; the loop reads it meanwhile. |
 | `C <n> <ms>` | A call: n = 0 the central call (pushed in), 1–16 the lane call of that lane. The Mega has already cut the track and lit red. |
+| `J <lane> <1\|0> <ms>` | (1.4.0) The lane's own call: its button cut that lane only (`1`), or gave it its power back (`0`). The other lanes, the lights and `Q` do not change. Sent instead of `C <lane>` when `lanecall` is 1 and the lane has a relay (role 12). Lanes that are cut are said again after a HELLO. |
 | `c 0 <ms>` | The central call was released (pulled out). The track stays off until Timing sends `R` (resume) and power. |
 | `Y <1\|0> <ms>` | The yellow button was pushed in (1) or released (0). The Mega has already switched Relay B and the lights. |
 | `Q <power> <full> <lights> <cause>` | The outputs as they are now, after every change: power 0/1 (Relay A pulled in), full 0/1 (Relay B pulled in: full voltage), lights = the light state shown (see `L`), cause = `-` none, `c` central held, `l` lane call latched, `y` yellow button held, `s` safe state, `t` Timing. |
@@ -50,19 +51,21 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 | `V <0\|1>` | Full voltage wanted by Timing (Relay B); 0 = reduced (Timing's yellow flag). Effective full = wanted and the yellow button not pushed in. |
 | `L <state>` | The lights Timing wants: `0` all off; `1`..`5` the countdown, that many reds from R1; `G` racing (both greens); `Y` yellow (the three yellows and the yellow flags); `S` stop (all five reds and the red flags); `R` (1.2.0) the red flag: as `S` (and `Q` says `S`), but the red flag lights flash when `flashred` is 1; `A` every bridge lamp (for example "track live" before a start). A held call or the safe state shows `S` over it; the yellow button shows `Y` over `G`. |
 | `R` | Resume: clears a latched lane call (Timing restarted the race). A central call that is still pushed in stays in force. |
+| `R <lane>` | (1.4.0) Only that lane's own call is over (`0`: every lane's): it has its power back. The rest of `R` is not done. |
+| `J <lane> <0\|1\|2>` | (1.4.0) What Timing wants of a lane with a relay (lane `0`: every lane): `0` cut (a car that is out), `1` power, `2` stutter (an empty tank): the board cuts the lane for 70-560 ms and lets it go for 70-430 ms, never the same twice, beginning with a cut. A lane's own call goes before it. Over in the safe state. |
 | `F <1\|0>` | Finder mode on/off: report every change of every input pin (`F <pin> <level>`), assigned or not. Off after a reset. |
 | `t <pin> <ms>` | Test an output: drive it active for ms (20–3000). Only for a pin that has an output role, or no role (then driven as an output for the test only). Refused (`E`) for a pin with an input role and for D0/D1 (serial). Timing offers it only outside a race. |
 | `P <pin> <role> <arg> <flags>` | Set the role of a pin (not saved yet). |
 | `W` | Save the layout and options to EEPROM (`E saved`). |
 | `D` | Dump the layout and options (`P …`, `O …`, `D.`). |
 | `Z` | Forget the layout (every pin back to no role: a plain input), not saved until `W`. |
-| `O <key> <value>` | Set an option: `blackout` (ms a sensor pin ignores after a pass, default 300), `safe` (ms, default 3000, 0 = never), `debounce` (ms for buttons, default 20), `flash` (0/1: the yellow lights flash at 2 Hz, default 0), `flashred` (1.2.0, 0/1: the red flag lights flash at 2 Hz for a red flag, `L R`, a call and the safe state, default 0; the five reds of the bridge and `L S` stay steady). |
+| `O <key> <value>` | Set an option: `blackout` (ms a sensor pin ignores after a pass, default 300), `safe` (ms, default 3000, 0 = never), `debounce` (ms for buttons, default 20), `flash` (0/1: the yellow lights flash at 2 Hz, default 0), `flashred` (1.2.0, 0/1: the red flag lights flash at 2 Hz for a red flag, `L R`, a call and the safe state, default 0; the five reds of the bridge and `L S` stay steady), `lanecall` (1.4.0, 0/1: a lane call cuts only its own lane when that lane has a relay, default 0: the whole track). |
 
 ## Roles
 
 | Code | Role | arg | Kind |
 |---|---|---|---|
-| 0 | none | – | plain input, no pull-up (a pull-up could pull a relay module in); while `F 1` listens it gets a pull-up, except D24 and D25 (the guide's relay pins) |
+| 0 | none | – | plain input, no pull-up (a pull-up could pull a relay module in); while `F 1` listens it gets a pull-up, except the guide's relay pins (a Mega: D24, D25, and since 1.4.0 D30-D34 and D37) |
 | 1 | finish-line sensor | lane 1–16 | input (fast pin wanted) |
 | 2 | end of sector 1 sensor | lane | input (fast pin wanted) |
 | 3 | end of sector 2 sensor | lane | input (fast pin wanted) |
@@ -71,6 +74,7 @@ in milliseconds with three decimals (`12345.678`), from micros() extended past i
 | 6 | lane call button | lane | input |
 | 10 | Relay A, track power | – | output |
 | 11 | Relay B, full voltage | – | output |
+| 12 | (1.4.0) lane relay: in the power wire of one lane, on its NC contact. At rest the lane has power; active = the lane is cut | lane | output |
 | 20 | bridge greens | – | output |
 | 21 | bridge yellows | – | output |
 | 22 | bridge red | 1–5 | output |
@@ -89,7 +93,8 @@ pin is polled in the loop (good to about 0.1 ms on an idle loop, worse while the
 
 - Central call pushed in: Relay A off, lights `S`, `C 0`. While it is in, nothing switches Relay A on. Pulled out: `c 0`; the track stays off and the lights
   red until Timing sends `R`, `M 1` and a light state.
-- Lane call pressed: the same, latched until `R`.
+- Lane call pressed: the same, latched until `R`. (1.4.0) With `lanecall` 1 and a relay on that lane: only that lane is cut, until the button is pressed again or
+  Timing sends `R <lane>`; `J` says so. The central call and the safe state leave the lane relays alone: Relay A stops the track.
 - Yellow button in: Relay B off (reduced), lights `Y` (over `G`), `Y 1`. Out: Relay B back to what Timing wants, the lights back to Timing's, `Y 0`.
 - Safe state: as a held call (`s`).
 - Reset/power-up: Relay A off, Relay B off (reduced, the guide's safe rest), lights off, then `HELLO`.
@@ -103,4 +108,4 @@ every 250 ms) until it is heard again, for at most 3 s. After a reset the Mega's
 it in the bootloader for seconds. What would have been sent waits, and goes out the moment the Mega is heard (the same bytes once).
 
 `renderer/megalink.ts` (parser, link, clock mapping, command builders, the guide's pin layouts), `renderer/megasim.ts` (a virtual Mega that runs the same rules),
-`renderer/megarace.ts` (the race glue), `renderer/megaui.ts` (App Settings › Timing Hardware › SlotForge Mega).
+`renderer/megarace.ts` (the race glue), `renderer/lanerelays.ts` (what each lane's relay does in a race, on this board or on the Light Board), `renderer/megaui.ts` (App Settings › Timing Hardware › SlotForge Mega).

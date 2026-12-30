@@ -1461,6 +1461,12 @@ const SystemWordsLib = (function (root: any) {
       if (F.empty === 'retire') say.push(T(' When the fuel runs out, '), B('the car retires from the race'), T('.'));
       else if (F.empty === 'stop') say.push(T(' When the fuel runs out, '), B('laps stop counting'), T(' until the car has refuelled.'));
       else say.push(T(' When the fuel runs out, '), B('the car carries on'), T('; a penalty system can add points for it.'));
+      if (F.stutter)
+        say.push(
+          T(' From the moment the tank is empty '),
+          B('the engine stutters'),
+          T(': the power of its lane comes and goes (needs a relay per lane).')
+        );
     } else say.push(T(', but a lap uses '), B('no fuel'), T(', so the tank never runs empty.'));
     if (F.rate > 0)
       say.push(
@@ -1519,7 +1525,16 @@ const SystemWordsLib = (function (root: any) {
       };
     return { pills, say, ready: text(v.name).trim() ? READY.ok : READY.name, notes, strip: null };
   }
-  const FUEL_STANDARD = { tank: 120, perLap: 2, rate: 10, paceSource: 'constant', paceTrack: '', paceManual: '', empty: 'retire' };
+  const FUEL_STANDARD = {
+    tank: 120,
+    perLap: 2,
+    rate: 10,
+    paceSource: 'constant',
+    paceTrack: '',
+    paceManual: '',
+    empty: 'retire',
+    stutter: 'off'
+  };
   function railFuel(v: SF.SystemFormValues, ctx: SF.SystemWordsContext) {
     const { F, track } = fuelOf(v, ctx),
       out: Record<string, ReturnType<typeof entry>> = {},
@@ -1559,9 +1574,9 @@ const SystemWordsLib = (function (root: any) {
       F.legacyPace ? 'ok' : F.paceSource === 'constant' ? 'plain' : F.paceTarget > 0 ? 'ok' : 'todo'
     );
     out.empty = entry(
-      (EMPTY_SHORT as Record<string, string>)[F.empty],
-      `when the fuel runs out ${F.empty === 'retire' ? 'the car retires' : F.empty === 'stop' ? 'laps stop counting until it has refuelled' : 'the car carries on'}`,
-      changed(['empty']) ? 'ok' : 'plain'
+      (EMPTY_SHORT as Record<string, string>)[F.empty] + (F.stutter ? ' · stutters' : ''),
+      `when the fuel runs out ${F.empty === 'retire' ? 'the car retires' : F.empty === 'stop' ? 'laps stop counting until it has refuelled' : 'the car carries on'}${F.stutter ? ', and its engine stutters' : ''}`,
+      changed(['empty', 'stutter']) ? 'ok' : 'plain'
     );
     return out;
   }

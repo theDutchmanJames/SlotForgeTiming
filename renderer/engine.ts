@@ -848,9 +848,10 @@ const RaceEngineLib = (function (root: any) {
     };
     // A call from the lane of car i (a marshal call button): the yellow flag goes up, unless a flag is already up (a yellow is never switched off by a call), and the call waits for the
     // Race Director. A lane that calls again while its call is still waiting does not make a second call. Returns the call, or null when the race is not running.
-    R.call = (i, t) => {
+    // (2.15.0) o.own: the lane's own relay has cut that lane only, so the others race on: a call without a flag.
+    R.call = (i, t, o: { own?: boolean } = {}) => {
       if (!R.cars[i] || !['running', 'paused'].includes(R.status)) return null;
-      if (R.flag === '') {
+      if (R.flag === '' && !o.own) {
         R.cars.forEach((c: SF.Car) => tempUpdate(c, t));
         R.flag = 'yellow';
         R.yellowAt = R.status === 'paused' ? R.pausedAt : t;
@@ -860,7 +861,7 @@ const RaceEngineLib = (function (root: any) {
       }
       let c = R.calls.find(x => x.open && x.car === i);
       if (!c) {
-        c = { id: ++callId, car: i, t, open: true, how: '' };
+        c = { id: ++callId, car: i, t, open: true, how: '', ...(o.own ? { own: true } : {}) };
         R.calls.push(c);
         log('call', i, t, { id: c.id });
       }
@@ -882,7 +883,8 @@ const RaceEngineLib = (function (root: any) {
       log('callend', c.car, t, { id, how, ...(note ? { note } : {}) });
       if (how === 'red') {
         if (R.flag !== 'red') R.setFlag('red', t);
-      } else if (o.resume && R.flag === 'yellow' && callYellow && !R.calls.some(x => x.open)) {
+      } else if (o.resume && !c.own && R.flag === 'yellow' && callYellow && !R.calls.some(x => x.open && !x.own)) {
+        // (2.15.0: a lane that stopped itself raised no flag, so it neither takes one in nor holds one up)
         R.cars.forEach((x: SF.Car) => tempUpdate(x, t));
         R.flag = '';
         R.yellowAt = null;
@@ -1123,6 +1125,7 @@ const RaceEngineLib = (function (root: any) {
         'pitSensor',
         'pitSensorAt',
         'pitRearm',
+        'stood',
         'scf'
       ].forEach(k => {
         delete c[k];
@@ -1225,6 +1228,9 @@ const RaceEngineLib = (function (root: any) {
         c.lastPit = { at: c.blockAt, duration: end - c.blockAt, refuelled: Math.round(got * 1000) / 1000 };
         c.pits.push(c.lastPit);
         c.outlap = true;
+        // (2.15.0) how much of this lap the car stood still: not a part of it that used fuel (runsDry)
+        const stood = end - Math.max(c.blockAt, c.last);
+        if (stood > 0) c.stood = { lap: c.laps.length, ms: stood + (c.stood?.lap === c.laps.length ? c.stood.ms : 0) };
         log('pitend', i, t, { duration: c.lastPit.duration, refuelled: c.lastPit.refuelled });
       }
       c.blockAt = null;
@@ -1235,6 +1241,22 @@ const RaceEngineLib = (function (root: any) {
       }
     }
     R.fuelOf = fuelAt;
+    // (2.15.0) is the tank of car i empty at t? The engine takes the fuel of a lap at the line, so within a lap it is worked out: what is left lasts for a part of
+    // the lap, and the car is that far after the same part of its usual lap time (the middle one of its last five; no lap yet: known at the line). Not during a stop.
+    R.runsDry = (i: number, t: number) => {
+      const c = R.cars[i];
+      if (!c || !F.on || !systemOn('fuel') || R.status === 'finished' || c.pit || c.done || !c.started) return false;
+      if (c.outOfFuel) return true;
+      const need = F.perLap * fx(c).use * (PSC && systemOn('pushsave') ? c.psNow?.f || 1 : 1);
+      if (!(need > 0) || c.fuel >= need - 1e-9) return false;
+      if (c.fuel <= 1e-9) return true;
+      const last = c.laps
+        .filter((_: number, k: number) => !c.bad[k])
+        .slice(-5)
+        .sort((a: number, b: number) => a - b);
+      const drove = R.lapElapsed(i, t) - (c.stood?.lap === c.laps.length ? c.stood.ms : 0);
+      return last.length > 0 && drove >= (last[last.length >> 1] * c.fuel) / need;
+    };
     R.factorsOf = (i: number) => (R.cars[i] ? fx(R.cars[i]) : ONE); // how much more or less fuel car i uses, how much slower or faster it refuels, and how big its tank is (Balance of Power and the weather together)
     R.tankOf = (i: number) => (R.cars[i] ? tankOf(R.cars[i]) : F.tank); // the size of the tank of car i (smaller or bigger with Balance of Power)
 
