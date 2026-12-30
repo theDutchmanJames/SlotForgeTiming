@@ -71,17 +71,31 @@ if (!chosen.length) {
 // a test file listed by its old name (x.test.js) that became TypeScript (x.test.ts, phase 5 of docs/typescript-plan.md) runs as that file
 const onDisk = (file: string) =>
   !require('node:fs').existsSync(path.join(root, 'tests', file)) && /\.c?js$/.test(file) ? file.replace(/js$/, 'ts') : file;
+// Every test gets a temp folder of its own, and it goes when the test ends: many tests make folders in the temp folder and never remove them
+// (they had grown to 119,000 folders and 52 GB). What Windows still holds at that moment goes with the folder of the whole run, at the end.
+const RUN_TEMP: string = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-tests-'));
+let temps = 0;
+process.on('exit', () => {
+  try {
+    fs.rmSync(RUN_TEMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    console.log('Could not remove ' + RUN_TEMP);
+  }
+});
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(1)); // (stopped halfway: the folder goes too)
 function run([file, mode]: [string, string]) {
   return new Promise<SF.TestRun>(resolve => {
     const started = Date.now(),
+      temp = path.join(RUN_TEMP, String(++temps)),
       argv = [...(mode === 'node-test' ? ['--test', '--test-reporter=spec'] : []), path.join('tests', onDisk(file))];
     // ts-sources: a file that became x.ts is still found as x.js (docs/typescript-plan.md); through NODE_OPTIONS, so the processes a test starts have it too
     const NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${path.join(root, 'tools', 'ts-sources.cts').split(path.sep).join('/')}"`]
       .filter(Boolean)
       .join(' ');
+    fs.mkdirSync(temp);
     const child = spawn(process.execPath, argv, {
       cwd: root,
-      env: { ...process.env, NODE_OPTIONS, FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp, NODE_OPTIONS, FORCE_COLOR: '0', NO_COLOR: '1' },
       windowsHide: true
     });
     let out = '';
@@ -97,7 +111,11 @@ function run([file, mode]: [string, string]) {
     }, TIMEOUT_MS);
     child.on('close', (code: number | null) => {
       clearTimeout(timer);
-      resolve({ file, mode, code, out, ms: Date.now() - started });
+      const ms = Date.now() - started;
+      fs.promises
+        .rm(temp, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+        .catch(() => {})
+        .then(() => resolve({ file, mode, code, out, ms }));
     });
     child.on('error', (error: Error) => {
       clearTimeout(timer);

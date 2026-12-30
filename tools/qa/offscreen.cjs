@@ -11,7 +11,15 @@ if (process.env.SF_QA_REAL_LOCALAPPDATA !== '1' && !process.env.SF_QA_LOCALAPPDA
   const fs = require('node:fs'),
     os = require('node:os'),
     path = require('node:path');
-  process.env.SF_QA_LOCALAPPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-qa-localappdata-'));
+  const mine = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-qa-localappdata-'));
+  process.env.SF_QA_LOCALAPPDATA = mine;
+  process.on('exit', () => {
+    try {
+      fs.rmSync(mine, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      /* still in use: it stays */
+    }
+  }); // (the process that made the folder ends last: the apps it started are closed by then)
 }
 if (process.env.SF_QA_LOCALAPPDATA) process.env.LOCALAPPDATA = process.env.SF_QA_LOCALAPPDATA;
 if (process.versions.electron && process.type === 'browser') {
